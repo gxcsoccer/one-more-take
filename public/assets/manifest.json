@@ -18,6 +18,11 @@
     "clapper-board": "props/clapper-board.webp"
   },
   "models": {
+    "blackout-stage": "models/blackout-stage.glb",
+    "exit-sign": "models/exit-sign.glb",
+    "paper-star": "models/paper-star.glb",
+    "lamp-switch": "models/lamp-switch.glb",
+    "viewfinder-corner": "models/viewfinder-corner.glb",
     "lamp": "models/lamp.glb",
     "cat": "models/cat.glb"
   }
