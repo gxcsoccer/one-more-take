@@ -36,7 +36,29 @@ arrangement cannot score or wake anyone before the player makes a move. A neighb
 can only wake once per target. After a wake, give the player a second to change grips
 before the next neighbour can stir. If the player stops on a dangerous pose, name one
 control and direction.
-After the last take the reporters ask three questions.
+After the last take the reporters ask three optional questions.
+
+## A second try
+
+A finish earns one star. Wake no more than five neighbours or cats to earn two.
+For three, also get at least three of the four dark shots right on the first try.
+Retakes and reporter answers never subtract a star. At wrap, the next star has
+a goal in words. The fold-out book compares the chosen pose with each result.
+Distances on the rails are in centimetres. The lamp gap is measured along its track.
+The arrows beside the duck show its displacement from the middle. The arrows beside
+the eye say whether it was below or above the tape.
+
+The device keeps the checkpoint and the log in one versioned entry,
+`omt.scene.monster.v1`. A submitted prediction counts once even across a reload
+during the reveal. The two coordinates are the prediction, `bandMin` and
+`bandMax` describe the task, and the eye and coverage are the actual result.
+A new run has its own book. Storage failures leave this tab playable without
+a promise of cross-tab or cross-device recovery.
+
+Moving the lamp changes the sound of the shadow only in the light. The sleepers
+and the cat have different warnings. Pause silences active clips. The pause overlay
+includes the same mute switch as the opening. [Sound sources and pictures](../art-prompts/shadow-monster.md)
+are kept with the art notes.
 
 ## Implementation and review
 
@@ -64,7 +86,6 @@ After the last take the reporters ask three questions.
 
 Measure first-play time and independent recovery from a miss. The goal is 8–10 minutes.
 A scripted run with known poses measures reachability only. A browser run by an adult
-leaves the physical iPad and the child checks open. The next pass covers sound, resume
-and a readable record of predictions at wrap. After the Scene 01 playtest, follow
+leaves the physical iPad and the child checks open. After the Scene 01 playtest, follow
 [section 7 of the roadmap](../roadmap.md#7-架构) for the kit split and removal of the
 earlier blocking flow. The project owner decides when to merge.

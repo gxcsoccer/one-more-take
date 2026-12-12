@@ -213,7 +213,7 @@ const zh: Dict = {
   'monster.wrap.p': '[[light source]]离鸭子越近，墙上的[[shadow]]就越大。',
   'monster.wrap.scared': '完成的目标',
   'monster.wrap.woke': '吵醒的人和猫',
-  'monster.wrap.blind': '关灯命中 / 尝试',
+  'monster.wrap.blind': '关灯命中',
   'monster.wrap.time': '用时',
   'monster.wrap.press': '记者提问',
   'monster.wrap.ask': '去见记者',
