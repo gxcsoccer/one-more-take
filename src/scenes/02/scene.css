@@ -1,25 +1,4 @@
-body.blackout.shoot-live #hud::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 7.2vh;
-  background: linear-gradient(#081a20, #0a2229eb); border-bottom: 1px solid #936438;
-}
-body.blackout.shoot-live #caption { top: 3.6vh; transform: translate(-50%, -50%); font-weight: 700; font-size: clamp(14px, 2.35 * var(--u), 3.65vh); }
-body.blackout.shoot-live .shoot-count, body.blackout.shoot-live .shoot-pips { top: 3.6vh; transform: translateY(-50%); }
-body.blackout.shoot-live .shoot-pause { top: 3.6vh; transform: translateY(-50%); }
-body.blackout #modal:has(#go) {
-  backdrop-filter: none; -webkit-backdrop-filter: none; align-items: end;
-  padding-bottom: 4vh; background: linear-gradient(#04111985, transparent 22%, transparent 53%, #031016aa);
-}
-body.blackout #modal:has(#go) .sheet {
-  background: #0b2026f7; border: 1px solid #b38c58; color: #ffe4b0;
-  width: min(830px, 92vw); display: grid; grid-template-columns: 1fr minmax(22%, auto);
-  align-items: center; column-gap: 1.4em; padding: 2.4vh 3vw 2.9vh; text-align: left;
-}
-body.blackout .sheet:has(#go) h1 { font-size: min(3.3vw, 4.7vh); }
-body.blackout .sheet:has(#go) p { grid-column: 1; font-size: min(2vw, 2.73vh); line-height: 1.32; margin: 0; }
-body.blackout .sheet:has(#go) p.controls { color: #b2ceca; font-size: min(1.55vw, 2.14vh); margin-top: .46em; }
-body.blackout .sheet:has(#go) .big { grid-column: 2; grid-row: 1 / span 3; height: auto; min-height: 7vh; padding: .48em .9em; font-size: min(2.26vw, 3.25vh); }
-body.blackout .sheet:has(#restart) #go { grid-row: 1; }
-body.blackout .sheet:has(#restart) #restart { grid-row: 2 / span 2; }
+@import '../../kit/film.css';
 .prop-btn, #steady { position: absolute; transform: translate(-50%, -50%); }
 .prop-btn { height: max(56px, 6.4 * var(--u)); width: max(56px, 6.4 * var(--u)); border-radius: 26%; background: transparent; }
 #power.hint, #tap.hint { animation: wink 1.6s ease-in-out infinite; }
@@ -68,12 +47,10 @@ body.blackout .sheet:has(#restart) #restart { grid-row: 2 / span 2; }
 .shutter:enabled:active i { transform: translateY(.52vh); filter: brightness(.83); }
 @media (max-height: 540px) {
   .shutter { bottom: 3.3vh; }
-  body.blackout.shoot-live .shoot-count { right: 12vw; }
 }
 @media (prefers-reduced-motion: reduce) {
   #power.hint, #tap.hint { animation: none; box-shadow: 0 0 0 2px #ffdd7c; }
 }
-body.blackout .speech::after { height: 4.4vh; left: 30%; }
 body.blackout #burst { top: 13vh; left: 28vw; }
 body.blackout #burst b { font-size: min(3.42vw, 4.6vh); }
 body.blackout #burst span { max-width: 64vw; }

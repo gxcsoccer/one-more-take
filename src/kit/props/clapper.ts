@@ -12,7 +12,7 @@ export class Clapper {
   private clapBoard: HTMLImageElement | null = null;
   private clapT = 1;
   private size: number;
-  readonly paint: () => void;
+  readonly paint: (text?: string) => void;
 
   constructor(private stage: Stage, private at: Stand, label: () => string) {
     this.size = at.rest;
@@ -20,7 +20,7 @@ export class Clapper {
     c.width = 512; c.height = 384;
     const k = c.getContext('2d')!, tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this.paint = () => {
+    this.paint = (text = label()) => {
       k.fillStyle = '#1b2224'; k.fillRect(0, 0, 512, 384);
       if (this.clapBoard) k.drawImage(this.clapBoard, 0, 0, 512, 384);
       // The arm and glow signal when a take is ready. Keep the name visible on a retake.
@@ -30,7 +30,7 @@ export class Clapper {
       k.fillStyle = '#ffeac0';
       k.font = '900 103px system-ui, sans-serif';
       k.textAlign = 'center';
-      k.fillText(label(), 256, 236, 460);
+      k.fillText(text, 256, 236, 460);
       tex.needsUpdate = true;
     };
     this.paint();
@@ -60,6 +60,13 @@ export class Clapper {
     if (board) { this.clapBoard = board.image; this.paint(); }
   }
 
+  /** Let the same slate rest on the table between takes. */
+  lay(angle: number) {
+    this.body.rotation.set(-angle, this.at.turn, 0, 'YXZ');
+    this.body.position.y = .55 * this.size;
+    const p = this.body.localToWorld(new THREE.Vector3(0, 7, .5));
+    return this.stage.toClient(p.x, p.y, p.z);
+  }
   clap() { this.clapT = 0; }
   get grip() { return this.stage.toClient(this.at.x, 7 * this.at.ready, this.at.z); }
   hit(x: number, y: number) { return this.body.visible && this.stage.hit(x, y, this.handle); }
