@@ -39,6 +39,8 @@ export class Stage {
   private skins!: { floor: THREE.MeshStandardMaterial; sky: THREE.MeshBasicMaterial };
   private house = 1;
   private moonT = 0;
+  private timber = WARM_WOOD;
+  private bloomStrength?: number;
   houseLights = 1;
   moon = 0;
   warmth = 0;
@@ -78,6 +80,16 @@ export class Stage {
     this.hemi.intensity = .67 * amount;
     this.work.intensity = 1.12 * amount;
     this.rim.intensity = .8 * amount;
+  }
+
+  /** Calibrate the tabletop once for a shoot with a measured exposure. */
+  grade(wood: number, roughness: number, exposure: number, bloom: { strength: number; radius: number; threshold: number }) {
+    this.timber = new THREE.Color(wood);
+    this.skins.floor.roughness = roughness;
+    this.renderer.toneMappingExposure = exposure;
+    this.bloomStrength = bloom.strength;
+    this.bloom.radius = bloom.radius;
+    this.bloom.threshold = bloom.threshold;
   }
 
   async dress(backdrop = true) {
@@ -222,8 +234,8 @@ export class Stage {
     this.hemi.groundColor.setHex(0x3a2c24).lerp(MOON.ground, this.moonT);
     this.hemi.color.setHex(0x8cbae0).lerp(MOON.sky, this.moonT);
     this.work.color.setHex(0xb8d7ff).lerp(MOON.key, this.moonT);
-    this.skins.floor.color.copy(NIGHT_WOOD).lerp(WARM_WOOD, this.warmth);
-    this.bloom.strength = .22 + .16 * (1 - this.house);
+    this.skins.floor.color.copy(NIGHT_WOOD).lerp(this.timber, this.warmth);
+    this.bloom.strength = this.bloomStrength ?? (.22 + .16 * (1 - this.house));
     this.composer.render();
     if (this.readers.length) for (const read of this.readers.splice(0)) read(this.renderer.domElement);
 

@@ -16,10 +16,16 @@ interface ScreenGrip {
 }
 export type Grip = TableGrip | ScreenGrip;
 
+export interface Stroke {
+  move(dx: number, dy: number): void;
+  release?(): void;
+}
+
 /** Bind a finger to the nearest free grip until release. Preserve the
  * screen offset from the grip when projecting back onto its rail. */
 export function controls(stage: Stage, run: Run, grips: Grip[], on: {
   tap(x: number, y: number): boolean;
+  stroke?(x: number, y: number): Stroke | undefined;
   action(): void;
   pause(paused: boolean): void;
   checkpoint(): void;
@@ -27,10 +33,19 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
   const canvas = stage.renderer.domElement;
   const hands = new Map<number, { grip: Grip; dx: number; dy: number }>();
   const keys = new Set<string>();
-  let touches = 0;
-  function clear() { keys.clear(); hands.clear(); }
+  let touches = 0, slide: { id: number; from: Point; stroke: Stroke } | undefined;
+  function clear() { keys.clear(); hands.clear(); slide = undefined; }
   canvas.addEventListener('pointerdown', e => {
     if (!run.canMove || on.tap(e.clientX, e.clientY)) return;
+    if (on.stroke) {
+      if (slide) return;
+      const stroke = on.stroke(e.clientX, e.clientY);
+      if (!stroke) return;
+      slide = { id: e.pointerId, from: { x: e.clientX, y: e.clientY }, stroke };
+      canvas.setPointerCapture(e.pointerId);
+      touches++;
+      return;
+    }
     const held = new Set([...hands.values()].map(h => h.grip));
     let best = Infinity;
     for (const grip of grips) {
@@ -53,6 +68,10 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
     if ('aim' in heldGrip.grip) heldGrip.grip.aim({ x: e.clientX + heldGrip.dx, y: e.clientY + heldGrip.dy });
   });
   canvas.addEventListener('pointermove', e => {
+    if (slide?.id === e.pointerId && run.canMove) {
+      slide.stroke.move(e.clientX - slide.from.x, e.clientY - slide.from.y);
+      return;
+    }
     const h = hands.get(e.pointerId);
     if (!h || !run.canMove) return;
     if ('aim' in h.grip) return h.grip.aim({ x: e.clientX + h.dx, y: e.clientY + h.dy });
@@ -60,7 +79,14 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
     if (p) h.grip.drag(p);
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-    canvas.addEventListener(type, e => { if (hands.delete(e.pointerId)) on.checkpoint(); });
+    canvas.addEventListener(type, e => {
+      if (slide?.id === e.pointerId) {
+        const { stroke } = slide;
+        slide = undefined;
+        if (type === 'pointerup' && run.canMove) stroke.release?.();
+        on.checkpoint();
+      } else if (hands.delete(e.pointerId)) on.checkpoint();
+    });
   }
   window.addEventListener('keydown', e => {
     if (e.code === 'Escape' && run.playing && !e.repeat) return on.pause(!run.paused);
@@ -80,6 +106,7 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
   return {
     clear,
     get touches() { return touches; },
+    get dragging() { return !!slide || hands.size > 0; },
     get x() { return Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')); },
     get z() { return Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')); },
   };
