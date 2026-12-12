@@ -27,12 +27,9 @@ describe('Shadow Monster', () => {
     expect(near.y).toBeGreaterThan(far.y + 20);
   });
 
-  it('every sleeper, cat and second lit window rules out otherwise correct poses', () => {
-    for (const target of [...waves[1].targets, ...waves[2].targets]) {
+  it('each lit window in a pair independently rules out otherwise correct poses', () => {
+    for (const target of waves[2].targets) {
       const matters = (easier: Target) => expect(answers(easier).some(p => !read(p, target).clean), JSON.stringify(easier)).toBe(true);
-      for (const s of target.sleepers) matters({ ...target, sleepers: target.sleepers.filter(w => w !== s) });
-      if (target.catX === undefined) continue;
-      matters({ ...target, catX: undefined });
       expect(target.windows).toHaveLength(2);
       for (const w of target.windows) matters({ ...target, windows: [w] });
     }
@@ -47,19 +44,51 @@ describe('Shadow Monster', () => {
     }
   });
 
-  it('teaches the tape lit, then alternates disjoint lamp ranges for the predictions', () => {
-    // Eye height decreases strictly with z. Invert the ray at each edge:
-    // y = L.y + (eye.y - L.y) * (z - eyeZ) / (z - duck.z).
+  it('changes height at every cut after free play, with no fixed lamp solving three targets', () => {
+    expect(waves[1].targets[0].sleepers).toEqual([]);
     expect(predictions[0].blind).toBeFalsy();
+    expect(predictions.slice(1).every(t => t.blind)).toBe(true);
+    // Eye height decreases strictly as the lamp recedes and is independent
+    // of the duck rail. The maximum overlap of closed intervals occurs
+    // at an endpoint, so this covers the continuous track, even between grid points.
     let previous = [0, 0];
-    for (const [i, t] of predictions.entries()) {
-      if (i) expect(t.blind).toBe(true);
-      const [low, high] = t.band!;
-      expect(high < previous[0] || low > previous[1]).toBe(true);
-      previous = [low, high];
-      const a = answers(t);
-      expect(lampTravel(a.at(-1)!.lampZ) - lampTravel(a[0].lampZ)).toBeGreaterThanOrEqual(40);
-      for (const p of a) expect(Math.abs(read(p, t).eye.x)).toBeLessThan(monster.wall.x1);
+    for (const wave of waves.slice(1)) {
+      const bands = wave.targets.map(t => t.band!);
+      for (const y of bands.flat()) {
+        expect(bands.filter(([lo, hi]) => y >= lo && y <= hi).length).toBeLessThanOrEqual(2);
+      }
+      for (const t of wave.targets) {
+        const [low, high] = t.band!;
+        expect(high < previous[0] || low > previous[1]).toBe(true);
+        previous = [low, high];
+        const a = answers(t);
+        expect(lampTravel(a.at(-1)!.lampZ) - lampTravel(a[0].lampZ)).toBeGreaterThanOrEqual(40);
+        for (const p of a) expect(Math.abs(read(p, t).eye.x)).toBeLessThan(monster.wall.x1);
+      }
+    }
+  });
+
+  it('rejects the old parked-lamp strategy even when the duck is free to slide', () => {
+    for (const w of waves.slice(1)) {
+      const distances = w.targets.map(t => new Set(answers(t).map(p => p.lampZ)));
+      for (const z of [48, 60, 62, 72, 88, 98]) expect(distances.filter(s => s.has(z)).length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('each sleeper and cat catches a specific otherwise successful wrong try', () => {
+    // Pairs are [lamp z, duck x]. The first pose hits just sleeper A.
+    // The second hits just sleeper B (Shh), or just the cat (wave 3).
+    const wrong = [
+      [[58, 1], [56, 0]], [[75, -11], [72, -15]], [[56, -5], [56, 3]],
+      [[72, -5], [72, 2]], [[56, -5], [56, 0]], [[72, -10], [72, -3]], [[56, 5], [56, -5]],
+    ];
+    const guarded = [...waves[1].targets.slice(1), ...waves[2].targets];
+    for (const [i, t] of guarded.entries()) for (const [j, [lampZ, duckX]] of wrong[i].entries()) {
+      const p = { lampZ, duckX };
+      const easier = j === t.sleepers.length ? { ...t, catX: undefined }
+        : { ...t, sleepers: t.sleepers.filter((_, k) => k !== j) };
+      expect(read(p, t).clean).toBe(false);
+      expect(read(p, easier).clean).toBe(true);
     }
   });
 

@@ -5,6 +5,7 @@
  */
 import { monster as S, HOLD, homeIndex, read, WAKE, winCentre, type Pair } from './game/monster';
 import { centre, hint } from './game/monster-aim';
+import { newNoise, stir } from './game/monster-noise';
 import { recordTake } from './game/monster-evidence';
 import { Stage } from './game/stage';
 import { gripHeight, lampBack } from './game/monster-view';
@@ -33,8 +34,8 @@ let waveIx = 0, targetIx = 0;
 /** Where the player wants things, and where the toys have got to. */
 const want: Pair = { lampZ: 94, duckX: -24 }, pair: Pair = { ...want };
 let scare = 0;
-let sleep: { meter: number; calm: number }[] = [];
-const catMeter = { meter: 0, calm: 0 };
+let noise = newNoise(S.waves[0].targets[0]);
+let idle = 0, guide = '';
 let now = read(pair, S.waves[0].targets[0]);
 let cheerT = 0, shotT = 0, attempt = 0, advice = '';
 let waveStart = { time: 0, woke: 0 };
@@ -85,8 +86,9 @@ function nextTarget() {
   const tg = target();
   S.residents.forEach((_, i) => stage.setHome(i, tg.windows.some(w => homeIndex(w) === i)));
   windows.setTarget(tg);
-  sleep = tg.sleepers.map(() => ({ meter: 0, calm: 0 }));
-  Object.assign(catMeter, { meter: 0, calm: 0 });
+  noise = newNoise(tg);
+  idle = 0;
+  guide = '';
   scare = attempt = 0;
   advice = '';
   now = read(pair, tg);
@@ -153,15 +155,12 @@ function live(dt: number) {
   const tg = target();
   stats.time += dt;
   if (readiness !== 'moved') return;
-  // A sleeper stirs while the shadow rests on them, and settles when it moves on.
-  const stir = (m: { meter: number; calm: number }, on: boolean, hold: number) => {
-    m.calm = Math.max(0, m.calm - dt);
-    if (m.calm > 0) { m.meter = 0; return; }
-    m.meter = clamp(m.meter + (on ? dt / hold : -dt / hold * 1.6), 0, 1);
-    if (m.meter >= 1) { m.meter = 0; m.calm = 2.4; stats.woke++; scare = 0; sfx.sulk(); }
-  };
-  tg.sleepers.forEach((_, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake));
-  if (tg.catX !== undefined) stir(catMeter, now.cat, HOLD.wake * 0.8);
+  if (stir(noise, now, dt)) { stats.woke++; scare = 0; sfx.sulk(); }
+  // Let the hand settle before suggesting a single correction. Do not
+  // search the lamp track on every animation frame or in the dark.
+  idle += dt;
+  const danger = now.cat || now.sleepers.some(s => s >= WAKE);
+  if (tg.band && !now.clean && idle >= (danger ? 0.45 : 4) && !guide) guide = hint(pair, tg);
   scare = clamp(scare + (now.clean ? dt / HOLD.scare : -dt / HOLD.scare * 2), 0, 1);
   if (scare >= 1) scared();
 }
@@ -173,11 +172,13 @@ function caption(): string {
   if (phase === 'blind') return t('monster.cap.blind');
   if (phase === 'cheer') return t('monster.eek');
   if (phase !== 'live') return '';
-  if (catMeter.calm > 1.4) return t('monster.hiss');
-  if (sleep.some(s => s.calm > 1.4)) return t('monster.woke');
+  if (target().band && !targetIx && readiness === 'waiting' && wave().id !== 'cat') return t('monster.cap.height');
+  if (guide && !now.clean) return t(`monster.miss.${guide}`);
+  if (noise.cat.calm > 1.4) return t('monster.hiss');
+  if (noise.beds.some(s => s.calm > 1.4)) return t('monster.woke');
   if (now.cat) return t('monster.warn.cat');
   if (now.sleepers.some(s => s >= WAKE)) return t('monster.warn.sleeper');
-  if (target().band && now.inBand) return t('monster.cap.aim');
+  if (target().band && !now.inBand) return t('monster.cap.height');
   if (waveIx === 0 && targetIx === 0 && (!moved.lamp || !moved.duck)) return t('monster.cap.start');
   return t(`monster.cap.${wave().id}`);
 }
@@ -188,6 +189,8 @@ function move(hand: Hand, value: number) {
   const axis = hand === 'lamp' ? 'lampZ' : 'duckX';
   const next = clamp(value, S[hand].min, S[hand].max);
   if (Math.abs(next - want[axis]) < 1e-6) return;
+  idle = 0;
+  guide = '';
   moved[hand] += Math.abs(next - want[axis]);
   want[axis] = next;
   if (readiness === 'title') $('burst').hidden = true;
@@ -226,7 +229,7 @@ function frame(time: number) {
   stage.clapperReady = phase === 'blind' && readiness === 'moved';
   stage.clapper.visible = phase === 'blind' || phase === 'shot';
 
-  windows.update(pair, now, stage.lampOn && playing, scare, sleep, catMeter, time);
+  windows.update(pair, now, stage.lampOn && playing, scare, noise.beds, noise.cat, time);
   document.body.classList.toggle('monster-live', playing && !paused);
   pips.hidden = count.hidden = pauseBtn.hidden = !playing;
   if (playing) {
@@ -342,15 +345,13 @@ Object.assign(window, {
     get wave() { return wave().id; },
     get target() { return target(); },
     get catX() { return windows.cat.x; },
-    get advice() { return advice; },
+    get advice() { return phase === 'live' ? guide : advice; },
     get lampOn() { return stage.lampOn; },
     get pair() { return { ...pair }; },
     get reading() { return now; },
     get scare() { return scare; },
     get stats() { return { ...stats }; },
     get answer() { return centre(target()); },
-    /** Where the shadow lies full on the wave's first sleeper. */
-    get wakeSpot() { const s = target().sleepers[0]; return s ? centre({ windows: [s], sleepers: [] }) : null; },
     get quizAnswer() { return answer; },
     get fitted() { return stage.fitted; },
     get art() { return { ready: stage.artReady, loaded: [...stage.artLoaded] }; },

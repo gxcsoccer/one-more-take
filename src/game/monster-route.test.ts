@@ -5,9 +5,9 @@ import { duckTravel, lampTravel } from './monster-view';
 // Interior poses, in shooting order. Use the same route for the grip and timing checks.
 const route = [
   [83.75, -3], [87.75, 10.375], [58.25, -7], [52.5, 0.5],
-  [61, -2.625], [59.5, -15.625], [62.75, 2], [61.75, -11.875],
-  [60.5, 2], [58.75, -7.375], [59.25, 1.5], [62.25, -2.625],
-  [82.25, -3], [60.5, 1.875], [80, -14.875], [60.5, -2.625], [83.75, 9.75],
+  [83.75, 9.75], [61, -2.625], [85.25, -16], [62.5, 1.875],
+  [84.5, -1.625], [62.25, -2.625], [84.5, -8.125], [60, 1.25],
+  [87.75, -2.875], [60.5, 1.875], [75.5, -14.25], [60.5, -2.625], [83.75, 9.75],
 ];
 const targets = monster.waves.flatMap(w => w.targets);
 
@@ -49,8 +49,11 @@ it('one finger can play every wave without waking a sleeper or the cat', () => {
         });
       }
     }
+    // Shrink the shadow first as the cat comes into the light.
+    const lampFirst = n === 8 || n === 10;
+    if (lampFirst) drag('lampZ', lampZ, 34);
     drag('duckX', duckX, 20);
-    drag('lampZ', lampZ, 34);
+    if (!lampFirst) drag('lampZ', lampZ, 34);
     expect(read(p, target).clean, `target ${n + 1}`).toBe(true);
   }
 });

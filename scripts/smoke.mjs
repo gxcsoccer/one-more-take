@@ -445,26 +445,33 @@ try {
     for (const home of homes) {
       if (Math.abs(home.spot.x - home.window.x) > 0.01 || Math.abs(home.spot.y - home.window.y) > 0.01) fail(`Shadow Monster: neighbour in wrong room: ${JSON.stringify(home)}`);
     }
-    if (n === 1 || n === 4) {
+    if (n === 4 || n === 12) {
+      await page.waitForFunction(() => document.getElementById('burst').hidden && document.getElementById('caption').textContent, null, { timeout: 20000 * SLOW });
+      if (!(await omt('o.lampOn && !!o.target.band && !o.target.sleepers.length'))) fail('Shadow Monster: teach height in the light, without sleepers');
+      if (!['Make the monster this tall!', '让金眼睛和黄条一样高！'].includes(await page.textContent('#caption'))) fail('Shadow Monster: missing height caption');
+    }
+    if (n === 1 || n === 5) {
       // Even a pose already covering the next window cannot win or wake anyone.
       const before = await omt('o.stats.time');
       await page.waitForFunction(t => window.__omt.stats.time > t + 1.25, before, { timeout: 20000 * SLOW });
       if ((await omt('o.stats.scared')) !== n || (await omt('o.stats.woke')) || (await omt('o.scare'))) fail('Shadow Monster: the pose carried across the cut scored or woke someone');
       if (n === 1 && !(await omt('o.reading.clean'))) fail('Shadow Monster: no longer testing overlapping windows');
     }
-    if (n === 4) {
-      const wake = await omt('o.wakeSpot');
-      await put('lamp', wake.lampZ);
-      await put('duck', wake.duckX);
-      await page.waitForFunction(() => window.__omt.stats.woke >= 1, null, { timeout: 20000 * SLOW });
+    if (n === 5) {
+      if (!(await omt('o.reading.sleepers.some(v => v >= 0.25)'))) fail('Shadow Monster: no sleeper under the carried pose');
+      // At this known wrong pose the window and height are correct, but a single sleeper is covered.
+      await put('duck', 1);
+      await put('lamp', 58);
+      await page.waitForFunction(() => window.__omt.stats.woke >= 1 && window.__omt.advice, null, { timeout: 20000 * SLOW });
       await shot('41-monster-woke');
-      if ((await omt('o.stats.scared')) !== n) fail('Shadow Monster: waking a sleeper counted as a scare');
+      const before = await omt('o.stats.time');
+      await page.waitForFunction(t => window.__omt.stats.time > t + 4, before, { timeout: 30000 * SLOW });
+      if (!(await omt('o.stats.woke === 1 && o.stats.scared === 5'))) fail('Shadow Monster: one resting pose counted more than once');
     }
     if (n >= 8 && n < 12) {
       if (!(await omt('o.catX === o.target.catX'))) fail('Shadow Monster: the cat did not land on its ledge');
       if (n === 9) await shot('42-monster-cat');
     }
-    if (n === 12 && !(await omt('o.lampOn && !!o.target.band'))) fail('Shadow Monster: the tape first appears in the dark');
     // The first pose deliberately covers the next neighbour too.
     const to = n === 0 ? { lampZ: 51.25, duckX: 4 } : await omt('o.answer');
     if (n === 13) {
@@ -481,8 +488,12 @@ try {
       if (n === 3 && (await omt('o.stats.scared')) !== n) fail('Shadow Monster: the lamp alone scared the top-floor neighbour');
       if ((await omt('o.stats.scared')) === n) await put('duck', to.duckX);
     } else {
-      await put('duck', to.duckX);
-      if ((await omt('o.stats.scared')) === n && (n >= 13 || !(await omt('o.reading.clean')))) await put('lamp', to.lampZ);
+      const first = n === 8 || n === 10 ? 'lamp' : 'duck';
+      await put(first, first === 'lamp' ? to.lampZ : to.duckX);
+      if ((await omt('o.stats.scared')) === n && (n >= 13 || !(await omt('o.reading.clean')))) {
+        if (first === 'lamp') await put('duck', to.duckX);
+        else await put('lamp', to.lampZ);
+      }
     }
     if (n >= 13) {
       if ((await omt('o.lampOn'))) fail('Shadow Monster: the prediction was lit before ACTION');

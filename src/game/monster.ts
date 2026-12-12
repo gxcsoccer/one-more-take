@@ -40,22 +40,23 @@ const waves: Wave[] = [
     { windows: [[4, 3]], sleepers: [] },
   ] },
   { id: 'hush', targets: [
-    { windows: [[3, 2]], sleepers: [[5, 0], [1, 3]] },
-    { windows: [[0, 2]], sleepers: [[2, 0], [1, 3]] },
-    { windows: [[4, 2]], sleepers: [[0, 0], [6, 3]] },
-    { windows: [[1, 2]], sleepers: [[3, 0], [2, 3]] },
+    { windows: [[5, 1]], sleepers: [], band: short },
+    { windows: [[3, 2]], sleepers: [[5, 0], [5, 3]], band: tall },
+    { windows: [[1, 1]], sleepers: [[2, 0], [1, 2]], band: short },
+    { windows: [[4, 2]], sleepers: [[0, 0], [6, 3]], band: tall },
   ] },
   { id: 'cat', targets: [
-    { windows: [[4, 0], [4, 2]], sleepers: [[6, 1]], catX: -30 },
-    { windows: [[0, 0], [2, 2]], sleepers: [[4, 3]], catX: 18 },
-    { windows: [[2, 0], [4, 0]], sleepers: [[6, 1]], catX: -30 },
-    { windows: [[3, 0], [3, 2]], sleepers: [[0, 3]], catX: 30 },
+    { windows: [[2, 0], [3, 0]], sleepers: [[3, 2]], catX: 18, band: short },
+    { windows: [[3, 0], [3, 2]], sleepers: [[0, 2]], catX: 30, band: tall },
+    { windows: [[1, 0], [2, 0]], sleepers: [[2, 2]], catX: 6, band: short },
+    { windows: [[2, 0], [4, 2]], sleepers: [[6, 1]], catX: -30, band: tall },
   ] },
-  // Learn the eye marks in the light. Every cut changes the height.
+  // One last lit take. The narrower low marks prevent even non-consecutive
+  // reuse of the same distance on all three short targets.
   { id: 'dark', targets: [
-    { windows: [[3, 1]], sleepers: [], band: short },
+    { windows: [[3, 1]], sleepers: [], band: [19.5, 21.5] },
     { windows: [[4, 2]], sleepers: [], band: tall, blind: true },
-    { windows: [[1, 1]], sleepers: [], band: short, blind: true },
+    { windows: [[1, 1]], sleepers: [], band: [21.6, 25], blind: true },
     { windows: [[3, 2]], sleepers: [], band: tall, blind: true },
     { windows: [[5, 1]], sleepers: [], band: short, blind: true },
   ] },

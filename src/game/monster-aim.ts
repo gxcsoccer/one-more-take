@@ -1,6 +1,7 @@
 import { answers, monster as S, read, type Pair, type Target } from './monster';
 import { duckTravel, lampTravel } from './monster-view';
 
+const centres = new WeakMap<Target, Pair>();
 const xy = (p: Pair) => [duckTravel(p.duckX, S.duck.z), lampTravel(p.lampZ)] as const;
 
 /**
@@ -9,18 +10,19 @@ const xy = (p: Pair) => [duckTravel(p.duckX, S.duck.z), lampTravel(p.lampZ)] as 
  * count as edges too, even when an answer runs right up to one.
  */
 export function centre(target: Target): Pair {
+  const cached = centres.get(target);
+  if (cached) return { ...cached };
   const clean = answers(target);
-  const key = (x: number, z: number) => x + z * 100;
+  const key = (x: number, z: number) => `${x}:${z}`;
   const ok = new Set(clean.map(p => key(p.duckX, p.lampZ)));
-  const rim = new Set<number>();
-  for (const p of clean) {
-    const k = key(p.duckX, p.lampZ);
-    for (const n of [k - 1, k + 1, k - 100, k + 100]) if (!ok.has(n)) rim.add(n);
+  const rim = new Map<string, Pair>();
+  for (const { duckX: x, lampZ: z } of clean) {
+    for (const [duckX, lampZ] of [[x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]]) {
+      const k = key(duckX, lampZ);
+      if (!ok.has(k)) rim.set(k, { duckX, lampZ });
+    }
   }
-  const edges = [...rim].map(k => {
-    const lampZ = Math.round(k / 100);
-    return xy({ lampZ, duckX: k - lampZ * 100 });
-  });
+  const edges = [...rim.values()].map(xy);
   let best = clean[0], margin = -1;
   for (const p of clean) {
     const [x, y] = xy(p);
@@ -29,7 +31,8 @@ export function centre(target: Target): Pair {
     for (const [u, v] of edges) d = Math.min(d, (x - u) ** 2 + (y - v) ** 2);
     if (d > margin) { best = p; margin = d; }
   }
-  return best;
+  centres.set(target, best);
+  return { ...best };
 }
 
 /** At this exact duck position, look for the nearest working stretch of
