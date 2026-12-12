@@ -8,7 +8,9 @@ A tabletop film set for one child on an iPad. Each scene puts a Singapore Primar
 
 **Scene 03 · Shadow Wardrobe** is playable in both languages. Fit a bear’s moustache and a bull’s horns with the same crescent. Compare two reshoots and pick the masks for three photographs.
 
-[Shadow Wardrobe plan and pictures](docs/plan/shadow-wardrobe.md) · [Blackout Hide-and-Seek plan and pictures](docs/plan/blackout-hide-and-seek.md) · [Shadow Monster plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
+**Scene 04 · The Star’s Bath** is playable in both languages. Take the star’s order, measure her mysterious new supply, then pour by feel when she covers the thermometer.
+
+[The Star’s Bath plan and pictures](docs/plan/stars-bath-water.md) · [Shadow Wardrobe plan and pictures](docs/plan/shadow-wardrobe.md) · [Blackout Hide-and-Seek plan and pictures](docs/plan/blackout-hide-and-seek.md) · [Shadow Monster plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
 
 ## Play locally
 
@@ -17,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Choose a scene or open `?scene=monster`, `?scene=blackout` or `?scene=wardrobe` directly.
+Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe` or `?scene=bath` directly.
 
 - In Shadow Monster, drag either toy with one finger. Cover each glowing window and line up the gold eye with the yellow tape. With the light off, move the toys before tapping the board.
   On desktop, W and S move the lamp, the left and right arrows move the duck and Space taps the board.
@@ -25,6 +27,8 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Ch
 - For the last duck, tap each prop box once for a lit lantern and again for a dark cover. Change the tags until ready, then close the shutters. Look for the duck beside a light source.
 - In Shadow Wardrobe, drag the red trolley and tap its brass dial to flip the crescent. Wait for the pose or tap the clapper to shoot early. Tap a missed print to retake it. For each reshoot drag the lamp or the screen. On the keyboard use the arrows, R and Space.
 - Watch the gauze rehearsal. Tap the samples on the rack in the requested order. Tap a hanging shot to change its mask. The clapper takes all three photographs together.
+- In The Star’s Bath, pull a brass handle up. Lift farther for more water. Let go and tap the clapper. When the labels come off, drag the probe into the water. Turn the brass wheel or tap + and − to tag the reading. In the last take, releasing the handle locks the pour.
+- On the keyboard, choose a handle or a water sample with 1, 2 or 3. Use the left and right arrows to set a reading, Up for one more dose, Space to sign, release or clap, and R to go back to the pans.
 - Pause to mute or return to the lot. Continue from the last target on the same device. At wrap, open the take book to compare predictions and see the results. The reporters have three optional questions.
 
 ## Check the game
@@ -36,20 +40,20 @@ npm run build
 npm run smoke
 ```
 
-The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all three scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
+The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all four scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
 | Path | Responsibility |
 | --- | --- |
-| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat |
+| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing and sensor readings |
 | `src/kit/stage.ts` | Table, room light, rendering and camera projection with framing supplied by the scene |
 | `src/kit/props/` | Reusable models, animation and grip positions |
 | `src/kit/run.ts`, `input.ts`, `hud.ts`, `quiz.ts` | Shared timing, prediction and reveal, controls, cards and reporter questions |
 | `src/kit/save.ts`, `evidence.ts` | Device preferences and an atomic per-scene checkpoint with its evidence |
 | `src/scenes/index.ts` | Slate order, stable links and dynamic imports |
-| `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/` | Scene assembly, data, verdicts, hints and tests |
+| `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/`, `src/scenes/04/` | Scene assembly, data, verdicts, hints and tests |
 | `src/i18n.ts` | Shared copy and science terms in both languages |
 | `public/assets/manifest.json` | Textures, models and sounds. Missing art retains a stand-in and missing sounds are silent. |
 
-The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1` and Shadow Wardrobe from `omt.scene.wardrobe.v1`.
+The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1` and The Star’s Bath from `omt.scene.bath.v1`.

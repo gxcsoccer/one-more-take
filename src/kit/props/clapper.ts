@@ -60,6 +60,11 @@ export class Clapper {
     if (board) { this.clapBoard = board.image; this.paint(); }
   }
 
+  place(x: number, z: number) {
+    this.body.position.x = this.at.x = x;
+    this.body.position.z = this.at.z = z;
+  }
+
   /** Let the same slate rest on the table between takes. */
   lay(angle: number) {
     this.body.rotation.set(-angle, this.at.turn, 0, 'YXZ');
