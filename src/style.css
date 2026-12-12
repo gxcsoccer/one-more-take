@@ -52,17 +52,19 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .big { width: 100%; height: calc(var(--u) * 6.4); border-radius: calc(var(--u) * 2); font-size: calc(var(--u) * 3.2); font-weight: 900; background: #e9523f; color: #fff5e6; box-shadow: 0 .2em 0 #8f2c21; }
 .big:active { transform: translateY(.12em); box-shadow: 0 .08em 0 #8f2c21; }
 
-/* Press question card */
+/* Reserve the chrome row even on the longest bilingual measurement question. */
+body.shoot #modal:has(.press) { padding-top: calc(var(--u) * 7.5); }
+.sheet:has(.press) { width: min(980px, 90vw); max-height: calc(96vh - var(--u) * 7.5); padding: calc(var(--u) * 2) calc(var(--u) * 2.6); }
 .press { display: inline-block; margin-bottom: .6em; padding: .25em .9em; border-radius: 99px; background: #2b2116; color: #fff7e2; font-size: calc(var(--u) * 1.6); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.sheet h2 { margin: 0 0 .6em; font-size: calc(var(--u) * 2.15); font-weight: 750; line-height: 1.35; white-space: pre-line; }
+.sheet h2 { margin: 0 0 .6em; font-size: min(24px, 2.8vh); font-weight: 750; line-height: 1.26; white-space: pre-line; }
 .opts { display: grid; gap: calc(var(--u) * .8); margin-bottom: .8em; }
-.opts button { display: flex; align-items: center; gap: .8em; min-height: calc(var(--u) * 4.8); padding: .35em .9em; border-radius: calc(var(--u) * 1.4); background: #f1e4c2; border: 3px solid #d9c797; color: #2b2116; font-size: calc(var(--u) * 1.95); font-weight: 650; text-align: left; line-height: 1.25; }
+.opts button { display: flex; align-items: center; gap: .8em; min-height: calc(var(--u) * 4.8); padding: .35em .9em; border-radius: calc(var(--u) * 1.4); background: #f1e4c2; border: 3px solid #d9c797; color: #2b2116; font-size: min(22px, 2.5vh); font-weight: 650; text-align: left; line-height: 1.25; }
 .opts button i { flex: none; width: 1.9em; height: 1.9em; border-radius: 50%; background: #2b2116; color: #fff7e2; font-style: normal; font-weight: 800; display: grid; place-items: center; }
 .opts button.right { background: #cdeedd; border-color: #2f9d6e; }
 .opts button.wrong { background: #f7d2c9; border-color: #c2452f; }
 .opts button:disabled { cursor: default; }
 .opts button:disabled:not(.right):not(.wrong) { opacity: .5; }
-#why { font-size: calc(var(--u) * 1.85); font-weight: 600; margin-bottom: .7em; }
+#why { font-size: min(20px, 2.3vh); font-weight: 600; margin-bottom: .7em; }
 #why b { display: block; }
 
 .big.ghost { margin-top: calc(var(--u) * 1.2); background: #e9dcbc; color: #2b2116; box-shadow: 0 .2em 0 #b8a67c; }
@@ -89,13 +91,18 @@ body.shoot #caption, .shoot-count { font-family: 'Chalkboard SE', 'PingFang SC',
 .shoot-pips i.on { background: #ffb648; border-color: #ffb648; box-shadow: 0 0 .5em rgba(255, 182, 72, .7); }
 .shoot-count { right: calc(var(--u) * 8.6); }
 .shoot-pause { position: absolute; right: calc(var(--u) * 2.4); top: 0; width: max(60px, calc(var(--u) * 4.3)); height: max(60px, calc(var(--u) * 4.3)); background: transparent; color: #ffe2a8; font-size: calc(var(--u) * 2); font-weight: 900; }
-.shoot-resume { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(var(--u) * 18); height: calc(var(--u) * 18); border-radius: 50%; background: #e9523f; color: #fff5e6; font-size: calc(var(--u) * 8); box-shadow: 0 .08em 0 #8f2c21, 0 0 0 100vmax rgba(6, 12, 16, .55); }
+.shoot-menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; grid-template-columns: 1fr 1fr; gap: 18px; width: min(520px, 82vw); padding: 24px; border-radius: 32px; background: #18272b; border: 2px solid #526364; box-shadow: 0 18px 50px #0008, 0 0 0 100vmax rgba(6, 12, 16, .55); }
+.shoot-menu button { min-height: 60px; border-radius: 18px; background: #f3e7c9; color: #2b2116; font-size: clamp(18px, calc(var(--u) * 2), 26px); font-weight: 800; box-shadow: 0 5px 0 #b8a67c; }
+.shoot-menu .shoot-resume { grid-column: 1 / -1; background: #e9523f; color: #fff5e6; box-shadow: 0 5px 0 #8f2c21; font-size: clamp(24px, calc(var(--u) * 2.8), 36px); min-height: 78px; }
+.shoot-menu button:active { transform: translateY(3px); }
+.wrap-actions { display: flex; gap: calc(var(--u) * 1.4); }
+body.shoot-paused #burst { visibility: hidden; }
 body.shoot #caption { bottom: auto; top: 0; white-space: nowrap; max-width: 60vw; padding: 0; background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: calc(var(--u) * 2.04); font-weight: 500; line-height: 1.18; color: #ffe8bd; text-shadow: 0 .08em .5em rgba(0, 0, 0, .75), 0 0 .1em rgba(0, 0, 0, .6); }
 body.shoot #burst { top: 22vh; bottom: auto; height: auto; flex-direction: column; gap: var(--u); text-align: center; }
 body.shoot #burst b { font-size: calc(var(--u) * 3.8); white-space: nowrap; }
 body.shoot #burst span { max-width: 88vw; font-size: calc(var(--u) * 1.85); padding: var(--u) calc(var(--u) * 2); }
 body.shoot-live #slate, body.shoot-live #top-right { visibility: hidden; }
-body.shoot-paused .shoot-pips, body.shoot-paused .shoot-count, body.shoot-paused .shoot-pause, body.shoot-paused #caption { opacity: 0; }
+body.shoot-paused .shoot-pips, body.shoot-paused .shoot-count, body.shoot-paused .shoot-pause, body.shoot-paused #caption { visibility: hidden; }
 
 /* The take book opens inside the wrap card. Failed takes stay beside their retakes. */
 .take-score { display: flex; justify-content: space-evenly; margin: 0 0 1em; padding: .95em .5em; border-radius: 1em; background: #f2e6c9; font-size: clamp(14px, calc(var(--u) * 1.6), 22px); }
