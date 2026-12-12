@@ -3,8 +3,12 @@
  * neighbour in the glowing window. Avoid the sleepers and the cat. In the
  * final wave, predict the shadow before tapping the clapperboard.
  */
-import { answers, monster as S, HOLD, homeIndex, project, read, SCARE, WAKE, winCentre, type Pair, type Reading, type Wave, type Win } from './game/monster';
+import { monster as S, HOLD, homeIndex, read, WAKE, winCentre, type Pair } from './game/monster';
+import { centre, hint } from './game/monster-aim';
+import { newNoise, stir } from './game/monster-noise';
+import { recordTake } from './game/monster-evidence';
 import { Stage } from './game/stage';
+import { gripHeight, lampBack } from './game/monster-view';
 import { nightSet } from './game/night-set';
 import { sfx, unlock } from './game/audio';
 import { record } from './evidence';
@@ -18,7 +22,7 @@ type Phase = 'intro' | 'live' | 'cheer' | 'blind' | 'shot' | 'wrap' | 'quiz';
 type Hand = 'lamp' | 'duck';
 
 const save = loadSave(SCENE_BEATS);
-const clapper = { x: -63, z: 88, turn: 0.24, rest: 0.62, ready: 0.94 };
+const clapper = { x: -72, z: 88, turn: 0.24, rest: 0.62, ready: 0.94 };
 const stage = new Stage($('stage'), S, { night: true, clapper });
 const windows = nightSet(stage);
 void stage.loadArt(import.meta.env.BASE_URL, windows.skins);
@@ -30,20 +34,21 @@ let waveIx = 0, targetIx = 0;
 /** Where the player wants things, and where the toys have got to. */
 const want: Pair = { lampZ: 94, duckX: -24 }, pair: Pair = { ...want };
 let scare = 0;
-let sleep: { meter: number; calm: number }[] = [];
-const catMeter = { meter: 0, calm: 0 };
-let now: Reading = { target: 0, sleepers: [], cat: false, clean: false };
-let cheerT = 0, shotT = 0, shotJudged = false, shotHit = false;
+let noise = newNoise(S.waves[0].targets[0]);
+let idle = 0, guide = '';
+let now = read(pair, S.waves[0].targets[0]);
+let cheerT = 0, shotT = 0, attempt = 0, advice = '';
+let waveStart = { time: 0, woke: 0 };
 const stats = { scared: 0, woke: 0, time: 0, shots: 0, right: 0, asked: 0 };
 const moved = { lamp: 0, duck: 0 };
 let answer = -1;
 let paused = false;
-// Reading a title costs nothing. When it clears the clock and noise start,
-// but a position carried over from the last window cannot score on its own.
+// The clock starts when the title clears. A pose carried across a cut
+// can neither score nor wake the newly arrived neighbours.
 let readiness: 'title' | 'waiting' | 'moved' = 'waiting';
 
-const wave = (): Wave => S.waves[waveIx];
-const target = (): Win => wave().targets[targetIx];
+const wave = () => S.waves[waveIx];
+const target = () => wave().targets[targetIx];
 const total = S.waves.reduce((n, w) => n + w.targets.length, 0);
 
 // ---------- things drawn over the picture ----------
@@ -64,111 +69,116 @@ function startWave(ix: number) {
   waveIx = ix;
   targetIx = 0;
   const w = wave();
-  S.residents.forEach((_, i) => stage.setHome(i, false));
-  windows.setWave(w);
-  sleep = w.sleepers.map(() => ({ meter: 0, calm: 0 }));
-  Object.assign(catMeter, { meter: 0, calm: 0 });
-  stage.catVisible = w.cat;
+  waveStart = { time: stats.time, woke: stats.woke };
   burst(t(`monster.${w.id}`), t(`monster.${w.id}.sub`), true);
   sfx.clap();
   stage.clap();
   nextTarget();
 }
 
+function light(on: boolean) {
+  stage.lampOn = on;
+  stage.houseLights = on ? 0.2 : 0.55;
+  stage.moon = on ? 0.6 : 1;
+}
+
 function nextTarget() {
+  const tg = target();
+  S.residents.forEach((_, i) => stage.setHome(i, tg.windows.some(w => homeIndex(w) === i)));
+  windows.setTarget(tg);
+  noise = newNoise(tg);
+  idle = 0;
+  guide = '';
+  scare = attempt = 0;
+  advice = '';
+  now = read(pair, tg);
   readiness = $('burst').hidden ? 'waiting' : 'title';
-  const w = wave(), tg = target(), c = winCentre(tg);
-  stage.setHome(homeIndex(tg), true);
-  windows.target.position.set(c.x, c.y, 0.72);
-  scare = 0;
-  phase = w.blind ? 'blind' : 'live';
-  stage.lampOn = !w.blind;
-  stage.houseLights = w.blind ? 0.55 : 0.2;
-  stage.moon = w.blind ? 1 : 0.6;
+  phase = tg.blind ? 'blind' : 'live';
+  light(!tg.blind);
 }
 
 function scared() {
-  const tg = target(), k = project(pair, { x: 0, y: 8, z: 0 }).scale;
   stats.scared++;
-  stage.scare(homeIndex(tg));
-  sfx.roar(k);
+  for (const w of target().windows) stage.scare(homeIndex(w));
+  recordTake(wave(), targetIx, pair, now, attempt || 1, '');
+  sfx.roar(now.eye.scale);
   sfx.eek();
   phase = 'cheer';
   cheerT = 0;
-  record({ level: S.id, shot: `monster-${wave().id}`, kind: 'take', objectives: wave().blind ? ['L04', 'L05', 'I04'] : ['L03', 'L04'], data: { lampToDuck: Math.round(pair.lampZ - S.duck.z), duckX: Math.round(pair.duckX), storey: tg[1], blind: wave().blind } });
+  hands.clear();
 }
 
-function afterCheer() {
-  stage.setHome(homeIndex(target()), false);
-  if (++targetIx < wave().targets.length) return nextTarget();
-  record({ level: S.id, shot: `monster-${wave().id}`, kind: 'got-shot', objectives: ['L04'], data: { woke: stats.woke, seconds: Math.round(stats.time) } });
+function cheer(dt: number) {
+  cheerT += dt;
+  const from = target().catX, to = wave().targets[targetIx + 1]?.catX;
+  if (from !== undefined && to !== undefined) windows.cat.hop(from, to, cheerT);
+  if (cheerT < 1.05) return;
+  if (targetIx + 1 < wave().targets.length) { targetIx++; return nextTarget(); }
+  record({ level: S.id, shot: `monster-${wave().id}`, kind: 'got-shot', objectives: ['L04'],
+    data: { woke: stats.woke - waveStart.woke, seconds: Math.round(stats.time - waveStart.time) } });
   if (waveIx + 1 < S.waves.length) return startWave(waveIx + 1);
   wrap();
 }
 
-/** The last wave: the lamp comes on only when the player taps the board. */
+/** Freeze the submitted pose. No more input or easing while the light reveals it. */
 function action() {
   if (phase !== 'blind' || readiness !== 'moved') return;
+  Object.assign(pair, want);
   phase = 'shot';
   shotT = 0;
-  shotJudged = false;
+  advice = '';
   stats.shots++;
+  attempt++;
   hands.clear();
   stage.clap();
   sfx.clap();
-  stage.lampOn = true;
-  stage.houseLights = 0.2;
-  stage.moon = 0.6;
+  light(true);
 }
 
 function runShot(dt: number) {
   shotT += dt;
-  if (!shotJudged && shotT > 0.8) {
-    shotJudged = true;
-    shotHit = now.clean;
-    if (shotHit) return scared();
-    burst(t('monster.miss'), t(now.target >= SCARE ? 'monster.miss.woke' : pair.lampZ > mid().lampZ + 4 ? 'monster.miss.small' : pair.lampZ < mid().lampZ - 4 ? 'monster.miss.big' : 'monster.miss.side'), false);
+  if (!advice && shotT >= 0.8) {
+    if (now.clean) return scared();
+    advice = hint(pair, target());
+    recordTake(wave(), targetIx, pair, now, attempt, advice);
     sfx.sulk();
   }
-  if (shotJudged && !shotHit && shotT > 3) { phase = 'blind'; stage.lampOn = false; stage.houseLights = 0.55; stage.moon = 1; }
-}
-
-/** A place in the middle of everything that works, for the hint after a miss and for tests. */
-function mid(w: Wave = wave(), tg: Win = target()): Pair {
-  const a = answers(w, tg, 2), has = new Set(a.map(p => `${p.lampZ}:${p.duckX}`));
-  // The answer with the most answers around it: the one furthest from any edge.
-  const room = (p: Pair) => { let n = 0; for (let dz = -8; dz <= 8; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (has.has(`${p.lampZ + dz}:${p.duckX + dx}`)) n++; return n; };
-  return a.reduce((best, p) => (room(p) > room(best) ? p : best), a[0]);
+  if (shotT >= 3) {
+    phase = 'blind';
+    readiness = 'waiting';
+    light(false);
+  }
 }
 
 // ---------- every frame ----------
 function live(dt: number) {
-  const w = wave();
+  const tg = target();
   stats.time += dt;
-  // A sleeper stirs while the shadow rests on them, and settles when it moves on.
-  const stir = (m: { meter: number; calm: number }, on: boolean, hold: number) => {
-    m.calm = Math.max(0, m.calm - dt);
-    if (m.calm > 0) { m.meter = 0; return; }
-    m.meter = clamp(m.meter + (on ? dt / hold : -dt / hold * 1.6), 0, 1);
-    if (m.meter >= 1) { m.meter = 0; m.calm = 2.4; stats.woke++; scare = 0; sfx.sulk(); }
-  };
-  w.sleepers.forEach((_, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake));
-  if (w.cat) stir(catMeter, now.cat, HOLD.wake * 0.8);
   if (readiness !== 'moved') return;
+  if (stir(noise, now, dt)) { stats.woke++; scare = 0; sfx.sulk(); }
+  // Let the hand settle before suggesting a single correction. Do not
+  // search the lamp track on every animation frame or in the dark.
+  idle += dt;
+  const danger = now.cat || now.sleepers.some(s => s >= WAKE);
+  if (tg.band && !now.clean && idle >= (danger ? 0.45 : 4) && !guide) guide = hint(pair, tg);
   scare = clamp(scare + (now.clean ? dt / HOLD.scare : -dt / HOLD.scare * 2), 0, 1);
   if (scare >= 1) scared();
 }
 
 function caption(): string {
   if (readiness === 'title') return '';
+  if (advice && (phase === 'shot' || readiness === 'waiting')) return t(`monster.miss.${advice}`);
   if (readiness === 'waiting' && (phase === 'blind' || (phase === 'live' && now.clean))) return t('monster.cap.move');
   if (phase === 'blind') return t('monster.cap.blind');
   if (phase === 'cheer') return t('monster.eek');
   if (phase !== 'live') return '';
-  if (catMeter.calm > 1.4) return t('monster.hiss');
-  if (sleep.some(s => s.calm > 1.4)) return t('monster.woke');
+  if (target().band && !targetIx && readiness === 'waiting' && wave().id !== 'cat') return t('monster.cap.height');
+  if (guide && !now.clean) return t(`monster.miss.${guide}`);
+  if (noise.cat.calm > 1.4) return t('monster.hiss');
+  if (noise.beds.some(s => s.calm > 1.4)) return t('monster.woke');
   if (now.cat) return t('monster.warn.cat');
   if (now.sleepers.some(s => s >= WAKE)) return t('monster.warn.sleeper');
+  if (target().band && !now.inBand) return t('monster.cap.height');
   if (waveIx === 0 && targetIx === 0 && (!moved.lamp || !moved.duck)) return t('monster.cap.start');
   return t(`monster.cap.${wave().id}`);
 }
@@ -179,6 +189,8 @@ function move(hand: Hand, value: number) {
   const axis = hand === 'lamp' ? 'lampZ' : 'duckX';
   const next = clamp(value, S[hand].min, S[hand].max);
   if (Math.abs(next - want[axis]) < 1e-6) return;
+  idle = 0;
+  guide = '';
   moved[hand] += Math.abs(next - want[axis]);
   want[axis] = next;
   if (readiness === 'title') $('burst').hidden = true;
@@ -206,18 +218,18 @@ function frame(time: number) {
   stage.duckX = stage.markX = pair.duckX;
 
   const playing = phase === 'live' || phase === 'blind' || phase === 'shot' || phase === 'cheer';
-  if (playing) now = read(pair, wave(), target());
+  if (playing) now = read(pair, target());
   if (readiness === 'title' && $('burst').hidden) readiness = 'waiting';
   if (readiness !== 'title' && phase === 'live') live(dt);
   if (readiness !== 'title' && phase === 'blind') stats.time += dt;
   if (phase === 'shot') runShot(dt);
-  if (phase === 'cheer' && (cheerT += dt) > 1.15) afterCheer();
-  stage.catSulking = playing && stage.lampOn && now.cat;
+  if (phase === 'cheer') cheer(dt);
+  stage.catSulking = phase === 'live' && readiness === 'moved' && now.cat;
   stage.movable = { lamp: phase === 'live' && moved.lamp < 3, mark: phase === 'live' && moved.duck < 3 };
-  stage.clapperReady = phase === 'blind';
+  stage.clapperReady = phase === 'blind' && readiness === 'moved';
   stage.clapper.visible = phase === 'blind' || phase === 'shot';
 
-  windows.update(pair, stage.lampOn && playing, scare, sleep, catMeter, time);
+  windows.update(pair, now, stage.lampOn && playing, scare, noise.beds, noise.cat, time);
   document.body.classList.toggle('monster-live', playing && !paused);
   pips.hidden = count.hidden = pauseBtn.hidden = !playing;
   if (playing) {
@@ -234,7 +246,6 @@ function frame(time: number) {
 // ---------- input: one or two pointers ----------
 const canvas = stage.renderer.domElement;
 const hands = new Map<number, { what: Hand; dx: number; dy: number }>();
-const gripHeight = { lamp: 3.8, duck: 8.5 }, lampBack = 4;
 const lampAt = (z: number) => stage.toClient(S.lamp.x, gripHeight.lamp, z + lampBack);
 const duckAt = (x: number) => stage.toClient(x, gripHeight.duck, S.duck.z);
 const grip = (h: Hand) => h === 'lamp' ? lampAt(pair.lampZ) : duckAt(pair.duckX);
@@ -300,11 +311,11 @@ function wrap() {
   stage.lampOn = false;
   stage.houseLights = 1;
   stage.moon = 0;
-  stage.catVisible = false;
-  windows.setWave();
+  S.residents.forEach((_, i) => stage.setHome(i, false));
+  windows.setTarget();
   stage.celebrate();
   sfx.win();
-  const stars = stats.woke === 0 ? 3 : stats.woke <= 3 ? 2 : 1, blind = S.waves[S.waves.length - 1].targets.length;
+  const stars = stats.woke === 0 ? 3 : stats.woke <= 3 ? 2 : 1, blind = S.waves.flatMap(w => w.targets).filter(t => t.blind).length;
   const el = card(`<h1>${t('wrap.h')} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</h1><p>${rich('monster.wrap.p')}</p><table>
     <tr><td>${t('monster.wrap.scared')}</td><td>${stats.scared}</td></tr>
     <tr><td>${t('monster.wrap.woke')}</td><td>${stats.woke}</td></tr>
@@ -332,22 +343,26 @@ Object.assign(window, {
   __omt: {
     get phase() { return phase; },
     get wave() { return wave().id; },
-    get target() { const g = target(); return g ? [...g] : null; },
+    get target() { return target(); },
+    get catX() { return windows.cat.x; },
+    get advice() { return phase === 'live' ? guide : advice; },
+    get lampOn() { return stage.lampOn; },
     get pair() { return { ...pair }; },
     get reading() { return now; },
     get scare() { return scare; },
     get stats() { return { ...stats }; },
-    get answer() { return mid(); },
-    /** Where the shadow lies full on the wave's first sleeper. */
-    get wakeSpot() { const w = wave(); return w.sleepers.length ? mid({ ...w, sleepers: [], cat: false }, w.sleepers[0]) : null; },
+    get answer() { return centre(target()); },
     get quizAnswer() { return answer; },
     get fitted() { return stage.fitted; },
     get art() { return { ready: stage.artReady, loaded: [...stage.artLoaded] }; },
     get handles() { return { lamp: grip('lamp'), duck: grip('duck') }; },
-    /** Where the stage has put the neighbour for the window being aimed at, to check it against the window. */
-    get targetHome() { const g = target(); return g ? { spot: stage.residentSpots[homeIndex(g)], window: winCentre(g) } : null; },
-    /** Jump to a wave and a place, for pictures of the game. */
-    show(w: number, n: number, p?: Pair) { startWave(w); if (n) { stage.setHome(homeIndex(target()), false); targetIx = n; nextTarget(); } if (p) { Object.assign(want, p); Object.assign(pair, p); } },
+    get targetHomes() { return target().windows.map(g => ({ spot: stage.residentSpots[homeIndex(g)], window: winCentre(g) })); },
+    show(w: number, n: number, p?: Pair) {
+      startWave(w);
+      targetIx = n;
+      if (p) { Object.assign(want, p); Object.assign(pair, p); }
+      nextTarget();
+    },
     get clapper() { return stage.toClient(clapper.x, 7 * clapper.ready, clapper.z); },
     get framing() {
       return {

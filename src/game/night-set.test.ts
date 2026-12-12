@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DUCK, hidden } from '../sim/light';
 import { monster, project, winCentre } from './monster';
 import { duckAt, lampAt } from './scene02';
-import { nightView } from './stage';
+import { nightView } from './monster-view';
 
 describe('The fixed night shot', () => {
   it('projects the eye onto the front of the set on the ray from the lens', () => {
@@ -21,7 +21,7 @@ describe('The fixed night shot', () => {
     // Both tablet sizes have the same viewpoint. Trace from the camera, not from the lamp.
     const camera = nightView(1180 / 820).pos;
     const glass = monster.windows;
-    const ground = monster.waves.flatMap(w => w.targets).filter(([, floor]) => floor === 0);
+    const ground = monster.waves.flatMap(w => w.targets.flatMap(t => t.windows)).filter(([, floor]) => floor === 0);
     for (const { x: cx, y: cy } of new Map(ground.map(w => [w[0], winCentre(w)])).values()) {
       const samples = Array.from({ length: 35 * 40 }, (_, n) => ({
         x: cx + glass.w * (((n % 35) + 0.5) / 35 - 0.5),

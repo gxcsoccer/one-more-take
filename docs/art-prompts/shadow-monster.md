@@ -29,7 +29,24 @@ Create one full-bleed miniature MATERIAL SAMPLE for a dark unlit miniature windo
 Use case: stylized-concept. Extract an element of the PHYSICAL house model in the reference into an orthographic one-to-one square 1:1 texture swatch. Show just ONE square module of warm cream chipboard from a miniature movie-set dollhouse facade, viewed exactly frontally. Full bleed square, neutral white light, nearly uniform ambient occlusion and beautifully tactile hand cut layered paper, realistic tiny flecks pressed into cardstock. For use as a repeated color texture in a real 3D game.
 The whole image shows one cream-buff handmade card panel, a slightly recessed very pale blank sunken rectangular area in the center, layered matte biscuit tan paper moulding around that area with tiny inner bevels. A very thin vertical join of two paper layers sits at each far outer edge. Thick gently worn handcut edges, tiny round brass brads set near the outer corners, a corrugated detail along a narrow ledge and subtle occlusion shadows. The BLANK central unprinted, empty pale rectangular area is roughly 58% as wide and 66% as tall as the whole square, exactly centered. This area gets a real glass window in the game later. Leave this face empty, pale cream, continuous. Retain blank panels around it. Neutral bone and biscuit paper monochrome, low key wear, very shallow relief. No colored stripes, no openings, no windows, no black glass, no lettering, no text, no props, no toys, no figures, no perspective, no diagonal or strong light source. Must tile at sides. Beautiful set decoration department craftsmanship.
 
-## 单人版实拍
+## 单人版 · 17 个目标
+
+以下画面来自浏览器单指试玩。先[看黄条调影子大小](previews/shadow-monster/1180x820-height.jpg)，再[避开两位熟睡的邻居](previews/shadow-monster/1366x1024-hush2.jpg)，
+然后[同时遮住两扇窗](previews/shadow-monster/1366x1024-cat-wide.jpg)。[猫换窗台](previews/shadow-monster/1180x820-hop.jpg)发生在两题之间。
+
+| 预测 | 浏览器实拍 |
+| --- | --- |
+| 开灯排练 | [金眼睛对齐楼边的黄条](previews/shadow-monster/1366x1024-rehearsal.jpg) |
+| 关灯摆位置 | [先看黄条和亮窗，再拍场记板](previews/shadow-monster/1366x1024-predict.jpg) |
+| 第一次偏到右侧 | [提示鸭子向左](previews/shadow-monster/1180x820-side.jpg) |
+| 第二次高度不够 | [提示灯靠近鸭子](previews/shadow-monster/1366x1024-miss.jpg) |
+| 重拍命中 | [大屏](previews/shadow-monster/1366x1024-high.jpg) · [小屏](previews/shadow-monster/1180x820-high.jpg) |
+| 下一题需要更小的影子 | [灯要后退](previews/shadow-monster/1366x1024-low.jpg) |
+
+另用测试场景检查灯轨的近端。[灯和鸭子在同一条线上](previews/shadow-monster/1180x820-centred.jpg)时鸭头仍然可见。
+[两个把手距离最近时](previews/shadow-monster/1180x820-grips.jpg)，白色虚线圈表示直径 60 像素的触控区，只有测试截图加了标记。
+
+## 第一版单人夜场 · 15 个目标
 
 以下是浏览器里用一根手指依次拖灯和鸭子时截下的画面。左右端点和最大遮挡三张都以同一扇一楼窗户为目标，方便看清鸭子在镜头前挡住了哪里。判定依据是光源到窗户之间的遮挡。
 

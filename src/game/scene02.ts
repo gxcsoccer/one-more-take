@@ -89,10 +89,11 @@ export function catPoints(step = 0.55): Vec3[] {
 const CAT_POINTS = catPoints();
 
 /** Share of the visible cat (body and head) that the duck hides from the lamp. */
-export function catShade(s: Setup): number {
+export function catShade(s: Setup, seatX = CAT.seat.x): number {
   const lamp = lampAt(s), pose = duckAt(s.markX);
   let n = 0;
-  for (const p of CAT_POINTS) if (hidden(lamp, p, DUCK, pose)) n++;
+  const dx = seatX - CAT.seat.x;
+  for (const p of CAT_POINTS) if (hidden(lamp, dx ? { ...p, x: p.x + dx } : p, DUCK, pose)) n++;
   return n / CAT_POINTS.length;
 }
 

@@ -7,6 +7,7 @@
  * function so delivered models can replace it without touching the rest.
  */
 import * as THREE from 'three';
+import { nightView } from './monster-view';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -61,14 +62,6 @@ export interface StageOptions {
   clapper?: { x: number; z: number; turn: number; rest: number; ready: number };
   /** Points and camera positions for scenes with a wide shot and a film shot. */
   frame?: { wide: [number, number, number][]; wideLook: [number, number, number]; film: [number, number, number][]; look: [number, number, number]; height: number };
-}
-
-/** A shifted photographic lens keeps the front of the building square.
- * The image plane is parallel to the facade. All dimensions are in cm at z = 0. */
-export function nightView(aspect: number) {
-  const pos = new THREE.Vector3(-600, 570, 2000);
-  const height = Math.max(91.6, 122.6 / aspect);
-  return { pos, height, width: height * aspect, centreY: 13.8 };
 }
 
 export class Stage {
@@ -131,8 +124,8 @@ export class Stage {
   private duckBody = new THREE.Group();
   private key = new THREE.Group();
   private mark = new THREE.Group();
-  private cat = new THREE.Group();
-  private catLedge?: THREE.Mesh;
+  readonly cat = new THREE.Group();
+  catLedge?: THREE.Mesh;
   private catEyes: THREE.Mesh[] = [];
   private catTail: THREE.Group | null = null;
   private catGlow: THREE.MeshStandardMaterial[] = [];
@@ -398,7 +391,7 @@ export class Stage {
         const led = new THREE.Mesh(new THREE.BoxGeometry(L.windows.w + 2, 0.5, 1.4), sill);
         led.position.set(cx, cy - L.windows.h / 2 - 0.6, 0.7);
         if (this.opts.night) {
-          // A single uninterrupted cast across the card, panes, glazing bars and sills.
+          led.scale.z = 0.8; // Keep the sill behind the projected eye (z = 1.3).
           for (const part of [f, g, bar1, bar2, led]) part.receiveShadow = true;
         }
         this.scene.add(f, g, bar1, bar2, led);
@@ -451,12 +444,14 @@ export class Stage {
     const L = this.L, steel = new THREE.MeshStandardMaterial(this.opts.night
       ? { color: 0xd69a4a, roughness: 0.48, metalness: 0.28, emissive: 0x724015, emissiveIntensity: 0.5 }
       : { color: 0x2c2724, roughness: 0.5, metalness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0x4d3b2f, roughness: 1 });
-    const len = L.lamp.max - L.lamp.min + 16, mid = (L.lamp.max + L.lamp.min) / 2;
+    // End the dolly rails short of the cross-rail, even at the nearest stop.
+    const night = this.opts.night, start = L.lamp.min - (night ? 3 : 8), end = L.lamp.max + 8;
+    const len = end - start, mid = (end + start) / 2;
     for (const x of [-2.8, 2.8]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, len), steel); r.position.set(L.lamp.x + x, 0.45, mid); this.scene.add(r); this.rails.push(r); }
-    for (let z = L.lamp.min - 6; z <= L.lamp.max + 6; z += 5) { const s = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.3, 1.1), wood); s.position.set(L.lamp.x, 0.16, z); s.receiveShadow = true; this.scene.add(s); this.sleepers.push(s); }
-    const left = this.opts.night ? L.duck.min : L.duck.enterFrom;
-    const dl = L.duck.max - left + (this.opts.night ? 15 : 6), dm = (L.duck.max + left) / 2;
-    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, this.opts.night ? 0.82 : 0.4), steel); r.position.set(dm, 0.13, L.duck.z + z); this.scene.add(r); }
+    for (let z = start + 2; z <= end - 2; z += 5) { const s = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.3, 1.1), wood); s.position.set(L.lamp.x, 0.16, z); s.receiveShadow = true; this.scene.add(s); this.sleepers.push(s); }
+    const left = night ? L.duck.min : L.duck.enterFrom;
+    const dl = L.duck.max - left + (night ? 15 : 6), dm = (L.duck.max + left) / 2;
+    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, night ? 0.82 : 0.4), steel); r.position.set(dm, 0.13, L.duck.z + z); this.scene.add(r); }
 
     // Tape measure along the lamp track: distance from lamp to duck.
     const tape = canvasTexture(128, 1440, k => {
@@ -1171,7 +1166,7 @@ export class Stage {
   private fitWide() {
     if (this.opts.night) {
       const { pos, width, height, centreY } = nightView(this.camera.aspect);
-      this.camera.position.copy(pos);
+      this.camera.position.set(pos.x, pos.y, pos.z);
       this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * pos.z)));
       this.camera.setViewOffset(width, height, -pos.x, pos.y - centreY, width, height);
       this.camera.updateMatrixWorld();
@@ -1284,13 +1279,15 @@ export class Stage {
 
     // Duck: a rigid toy, so it rocks and bobs instead of bending.
     this.duck.position.set(this.duckX, 0, L.duck.z);
-    const walk = this.walking ? 1 : 0;
+    // Let the toy settle over the last 6 cm of the short track.
+    const rock = this.beam ? THREE.MathUtils.smoothstep(this.lampZ - L.duck.z, 8, 14) : 1;
+    const walk = this.walking ? rock : 0;
     this.duckBody.rotation.x = Math.sin(t * 13) * 0.11 * walk;
     this.duckBody.position.y = Math.abs(Math.sin(t * 13)) * 0.7 * walk;
     this.key.rotation.y += dt * 9 * walk;
     if (!this.walking) this.key.rotation.y = ease(this.key.rotation.y % Math.PI, 0, dt, 8);
     this.squash = Math.max(0, this.squash - dt * 1.6);
-    const q = Math.sin(this.squash * Math.PI * 3) * this.squash * 0.16;
+    const q = Math.sin(this.squash * Math.PI * 3) * this.squash * 0.16 * rock;
     this.duckBody.scale.set(1 + q, 1 - q, 1 + q);
 
     this.mark.position.x = this.markX;
