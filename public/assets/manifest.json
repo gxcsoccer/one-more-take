@@ -2,7 +2,9 @@
   "slots": {
     "facade": "facade.png",
     "floor": "floor.png",
-    "sky": "sky.png"
+    "sky": "sky.png",
+    "night-pane": "monster/night-pane.webp",
+    "night-bay": "monster/night-bay.webp"
   },
   "props": {
     "window-sleeper-asleep-2": "props/window-sleeper-asleep-2.webp",
@@ -17,7 +19,11 @@
     "block-a-side": "props/block-a-side.webp",
     "block-b-front": "props/block-b-front.webp",
     "block-b-side": "props/block-b-side.webp",
-    "clapper-board": "props/clapper-board.webp"
+    "clapper-board": "props/clapper-board.webp",
+    "target-waiting": "monster/target-waiting.webp",
+    "target-scared": "monster/target-scared.webp",
+    "window-sleeper-asleep-1": "monster/window-sleeper-asleep-1.webp",
+    "window-sleeper-awake-1": "monster/window-sleeper-awake-1.webp"
   },
   "models": {
     "lamp": "models/lamp.glb",
