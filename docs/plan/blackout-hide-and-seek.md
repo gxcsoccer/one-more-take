@@ -7,17 +7,17 @@ Five wind-up ducks have scattered across a dark film set. Play in landscape from
 | Wave | Child’s action | What the scene checks |
 | --- | --- | --- |
 | Hunt | Drag the brass ring or point the beam directly. Find the crate duck, then follow the swing. | Keep the duck in the illuminated frame for 0.72 s. Resting the beam on the sleeping crew member for 0.95 s costs a retake. |
-| Borrow light | Switch off the red lamp and tap the duck under the green sign. Next, turn the mirror above the crate and aim at it. | The EXIT sign lights the paper star and the third duck. A screen intercepts a direct ray to the fourth. One mirror stop sends light to the cat, the other over the screen. |
-| Predict | Mark “stays lit” or “goes dark” for each of five objects. Throw the switch once. | The shutters block outside light. All five predictions must match the observations to free the final duck. |
+| Borrow light | Tap the duck under the green sign with the red lamp on or off. Next, turn the mirror above the crate and aim at it. | The EXIT sign lights the paper star and the third duck from the start. A partition blocks the red beam. A striped screen blocks a direct ray to the fourth duck. One mirror stop sends light to the cat, the other over the screen. |
+| Predict | Tap a box to hang a lantern for “stays lit”. Tap again for a cover for “goes dark”. Tag all five boxes, then throw the switch once. | The shutters block outside light. With five matches, the hidden duck walks out beside a light source. On a miss it stays hidden and quacks. |
 
-The lamp holds 18 seconds of charge and recharges twice as fast when off. Waking the crew member or running flat sends just the current duck into hiding. On a keyboard use the arrows, L for power, Space to collect the door duck and M for the mirror.
+The lamp holds 18 seconds of charge and recharges twice as fast when off. Switching it off saves power. The EXIT sign works independently. Waking the crew member or running flat sends just the current duck into hiding. On a keyboard use the arrows, L for power, Space to collect the door duck and M for the mirror.
 
-[Borrowing green light](blackout/exit.jpg) · [Before the switch](blackout/mark.jpg) · [Observations alongside predictions](blackout/reveal.jpg) · [A reporter’s test](blackout/press.jpg)
+[Borrowing green light](blackout/exit.jpg) · [Before the switch](blackout/mark.jpg) · [A missed prediction](blackout/retry.jpg) · [The last duck walks out](blackout/reveal.jpg) · [A reporter’s test](blackout/press.jpg)
 
 ## What counts
 
-- The tray has five distinct objects from a pool of nine, including at least one source and one reflector. Every one of the 125 mixed sets has exactly one correct marking among 32. All-on and all-off both fail. The child can change choices freely until the shutter closes.
-- A miss keeps all five observations on screen until the child asks for another set. At least one object changes. After two misses, the third tray uses only objects already tested. Previous observations stay next to the choices and guide the child to the matching answer. The first four ducks stay home.
+- The tray has five distinct objects from a pool of nine, including at least one source and one reflector. Every one of the 125 mixed sets has exactly one correct marking among 32. All-on and all-off both fail. Every box starts unmarked. The child can change choices freely until the shutter closes.
+- A miss keeps all five observations on screen until the child asks for another set. At least one object changes. After two misses, the third tray uses only objects already tested. The last observation hangs below each tag. The switch works when all five tags match the observations. The first four ducks stay home.
 - One star for finishing, a second for keeping the lamp charged and the crew asleep, a third for getting the first tray entirely right. The notebook records the actual first tray and later attempts. Reporter marks stay separate.
 - [L01 and L05](../curriculum/P4-objectives.csv) have evidence in play. Each prediction records the object, prediction, observation, mismatch, attempt and assistance. Three reporters then test sources, the path of reflected light and a fair comparison. Each choice changes the set. Correct answers earn photographs for the paper.
 

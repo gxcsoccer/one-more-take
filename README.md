@@ -19,7 +19,8 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Ch
 
 - In Shadow Monster, drag either toy with one finger. Cover each glowing window and line up the gold eye with the yellow tape. With the light off, move the toys before tapping the board.
   On desktop, W and S move the lamp, the left and right arrows move the duck and Space taps the board.
-- In Blackout Hide-and-Seek, drag the ring or tap to aim. Tap the red switch to save power and the mirror to turn it. Use the arrow keys to aim, L for the lamp, M for the mirror and Space to collect the duck at the door.
+- In Blackout Hide-and-Seek, drag the ring or tap to aim. Tap the duck under the EXIT sign with the lamp on or off. The red switch saves power. Turn the mirror by tapping it. Use the arrow keys to aim, L for the lamp, M for the mirror and Space to collect the duck at the door.
+- For the last duck, tap each prop box once for a lit lantern and again for a dark cover. Change the tags until ready, then close the shutters. Look for the duck beside a light source.
 - Pause to mute or return to the lot. Continue from the last target on the same device. At wrap, open the take book to compare predictions and see the results. The reporters have three optional questions.
 
 ## Check the game
