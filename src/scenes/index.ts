@@ -22,4 +22,9 @@ export const scenes: Scene[] = [
     progress: async () => (await import('./04/progress')).status,
     open: () => import('./04/scene'),
   },
+  {
+    id: 'stunt', number: '11',
+    progress: async () => (await import('./11/progress')).status,
+    open: () => import('./11/scene'),
+  },
 ];
