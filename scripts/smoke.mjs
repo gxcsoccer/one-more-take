@@ -409,10 +409,7 @@ try {
   }
   await page.click('#go');
   await phase('live');
-  // Scared, and the cheer over: the next neighbour is at their window.
-  const scaredIs = n => page.waitForFunction(k => window.__omt.stats.scared === k && window.__omt.phase === 'live', n, { timeout: 20000 * SLOW });
-  // Lamp first, then the duck: the take is only good once both are right.
-  // Drag like a person would: aim, look, correct.
+  // One pointer; a cut can arrive before the second drag on an easy window.
   const put = async (what, v) => {
     const before = await omt('o.stats.scared');
     for (let i = 0; i < 4; i++) {
@@ -423,49 +420,97 @@ try {
     }
     fail(`Shadow Monster: could not drag the ${what} to ${v}: ${JSON.stringify(await omt('o.pair'))}`);
   };
-  const aim = async to => { await put('lamp', to.lampZ); await put('duck', to.duckX); };
-  for (let n = 1; n <= 4; n++) {
-    const home = await omt('o.targetHome');
-    if (Math.abs(home.spot.x - home.window.x) > 0.01 || Math.abs(home.spot.y - home.window.y) > 0.01) fail(`Shadow Monster: the neighbour to scare is not in the glowing window: ${JSON.stringify(home)}`);
-    // The first pose covers both windows. The second still needs its own move.
-    const to = n === 1 ? { lampZ: 55, duckX: 7 } : await omt('o.answer');
-    await put('lamp', to.lampZ);
-    await wait(700 * SLOW);
-    if (n === 4 && (await omt('o.stats.scared')) !== 3) fail('Shadow Monster: the lamp alone should not scare the top-floor neighbour');
-    if ((await omt('o.stats.scared')) < n) await put('duck', to.duckX);
-    await page.waitForFunction(k => window.__omt.stats.scared === k, n, { timeout: 20000 * SLOW });
-    if (n === 3) await shot('40-monster-scared');
-    await scaredIs(n);
-    if (n === 1) {
-      const before = await omt('o.stats.time');
-      await page.waitForFunction(t => window.__omt.stats.time > t + 0.75 || window.__omt.stats.scared > 1, before, { timeout: 20000 * SLOW });
-      if (!(await omt('o.reading.clean && !o.scare && o.stats.scared === 1'))) fail('Shadow Monster: an overlapping window scored without a move');
+  const clap = async () => {
+    const c = await omt('o.clapper');
+    await page.mouse.click(c.x, c.y);
+    await phase('shot');
+  };
+  const missed = async direction => {
+    await clap();
+    await page.waitForFunction(d => window.__omt.advice === d, direction, { timeout: 10000 * SLOW });
+    if (!(await omt('o.lampOn')) || (await omt('o.reading.clean'))) fail('Shadow Monster: a miss should reveal the wrong pose');
+    await shot('44-monster-' + direction);
+    await phase('blind');
+    const tries = await omt('o.stats.shots');
+    await page.keyboard.press('Space');
+    if ((await omt('o.stats.shots')) !== tries) fail('Shadow Monster: a retry must need a new move');
+  };
+  for (let n = 0; n < 17; n++) {
+    await page.waitForFunction(k => {
+      const o = window.__omt;
+      return o.stats.scared === k && o.phase === (k < 13 ? 'live' : 'blind');
+    }, n, { timeout: 20000 * SLOW });
+    const homes = await omt('o.targetHomes');
+    if (homes.length !== (n >= 8 && n < 12 ? 2 : 1)) fail('Shadow Monster: wrong number of glowing windows');
+    for (const home of homes) {
+      if (Math.abs(home.spot.x - home.window.x) > 0.01 || Math.abs(home.spot.y - home.window.y) > 0.01) fail(`Shadow Monster: neighbour in wrong room: ${JSON.stringify(home)}`);
     }
+    if (n === 1 || n === 4) {
+      // Even a pose already covering the next window cannot win or wake anyone.
+      const before = await omt('o.stats.time');
+      await page.waitForFunction(t => window.__omt.stats.time > t + 1.25, before, { timeout: 20000 * SLOW });
+      if ((await omt('o.stats.scared')) !== n || (await omt('o.stats.woke')) || (await omt('o.scare'))) fail('Shadow Monster: the pose carried across the cut scored or woke someone');
+      if (n === 1 && !(await omt('o.reading.clean'))) fail('Shadow Monster: no longer testing overlapping windows');
+    }
+    if (n === 4) {
+      const wake = await omt('o.wakeSpot');
+      await put('lamp', wake.lampZ);
+      await put('duck', wake.duckX);
+      await page.waitForFunction(() => window.__omt.stats.woke >= 1, null, { timeout: 20000 * SLOW });
+      await shot('41-monster-woke');
+      if ((await omt('o.stats.scared')) !== n) fail('Shadow Monster: waking a sleeper counted as a scare');
+    }
+    if (n >= 8 && n < 12) {
+      if (!(await omt('o.catX === o.target.catX'))) fail('Shadow Monster: the cat did not land on its ledge');
+      if (n === 9) await shot('42-monster-cat');
+    }
+    if (n === 12 && !(await omt('o.lampOn && !!o.target.band'))) fail('Shadow Monster: the tape first appears in the dark');
+    // The first pose deliberately covers the next neighbour too.
+    const to = n === 0 ? { lampZ: 51.25, duckX: 4 } : await omt('o.answer');
+    if (n === 13) {
+      await shot('43-monster-dark');
+      await put('duck', 28);
+      await missed('left');
+      await put('duck', to.duckX);
+      await put('lamp', 94);
+      await missed('closer');
+    }
+    if (n < 4) {
+      await put('lamp', to.lampZ);
+      await wait(700 * SLOW);
+      if (n === 3 && (await omt('o.stats.scared')) !== n) fail('Shadow Monster: the lamp alone scared the top-floor neighbour');
+      if ((await omt('o.stats.scared')) === n) await put('duck', to.duckX);
+    } else {
+      await put('duck', to.duckX);
+      if ((await omt('o.stats.scared')) === n && (n >= 13 || !(await omt('o.reading.clean')))) await put('lamp', to.lampZ);
+    }
+    if (n >= 13) {
+      if ((await omt('o.lampOn'))) fail('Shadow Monster: the prediction was lit before ACTION');
+      await clap();
+    }
+    await page.waitForFunction(k => window.__omt.stats.scared === k + 1, n, { timeout: 20000 * SLOW });
+    if (n === 2) await shot('40-monster-scared');
+    if (n === 13) await shot('45-monster-hit');
   }
-  await page.waitForFunction(() => window.__omt.wave === 'hush' && window.__omt.phase === 'live', null, { timeout: 20000 * SLOW });
-  // Leave the toys at the last correct position. It covers sleepers in
-  // the new wave, but the player must have the whole title to read for free.
-  await page.waitForFunction(() => document.getElementById('burst').hidden, null, { timeout: 15000 * SLOW });
-  if ((await omt('o.stats.woke')) !== 0) fail('Shadow Monster: reading the second wave title woke a sleeper');
-  await aim(await omt('o.wakeSpot'));
-  await page.waitForFunction(() => window.__omt.stats.woke >= 1, null, { timeout: 20000 * SLOW });
-  await shot('41-monster-woke');
-  if ((await omt('o.stats.scared')) !== 4) fail('Shadow Monster: waking a sleeper must not count as a scare');
-  for (let n = 5; n <= 8; n++) {
-    const to = await omt('o.answer');
-    await put('duck', to.duckX);
-    // A broad target may already be covered after the first drag.
-    if ((await omt('o.stats.scared')) < n && !(await omt('o.reading.clean'))) await put('lamp', to.lampZ);
-    await scaredIs(n);
-  }
-  if ((await omt('o.wave')) !== 'cat') fail('Shadow Monster: one pointer should reach the third wave');
-
+  await phase('wrap');
+  await shot('46-monster-wrap');
+  await page.click('#press');
+  for (let i = 0; i < 3; i++) await answer();
+  await phase('wrap');
+  if (!(await omt('o.stats.shots === 6 && o.stats.right === 3'))) fail('Shadow Monster: wrong attempts or reporter score');
   const monsterRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').filter(e => e.shot.startsWith('monster-')));
   if (monsterRecords.some(e => e.level !== 'monster')) fail('Shadow Monster: the new scene shared an old evidence key');
+  const takes = monsterRecords.filter(e => e.kind === 'take' && e.data?.blind).map(e => e.data);
+  if (takes.length !== 6 || takes.map(t => t.attempt).join() !== '1,2,3,1,1,1' || takes.some((t, i) => t.hit !== (i >= 2) || t.retake !== (t.attempt > 1) || !t.reason || !t.actualEyeHeight || !t.predictedEyeMin || t.coverage == null)) {
+    fail(`Shadow Monster: incomplete prediction evidence: ${JSON.stringify(takes)}`);
+  }
+  await page.click('#again');
+  await phase('live');
+  if (await omt('o.stats.scared || o.stats.woke || o.stats.shots')) fail('Shadow Monster: replay kept the previous scores');
   const kinds = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').map(e => `${e.shot}:${e.kind}`));
-  for (const k of ['play:take', 'dark:take', 'cat:take', 'play:got-shot', 'dark:got-shot', 'cat:got-shot', 'play:quiz', 'dark:quiz', 'cat:quiz', 'spot:take', 'guess:take', 'star:take', 'spot:got-shot', 'guess:got-shot', 'star:got-shot', 'spot:quiz', 'guess:quiz', 'star:quiz', 'monster-big:take', 'monster-big:got-shot', 'monster-hush:take', 'monster-hush:got-shot']) if (!kinds.includes(k)) fail(`no "${k}" evidence was logged`);
+  for (const k of ['play:take', 'dark:take', 'cat:take', 'play:got-shot', 'dark:got-shot', 'cat:got-shot', 'play:quiz', 'dark:quiz', 'cat:quiz', 'spot:take', 'guess:take', 'star:take', 'spot:got-shot', 'guess:got-shot', 'star:got-shot', 'spot:quiz', 'guess:quiz', 'star:quiz', 'monster-big:take', 'monster-big:got-shot', 'monster-hush:take', 'monster-hush:got-shot', 'monster-cat:take', 'monster-cat:got-shot', 'monster-dark:take', 'monster-dark:got-shot', 'monster-press:quiz']) if (!kinds.includes(k)) fail(`no "${k}" evidence was logged`);
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
-  console.log(`smoke ok: scene 02 (3 beats, ${sv.keepers.length} keepers, resume and fresh start) and scene 01 (3 beats, ${sv01.keepers.length} keepers, resume) played from the list of scenes; Shadow Monster: first two waves with one pointer, a woken sleeper`);
+  console.log(`smoke ok: scene 02 (3 beats, ${sv.keepers.length} keepers, resume and fresh start) and scene 01 (3 beats, ${sv01.keepers.length} keepers, resume) played from the list of scenes; Shadow Monster: four waves with one pointer, a woken sleeper, two retakes, reporters and replay`);
 } catch (e) {
   await shot('zz-failure').catch(() => {});
   console.error(String(e.message || e));
