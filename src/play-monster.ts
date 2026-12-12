@@ -3,10 +3,9 @@
  * neighbour in the glowing window. Avoid the sleepers and the cat. In the
  * final wave, predict the shadow before tapping the clapperboard.
  */
-import * as THREE from 'three';
 import { answers, monster as S, HOLD, homeIndex, project, read, SCARE, WAKE, winCentre, type Pair, type Reading, type Wave, type Win } from './game/monster';
-import { CAT } from './game/scene02';
-import { canvasTexture, Stage } from './game/stage';
+import { Stage } from './game/stage';
+import { nightSet } from './game/night-set';
 import { sfx, unlock } from './game/audio';
 import { record } from './evidence';
 import { rich, t } from './i18n';
@@ -19,20 +18,10 @@ type Phase = 'intro' | 'live' | 'cheer' | 'blind' | 'shot' | 'wrap' | 'quiz';
 type Hand = 'lamp' | 'duck';
 
 const save = loadSave(SCENE_BEATS);
-const W = S.wall;
-// The key frames' camera: almost square-on to the building, which fills most of the picture, and
-// high enough that the duck and the lamp sit on the table below it instead of in front of it.
-const stage = new Stage($('stage'), S, {
-  id: '02',
-  night: true,
-  clapper: { x: -47, z: 66, turn: 0.5, rest: 0.55, ready: 1.35 },
-  frame: {
-    wide: [[W.x0 - 7, 0, 0], [W.x0 - 7, W.height + 5, -5], [W.x1 + 7, W.height + 5, -5], [W.x1 + 7, 0, 0], [S.lamp.x - 9, 0, S.lamp.max + 11], [S.lamp.x + 9, 0, S.lamp.max + 11], [-58, 0, 76]],
-    wideLook: [0, 20, 22], dir: [-13, 74, 160], low: -0.95, high: 0.76,
-    film: [[W.x0 - 5, -1, 0], [W.x1 + 3, -1, 0], [W.x0 - 5, W.height + 4, 0], [W.x1 + 3, W.height + 4, 0]], look: [2, 25, 0], height: 50,
-  },
-});
-void stage.loadArt(import.meta.env.BASE_URL);
+const clapper = { x: -63, z: 88, turn: 0.24, rest: 0.62, ready: 0.94 };
+const stage = new Stage($('stage'), S, { night: true, clapper });
+const windows = nightSet(stage);
+void stage.loadArt(import.meta.env.BASE_URL, windows.skins);
 stage.showMark = false;
 stage.moon = 0.6;
 
@@ -47,7 +36,6 @@ let now: Reading = { target: 0, sleepers: [], cat: false, clean: false };
 let cheerT = 0, shotT = 0, shotJudged = false, shotHit = false;
 const stats = { scared: 0, woke: 0, time: 0, shots: 0, right: 0, asked: 0 };
 const moved = { lamp: 0, duck: 0 };
-let duckSpeed = 0;
 let answer = -1;
 let paused = false;
 let showingTitle = false;
@@ -55,125 +43,6 @@ let showingTitle = false;
 const wave = (): Wave => S.waves[waveIx];
 const target = (): Win => wave().targets[targetIx];
 const total = S.waves.reduce((n, w) => n + w.targets.length, 0);
-
-// ---------- things added to the set ----------
-/** Windows stand this far out from the wall: in front of the glazing bars, behind the neighbour. */
-const PANE_Z = 0.72;
-const basic = (map: THREE.Texture | null, color = 0xffffff) => new THREE.MeshBasicMaterial({ map, color, transparent: true, toneMapped: false });
-
-/** The one lit window: a warm room, open curtains, and a frame that brightens as the scare builds. */
-const glow = new THREE.Group();
-const frameMat = new THREE.MeshBasicMaterial({ color: 0xffb648, toneMapped: false });
-const curtains = canvasTexture(280, 320, k => {
-  const fold = (x0: number, x1: number, dir: number) => {
-    const g = k.createLinearGradient(x0, 0, x1, 0);
-    for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, i % 2 ? '#e8543a' : '#a92f22');
-    k.fillStyle = g;
-    k.beginPath(); k.moveTo(x0, 0); k.lineTo(x1, 0); k.quadraticCurveTo(x1 - dir * 34, 150, x0 + dir * 26, 320); k.lineTo(x0, 320); k.fill();
-  };
-  fold(0, 96, 1); fold(280, 184, -1);
-  k.fillStyle = '#8a2419'; k.fillRect(0, 0, 280, 20);
-  k.fillStyle = '#f0c46a'; k.fillRect(0, 18, 280, 5);
-});
-{
-  const G = S.windows;
-  const room = new THREE.Mesh(new THREE.PlaneGeometry(G.w, G.h), basic(canvasTexture(64, 64, k => {
-    const g = k.createRadialGradient(32, 40, 4, 32, 36, 46);
-    g.addColorStop(0, '#ffe7a6'); g.addColorStop(1, '#f39a2e');
-    k.fillStyle = g; k.fillRect(0, 0, 64, 64);
-  })));
-  const drape = new THREE.Mesh(new THREE.PlaneGeometry(G.w, G.h), basic(curtains));
-  drape.name = 'curtains';
-  drape.position.z = 0.3;
-  glow.add(room, drape);
-  for (const [w, h, x, y] of [[G.w + 1.5, 0.45, 0, G.h / 2 + 0.5], [G.w + 1.5, 0.45, 0, -G.h / 2 - 0.5], [0.45, G.h + 1.5, G.w / 2 + 0.5, 0], [0.45, G.h + 1.5, -G.w / 2 - 0.5, 0]]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.3), frameMat);
-    bar.position.set(x, y, 0.1);
-    glow.add(bar);
-  }
-  // Light spilling out of the room on to the wall around the window.
-  const spill = new THREE.Mesh(new THREE.PlaneGeometry(G.w * 3.4, G.h * 3.2), new THREE.MeshBasicMaterial({
-    transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
-    map: canvasTexture(128, 128, k => { const g = k.createRadialGradient(64, 64, 8, 64, 64, 64); g.addColorStop(0, 'rgba(255,170,70,.55)'); g.addColorStop(1, 'rgba(255,170,70,0)'); k.fillStyle = g; k.fillRect(0, 0, 128, 128); }),
-  }));
-  spill.name = 'spill';
-  spill.position.z = -0.38;
-  glow.add(spill);
-  glow.visible = false;
-  stage.scene.add(glow);
-}
-
-/** A neighbour asleep in bed, and the same neighbour sat up and cross. Stand-ins until the art is drawn. */
-const bedroom = (awake: boolean) => canvasTexture(280, 320, k => {
-  const g = k.createLinearGradient(0, 0, 0, 320);
-  g.addColorStop(0, awake ? '#5b6fa8' : '#1f3566'); g.addColorStop(1, awake ? '#3d4f86' : '#16264d');
-  k.fillStyle = g; k.fillRect(0, 0, 280, 320);
-  const y = awake ? 150 : 206, x = awake ? 140 : 104;
-  if (!awake) { k.fillStyle = '#dfe6f5'; k.beginPath(); k.ellipse(92, 232, 86, 40, -0.12, 0, 7); k.fill(); }
-  k.fillStyle = '#f0c8a0'; k.beginPath(); k.arc(x, y, 50, 0, 7); k.fill();
-  k.fillStyle = '#5a3a26'; k.beginPath(); k.arc(x, y - 8, 52, Math.PI * 1.02, Math.PI * 1.98); k.quadraticCurveTo(x, y - 34, x - 52, y - 6); k.fill();
-  k.strokeStyle = '#3a2418'; k.lineWidth = 6; k.lineCap = 'round';
-  if (awake) {
-    for (const d of [-1, 1]) {
-      k.fillStyle = '#fff'; k.beginPath(); k.arc(x + d * 19, y + 4, 11, 0, 7); k.fill();
-      k.fillStyle = '#2a1a10'; k.beginPath(); k.arc(x + d * 19, y + 5, 5, 0, 7); k.fill();
-      k.beginPath(); k.moveTo(x + d * 32, y - 20); k.lineTo(x + d * 8, y - 10); k.stroke();
-    }
-    k.beginPath(); k.arc(x, y + 36, 12, Math.PI * 1.15, Math.PI * 1.85); k.stroke();
-    k.fillStyle = '#ffd76b'; k.font = '900 84px system-ui, sans-serif'; k.fillText('!', 222, 96);
-  } else {
-    k.beginPath(); k.arc(x + 14, y + 2, 12, 0.15, Math.PI - 0.15); k.stroke();
-    k.beginPath(); k.arc(x + 20, y + 30, 6, 0, Math.PI); k.stroke();
-    k.fillStyle = '#9fd0ff'; k.font = '900 40px system-ui, sans-serif'; k.fillText('z', 150, 120);
-    k.font = '900 54px system-ui, sans-serif'; k.fillText('Z', 180, 92);
-    k.font = '900 70px system-ui, sans-serif'; k.fillText('Z', 218, 62);
-  }
-  k.fillStyle = awake ? '#5f8fe0' : '#3f6fcf';
-  k.beginPath(); k.moveTo(0, awake ? 262 : 320); k.lineTo(awake ? 0 : 96, awake ? 250 : 320);
-  k.bezierCurveTo(130, awake ? 215 : 190, 210, awake ? 225 : 205, 280, awake ? 238 : 214); k.lineTo(280, 320); k.lineTo(0, 320); k.fill();
-  k.strokeStyle = 'rgba(255,255,255,.22)'; k.lineWidth = 5;
-  k.beginPath(); k.moveTo(150, 250); k.quadraticCurveTo(210, 238, 270, 258); k.stroke();
-});
-const beds = { asleep: bedroom(false), awake: bedroom(true) };
-
-/** Four dots on a sill that fill as a sleeper stirs. Empty, nobody is being disturbed. */
-function dots(x: number, y: number, z: number) {
-  const group = new THREE.Group(), cold = new THREE.Color(0x44566a), hot = [0xffc24a, 0xffa13c, 0xff7a3a, 0xff4a3a].map(c => new THREE.Color(c));
-  const marks = hot.map((_, i) => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshBasicMaterial({ color: cold, toneMapped: false }));
-    m.position.x = (i - 1.5) * 1.62;
-    group.add(m);
-    return m;
-  });
-  group.position.set(x, y, z);
-  stage.scene.add(group);
-  return {
-    group,
-    set(p: number) {
-      marks.forEach((m, i) => {
-        const f = clamp(p * 4 - i, 0, 1);
-        m.material.color.copy(cold).lerp(hot[i], f);
-        m.scale.setScalar(1 + 0.25 * Math.sin(f * Math.PI));
-      });
-    },
-  };
-}
-type Dots = ReturnType<typeof dots>;
-let rooms: { pane: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; dots: Dots; x: number }[] = [];
-const catDots = dots(CAT.seat.x, CAT.seat.y - 1.5, 5.6);
-catDots.group.visible = false;
-
-/** The shadow's eye: it is a monster, after all. It sits where the duck's own eye falls on the wall. */
-const eye = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
-  transparent: true, depthWrite: false, toneMapped: false, opacity: 0,
-  map: canvasTexture(128, 128, k => {
-    k.fillStyle = '#fff3c4'; k.beginPath(); k.moveTo(8, 70); k.quadraticCurveTo(64, 4, 120, 56); k.quadraticCurveTo(64, 112, 8, 70); k.fill();
-    k.fillStyle = '#1a1206'; k.beginPath(); k.ellipse(70, 62, 13, 24, 0, 0, Math.PI * 2); k.fill();
-  }),
-}));
-eye.renderOrder = 3;
-stage.scene.add(eye);
-let eyeOpen = 0, blink = 3;
 
 // ---------- things drawn over the picture ----------
 const hud = $('hud');
@@ -188,13 +57,6 @@ resumeBtn.textContent = '▶';
 resumeBtn.hidden = true;
 hud.appendChild(resumeBtn);
 
-function pop(text: string, x: number, y: number, z: number, cls = '') {
-  const el = make(`monster-pop ${cls}`, document.body), c = stage.toClient(x, y, z);
-  el.textContent = text;
-  el.style.left = `${c.x}px`; el.style.top = `${c.y}px`;
-  setTimeout(() => el.remove(), 1300);
-}
-
 // ---------- waves ----------
 function startWave(ix: number) {
   showingTitle = true;
@@ -202,18 +64,10 @@ function startWave(ix: number) {
   targetIx = 0;
   const w = wave();
   S.residents.forEach((_, i) => stage.setHome(i, false));
-  for (const r of rooms) stage.scene.remove(r.pane, r.dots.group);
-  rooms = w.sleepers.map(s => {
-    const c = winCentre(s), pane = new THREE.Mesh(new THREE.PlaneGeometry(S.windows.w, S.windows.h), basic(beds.asleep));
-    pane.position.set(c.x, c.y, PANE_Z);
-    stage.scene.add(pane);
-    return { pane, dots: dots(c.x, c.y - S.windows.h / 2 - 1.75, 0.5), x: c.x };
-  });
-  catDots.group.visible = w.cat;
+  windows.setWave(w);
   sleep = w.sleepers.map(() => ({ meter: 0, calm: 0 }));
   Object.assign(catMeter, { meter: 0, calm: 0 });
   stage.catVisible = w.cat;
-  stage.drawChalk({ x0: S.wall.x0, y0: 0, cols: 1, rows: 1, cell: 1 }, null, null);
   burst(t(`monster.${w.id}`), t(`monster.${w.id}.sub`), true);
   sfx.clap();
   stage.clap();
@@ -223,25 +77,20 @@ function startWave(ix: number) {
 function nextTarget() {
   const w = wave(), tg = target(), c = winCentre(tg);
   stage.setHome(homeIndex(tg), true);
-  glow.position.set(c.x, c.y, PANE_Z);
-  glow.visible = true;
+  windows.target.position.set(c.x, c.y, 0.72);
   scare = 0;
   phase = w.blind ? 'blind' : 'live';
   stage.lampOn = !w.blind;
   stage.houseLights = w.blind ? 0.55 : 0.2;
   stage.moon = w.blind ? 1 : 0.6;
-  stage.setTake(stats.scared + 1);
 }
 
 function scared() {
-  const tg = target(), c = winCentre(tg), k = project(pair, { x: 0, y: 8, z: 0 }).scale;
+  const tg = target(), k = project(pair, { x: 0, y: 8, z: 0 }).scale;
   stats.scared++;
   stage.scare(homeIndex(tg));
-  stage.roar();
   sfx.roar(k);
   sfx.eek();
-  pop(t('monster.eek'), c.x, c.y + 7, 1);
-  glow.visible = false;
   phase = 'cheer';
   cheerT = 0;
   record({ level: S.id, shot: `monster-${wave().id}`, kind: 'take', objectives: wave().blind ? ['L04', 'L05', 'I04'] : ['L03', 'L04'], data: { lampToDuck: Math.round(pair.lampZ - S.duck.z), duckX: Math.round(pair.duckX), storey: tg[1], blind: wave().blind } });
@@ -296,26 +145,29 @@ function live(dt: number) {
   const w = wave();
   stats.time += dt;
   // A sleeper stirs while the shadow rests on them, and settles when it moves on.
-  const stir = (m: { meter: number; calm: number }, on: boolean, hold: number, woke: () => void) => {
+  const stir = (m: { meter: number; calm: number }, on: boolean, hold: number) => {
     m.calm = Math.max(0, m.calm - dt);
     if (m.calm > 0) { m.meter = 0; return; }
     m.meter = clamp(m.meter + (on ? dt / hold : -dt / hold * 1.6), 0, 1);
-    if (m.meter >= 1) { m.meter = 0; m.calm = 2.4; stats.woke++; scare = 0; sfx.sulk(); woke(); }
+    if (m.meter >= 1) { m.meter = 0; m.calm = 2.4; stats.woke++; scare = 0; sfx.sulk(); }
   };
-  w.sleepers.forEach((s, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake, () => { const c = winCentre(s); pop(t('monster.woke'), c.x, c.y + 7, 1, 'bad'); }));
-  if (w.cat) stir(catMeter, now.cat, HOLD.wake * 0.8, () => pop(t('monster.hiss'), CAT.seat.x, CAT.seat.y + 11, CAT.seat.z, 'bad'));
+  w.sleepers.forEach((_, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake));
+  if (w.cat) stir(catMeter, now.cat, HOLD.wake * 0.8);
   scare = clamp(scare + (now.clean ? dt / HOLD.scare : -dt / HOLD.scare * 2), 0, 1);
   if (scare >= 1) scared();
 }
 
 function caption(): string {
-  if (phase === 'blind') return rich('monster.cap.blind');
-  if (phase === 'shot' || phase === 'cheer') return '';
+  if (showingTitle) return '';
+  if (phase === 'blind') return t('monster.cap.blind');
+  if (phase === 'cheer') return t('monster.eek');
   if (phase !== 'live') return '';
-  if (now.cat) return rich('monster.warn.cat');
-  if (now.sleepers.some(s => s >= WAKE)) return rich('monster.warn.sleeper');
-  if (!moved.lamp || !moved.duck) return rich('monster.cap.start');
-  return rich(`monster.cap.${wave().id}`);
+  if (catMeter.calm > 1.4) return t('monster.hiss');
+  if (sleep.some(s => s.calm > 1.4)) return t('monster.woke');
+  if (now.cat) return t('monster.warn.cat');
+  if (now.sleepers.some(s => s >= WAKE)) return t('monster.warn.sleeper');
+  if (waveIx === 0 && targetIx === 0 && (!moved.lamp || !moved.duck)) return t('monster.cap.start');
+  return t(`monster.cap.${wave().id}`);
 }
 
 // Use the existing title's lifetime. The first real move can dismiss it early.
@@ -323,7 +175,7 @@ function caption(): string {
 function move(hand: Hand, value: number) {
   const axis = hand === 'lamp' ? 'lampZ' : 'duckX';
   const next = clamp(value, S[hand].min, S[hand].max);
-  if (next === want[axis]) return;
+  if (Math.abs(next - want[axis]) < 1e-6) return;
   moved[hand] += Math.abs(next - want[axis]);
   want[axis] = next;
   if (showingTitle) $('burst').hidden = true;
@@ -343,13 +195,11 @@ function frame(time: number) {
     if (duck) move('duck', want.duckX + duck * 20 * dt);
   }
   // The toys follow the pointer closely, with just enough weight to feel like toys.
-  const f = 1 - Math.exp(-dt * 22), before = pair.duckX;
+  const f = 1 - Math.exp(-dt * 22);
   pair.lampZ += (want.lampZ - pair.lampZ) * f;
   pair.duckX += (want.duckX - pair.duckX) * f;
-  duckSpeed += (Math.abs(pair.duckX - before) / Math.max(dt, 1e-3) - duckSpeed) * Math.min(1, dt * 12);
   stage.lampZ = pair.lampZ;
   stage.duckX = stage.markX = pair.duckX;
-  stage.walking = duckSpeed > 1.5;
 
   const playing = phase === 'live' || phase === 'blind' || phase === 'shot' || phase === 'cheer';
   if (playing) now = read(pair, wave(), target());
@@ -361,39 +211,16 @@ function frame(time: number) {
   if (phase === 'shot') runShot(dt);
   if (phase === 'cheer' && (cheerT += dt) > 1.15) afterCheer();
   stage.catSulking = playing && stage.lampOn && now.cat;
-  stage.movable = { lamp: playing && phase !== 'shot' && moved.lamp < 3, mark: playing && phase !== 'shot' && moved.duck < 3 };
+  stage.movable = { lamp: phase === 'live' && moved.lamp < 3, mark: phase === 'live' && moved.duck < 3 };
   stage.clapperReady = phase === 'blind';
+  stage.clapper.visible = phase === 'blind' || phase === 'shot';
 
-  // The monster's eye, on the shadow of the duck's head.
-  const e = project(pair, { x: 5.3, y: 13.2, z: 0 }), lit = stage.lampOn && playing ? 1 : 0;
-  blink -= dt;
-  if (blink < -0.12) blink = 2 + Math.random() * 3;
-  eyeOpen += ((blink < 0 ? 0.1 : 1) - eyeOpen) * Math.min(1, dt * 30);
-  eye.position.set(e.x, e.y, 0.62);
-  eye.scale.set(e.scale * (1.5 + scare * 0.6), e.scale * (1.5 + scare * 0.6) * eyeOpen, 1);
-  const em = eye.material as THREE.MeshBasicMaterial;
-  em.opacity += (lit * (e.x > S.wall.x0 && e.x < S.wall.x1 && e.y < S.wall.height ? 0.92 : 0) - em.opacity) * Math.min(1, dt * 8);
-  em.color.setRGB(1, 1 - scare * 0.45, 1 - scare * 0.7);
-
-  // The lit window, the sleepers' rooms and the dots on their sills.
-  const pulse = 0.5 + 0.5 * Math.sin(time / 190);
-  frameMat.color.setRGB(1, 0.71 + 0.2 * scare, 0.28 + 0.5 * scare).multiplyScalar(0.8 + 0.2 * pulse + 0.5 * scare);
-  (glow.getObjectByName('spill') as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.55 + 0.15 * pulse + 0.3 * scare;
-  wave().sleepers.forEach((_, i) => {
-    const r = rooms[i], m = sleep[i];
-    if (!r || !m) return;
-    const up = m.calm > 0;
-    if (r.pane.material.map !== (up ? beds.awake : beds.asleep)) { r.pane.material.map = up ? beds.awake : beds.asleep; r.pane.material.needsUpdate = true; }
-    r.dots.set(up ? 1 : m.meter);
-    // A stirring sleeper shifts in bed.
-    r.pane.position.x = r.x + (m.meter > 0.05 && !up ? Math.sin(time / 28) * 0.12 * m.meter : 0);
-  });
-  catDots.set(catMeter.calm > 0 ? 1 : catMeter.meter);
+  windows.update(pair, stage.lampOn && playing, scare, sleep, catMeter, time);
   document.body.classList.toggle('monster-live', playing && !paused);
   pips.hidden = count.hidden = pauseBtn.hidden = !playing;
   if (playing) {
     setHTML(pips, S.waves.map((_, i) => `<i class="${i <= waveIx ? 'on' : ''}"></i>`).join(''));
-    setHTML(count, `${Math.min(total, stats.scared + (phase === 'cheer' ? 0 : 1))}/${total}`);
+    setHTML(count, `${stats.scared}/${total}`);
   }
 
   tickBurst(dt);
@@ -404,8 +231,11 @@ function frame(time: number) {
 
 // ---------- input: one or two pointers ----------
 const canvas = stage.renderer.domElement;
-const hands = new Map<number, { what: Hand; offset: number }>();
-const grip = (h: Hand) => (h === 'lamp' ? stage.toClient(S.lamp.x, 5, pair.lampZ + 3) : stage.toClient(pair.duckX, 7, S.duck.z));
+const hands = new Map<number, { what: Hand; dx: number; dy: number }>();
+const gripHeight = { lamp: 3.8, duck: 8.5 }, lampBack = 4;
+const lampAt = (z: number) => stage.toClient(S.lamp.x, gripHeight.lamp, z + lampBack);
+const duckAt = (x: number) => stage.toClient(x, gripHeight.duck, S.duck.z);
+const grip = (h: Hand) => h === 'lamp' ? lampAt(pair.lampZ) : duckAt(pair.duckX);
 window.addEventListener('pointerdown', unlock, { capture: true });
 canvas.addEventListener('pointerdown', e => {
   $('pop').hidden = true;
@@ -415,18 +245,20 @@ canvas.addEventListener('pointerdown', e => {
   // A finger takes whichever toy is nearer and still free.
   const held = new Set([...hands.values()].map(h => h.what));
   const free = (['lamp', 'duck'] as Hand[]).filter(h => !held.has(h)).sort((a, b) => Math.hypot(grip(a).x - e.clientX, grip(a).y - e.clientY) - Math.hypot(grip(b).x - e.clientX, grip(b).y - e.clientY));
-  const p = stage.tablePoint(e.clientX, e.clientY);
-  if (!free.length || !p) return;
+  const what = free[0];
+  if (!what) return;
+  // A finger stays the same number of screen pixels off the grip as the toy recedes.
+  const p = grip(what);
   canvas.setPointerCapture(e.pointerId);
-  hands.set(e.pointerId, { what: free[0], offset: free[0] === 'lamp' ? want.lampZ - p.z : want.duckX - p.x });
+  hands.set(e.pointerId, { what, dx: p.x - e.clientX, dy: p.y - e.clientY });
   sfx.tick();
 });
 canvas.addEventListener('pointermove', e => {
   const h = hands.get(e.pointerId);
   if (!h || paused || (phase !== 'live' && phase !== 'blind')) return;
-  const p = stage.tablePoint(e.clientX, e.clientY);
+  const p = stage.tablePoint(e.clientX + h.dx, e.clientY + h.dy, gripHeight[h.what]);
   if (!p) return;
-  move(h.what, (h.what === 'lamp' ? p.z : p.x) + h.offset);
+  move(h.what, h.what === 'lamp' ? p.z - lampBack : p.x);
 });
 for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, e => hands.delete(e.pointerId));
 window.addEventListener('keydown', e => {
@@ -467,9 +299,7 @@ function wrap() {
   stage.houseLights = 1;
   stage.moon = 0;
   stage.catVisible = false;
-  catDots.group.visible = false;
-  for (const r of rooms) r.pane.visible = r.dots.group.visible = false;
-  glow.visible = false;
+  windows.setWave();
   stage.celebrate();
   sfx.win();
   const stars = stats.woke === 0 ? 3 : stats.woke <= 3 ? 2 : 1, blind = S.waves[S.waves.length - 1].targets.length;
@@ -516,17 +346,29 @@ Object.assign(window, {
     get targetHome() { const g = target(); return g ? { spot: stage.residentSpots[homeIndex(g)], window: winCentre(g) } : null; },
     /** Jump to a wave and a place, for pictures of the game. */
     show(w: number, n: number, p?: Pair) { startWave(w); if (n) { stage.setHome(homeIndex(target()), false); targetIx = n; nextTarget(); } if (p) { Object.assign(want, p); Object.assign(pair, p); } },
-    get clapper() { return stage.toClient(-47, 7, 66); },
-    lampAt: (z: number) => stage.toClient(S.lamp.x, 5, z + 3),
-    duckAt: (x: number) => stage.toClient(x, 7, S.duck.z),
+    get clapper() { return stage.toClient(clapper.x, 7 * clapper.ready, clapper.z); },
+    get framing() {
+      return {
+        wallWidth: stage.toClient(S.wall.x1, 0, 0).x - stage.toClient(S.wall.x0, 0, 0).x,
+        grips: [lampAt(S.lamp.min), lampAt(S.lamp.max), duckAt(S.duck.min), duckAt(S.duck.max), this.clapper],
+      };
+    },
+    lampAt, duckAt,
   },
 });
 
 pauseBtn.textContent = 'Ⅱ';
 document.body.classList.add('monster');
+function labelControls() {
+  pauseBtn.setAttribute('aria-label', t('monster.pause'));
+  resumeBtn.setAttribute('aria-label', t('monster.resume'));
+}
 chrome(save, 'monster.name', () => {
+  labelControls();
+  stage.setTake(1);
   if (phase === 'intro') intro();
   if (phase === 'wrap') wrap();
 });
+labelControls();
 intro();
 requestAnimationFrame(frame);

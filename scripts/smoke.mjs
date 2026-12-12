@@ -393,6 +393,20 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.click('.slate-card[data-scene="monster"]');
   await page.waitForFunction(() => window.__omt?.wave && window.__omt.art.ready, null, { timeout: 30000 * SLOW });
+  const nightArt = await omt('o.art.loaded');
+  for (const name of ['night-bay', 'night-pane', 'target-waiting', 'target-scared', 'window-sleeper-asleep-1', 'window-sleeper-awake-1', 'model:cat', 'model:lamp']) {
+    if (!nightArt.includes(name)) fail(`Shadow Monster: missing night art "${name}"`);
+  }
+  const tablet = page.viewportSize();
+  for (const { width, height } of [{ width: 1366, height: 1024 }, { width: 1180, height: 820 }, tablet]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(s => window.__omt.fitted === s, `${width}x${height}`, { timeout: 15000 * SLOW });
+    const { wallWidth, grips } = await omt('o.framing');
+    if (wallWidth < width * 0.68) fail(`Shadow Monster: the building spans only ${wallWidth} of ${width}px`);
+    if (!grips.every(p => p.x >= 30 && p.x <= width - 30 && p.y >= 30 && p.y <= height - 30)) {
+      fail(`Shadow Monster: a 60px grip crosses the frame at ${width}x${height}: ${JSON.stringify(grips)}`);
+    }
+  }
   await page.click('#go');
   await phase('live');
   // Scared, and the cheer over: the next neighbour is at their window.

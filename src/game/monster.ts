@@ -76,9 +76,9 @@ export function windowShade(p: Pair, w: Win): number {
 }
 
 /** Where a point on the duck lands on the wall, and how many times bigger the shadow is than the duck. */
-export function project(p: Pair, local: Vec3): { x: number; y: number; scale: number } {
+export function project(p: Pair, local: Vec3, planeZ = 0): { x: number; y: number; scale: number } {
   const L = lampAt({ lampZ: p.lampZ, markX: p.duckX }), q = { x: p.duckX + local.x, y: local.y, z: monster.duck.z + local.z };
-  const k = L.z / (L.z - q.z);
+  const k = (L.z - planeZ) / (L.z - q.z);
   return { x: L.x + (q.x - L.x) * k, y: L.y + (q.y - L.y) * k, scale: k };
 }
 

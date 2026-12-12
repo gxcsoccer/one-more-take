@@ -112,21 +112,18 @@ body.lot { background: radial-gradient(120% 90% at 50% 20%, #17414a, #0a1519); }
 .slate-card.monster { background: #3a2a1a; }
 .sheet p.monster-controls { font-size: calc(var(--u) * 1.75); color: #725840; }
 @media (hover: none) { .monster-controls { display: none; } }
-@keyframes stir { from { margin-left: -3px; } to { margin-left: 3px; } }
-.monster-pop { position: fixed; z-index: 4; pointer-events: none; transform: translate(-50%, -50%); font-size: calc(var(--u) * 4.2); font-weight: 900; color: var(--gold); text-shadow: 0 .06em 0 #9a6a14, 0 .14em .5em rgba(0, 0, 0, .6); animation: monster-pop 1.2s cubic-bezier(.2, 1.4, .4, 1) both; white-space: nowrap; }
-.monster-pop.bad { color: #ff8a78; text-shadow: 0 .06em 0 #8f2c21, 0 .14em .5em rgba(0, 0, 0, .6); }
-@keyframes monster-pop { 0% { transform: translate(-50%, -50%) scale(.3) rotate(-8deg); opacity: 0; } 18% { transform: translate(-50%, -70%) scale(1.15) rotate(-4deg); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1) rotate(-4deg); opacity: 0; } }
-@keyframes beat { 50% { transform: scale(1.06); } }
-/* The table runs to the bottom of the picture, so the words go up into the sky. */
 /* Shadow Monster: almost nothing over the picture. Wave dots, one line, the count. */
-.monster-pips, .monster-count { position: absolute; top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 2.9); font-weight: 800; color: #ffe2a8; text-shadow: 0 .08em .4em rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; line-height: 1; }
+body.monster #caption, .monster-count { font-family: 'Chalkboard SE', 'PingFang SC', ui-rounded, system-ui, sans-serif; }
+.monster-pips, .monster-count { position: absolute; top: calc(var(--u) * 1.3); font-size: calc(var(--u) * 2.15); font-weight: 550; color: #ffe2a8; text-shadow: 0 .08em .4em rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; line-height: 1; }
 .monster-pips { left: calc(var(--u) * 3); display: flex; gap: .42em; }
-.monster-pips i { width: .78em; height: .78em; border-radius: 50%; border: .1em solid #ffe2a8; box-sizing: border-box; }
+.monster-pips i { width: .75em; height: .75em; border-radius: 50%; border: .075em solid #ffe2a8; box-sizing: border-box; }
 .monster-pips i.on { background: #ffb648; border-color: #ffb648; box-shadow: 0 0 .5em rgba(255, 182, 72, .7); }
 .monster-count { right: calc(var(--u) * 8.6); }
-.monster-pause { position: absolute; right: calc(var(--u) * 2.4); top: calc(var(--u) * 1.5); width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); border-radius: 50%; background: rgba(16, 30, 34, .55); border: 2px solid rgba(255, 226, 168, .45); color: #ffe2a8; font-size: calc(var(--u) * 2); font-weight: 900; }
+.monster-pause { position: absolute; right: calc(var(--u) * 2.4); top: 0; width: max(60px, calc(var(--u) * 4.3)); height: max(60px, calc(var(--u) * 4.3)); background: transparent; color: #ffe2a8; font-size: calc(var(--u) * 2); font-weight: 900; }
 .monster-resume { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(var(--u) * 18); height: calc(var(--u) * 18); border-radius: 50%; background: #e9523f; color: #fff5e6; font-size: calc(var(--u) * 8); box-shadow: 0 .08em 0 #8f2c21, 0 0 0 100vmax rgba(6, 12, 16, .55); }
-body.monster #caption { bottom: auto; top: calc(var(--u) * 1.7); max-width: 60vw; padding: 0; background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: calc(var(--u) * 2.5); font-weight: 750; line-height: 1.22; color: #ffe8bd; text-shadow: 0 .08em .5em rgba(0, 0, 0, .75), 0 0 .1em rgba(0, 0, 0, .6); }
-body.monster #burst { bottom: auto; top: 24vh; }
-body.monster-live #slate, body.monster-live #top-right { opacity: 0; pointer-events: none; }
+body.monster #caption { bottom: auto; top: 0; white-space: nowrap; max-width: 60vw; padding: 0; background: none; border-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: calc(var(--u) * 2.04); font-weight: 500; line-height: 1.18; color: #ffe8bd; text-shadow: 0 .08em .5em rgba(0, 0, 0, .75), 0 0 .1em rgba(0, 0, 0, .6); }
+body.monster #burst { top: 22vh; bottom: auto; height: auto; flex-direction: column; gap: var(--u); text-align: center; }
+body.monster #burst b { font-size: calc(var(--u) * 3.8); white-space: nowrap; }
+body.monster #burst span { max-width: 88vw; font-size: calc(var(--u) * 1.85); padding: var(--u) calc(var(--u) * 2); }
+body.monster-live #slate, body.monster-live #top-right { visibility: hidden; }
 body.monster-paused .monster-pips, body.monster-paused .monster-count, body.monster-paused .monster-pause, body.monster-paused #caption { opacity: 0; }

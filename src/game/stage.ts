@@ -15,6 +15,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DUCK, type Grid } from '../sim/light';
 import { CAT, catPoints, type Scene02 } from './scene02';
 import { AdaptiveResolution } from './quality';
+import { t } from '../i18n';
 
 const ease = (cur: number, to: number, dt: number, rate: number) => cur + (to - cur) * Math.min(1, dt * rate);
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -36,6 +37,7 @@ const BLOCK = { a: { w: 44, h: 30 }, b: { w: 39, h: 42 }, d: 16 };
 /** How far below the table top the room's floor lies. */
 const ROOM_FLOOR = 82;
 /** Moonlight: what the room's two lights turn into when `moon` is 1. */
+const NIGHT_WOOD = new THREE.Color(0x6c9fc2), WARM_WOOD = new THREE.Color(0.84, 0.48, 0.23);
 const MOON = { sky: new THREE.Color(0x5f86e6), ground: new THREE.Color(0x1c2440), key: new THREE.Color(0x86a8ff) };
 
 export type Pickable = 'lamp' | 'mark' | 'clapper';
@@ -50,7 +52,6 @@ export interface StageOptions {
   id?: string;
   /** 'building' is Scene 02's set. 'studio' is the bare table in front of a dark backdrop. */
   set?: 'building' | 'studio';
-  /** Points that must be on screen in the wide view and in the film view, and where the film camera looks. */
   /**
    * A night set for play: every window dark, no measuring pole or tape, and the paper neighbours
    * lit from inside their rooms so they can be seen in a shadow.
@@ -58,13 +59,22 @@ export interface StageOptions {
   night?: boolean;
   /** Where the clapperboard stands, how it is turned, and how big it is at rest and when it is waiting to be tapped. */
   clapper?: { x: number; z: number; turn: number; rest: number; ready: number };
-  frame?: { wide: [number, number, number][]; wideLook: [number, number, number]; film: [number, number, number][]; look: [number, number, number]; height: number; /** Direction from the look-at point to the wide camera. */ dir?: [number, number, number]; /** How low and how high on screen those points may sit, -1 bottom to 1 top. */ low?: number; high?: number };
+  /** Points and camera positions for scenes with a wide shot and a film shot. */
+  frame?: { wide: [number, number, number][]; wideLook: [number, number, number]; film: [number, number, number][]; look: [number, number, number]; height: number };
+}
+
+/** A shifted photographic lens keeps the front of the building square.
+ * The image plane is parallel to the facade. All dimensions are in cm at z = 0. */
+export function nightView(aspect: number) {
+  const pos = new THREE.Vector3(-600, 570, 2000);
+  const height = Math.max(91.6, 122.6 / aspect);
+  return { pos, height, width: height * aspect, centreY: 13.8 };
 }
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(30, 1, 5, 1200);
+  readonly camera: THREE.PerspectiveCamera;
   /** Everything that belongs to Scene 02 only. */
   private set02 = new THREE.Group();
   private skirt!: THREE.Mesh;
@@ -99,7 +109,13 @@ export class Stage {
   movable = { lamp: false, mark: false };
   /** The tape cross where the duck stops. Hidden when the duck is moved by hand. */
   showMark = true;
-  clapperReady = false;
+  private ready = false;
+  get clapperReady() { return this.ready; }
+  set clapperReady(on: boolean) {
+    if (on === this.ready) return;
+    this.ready = on;
+    if (this.opts.night) this.slate.paint(this.take);
+  }
 
   private lampOnLevel = 0;
   private house = 1;
@@ -107,28 +123,30 @@ export class Stage {
   private spot!: THREE.SpotLight;
   private hemi!: THREE.HemisphereLight;
   private work!: THREE.DirectionalLight;
-  private lampRig = new THREE.Group();
+  readonly lampRig = new THREE.Group();
+  private lampPlaceholder = new THREE.Group();
   private lens!: THREE.Mesh;
-  private cone!: THREE.Mesh;
-  private duck = new THREE.Group();
+  private beam?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  readonly duck = new THREE.Group();
   private duckBody = new THREE.Group();
   private key = new THREE.Group();
   private mark = new THREE.Group();
   private cat = new THREE.Group();
+  private catLedge?: THREE.Mesh;
   private catEyes: THREE.Mesh[] = [];
   private catTail: THREE.Group | null = null;
   private catGlow: THREE.MeshStandardMaterial[] = [];
   private catPop = 0;
   private catShrink = 0;
   private catHop = 0;
-  private clapper = new THREE.Group();
+  readonly clapper = new THREE.Group();
   private clapArm!: THREE.Mesh;
   private clapT = 1;
   private slate!: { tex: THREE.CanvasTexture; paint: (take: number) => void };
-  private rings!: { lamp: THREE.Mesh; mark: THREE.Mesh };
+  private guides!: { lamp: THREE.Mesh; mark: THREE.Mesh };
   private handles: Record<Pickable, THREE.Object3D>;
   private chalk!: { tex: THREE.CanvasTexture; k: CanvasRenderingContext2D };
-  private residents: { group: THREE.Group; x: number; y: number; t: number; down: number; away?: boolean; card?: { mat: THREE.MeshStandardMaterial; idle: THREE.Texture; raised: THREE.Texture } }[] = [];
+  private residents: { group: THREE.Group; x: number; y: number; t: number; down: number; card?: { mat: THREE.MeshStandardMaterial; idle: THREE.Texture; raised: THREE.Texture } }[] = [];
   private blocks: { box: THREE.Mesh; detail: THREE.Group; kind: 'a' | 'b' }[] = [];
   private clapBoard: HTMLImageElement | null = null;
   /** Names of the delivered art that actually loaded, and whether loading has finished. For tests. */
@@ -152,10 +170,11 @@ export class Stage {
   private filmCam = { pos: new THREE.Vector3(2, 50, 150), look: new THREE.Vector3(2, 25, 0) };
   /** "WxH" of the window the wide camera was last fitted to. */
   fitted = '';
-  private wide = { pos: new THREE.Vector3(-74, 62, 206), look: new THREE.Vector3(10, 15, 36) };
-  private skins: Record<string, THREE.MeshStandardMaterial | THREE.MeshBasicMaterial> = {};
+  private wide = { pos: new THREE.Vector3(-74, 62, 206), look: new THREE.Vector3(10, 15, 36), fov: 30 };
+  private skins: Record<string, THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | THREE.MeshLambertMaterial> = {};
 
   constructor(private host: HTMLElement, private L: Scene02, private opts: StageOptions = {}) {
+    this.camera = new THREE.PerspectiveCamera(30, 1, opts.night ? 100 : 5, opts.night ? 3300 : 1200);
     this.lampZ = L.lamp.max;
     this.markX = 0;
     this.duckX = 0;
@@ -172,7 +191,7 @@ export class Stage {
     r.toneMappingExposure = 1;
     host.appendChild(r.domElement);
     this.scene.background = new THREE.Color(0x0f2d31);
-    this.scene.fog = new THREE.Fog(0x0a1519, 420, 900);
+    if (!opts.night) this.scene.fog = new THREE.Fog(0x0a1519, 420, 900);
 
     // Whatever a builder adds to the scene while `own` runs it belongs to Scene 02's set.
     const own = (build: () => void) => { const n = this.scene.children.length; build(); for (const o of this.scene.children.slice(n)) this.set02.add(o); };
@@ -186,7 +205,7 @@ export class Stage {
     own(() => this.buildCat());
     this.buildClapper();
     this.buildConfetti();
-    own(() => { this.rings = { lamp: this.ring(9), mark: this.ring(6) }; });
+    own(() => { this.guides = { lamp: this.guide('lamp'), mark: this.guide('mark') }; });
     this.handles = { lamp: this.handle(10), mark: this.handle(8), clapper: this.handle(13) };
     this.set02.visible = (opts.set ?? 'building') === 'building';
     this.scene.add(this.set02);
@@ -214,6 +233,16 @@ export class Stage {
     s.shadow.radius = 2.5;
     s.target.position.set(this.L.lamp.x, 17, 0);
     this.scene.add(this.hemi, this.work, s, s.target);
+    if (this.opts.night) {
+      this.work.position.set(-100, 155, 112);
+      const rim = new THREE.DirectionalLight(0xa4cfff, 0.8);
+      rim.position.set(35, 60, -70);
+      this.scene.add(rim);
+      s.target.position.y = 13;
+      s.color.setHex(0xffbe70);
+      s.penumbra = 1;
+      s.shadow.radius = 6;
+    }
   }
 
   private buildTable() {
@@ -231,6 +260,7 @@ export class Stage {
     // The set stands on a wooden table, as in the concept art: a top with an edge, an apron,
     // four legs, and the room's floor far below.
     const top = (this.skins.floor = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, metalness: 0 }));
+    if (this.opts.night) top.roughness = 0.62;
     const side = new THREE.MeshStandardMaterial({ color: 0x6a3f24, roughness: 0.7 });
     const slab = new THREE.Mesh(new THREE.BoxGeometry(TABLE.w, 5, TABLE.d), [side, side, top, side, side, side]);
     slab.position.set(0, -2.5, TABLE.z0 + TABLE.d / 2);
@@ -277,6 +307,12 @@ export class Stage {
     skirt.position.set(0, -64, -70);
     this.scene.add(skirt);
     // Neighbouring blocks: plain cardboard boxes with a painted band, lower than the star building.
+    // At night the quiet cut-paper skyline on the backcloth replaces the lit side blocks.
+    if (this.opts.night) {
+      back.scale.setScalar(0.36);
+      back.position.set(0, 41, -16);
+      return;
+    }
     const card = new THREE.MeshStandardMaterial({ color: 0xcdb692, roughness: 1 }), roofMat = new THREE.MeshStandardMaterial({ color: 0x8a7663, roughness: 1 });
     const bands = [0x7fb5a6, 0xe8b85a, 0xd98a5f, 0x7fb5a6].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1 }));
     const lit = new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xffd98a, emissiveIntensity: 0.8 }), unlit = new THREE.MeshStandardMaterial({ color: 0x3f5a60, roughness: 0.4 });
@@ -327,16 +363,27 @@ export class Stage {
     ]);
     wall.position.set((W.x0 + W.x1) / 2, W.height / 2, -5);
     wall.receiveShadow = true;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 3, 2, 12), new THREE.MeshStandardMaterial({ color: 0x7d6a5b, roughness: 1 }));
-    roof.position.set(0, W.height + 1, -5);
-    const tank = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 6), new THREE.MeshStandardMaterial({ color: 0x9a9588, roughness: 1 }));
-    tank.position.set(-24, W.height + 4.5, -6);
-    this.scene.add(wall, roof, tank);
+    this.scene.add(wall);
+    if (!this.opts.night) {
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 3, 2, 12), new THREE.MeshStandardMaterial({ color: 0x7d6a5b, roughness: 1 }));
+      roof.position.set(0, W.height + 1, -5);
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 6), new THREE.MeshStandardMaterial({ color: 0x9a9588, roughness: 1 }));
+      tank.position.set(-24, W.height + 4.5, -6);
+      this.scene.add(roof, tank);
+    }
 
-    const frame = new THREE.MeshStandardMaterial({ color: 0x6b5446, roughness: 0.9 });
-    const sill = new THREE.MeshStandardMaterial({ color: 0xf1e3c8, roughness: 0.9 });
+    const frame = new THREE.MeshStandardMaterial({ color: this.opts.night ? 0xb1997d : 0x6b5446, roughness: 0.9 });
+    const sill = new THREE.MeshStandardMaterial({ color: this.opts.night ? 0xc4ad8f : 0xf1e3c8, roughness: 0.9 });
     const glassLit = [0xffd98a, 0xffc66e, 0xffe6ae].map(c => new THREE.MeshStandardMaterial({ color: 0x2a2018, emissive: c, emissiveIntensity: 0.95, roughness: 0.4 }));
-    const glassDark = new THREE.MeshStandardMaterial({ color: 0x33505a, roughness: 0.25, metalness: 0.2 });
+    const glassDark = this.opts.night
+      ? (this.skins['night-pane'] = new THREE.MeshLambertMaterial({ color: 0x101d2c }))
+      : new THREE.MeshStandardMaterial({ color: 0x33505a, roughness: 0.25, metalness: 0.2 });
+    if (this.opts.night) {
+      const bay = new THREE.Mesh(new THREE.PlaneGeometry(84, 48), (this.skins['night-bay'] = new THREE.MeshLambertMaterial({ color: 0xe7cba3 })));
+      bay.position.set(0, 25, 0.03);
+      bay.receiveShadow = true;
+      this.scene.add(bay);
+    }
     const home = new Set(L.residents.map(([c, s]) => `${c}:${s}`));
     L.windows.cols.forEach((cx, ci) => {
       for (let s = 0; s < W.storeys; s++) {
@@ -350,6 +397,10 @@ export class Stage {
         bar1.position.set(cx, cy, 0.55); bar2.position.set(cx, cy + 0.6, 0.55);
         const led = new THREE.Mesh(new THREE.BoxGeometry(L.windows.w + 2, 0.5, 1.4), sill);
         led.position.set(cx, cy - L.windows.h / 2 - 0.6, 0.7);
+        if (this.opts.night) {
+          // A single uninterrupted cast across the card, panes, glazing bars and sills.
+          for (const part of [f, g, bar1, bar2, led]) part.receiveShadow = true;
+        }
         this.scene.add(f, g, bar1, bar2, led);
         if (home.has(`${ci}:${s}`)) this.addResident(cx, cy);
       }
@@ -385,18 +436,27 @@ export class Stage {
     armL.position.set(-1.5, -1.9, 0); armR.position.set(1.5, -1.9, 0);
     armL.name = 'armL'; armR.name = 'armR';
     g.add(body, head, armL, armR);
-    g.position.set(x + ((this.residents.length % 3) - 1) * 1.2, y, 0.9);
+    if (this.opts.night) {
+      const room = new THREE.Mesh(new THREE.PlaneGeometry(this.L.windows.w, this.L.windows.h), new THREE.MeshBasicMaterial({ color: 0xffb753 }));
+      room.position.z = -0.08;
+      g.add(room);
+    }
+    g.position.set(this.opts.night ? x : x + ((this.residents.length % 3) - 1) * 1.2, y, 0.9);
     this.scene.add(g);
+    g.visible = !this.opts.night;
     this.residents.push({ group: g, x, y, t: 9, down: 0 });
   }
 
   private buildTracks() {
-    const L = this.L, steel = new THREE.MeshStandardMaterial({ color: 0x2c2724, roughness: 0.5, metalness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0x4d3b2f, roughness: 1 });
+    const L = this.L, steel = new THREE.MeshStandardMaterial(this.opts.night
+      ? { color: 0xd69a4a, roughness: 0.48, metalness: 0.28, emissive: 0x724015, emissiveIntensity: 0.5 }
+      : { color: 0x2c2724, roughness: 0.5, metalness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0x4d3b2f, roughness: 1 });
     const len = L.lamp.max - L.lamp.min + 16, mid = (L.lamp.max + L.lamp.min) / 2;
     for (const x of [-2.8, 2.8]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, len), steel); r.position.set(L.lamp.x + x, 0.45, mid); this.scene.add(r); this.rails.push(r); }
     for (let z = L.lamp.min - 6; z <= L.lamp.max + 6; z += 5) { const s = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.3, 1.1), wood); s.position.set(L.lamp.x, 0.16, z); s.receiveShadow = true; this.scene.add(s); this.sleepers.push(s); }
-    const dl = L.duck.max - L.duck.enterFrom + 6, dm = (L.duck.max + L.duck.enterFrom) / 2;
-    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, 0.4), steel); r.position.set(dm, 0.13, L.duck.z + z); this.scene.add(r); }
+    const left = this.opts.night ? L.duck.min : L.duck.enterFrom;
+    const dl = L.duck.max - left + (this.opts.night ? 15 : 6), dm = (L.duck.max + left) / 2;
+    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, this.opts.night ? 0.82 : 0.4), steel); r.position.set(dm, 0.13, L.duck.z + z); this.scene.add(r); }
 
     // Tape measure along the lamp track: distance from lamp to duck.
     const tape = canvasTexture(128, 1440, k => {
@@ -439,27 +499,43 @@ export class Stage {
     const trim = new THREE.MeshStandardMaterial({ color: 0xc9b98f, roughness: 0.35, metalness: 0.8 });
     const dolly = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.2, 9), dark);
     dolly.position.set(0, 1.5, 4.5);
-    this.lampRig.add(dolly);
+    this.lampPlaceholder.add(dolly);
     for (const [x, z] of [[-2.8, 1.5], [2.8, 1.5], [-2.8, 7.5], [2.8, 7.5]]) {
       const w = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.7, 16), trim);
       w.rotation.z = Math.PI / 2; w.position.set(x, 0.9, z);
-      this.lampRig.add(w);
+      this.lampPlaceholder.add(w);
     }
-    for (const x of [-3, 3]) { const y = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.4, 0.9), trim); y.position.set(x, 3.9, 3.4); this.lampRig.add(y); }
+    for (const x of [-3, 3]) { const y = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.4, 0.9), trim); y.position.set(x, 3.9, 3.4); this.lampPlaceholder.add(y); }
     const head = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.1, 6, 28), dark);
     head.rotation.x = Math.PI / 2; head.position.set(0, this.L.lamp.y, 3.1);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.28, 10, 32), trim);
     rim.position.set(0, this.L.lamp.y, 0.15);
     this.lens = new THREE.Mesh(new THREE.CircleGeometry(2.5, 28), new THREE.MeshStandardMaterial({ color: 0x1b1b18, emissive: 0xffe2a8, emissiveIntensity: 0 }));
     this.lens.rotation.y = Math.PI; this.lens.position.set(0, this.L.lamp.y, 0.08);
-    this.lampRig.add(head, rim, this.lens);
+    this.lampPlaceholder.add(head, rim);
+    this.lampRig.add(this.lampPlaceholder, this.lens);
     this.scene.add(this.lampRig);
 
-    const g = new THREE.ConeGeometry(1, 1, 48, 1, true);
-    g.translate(0, -0.5, 0);
-    g.rotateX(-Math.PI / 2);
-    this.cone = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-    this.scene.add(this.cone);
+    if (this.opts.night) {
+      // A thin layer of illuminated dust along the axis of the real spotlight.
+      // Feather it to nothing before it reaches the duck, never onto the wall.
+      const map = canvasTexture(128, 128, k => {
+        const g = k.createLinearGradient(0, 0, 128, 0);
+        g.addColorStop(0, '#fff0'); g.addColorStop(0.5, '#fff'); g.addColorStop(1, '#fff0');
+        k.fillStyle = g;
+        for (let i = 0; i < 128; i++) {
+          k.globalAlpha = (1 - i / 128) ** 1.35;
+          k.fillRect(0, i, 128, 1);
+        }
+      });
+      const sheet = new THREE.PlaneGeometry(1, 1, 1, 20).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
+      const pos = sheet.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) * (0.16 + 0.84 * pos.getZ(i)));
+      this.beam = new THREE.Mesh(sheet, new THREE.MeshBasicMaterial({
+        map, color: 0xffad50, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      this.scene.add(this.beam);
+    }
   }
 
   private buildDuck() {
@@ -470,6 +546,20 @@ export class Stage {
       foot: new THREE.MeshPhysicalMaterial({ color: 0xf07a3c, roughness: 0.34, clearcoat: 0.6 }),
       key: new THREE.MeshStandardMaterial({ color: 0xb8973f, roughness: 0.42, metalness: 0.75 }),
     };
+    if (this.opts.night) {
+      mats.body.color.setHex(0xffca16);
+      mats.body.emissive.setHex(0xffbd16);
+      mats.body.emissiveIntensity = 0.25;
+      mats.body.roughness = 0.43;
+      mats.body.clearcoat = 0.33;
+      mats.body.clearcoatRoughness = 0.29;
+      mats.bill.emissive.setHex(0xee5d18);
+      mats.foot.emissive.setHex(0xd35410);
+      mats.bill.emissiveIntensity = mats.foot.emissiveIntensity = 0.32;
+      mats.key.metalness = 0.4;
+      mats.key.emissive.setHex(0x89501c);
+      mats.key.emissiveIntensity = 0.45;
+    }
     // The judge uses the exact ellipsoids; the meshes only have to look round at toy size.
     const big = new THREE.SphereGeometry(1, 32, 20), small = new THREE.SphereGeometry(1, 16, 10);
     // The key turns about its own stem.
@@ -484,14 +574,28 @@ export class Stage {
     this.key.position.x = keyAxis;
     // Details that sit inside the silhouette and cast no shadow of their own: the seam where
     // head meets body, the raised wing rims, the eyes.
+    if (this.opts.night) {
+      const hole = new THREE.CircleGeometry(0.55, 16);
+      const inset = new THREE.MeshStandardMaterial({ color: 0x513017, roughness: 0.9 });
+      for (const p of DUCK.filter(p => p.part === 'key' && p.r.x > 1)) {
+        const dent = new THREE.Mesh(hole, inset);
+        dent.position.set(p.c.x - keyAxis, p.c.y, p.c.z + p.r.z + 0.01);
+        this.key.add(dent);
+      }
+    }
     const head = DUCK[1], seam = new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.24, 10, 40), new THREE.MeshStandardMaterial({ color: 0xc99414, roughness: 0.5, metalness: 0.3 }));
     seam.rotation.x = Math.PI / 2;
     seam.position.set(head.c.x - 0.5, 8.75, 0);
+    if (this.opts.night) {
+      seam.scale.setScalar(0.71);
+      seam.material.emissive.setHex(0x965411);
+    }
     this.duckBody.add(seam);
     for (const z of [-1, 1]) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 8, 40), new THREE.MeshStandardMaterial({ color: 0xc99414, roughness: 0.5, metalness: 0.3 }));
       rim.scale.set(3.9, 2.05, 1);
       rim.position.set(-2.2, 5.4, z * 5.42);
+      if (this.opts.night) rim.material.emissive.setHex(0x915011);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), new THREE.MeshPhysicalMaterial({ color: 0x15191a, roughness: 0.08, clearcoat: 1 }));
       eye.position.set(head.c.x + 2.55, head.c.y + 0.75, z * 3.05);
       const glint = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), this.glintMat);
@@ -512,6 +616,7 @@ export class Stage {
     ledge.position.set(L.cat.x, L.cat.y - 3.9, 2.7);
     ledge.receiveShadow = true;
     this.scene.add(ledge);
+    if (this.opts.night) this.catLedge = ledge;
     const body = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), fur); body.scale.set(CAT.body.r.x, CAT.body.r.y, CAT.body.r.z); body.position.set(CAT.body.c.x, CAT.body.c.y, CAT.body.c.z);
     const head = new THREE.Mesh(new THREE.SphereGeometry(CAT.head.r, 24, 18), fur); head.position.set(CAT.head.c.x, CAT.head.c.y, CAT.head.c.z);
     this.cat.add(body, head);
@@ -537,6 +642,18 @@ export class Stage {
       this.take = take;
       k.fillStyle = '#1b2224'; k.fillRect(0, 0, 512, 384);
       if (this.clapBoard) k.drawImage(this.clapBoard, 0, 0, 512, 384);
+      if (this.opts.night) {
+        // Blank chalkboard at rest. Only the last wave asks for a tap.
+        k.strokeStyle = '#b99b71';
+        k.lineWidth = 5;
+        k.strokeRect(12, 12, 488, 360);
+        k.fillStyle = '#ffeac0';
+        k.font = '900 103px system-ui, sans-serif';
+        k.textAlign = 'center';
+        if (this.clapperReady) k.fillText(t('monster.action'), 256, 236, 460);
+        tex.needsUpdate = true;
+        return;
+      }
       k.strokeStyle = '#f3e7c9'; k.lineWidth = 6; k.strokeRect(14, 14, 484, 356);
       k.beginPath(); k.moveTo(14, 190); k.lineTo(498, 190); k.moveTo(256, 14); k.lineTo(256, 190); k.stroke();
       k.fillStyle = '#9fb3ad'; k.font = '800 46px system-ui, sans-serif'; k.textAlign = 'left';
@@ -552,7 +669,7 @@ export class Stage {
     const board = new THREE.Mesh(new THREE.BoxGeometry(16, 12, 0.9), [0, 1, 2, 3].map(() => new THREE.MeshStandardMaterial({ color: 0x1b2224, roughness: 0.6 })).concat([(this.slateMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.25 })), new THREE.MeshStandardMaterial({ color: 0x1b2224 })]));
     board.position.y = 7;
     const stripes = canvasTexture(512, 64, s => { s.fillStyle = '#f3e7c9'; s.fillRect(0, 0, 512, 64); s.fillStyle = '#1b2224'; for (let i = -1; i < 9; i++) { s.beginPath(); s.moveTo(i * 64, 64); s.lineTo(i * 64 + 32, 64); s.lineTo(i * 64 + 64, 0); s.lineTo(i * 64 + 32, 0); s.fill(); } });
-    const armMat = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6 });
+    const armMat = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6, emissiveMap: stripes, emissive: this.opts.night ? 0x8e7960 : 0 });
     const base = new THREE.Mesh(new THREE.BoxGeometry(16, 1.8, 1), armMat);
     base.position.y = 13.9;
     const armGeo = new THREE.BoxGeometry(16, 1.8, 1);
@@ -561,11 +678,17 @@ export class Stage {
     this.clapArm.position.set(-8, 14.8, 0);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(10, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4d3b2f, roughness: 1 }));
     foot.position.y = 0.5;
-    this.clapper.add(board, base, this.clapArm, foot);
+    this.clapper.add(board, base, this.clapArm);
+    if (this.opts.night) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.3, 16), new THREE.MeshStandardMaterial({ color: 0xefba65, emissive: 0x744523 }));
+      pin.rotation.x = Math.PI / 2;
+      pin.position.set(0.85, 0.9, 0.6);
+      this.clapArm.add(pin);
+    } else this.clapper.add(foot);
     this.clapper.traverse(o => { (o as THREE.Mesh).castShadow = false; });
     const at = this.opts.clapper;
     this.clapper.position.set(at?.x ?? 44, 0, at?.z ?? 92);
-    this.clapper.rotation.y = at?.turn ?? -0.5;
+    this.clapper.rotation.set(0, at?.turn ?? -0.5, 0, 'YXZ');
     this.scene.add(this.clapper);
   }
 
@@ -581,8 +704,30 @@ export class Stage {
     this.confetti = { points, vel: new Float32Array(n * 3), life: 0 };
   }
 
-  private ring(r: number) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 1.1, 48), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  private guide(which: 'lamp' | 'mark') {
+    const lamp = which === 'lamp';
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    if (this.opts.night) {
+      // Small ivory inlays on the rails show the two axes until the first move.
+      const arrows = [-1, 1].map(side => {
+        const shape = new THREE.Shape();
+        const x = side * (lamp ? 4.2 : 11), y = 0;
+        shape.moveTo(x, y - 2.2);
+        shape.lineTo(x + side * 2.2, y);
+        shape.lineTo(x, y + 2.2);
+        shape.lineTo(x + side * 0.75, y);
+        return shape;
+      });
+      const geo = new THREE.ShapeGeometry(arrows);
+      mat.side = THREE.DoubleSide;
+      if (lamp) geo.scale(1.21, 0.8, 1).rotateZ(Math.PI / 2).translate(9, 0, 0);
+      const guide = new THREE.Mesh(geo, mat);
+      guide.rotation.x = -Math.PI / 2;
+      this.scene.add(guide);
+      return guide;
+    }
+    const r = lamp ? 9 : 6;
+    const m = new THREE.Mesh(new THREE.RingGeometry(r, r + 1.1, 48), mat);
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.2;
     this.scene.add(m);
@@ -599,7 +744,7 @@ export class Stage {
    * Swap placeholder surfaces for delivered textures. Slots: facade, floor, sky.
    * Anything missing from public/assets/manifest.json keeps its placeholder.
    */
-  async loadArt(base: string) {
+  async loadArt(base: string, rooms: Record<string, THREE.MeshLambertMaterial> = {}) {
     let manifest: { slots?: Record<string, string>; props?: Record<string, string>; models?: Record<string, string> };
     try {
       manifest = await (await fetch(`${base}assets/manifest.json`)).json();
@@ -615,8 +760,22 @@ export class Stage {
         const tex = await new THREE.TextureLoader().loadAsync(`${base}assets/${file}`);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 8;
-        if (slot === 'floor') { tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(TABLE.w / 180, TABLE.d / 180); }
+        if (slot === 'floor') {
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(TABLE.w / 180, TABLE.d / 180);
+          if (this.opts.night) tex.rotation = Math.PI / 2;
+        }
         if (slot === 'sky') { tex.wrapS = THREE.MirroredRepeatWrapping; tex.repeat.set(3, 1); tex.offset.set(-1, 0); }
+        if (slot === 'night-bay') {
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(this.L.windows.cols.length, this.L.wall.storeys);
+          mat.color.setHex(0xffffff);
+        }
+        if (slot === 'night-pane') {
+          // Matt ink, with a small amount of reflected skylight even in the shadow.
+          mat.color.setHex(0xffffff);
+          if (mat instanceof THREE.MeshLambertMaterial) { mat.emissiveMap = tex; mat.emissive.setScalar(2); }
+        }
         mat.map = tex;
         mat.needsUpdate = true;
         this.artLoaded.push(slot);
@@ -624,7 +783,7 @@ export class Stage {
         /* keep the placeholder */
       }
     });
-    await Promise.all([...surfaces, this.loadProps(base, manifest.props ?? {}).catch(() => {}), this.loadLamp(base, manifest.models ?? {}).catch(() => {}), this.loadCat(base, manifest.models ?? {}).catch(() => {})]);
+    await Promise.all([...surfaces, this.loadProps(base, manifest.props ?? {}, rooms).catch(() => {}), this.loadLamp(base, manifest.models ?? {}).catch(() => {}), this.loadCat(base, manifest.models ?? {}).catch(() => {})]);
     this.artReady = true;
   }
 
@@ -713,7 +872,7 @@ export class Stage {
     holder.add(model);
     holder.rotation.y = axis === 'x' ? (front > 0 ? Math.PI / 2 : -Math.PI / 2) : front > 0 ? Math.PI : 0;
     holder.scale.setScalar(k);
-    for (const old of [...this.lampRig.children]) if (old !== this.lens) this.lampRig.remove(old);
+    this.lampRig.remove(this.lampPlaceholder);
     this.lampRig.add(holder);
     this.lampModel = holder;
     // Keep the glowing disc just in front of the model's lens.
@@ -822,7 +981,7 @@ export class Stage {
    * Flat props delivered as images: paper residents, the faces of the neighbouring blocks and
    * the clapperboard's slate. Each is optional; whatever is missing keeps its placeholder.
    */
-  private async loadProps(base: string, props: Record<string, string>) {
+  private async loadProps(base: string, props: Record<string, string>, rooms: Record<string, THREE.MeshLambertMaterial>) {
     const loader = new THREE.TextureLoader();
     const load = async (name: string) => {
       if (!props[name]) return null;
@@ -837,28 +996,40 @@ export class Stage {
       }
     };
 
-    // Residents: three people, used in turn. The cut-out is 384 px square; the bust's bottom
+    await Promise.all(Object.entries(rooms).map(async ([name, mat]) => {
+      const tex = await load(name);
+      if (!tex) return;
+      mat.map = mat.emissiveMap = tex;
+      mat.needsUpdate = true;
+    }));
+
+    // Daytime residents: three people, used in turn. The cut-out is 384 px square; the bust's bottom
     // edge is at row 364 and it is centred on column 192.
-    const people = await Promise.all([1, 2, 3].map(async n => ({ idle: await load(`resident-${n}-idle`), raised: await load(`resident-${n}-raised`) })));
+    const pairs = this.opts.night ? [['target-waiting', 'target-scared']] : [1, 2, 3].map(n => [`resident-${n}-idle`, `resident-${n}-raised`]);
+    const people = await Promise.all(pairs.map(([idle, raised]) => Promise.all([load(idle), load(raised)])));
     const SIZE = 6.2, FOOT = (384 - 364) / 384;
     this.residents.forEach((r, i) => {
-      const p = people[i % 3];
-      if (!p.idle || !p.raised) return;
-      const mat = new THREE.MeshStandardMaterial({ map: p.idle, transparent: true, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide });
-      // At night the neighbour is lit by the lamp in their own room, not by ours.
-      if (this.opts.night) { mat.emissiveMap = p.idle; mat.emissive = new THREE.Color(0xffe2b8); mat.emissiveIntensity = 0.85; }
-      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), mat);
-      // Stand the bust's bottom edge on the window's lower frame.
-      cardMesh.position.y = -this.L.windows.h / 2 + SIZE / 2 - FOOT * SIZE;
-      for (const old of [...r.group.children]) r.group.remove(old);
-      // Keep raised hands inside the window frame.
-      r.group.position.x = r.x + ((i % 3) - 1) * 0.6;
+      const [idle, raised] = people[i % people.length];
+      if (!idle || (!raised && !this.opts.night)) return;
+      // The night artwork includes the curtains and fills the entire opening.
+      const mat = new THREE.MeshStandardMaterial({ map: idle, transparent: !this.opts.night, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide });
+      const cardMesh = new THREE.Mesh(this.opts.night ? new THREE.PlaneGeometry(this.L.windows.w, this.L.windows.h) : new THREE.PlaneGeometry(SIZE, SIZE), mat);
+      if (this.opts.night) {
+        mat.emissiveMap = idle;
+        mat.emissive.set(0xffebc9);
+        mat.emissiveIntensity = 0.93;
+        cardMesh.receiveShadow = true;
+      } else {
+        cardMesh.position.y = -this.L.windows.h / 2 + SIZE / 2 - FOOT * SIZE;
+        r.group.position.x = r.x + ((i % 3) - 1) * 0.6;
+      }
+      r.group.clear();
       r.group.add(cardMesh);
-      r.card = { mat, idle: p.idle, raised: p.raised };
+      r.card = { mat, idle, raised: raised ?? idle };
     });
 
     // Neighbouring blocks: a front and a side elevation per design. Box faces are +x, -x, +y, -y, +z, -z.
-    for (const kind of ['a', 'b'] as const) {
+    for (const kind of new Set(this.blocks.map(b => b.kind))) {
       const front = await load(`block-${kind}-front`), side = await load(`block-${kind}-side`);
       if (!front || !side) continue;
       for (const b of this.blocks.filter(x => x.kind === kind)) {
@@ -887,9 +1058,18 @@ export class Stage {
     this.catHop = 1;
   }
   scare(i: number) { this.residents[i].t = 0; }
-  /** Is this neighbour at the window at all? Away, they stay below the sill. */
-  setHome(i: number, home: boolean) { this.residents[i].away = !home; }
-  get residentSpots() { return this.residents.map(r => ({ x: r.x, y: r.y })); }
+  /** The night card is the entire interior. Swap it in place, even between frames. */
+  setHome(i: number, home: boolean) {
+    const r = this.residents[i];
+    r.group.visible = home;
+    if (home) r.t = 9;
+  }
+  get residentSpots() {
+    return this.residents.map(r => {
+      const { x, y } = this.opts.night ? r.group.position : r;
+      return { x, y };
+    });
+  }
 
   /**
    * Redraw the chalk layer. Masks use `grid`; `outline` is the storyboard,
@@ -961,11 +1141,11 @@ export class Stage {
     }
     return best;
   }
-  /** Where a finger points on the table top. */
-  tablePoint(cx: number, cy: number): THREE.Vector3 | null {
+  /** Where a finger points on the table, or on a plane through the grip of a toy. */
+  tablePoint(cx: number, cy: number, height = 0): THREE.Vector3 | null {
     this.raycaster.setFromCamera(this.ndc(cx, cy), this.camera);
     const out = new THREE.Vector3();
-    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), out) ? out : null;
+    return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), out) ? out : null;
   }
   /** Screen position of a point on the set, for hints and automated tests. */
   toClient(x: number, y: number, z: number) {
@@ -989,6 +1169,14 @@ export class Stage {
    * whatever the shape of the window.
    */
   private fitWide() {
+    if (this.opts.night) {
+      const { pos, width, height, centreY } = nightView(this.camera.aspect);
+      this.camera.position.copy(pos);
+      this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * pos.z)));
+      this.camera.setViewOffset(width, height, -pos.x, pos.y - centreY, width, height);
+      this.camera.updateMatrixWorld();
+      return;
+    }
     const L = this.L, W = L.wall, f = this.opts.frame;
     const must = (f?.wide ?? [
       [L.lamp.x - 7, 0, L.lamp.max + 13], [L.lamp.x + 11, 0, L.lamp.max + 13], [L.lamp.x, 9, L.lamp.max],
@@ -996,7 +1184,7 @@ export class Stage {
       [54, 18, 92], [54, 0, 99],
       [L.duck.enterFrom - 10, 0, L.duck.z + 5], [L.duck.enterFrom - 10, 17, L.duck.z],
     ]).map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    const look = f ? new THREE.Vector3(...f.wideLook) : new THREE.Vector3(8, 10, 56), dir = new THREE.Vector3(...(f?.dir ?? [-84, 47, 170])).normalize(), pos = new THREE.Vector3(), v = new THREE.Vector3();
+    const look = f ? new THREE.Vector3(...f.wideLook) : new THREE.Vector3(8, 10, 56), dir = new THREE.Vector3(-84, 47, 170).normalize(), pos = new THREE.Vector3(), v = new THREE.Vector3();
     this.camera.fov = 30;
     for (let d = f ? 90 : 150; d <= 560; d += 4) {
       pos.copy(look).addScaledVector(dir, d);
@@ -1004,9 +1192,9 @@ export class Stage {
       this.camera.lookAt(look);
       this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld();
-      if (must.every(p => { v.copy(p).project(this.camera); return Math.abs(v.x) < 0.95 && v.y > (f?.low ?? -0.6) && v.y < (f?.high ?? 0.78); })) break;
+      if (must.every(p => { v.copy(p).project(this.camera); return Math.abs(v.x) < 0.95 && v.y > -0.6 && v.y < 0.78; })) break;
     }
-    this.wide = { pos: pos.clone(), look };
+    this.wide = { pos: pos.clone(), look, fov: 30 };
 
     // Film view: square-on to the wall from above the lamp, far enough back that the whole
     // building sits between the letterbox bars.
@@ -1025,6 +1213,7 @@ export class Stage {
   }
 
   private placeCamera() {
+    if (this.opts.night) return; // Fixed during play. Only a resize changes the framing.
     const t = smooth(this.filmT), a = this.camera.aspect;
     // Wide: three-quarter view of the whole table. Film: square-on to the wall, like the movie camera.
     const pos = this.wide.pos.clone().lerp(this.filmCam.pos, t);
@@ -1033,7 +1222,7 @@ export class Stage {
     // The cat's entrance: come right up to it, so there is no doubt who the caption is about.
     const c = smooth(this.closeT);
     if (c > 0) { pos.lerp(new THREE.Vector3(CAT.seat.x + 5, CAT.seat.y + 7, 52), c); look.lerp(new THREE.Vector3(CAT.seat.x, CAT.seat.y + 4.2, CAT.seat.z), c); }
-    this.camera.fov = THREE.MathUtils.lerp(30, 34, t);
+    this.camera.fov = THREE.MathUtils.lerp(this.wide.fov, 34, t);
     this.camera.position.copy(pos);
     this.camera.lookAt(look);
     this.camera.updateProjectionMatrix();
@@ -1049,7 +1238,7 @@ export class Stage {
 
     // Lights. The lamp flickers for a moment when it is switched on.
     const was = this.lampOnLevel;
-    this.lampOnLevel = ease(this.lampOnLevel, this.lampOn ? 1 : 0, dt, this.lampOn ? 9 : 14);
+    this.lampOnLevel = this.opts.night && !this.lampOn ? 0 : ease(this.lampOnLevel, this.lampOn ? 1 : 0, dt, this.lampOn ? 9 : 14);
     if (this.lampOn && was < 0.05) this.flicker = 0.35;
     this.flicker = Math.max(0, this.flicker - dt);
     const flick = this.flicker > 0 ? 0.55 + 0.45 * Math.sin(t * 90) : 1;
@@ -1063,21 +1252,34 @@ export class Stage {
     this.hemi.color.setHex(0xa9c4d6).lerp(MOON.sky, this.moonT);
     this.hemi.groundColor.setHex(0x3a2c24).lerp(MOON.ground, this.moonT);
     this.work.color.setHex(0xffe9cf).lerp(MOON.key, this.moonT);
-    (this.skins.sky as THREE.MeshBasicMaterial).color.setHex(0x9aa7a8).multiplyScalar(room);
+    this.skins.sky.color.setHex(0x9aa7a8).multiplyScalar(room);
     (this.skirt.material as THREE.MeshBasicMaterial).color.setHex(0x1b4f43).multiplyScalar(room);
     (this.scene.background as THREE.Color).setHex(0x0f2d31).multiplyScalar(room);
     // The slate's lettering is lit paint that stays readable in dim light; in a blackout it is paint.
-    this.slateMat.emissiveIntensity = 0.25 * room;
+    this.slateMat.emissiveIntensity = (this.opts.night ? (this.clapperReady ? 0.75 : 0.12) : 0.25) * room;
     this.glintMat.color.setScalar(room);
-    this.spot.intensity = 2.6 * this.lampOnLevel * flick;
+    this.spot.intensity = (this.opts.night ? 2.54 : 2.6) * this.lampOnLevel * flick;
+    if (this.opts.night) {
+      this.skins.sky.color.setHex(0x31718c);
+      this.skins.floor.color.copy(NIGHT_WOOD).lerp(WARM_WOOD, this.lampOnLevel);
+      this.work.intensity = 1.12;
+      this.hemi.intensity = 0.67;
+      this.work.color.setHex(0xb8d7ff).lerp(MOON.key, this.moonT);
+      this.hemi.color.setHex(0x8cbae0).lerp(MOON.sky, this.moonT);
+      // Keep a feathered pool on the facade as the lamp travels along the track.
+      this.spot.angle = Math.atan2(58, this.lampZ);
+    }
     this.spot.position.set(L.lamp.x, L.lamp.y, this.lampZ);
     (this.lens.material as THREE.MeshStandardMaterial).emissiveIntensity = 2.2 * this.lampOnLevel * flick;
     this.lampRig.position.set(L.lamp.x, 0, this.lampZ);
-    this.cone.position.copy(this.spot.position);
-    this.cone.lookAt(this.spot.target.position);
-    const len = this.spot.position.distanceTo(this.spot.target.position), rad = Math.tan(this.spot.angle) * len;
-    this.cone.scale.set(rad, rad, len);
-    this.cone.visible = false;
+    if (this.beam) {
+      const length = this.lampZ - L.duck.z - 6;
+      this.beam.visible = this.lampOn;
+      this.beam.position.copy(this.spot.position);
+      this.beam.lookAt(this.spot.target.position);
+      this.beam.scale.set(0.68 * Math.tan(this.spot.angle) * length, 1, length);
+      this.beam.material.opacity = 0.86 * this.lampOnLevel * flick;
+    }
     this.bloom.strength = 0.22 + 0.16 * (1 - this.house) + 0.25 * this.black;
 
     // Duck: a rigid toy, so it rocks and bobs instead of bending.
@@ -1094,23 +1296,29 @@ export class Stage {
     this.mark.position.x = this.markX;
     this.mark.visible = this.showMark;
 
-    // Handles and the rings that show what can be dragged.
+    // Handles and hints for what can be dragged.
     this.handles.lamp.position.set(L.lamp.x, 5, this.lampZ + 3);
     this.handles.mark.position.set(this.markX, 3, L.duck.z + 8);
     this.handles.clapper.position.copy(this.clapper.position).add(new THREE.Vector3(0, 8, 0));
-    const pulse = 0.35 + 0.3 * Math.sin(t * 4);
-    this.rings.lamp.position.set(L.lamp.x, 0.22, this.lampZ + 4);
-    this.rings.mark.position.set(this.markX, 0.22, L.duck.z + 8.6);
-    (this.rings.lamp.material as THREE.MeshBasicMaterial).opacity = ease((this.rings.lamp.material as THREE.MeshBasicMaterial).opacity, this.movable.lamp && !this.film ? pulse : 0, dt, 8);
-    (this.rings.mark.material as THREE.MeshBasicMaterial).opacity = ease((this.rings.mark.material as THREE.MeshBasicMaterial).opacity, this.movable.mark && !this.film ? pulse : 0, dt, 8);
+    const pulse = (this.opts.night ? 0.68 : 0.35) + 0.3 * Math.sin(t * 4);
+    this.guides.lamp.position.set(L.lamp.x, this.opts.night ? 0.45 : 0.22, this.lampZ + (this.opts.night ? 0 : 4));
+    this.guides.mark.position.set(this.markX, this.opts.night ? 0.32 : 0.22, L.duck.z + (this.opts.night ? 0 : 8.6));
+    (this.guides.lamp.material as THREE.MeshBasicMaterial).opacity = ease((this.guides.lamp.material as THREE.MeshBasicMaterial).opacity, this.movable.lamp && !this.film ? pulse : 0, dt, 8);
+    (this.guides.mark.material as THREE.MeshBasicMaterial).opacity = ease((this.guides.mark.material as THREE.MeshBasicMaterial).opacity, this.movable.mark && !this.film ? pulse : 0, dt, 8);
 
     // Clapperboard: bobs when it wants to be tapped, snaps when it is.
     this.clapT = Math.min(1, this.clapT + dt * 3.5);
     this.clapArm.rotation.z = this.clapT < 0.35 ? 0.55 * (1 - this.clapT / 0.35) : this.clapT < 1 ? 0 : this.clapperReady ? 0.3 + Math.sin(t * 6) * 0.08 : 0.3;
+    if (this.opts.night && !this.clapperReady) this.clapArm.rotation.z = 0;
     this.clapper.position.y = this.clapperReady && !this.film ? Math.abs(Math.sin(t * 4)) * 0.9 : 0;
     if (this.opts.clapper) {
       this.clapScale = ease(this.clapScale, this.clapperReady ? this.opts.clapper.ready : this.opts.clapper.rest, dt, 7);
       this.clapper.scale.setScalar(this.clapScale);
+      if (this.opts.night) {
+        const open = (this.clapScale - this.opts.clapper.rest) / (this.opts.clapper.ready - this.opts.clapper.rest);
+        this.clapper.rotation.x = -0.22 + 0.08 * open;
+        this.clapper.position.y += 0.5;
+      }
       this.handles.clapper.scale.setScalar(this.clapScale);
       this.handles.clapper.position.y = 8 * this.clapScale;
     }
@@ -1119,20 +1327,23 @@ export class Stage {
     for (const r of this.residents) {
       r.t += dt;
       const up = r.t < 0.9 ? Math.sin((r.t / 0.9) * Math.PI) : 0;
-      r.down = ease(r.down, r.away || (r.t < 3.5 && r.t > 0.5) ? 1 : 0, dt, 6);
-      // A paper bust would show its cut bottom edge if it hopped, so only the modelled ones do.
-      r.group.position.y = r.y + (r.card ? 0 : up * 1.6) - r.down * 4.2;
-      r.group.scale.setScalar(1 - r.down * 0.7);
-      // Once ducked below the sill a resident is out of sight, not a speck on the ledge.
-      r.group.visible = r.down < 0.9;
+      if (!this.opts.night) {
+        r.down = ease(r.down, r.t < 3.5 && r.t > 0.5 ? 1 : 0, dt, 6);
+        // Only the modelled residents hop. A paper bust would show its cut edge.
+        r.group.position.y = r.y + (r.card ? 0 : up * 1.6) - r.down * 4.2;
+        r.group.scale.setScalar(1 - r.down * 0.7);
+        r.group.visible = r.down < 0.9;
+      }
       if (r.card) {
         // Paper resident: same rise and drop, and the pose is a second cut-out rather than moving arms.
-        const want = up > 0.12 ? r.card.raised : r.card.idle;
+        const raised = this.opts.night ? r.t < 1.15 : up > 0.12;
+        const want = raised ? r.card.raised : r.card.idle;
         if (r.card.mat.map !== want) { r.card.mat.map = want; if (r.card.mat.emissiveMap) r.card.mat.emissiveMap = want; r.card.mat.needsUpdate = true; }
       } else for (const side of ['armL', 'armR']) { const arm = r.group.getObjectByName(side)!; arm.position.y = -1.9 + up * 2.4; arm.rotation.z = (side === 'armL' ? 1 : -1) * up * 0.5; }
     }
 
     // Cat.
+    if (this.catLedge) this.catLedge.visible = this.catVisible;
     this.catPop = ease(this.catPop, this.catVisible ? 1 : 0, dt, 7);
     this.cat.scale.setScalar(Math.max(0.001, this.catPop));
     // In the dark the cat stays facing us, hunched and shivering, eyes shining. Turned away it
