@@ -103,10 +103,11 @@ try {
   await lame.close();
   const missing = all.filter(n => !some.includes(n));
   if (missing.join() !== 'floor') fail(`with only floor.png missing, these failed to load: ${missing.join(', ') || '(nothing, not even floor)'}`);
+  const acted = state => page.waitForFunction(s => window.__omt.interview?.state === s, state);
   const answer = async (translate = false) => {
     await phase('quiz');
-    const index = await omt('o.quizAnswer');
-    const words = () => page.locator('#modal h2, .opts span').allTextContents();
+    const index = await omt('o.quizAnswer'), n = await omt('o.stats.asked');
+    const words = () => page.locator('.speech h2, .opts span').allTextContents();
     const before = await words();
     if (translate) {
       await page.click('#btn-lang');
@@ -114,15 +115,21 @@ try {
       if (after.length !== 5 || !after.every(s => /\p{Script=Han}/u.test(s)) || index !== await omt('o.quizAnswer'))
         fail('Question or choices did not switch to Chinese in place');
       await shot('48-monster-question-zh');
+      await page.click('#btn-lang');
+      if (JSON.stringify(before) !== JSON.stringify(await words())) fail('Translating changed the order');
     }
     await page.click(`.opts button[data-i="${index}"]`);
+    if (translate) await page.click('#btn-lang');
+    await acted('photo');
+    if (await omt('o.interview.photos') !== n + 1 || await omt('o.stats.asked') !== n + 1)
+      fail('Expected one new press photo and one completed question');
     if (translate) {
-      if (!(await page.textContent('#why')).includes('答对了')) fail('Wrong feedback language');
+      if (!(await page.textContent('.speech h2')).includes('答对了')) fail('Wrong feedback language');
       await page.click('#btn-lang');
-      if (JSON.stringify(before) !== JSON.stringify(await words()) || !(await page.textContent('#why')).startsWith('Correct!') ||
-        await page.locator('.opts button:enabled').count() || await omt('o.stats.asked') !== 1)
-        fail('Translating the answer changed the order or lost the verdict');
+      if (!(await page.textContent('.speech h2')).startsWith('Correct!') || await page.locator('.opts button:enabled').count() ||
+        await omt('o.stats.asked') !== 1 || await omt('o.stats.right') !== 0) fail('Lost the retry or verdict');
     }
+    if (n === 2) await shot('50-monster-ray');
     await page.click('#go');
   };
   const board = async word => {
@@ -305,6 +312,26 @@ try {
   if (!(await page.locator('#notebook[open]').count()) || await page.textContent('#scenes') !== '选场次') fail('Lost the open notebook');
   await page.click('#btn-lang');
   await page.click('#press');
+  const first = await omt('o.interview.id');
+  if (await page.locator('#modal').isVisible() || !(await omt('o.lampOn'))) fail('The question covered or darkened the set');
+  await page.locator('.opts button').filter({ hasText: 'Move the lamp further' }).click();
+  await acted('acting');
+  if (await page.locator('.wrong, .observation:visible, .opts button:enabled').count() || await omt('o.stats.asked')) fail('Revealed a verdict before acting');
+  await acted('retry');
+  if (!(await omt('o.interview.pose.lampZ === 98 && !o.interview.photos && !o.stats.asked')) ||
+    !await page.locator('.wrong').isVisible() || await page.locator('#go').isVisible()) fail('Wrong answer did not act and retry');
+  const observation = () => page.locator('.observation:visible').innerText();
+  const clue = await observation();
+  if (!clue.includes('25 cm')) fail('The reporter did not describe the measured miss');
+  await page.click('#btn-lang');
+  if (!(await observation()).includes('25 厘米')) fail('Untranslated observation after a miss');
+  await page.click('#btn-lang');
+  await shot('49-monster-retry');
+  await page.click('.press-back');
+  await page.click('#press');
+  if (await omt('o.interview.id') !== first || await omt('o.interview.attempts') !== 1) fail('A miss skipped a question');
+  if (await observation() !== clue || !await page.locator('.wrong').isVisible() ||
+    await omt('o.interview.pose.lampZ') !== 98) fail('Returning lost the failed experiment');
   await answer(true);
   await phase('quiz');
   await reloadTake();
@@ -313,7 +340,25 @@ try {
   await page.click('#press');
   for (let i = 1; i < 3; i++) await answer();
   await phase('wrap');
-  if (!(await omt('o.stats.shots === 6 && o.stats.right === 3 && o.stats.first === 3'))) fail('Shadow Monster: wrong attempts or reporter score');
+  if (!(await omt('o.stats.shots === 6 && o.stats.right === 2 && o.stats.first === 3'))) fail('Shadow Monster: wrong attempts or reporter score');
+  const prints = () => page.locator('.newspaper img').evaluateAll(images => images.map(img => img.src));
+  await page.waitForFunction(() => [...document.querySelectorAll('.newspaper img')].filter(x => x.naturalWidth === 448 && x.naturalHeight === 336).length === 3);
+  const front = await prints();
+  if (new Set(front).size !== 3 || !front.every(photo => photo.startsWith('data:image/jpeg;')))
+    fail('Missing or duplicate press photographs');
+  if (!(await page.textContent('#notebook .marks')).includes('4 / 6') || (await page.innerText('#modal')).includes('marks'))
+    fail('First-try marks must stay inside the notebook');
+  if ((await page.locator('#notebook .answers b').allTextContents()).join() !== '0 / 2,2 / 2,2 / 2')
+    fail('A retry changed the first marks in the notebook');
+  await shot('51-monster-newspaper');
+  await page.click('.read-paper');
+  await page.click('#btn-lang');
+  if (JSON.stringify(await prints()) !== JSON.stringify(front)) fail('Translating replaced the photos');
+  const labels = await page.locator('.newspaper.reading .photo-fact').allTextContents();
+  if (labels.length !== 3 || !labels.every(s => /\p{Script=Han}/u.test(s))) fail('Lost the translated photo captions');
+  await shot('52-monster-newspaper-zh');
+  await page.click('.read-paper');
+  await page.click('#btn-lang');
   const monsterRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.scene.monster.v1')).entries);
   if (monsterRecords.some(e => e.level !== 'monster')) fail('Shadow Monster: the new scene shared an old evidence key');
   const takes = monsterRecords.filter(e => e.kind === 'take' && e.data?.blind).map(e => e.data);
@@ -325,7 +370,7 @@ try {
   if (!preserved) fail('A previous save or evidence file was modified');
   await reloadTake('#scenes');
   await phase('wrap');
-  if (await omt('o.stats.right') !== 3) fail('Leaving wrap lost the answers');
+  if (await omt('o.stats.right') !== 2 || JSON.stringify(await prints()) !== JSON.stringify(front)) fail('Leaving wrap lost the answers or photos');
   await page.click('#again');
   await phase('live');
   if ((await omt('o.saved.run')) === finished) fail('Shadow Monster: replay reused the previous take book');
@@ -342,7 +387,9 @@ try {
   for (const wave of ['big', 'hush', 'cat', 'dark']) {
     for (const kind of ['take', 'got-shot']) if (!kinds.includes(`monster-${wave}:${kind}`)) fail(`No ${kind} for ${wave}`);
   }
-  if (kinds.filter(k => k === 'monster-press:quiz').length !== 3) fail('Missing or repeated reporter evidence');
+  const responses = monsterRecords.filter(e => e.kind === 'quiz').map(e => e.data);
+  if (responses.map(r => r.attempt).join() !== '1,2,1,1' || responses[0].right || !responses.slice(1).every(r => r.right) ||
+    responses[0].question !== responses[1].question) fail('Missing or repeated reporter evidence');
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
   console.log('smoke ok: retired links and saves, lens, wheels, cat, 17 live targets, wake, retakes, resume, three reporters and replay');
 } catch (e) {

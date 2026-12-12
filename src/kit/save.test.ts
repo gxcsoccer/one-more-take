@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { counts, settings, storeSettings, validTake, type SavedTake } from './save';
+import { counts, openBook, photoKey, settings, storeSettings, validTake, type SavedTake } from './save';
 
 it('reads shared preferences once and never writes progress to a numbered scene', () => {
   const old = JSON.stringify({ lang: 'zh', sound: false, scenes: { '01': { takeNo: 4 } } });
@@ -28,4 +28,20 @@ it('checks a saved shot even when the next target has live feedback', () => {
   expect(validTake(shot, waves, 1)).toBe(false);
   expect(validTake(shot, waves, 2)).toBe(true);
   expect(validTake({ ...shot, advice: 'higher' }, waves, 2)).toBe(false);
+});
+
+it('makes room for a checkpoint by dropping only this scene’s optional prints', () => {
+  const files = new Map([[photoKey('monster'), 'prints'], [photoKey('other'), 'keep']]);
+  const store = {
+    getItem: (key: string) => files.get(key) ?? null,
+    removeItem: (key: string) => files.delete(key),
+    setItem: (key: string, value: string) => {
+      if (files.has(photoKey('monster'))) throw new DOMException('Full', 'QuotaExceededError');
+      files.set(key, value);
+    },
+  };
+  const book = openBook('monster', raw => raw as { run: number }, store);
+  book.write({ run: 18 });
+  expect(files.get(photoKey('other'))).toBe('keep');
+  expect(openBook('monster', raw => raw, store).checkpoint).toEqual({ run: 18 });
 });

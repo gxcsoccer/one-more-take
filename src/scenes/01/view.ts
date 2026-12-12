@@ -15,3 +15,9 @@ const px = 820 / height;
 export const duckTravel = (x: number, z: number) => px * x * pos.z / (pos.z - z);
 export const lampTravel = (z: number) =>
   px * Math.hypot(pos.x, pos.y - gripHeight.lamp) * (z + lampBack) / (pos.z - z - lampBack);
+
+/** Leave the right side of the table free for the press and the bottom for choices. */
+export function interviewView(aspect: number) {
+  const height = Math.max(142, 196 / aspect), width = height * aspect;
+  return { pos: nightView(aspect).pos, height, width, centreY: 1, centreX: .21 * width };
+}

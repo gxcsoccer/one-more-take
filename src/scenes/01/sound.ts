@@ -18,7 +18,7 @@ interface Picture {
 export function soundtrack() {
   const bus = audioBus();
   let phase = 'intro', wave = -1, scale = 0, cooldown = 0, grips = 0;
-  let stirring = false, cat = false, woke = 0, miss = false, asked = 0, right = 0;
+  let stirring = false, cat = false, woke = 0, miss = false;
   function update(dt: number, p: Picture) {
     const live = p.phase === 'live', visible = live ? p.scale : 0;
     const beds = live && p.noise.beds.some(m => !m.woken && m.meter >= .2);
@@ -36,7 +36,6 @@ export function soundtrack() {
       if (p.hopping) void bus.play('hop');
     }
     if (p.phase === 'wrap' && phase === 'cheer') void bus.play('wrap');
-    if (phase === 'quiz' && p.stats.asked > asked) void bus.play(p.stats.right > right ? 'wrap' : 'miss');
     cooldown = Math.max(0, cooldown - dt);
     if (!visible || !scale) scale = visible;
     else if (!cooldown && Math.abs(Math.log(visible / scale)) > .08) {
@@ -46,7 +45,6 @@ export function soundtrack() {
     }
     wave = p.waveIx; phase = p.phase; grips = p.grips;
     stirring = beds; cat = hiss; woke = p.stats.woke; miss = missed;
-    asked = p.stats.asked; right = p.stats.right;
   }
-  return { update, mute: bus.mute, get active() { return bus.active; } };
+  return { update, mute: bus.mute, answer: (right: boolean) => void bus.play(right ? 'clap' : 'miss'), get active() { return bus.active; } };
 }

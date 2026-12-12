@@ -235,12 +235,12 @@ export class Lamp {
     this.stage.art.loaded.push('model:lamp');
   }
 
-  update(dt: number, time: number, z: number, showGrip: boolean) {
-    const { rail, stop, on, trim, spot, beam } = this;
+  update(dt: number, time: number, z: number, showGrip: boolean, brightness = 1, stop = this.stop) {
+    const { rail, on, trim, spot, beam } = this;
     if (on && this.level < .05) this.flicker = .35;
     this.level = on ? ease(this.level, 1, dt, 9) : 0;
     this.flicker = Math.max(0, this.flicker - dt);
-    const power = this.level * (this.flicker > 0 ? .55 + .45 * Math.sin(time * 90) : 1);
+    const power = this.level * brightness * (this.flicker > 0 ? .55 + .45 * Math.sin(time * 90) : 1);
     this.stage.warmth = this.level;
     spot.intensity = 2.54 * power;
     spot.angle = Math.atan2(58, z);
@@ -252,7 +252,7 @@ export class Lamp {
     beam.position.copy(spot.position);
     beam.lookAt(spot.target.position);
     beam.scale.set(.68 * Math.tan(spot.angle) * length, 1, length);
-    beam.material.opacity = .86 * power;
+    beam.material.opacity = Math.min(1, .86 * power);
     trim.pool.visible = trim.halo.visible = on;
     trim.pool.position.set(rail.x, .08, stop + .28 * gap);
     trim.pool.scale.set(116 * gap / z, gap * 1.42, 1);
