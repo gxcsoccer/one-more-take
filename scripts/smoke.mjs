@@ -160,6 +160,10 @@ try {
     await page.keyboard.press('Space');
     if ((await omt('o.stats.shots')) !== tries) fail('Shadow Monster: a retry must need a new move');
   };
+  const cast = new Set(nightArt.filter(s => /^target-\d+-/.test(s)));
+  const props = await page.evaluate(async () => (await (await fetch('assets/manifest.json')).json()).props);
+  if (Object.keys(props).some(name => /^target-\d+-/.test(name)) && cast.size !== 18) fail('Expected six full sets of three reactions');
+  const seen = new Set(), reactions = new Set();
   for (let n = 0; n < 17; n++) {
     await page.waitForFunction(k => {
       const o = window.__omt;
@@ -170,6 +174,16 @@ try {
     for (const home of homes) {
       if (Math.abs(home.spot.x - home.window.x) > 0.01 || Math.abs(home.spot.y - home.window.y) > 0.01) fail(`Shadow Monster: neighbour in wrong room: ${JSON.stringify(home)}`);
     }
+    if ([0, 4, 8, 12].includes(n)) seen.clear();
+    const roles = await omt('o.target.cast');
+    const checkFaces = (rooms, hit) => rooms.forEach(({ spot }, i) => {
+      const actor = roles[i];
+      const pose = !hit ? 'waiting' : cast.size && seen.has(actor) ? 'spooked' : 'scared';
+      const name = cast.size ? `target-${actor}-${pose}` : `target-${pose}`;
+      if (spot.face !== name || spot.glow !== name) fail(`Window at target ${n + 1} expected ${name}, got ${spot.face}/${spot.glow}`);
+      reactions.add(name);
+    });
+    checkFaces(homes, false);
     if (n === 4 || n === 12) {
       await page.waitForFunction(() => document.getElementById('burst').hidden && document.getElementById('caption').textContent, null, { timeout: 20000 * SLOW });
       if (!(await omt('o.lampOn && !!o.target.band && !o.target.sleepers.length'))) fail('Shadow Monster: teach height in the light, without sleepers');
@@ -210,6 +224,7 @@ try {
       await put('duck', to.duckX);
       await put('lamp', 94);
       await missed('closer');
+      checkFaces(await omt('o.targetHomes'), false);
     }
     if (n < 4) {
       await put('lamp', to.lampZ);
@@ -229,9 +244,13 @@ try {
       await clap();
     }
     await page.waitForFunction(k => window.__omt.stats.scared === k + 1, n, { timeout: 20000 * SLOW });
+    checkFaces(await omt('o.targetHomes'), true);
+    roles.forEach(id => seen.add(id));
     if (n === 2) await shot('40-monster-scared');
+    if (cast.size && n === 10) await shot('42-monster-reactions');
     if (n === 13) await shot('45-monster-hit');
   }
+  if ([...cast].some(name => !reactions.has(name))) fail('Some neighbours never got their second fright');
   await phase('wrap');
   if (!(await page.textContent('#modal h1')).includes('★★★')) fail('Shadow Monster: counted retries against a first-try hit');
   await shot('46-monster-wrap');

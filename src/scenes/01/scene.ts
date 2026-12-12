@@ -33,7 +33,9 @@ const cat = new Cat(stage);
 const board = new Clapper(stage, { x: -72, z: 88, turn: .24, rest: .62, ready: .94 }, () => t('monster.action'));
 const confetti = new Confetti(stage.scene);
 const windows = windowsOn(stage, cat);
-void stage.art.load(stage.dress(), lamp.dress(), cat.dress(), facade.dress(), windows.dress(), board.dress());
+void stage.art.load(stage.dress(), lamp.dress(), cat.dress(), facade.dress(S.actors).then(() => {
+  if (shoot.playing && shoot.phase !== 'cheer') seatCast();
+}), windows.dress(), board.dress());
 stage.moon = .6;
 
 type Hand = 'lamp' | 'duck';
@@ -72,6 +74,13 @@ function light(on: boolean) {
   stage.moon = on ? 0.6 : 1;
 }
 
+function seatCast() {
+  S.residents.forEach((_, i) => facade.setHome(i, false));
+  S.castFor(wave(), shoot.targetIx, facade.available).forEach(({ actor, repeat }, i) => {
+    facade.setHome(homeIndex(target().windows[i]), true, actor, repeat);
+  });
+}
+
 function setTarget() {
   if (shoot.readiness === 'title') {
     const w = wave();
@@ -80,7 +89,7 @@ function setTarget() {
     board.clap();
   }
   const tg = target();
-  S.residents.forEach((_, i) => facade.setHome(i, tg.windows.some(w => homeIndex(w) === i)));
+  seatCast();
   windows.setTarget(tg);
   noise = newNoise(tg);
   idle = 0;

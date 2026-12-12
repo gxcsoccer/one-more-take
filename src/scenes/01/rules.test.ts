@@ -3,10 +3,42 @@ import { answers, monster, homeIndex, project, read, SCARE, windowShade, type Ta
 import { centre, hint } from './aim';
 import { lampTravel } from './view';
 
-const { waves, lamp, duck } = monster;
+const { waves, lamp, duck, actors, castFor } = monster;
 const predictions = waves[3].targets;
 
 describe('Shadow Monster', () => {
+  it('gives every actor a first fright and a bigger one later in the same wave', () => {
+    const repeats = new Set<number>();
+    let seats = 0;
+    for (const wave of waves) {
+      const seen = new Set<number>();
+      wave.targets.forEach((target, index) => {
+        const cast = castFor(wave, index);
+        expect(cast).toHaveLength(target.windows.length);
+        expect(new Set(cast.map(r => r.actor)).size).toBe(target.windows.length);
+        for (const { actor, repeat } of cast) {
+          expect(repeat).toBe(seen.has(actor));
+          if (repeat) repeats.add(actor);
+          seen.add(actor);
+          seats++;
+        }
+      });
+    }
+    expect(seats).toBe(21);
+    expect([...repeats].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('casts a replacement once per wave and keeps both faces stable on retakes', () => {
+    const pair = waves[2], available = actors.filter(i => i !== 4);
+    const magician = castFor(pair, 0, available)[0];
+    expect(magician).toEqual({ actor: 1, repeat: false });
+    expect(castFor(pair, 2, available)).toEqual([{ actor: 5, repeat: false }, { actor: 1, repeat: true }]);
+    expect(castFor(pair, 0, available)[0]).toEqual(magician);
+    expect(castFor(pair, 1, [])).toEqual([{ actor: 0, repeat: true }, { actor: 0, repeat: false }]);
+    for (let i = 0; i < 3; i++) expect(castFor(waves[3], 1)[0]).toEqual({ actor: 2, repeat: false });
+    expect(castFor(waves[3], 4)[0]).toEqual({ actor: 2, repeat: true });
+  });
+
   it('every target has at least 40 answers a centimetre apart and an interior aim point', () => {
     for (const wave of waves) for (const target of wave.targets) {
       expect(answers(target).length).toBeGreaterThanOrEqual(40);
