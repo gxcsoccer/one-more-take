@@ -20,18 +20,22 @@ ground-floor window in view. Watch the duck's head against a neighbour's face du
 | Wave | What the player does |
 | --- | --- |
 | Monster | Follow the light up the block. Slide the duck to aim and bring the lamp closer to reach the top floor. |
-| Shh | Reach one bright window between two bedrooms. Each new arrangement has its own sleepers. |
-| The cat | Cover two bright windows at once while keeping off the sleeper and the cat. The cat rides its ledge to a new spot during the cheer and then stays put. |
+| Shh | Line up the gold eye with the yellow tape and cover the bright window. After the first practice there are two sleepers to avoid. |
+| The cat | Cover two bright windows at the marked height while keeping off the sleeper and the cat. The cat rides its ledge to a new spot during the cheer and then stays put. |
 | Lights out | With the lamp on, put the shadow's gold eye level with the yellow tape and cover the bright window. Then predict four times with the lamp off. The board commits the pose. A miss reveals the shadow and gives one correction before a retake. |
 
-The yellow strips mark the desired height of the eye. The two intervals are 20–24 and
-26–36 cm on the model. Every cut changes the interval. Eye height follows the same ray
-as the eye in the picture and decreases strictly as the lamp recedes. No one lamp
-position can solve consecutive takes. Children see the strips, never a numeric answer.
+The yellow strips mark the desired height of the eye. Every cut after free play changes
+the height. Eye height follows the same ray as the eye in the picture and decreases
+strictly as the lamp recedes. Adjacent bands are disjoint. At a fixed lamp distance
+a player with perfect sideways aim can solve at most two targets of each marked wave.
+Children see the strips, never a numeric answer during play.
 
 A live hit needs 70% of **each** bright window for 0.55 s. A sleeper stirs at 25%
 coverage and wakes after 1.1 s. The cat reacts at 5% and wakes in 0.88 s. A new
-arrangement cannot score or wake anyone before the player makes a move.
+arrangement cannot score or wake anyone before the player makes a move. A neighbour
+can only wake once per target. After a wake, give the player a second to change grips
+before the next neighbour can stir. If the player stops on a dangerous pose, name one
+control and direction.
 After the last take the reporters ask three questions.
 
 ## Implementation and review

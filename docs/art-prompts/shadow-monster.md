@@ -31,8 +31,8 @@ The whole image shows one cream-buff handmade card panel, a slightly recessed ve
 
 ## 单人版 · 17 个目标
 
-以下画面来自浏览器单指试玩。先[避开两位熟睡的邻居](previews/shadow-monster/1366x1024-hush2.jpg)，
-再[同时遮住两扇窗](previews/shadow-monster/1366x1024-cat-wide.jpg)。[猫换窗台](previews/shadow-monster/1180x820-hop.jpg)发生在两题之间。
+以下画面来自浏览器单指试玩。先[看黄条调影子大小](previews/shadow-monster/1180x820-height.jpg)，再[避开两位熟睡的邻居](previews/shadow-monster/1366x1024-hush2.jpg)，
+然后[同时遮住两扇窗](previews/shadow-monster/1366x1024-cat-wide.jpg)。[猫换窗台](previews/shadow-monster/1180x820-hop.jpg)发生在两题之间。
 
 | 预测 | 浏览器实拍 |
 | --- | --- |
