@@ -5,6 +5,7 @@
  */
 import { answers, monster as S, HOLD, homeIndex, project, read, SCARE, WAKE, winCentre, type Pair, type Reading, type Wave, type Win } from './game/monster';
 import { Stage } from './game/stage';
+import { gripHeight, lampBack } from './game/monster-view';
 import { nightSet } from './game/night-set';
 import { sfx, unlock } from './game/audio';
 import { record } from './evidence';
@@ -18,7 +19,7 @@ type Phase = 'intro' | 'live' | 'cheer' | 'blind' | 'shot' | 'wrap' | 'quiz';
 type Hand = 'lamp' | 'duck';
 
 const save = loadSave(SCENE_BEATS);
-const clapper = { x: -63, z: 88, turn: 0.24, rest: 0.62, ready: 0.94 };
+const clapper = { x: -72, z: 88, turn: 0.24, rest: 0.62, ready: 0.94 };
 const stage = new Stage($('stage'), S, { night: true, clapper });
 const windows = nightSet(stage);
 void stage.loadArt(import.meta.env.BASE_URL, windows.skins);
@@ -234,7 +235,6 @@ function frame(time: number) {
 // ---------- input: one or two pointers ----------
 const canvas = stage.renderer.domElement;
 const hands = new Map<number, { what: Hand; dx: number; dy: number }>();
-const gripHeight = { lamp: 3.8, duck: 8.5 }, lampBack = 4;
 const lampAt = (z: number) => stage.toClient(S.lamp.x, gripHeight.lamp, z + lampBack);
 const duckAt = (x: number) => stage.toClient(x, gripHeight.duck, S.duck.z);
 const grip = (h: Hand) => h === 'lamp' ? lampAt(pair.lampZ) : duckAt(pair.duckX);

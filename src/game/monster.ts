@@ -50,7 +50,7 @@ const homes: Win[] = [...new Map(waves.flatMap(w => [...w.targets, ...w.sleepers
 export const monster = {
   ...scene02,
   id: 'monster',
-  lamp: { ...scene02.lamp, min: 52, max: 98 },
+  lamp: { ...scene02.lamp, min: 48, max: 98 },
   duck: { ...scene02.duck, min: -30, max: 30 },
   residents: homes.map(w => [w[0], w[1]] as [number, number]),
   waves,

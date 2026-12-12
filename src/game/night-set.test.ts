@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DUCK, hidden } from '../sim/light';
 import { monster, project, winCentre } from './monster';
 import { duckAt, lampAt } from './scene02';
-import { nightView } from './stage';
+import { nightView } from './monster-view';
 
 describe('The fixed night shot', () => {
   it('projects the eye onto the front of the set on the ray from the lens', () => {
