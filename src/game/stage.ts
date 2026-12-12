@@ -391,7 +391,7 @@ export class Stage {
         const led = new THREE.Mesh(new THREE.BoxGeometry(L.windows.w + 2, 0.5, 1.4), sill);
         led.position.set(cx, cy - L.windows.h / 2 - 0.6, 0.7);
         if (this.opts.night) {
-          // A single uninterrupted cast across the card, panes, glazing bars and sills.
+          led.scale.z = 0.8; // Keep the sill behind the projected eye (z = 1.3).
           for (const part of [f, g, bar1, bar2, led]) part.receiveShadow = true;
         }
         this.scene.add(f, g, bar1, bar2, led);

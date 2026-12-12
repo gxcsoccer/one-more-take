@@ -30,8 +30,8 @@ function dressFacade(scene: THREE.Scene, wall: Scene02['wall']) {
     for (let i = 1; i <= wall.storeys; i++) {
       const y = i * wall.storeyH + 0.75;
       strip(x, y + 1.02, 0.7, 1.58, 0.85, 0.8, paper);
-      strip(x, y, 1.25, 0.38, 0.42, 0.25, shade);
-      strip(x - 0.06, y + 0.07, 1.35, 0.3, 0.3, 0.18, edge);
+      strip(x, y, 1.1, 0.38, 0.42, 0.25, shade);
+      strip(x - 0.06, y + 0.07, 1.2, 0.3, 0.3, 0.18, edge);
     }
     strip(x + 0.66, 25, 0.39, 0.12, 50, 0.82, shade);
   }
