@@ -5,6 +5,8 @@
     "sky": "sky.png"
   },
   "props": {
+    "window-sleeper-asleep-2": "props/window-sleeper-asleep-2.webp",
+    "window-sleeper-awake-2": "props/window-sleeper-awake-2.webp",
     "resident-1-idle": "props/resident-1-idle.png",
     "resident-1-raised": "props/resident-1-raised.png",
     "resident-2-idle": "props/resident-2-idle.png",
