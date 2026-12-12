@@ -3,22 +3,25 @@
  * window without letting the shadow rest on a sleeper or on the cat.
  */
 import { DUCK, hidden, type Vec3 } from '../sim/light';
-import { catShade, duckAt, lampAt, scene02 } from './scene02';
+import { CAT_TOUCH, catShade, duckAt, lampAt, scene02 } from './scene02';
 
 /** Lamp position along the track and duck position along the rail. */
 export interface Pair { lampZ: number; duckX: number }
 /** A window, as [column, storey]. */
 export type Win = readonly [number, number];
 
+export type Band = readonly [low: number, high: number];
+export interface Target {
+  windows: Win[];
+  sleepers: Win[];
+  /** The x of the ledge, in the gap between two window columns. */
+  catX?: number;
+  band?: Band;
+  blind?: boolean;
+}
 export interface Wave {
   id: 'big' | 'hush' | 'cat' | 'dark';
-  /** Neighbours to scare, one after another. */
-  targets: Win[];
-  /** Neighbours asleep for the whole wave. */
-  sleepers: Win[];
-  cat: boolean;
-  /** Keep the lamp off until the player commits to a prediction. */
-  blind: boolean;
+  targets: Target[];
 }
 
 /** Share of a window the shadow must cover to scare whoever is in it. */
@@ -28,11 +31,34 @@ export const WAKE = 0.25;
 /** Seconds the shadow must stay on a neighbour to scare them, and on a sleeper to wake them. */
 export const HOLD = { scare: 0.55, wake: 1.1 };
 
+const short: Band = [20, 24], tall: Band = [26, 36];
 const waves: Wave[] = [
-  { id: 'big', targets: [[3, 0], [6, 1], [2, 2], [4, 3]], sleepers: [], cat: false, blind: false },
-  { id: 'hush', targets: [[2, 1], [5, 0], [1, 2], [6, 1]], sleepers: [[3, 0], [4, 1], [3, 3]], cat: false, blind: false },
-  { id: 'cat', targets: [[3, 1], [5, 1], [0, 2], [5, 0]], sleepers: [[2, 3]], cat: true, blind: false },
-  { id: 'dark', targets: [[3, 0], [5, 1], [2, 2]], sleepers: [], cat: false, blind: true },
+  { id: 'big', targets: [
+    { windows: [[3, 1]], sleepers: [] },
+    { windows: [[5, 1]], sleepers: [] },
+    { windows: [[2, 2]], sleepers: [] },
+    { windows: [[4, 3]], sleepers: [] },
+  ] },
+  { id: 'hush', targets: [
+    { windows: [[3, 2]], sleepers: [[5, 0], [1, 3]] },
+    { windows: [[0, 2]], sleepers: [[2, 0], [1, 3]] },
+    { windows: [[4, 2]], sleepers: [[0, 0], [6, 3]] },
+    { windows: [[1, 2]], sleepers: [[3, 0], [2, 3]] },
+  ] },
+  { id: 'cat', targets: [
+    { windows: [[4, 0], [4, 2]], sleepers: [[6, 1]], catX: -30 },
+    { windows: [[0, 0], [2, 2]], sleepers: [[4, 3]], catX: 18 },
+    { windows: [[2, 0], [4, 0]], sleepers: [[6, 1]], catX: -30 },
+    { windows: [[3, 0], [3, 2]], sleepers: [[0, 3]], catX: 30 },
+  ] },
+  // Learn the eye marks in the light. Every cut changes the height.
+  { id: 'dark', targets: [
+    { windows: [[3, 1]], sleepers: [], band: short },
+    { windows: [[4, 2]], sleepers: [], band: tall, blind: true },
+    { windows: [[1, 1]], sleepers: [], band: short, blind: true },
+    { windows: [[3, 2]], sleepers: [], band: tall, blind: true },
+    { windows: [[5, 1]], sleepers: [], band: short, blind: true },
+  ] },
 ];
 
 const key = (w: Win) => `${w[0]}:${w[1]}`;
@@ -41,7 +67,8 @@ const key = (w: Win) => `${w[0]}:${w[1]}`;
  * along the columns and up each one, so the list is kept in that order and an index here is the
  * stage's index.
  */
-const homes: Win[] = [...new Map(waves.flatMap(w => [...w.targets, ...w.sleepers]).map(w => [key(w), w])).values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+const occupied = waves.flatMap(w => w.targets.flatMap(t => [...t.windows, ...t.sleepers]));
+const homes = [...new Map(occupied.map(w => [key(w), w])).values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 
 /**
  * Scene 02's set, rearranged for play: the lamp can come closer to the duck and its track is
@@ -82,32 +109,36 @@ export function project(p: Pair, local: Vec3, planeZ = 0): { x: number; y: numbe
   return { x: L.x + (q.x - L.x) * k, y: L.y + (q.y - L.y) * k, scale: k };
 }
 
+/** The gold fleck in the shadow, on the front surface of the strips of card. */
+export const eyeZ = 1.3;
+export const eyeAt = (p: Pair) => project(p, { x: 5.15, y: 13.05, z: 0 }, eyeZ);
+
 export interface Reading {
-  /** Shade on the neighbour to scare. */
-  target: number;
-  /** Shade on each sleeper, in the wave's order. */
+  coverage: number[];
   sleepers: number[];
-  /** Is the shadow on the cat? */
   cat: boolean;
-  /** Enough shadow on the neighbour, and nobody disturbed. */
+  eye: ReturnType<typeof eyeAt>;
+  inBand: boolean;
   clean: boolean;
 }
 
-export function read(p: Pair, wave: Wave, target: Win): Reading {
-  const tgt = windowShade(p, target), sleepers = wave.sleepers.map(s => windowShade(p, s));
-  const cat = wave.cat && catShade({ lampZ: p.lampZ, markX: p.duckX }) >= 0.05;
-  return { target: tgt, sleepers, cat, clean: tgt >= SCARE && !cat && sleepers.every(s => s < WAKE) };
+export function read(p: Pair, target: Target): Reading {
+  const { windows, sleepers, catX, band } = target;
+  const coverage = windows.map(w => windowShade(p, w)), rest = sleepers.map(w => windowShade(p, w));
+  const cat = catX !== undefined && catShade({ lampZ: p.lampZ, markX: p.duckX }, catX) >= CAT_TOUCH;
+  const eye = eyeAt(p), inBand = !band || (eye.y >= band[0] && eye.y <= band[1]);
+  const clean = coverage.every(v => v >= SCARE) && rest.every(v => v < WAKE) && !cat && inBand;
+  return { coverage, sleepers: rest, cat, eye, inBand, clean };
 }
 
-/**
- * Every position that scares this neighbour cleanly, on a grid one
- * centimetre apart. Used to prove a wave can be played, and how forgiving it is.
- */
-export function answers(wave: Wave, target: Win, step = 1): Pair[] {
+/** Every clean pose a centimetre apart, with both stops included. */
+export function answers(target: Target): Pair[] {
   const out: Pair[] = [];
-  for (let lampZ = monster.lamp.min; lampZ <= monster.lamp.max; lampZ += step) for (let duckX = monster.duck.min; duckX <= monster.duck.max; duckX += step) {
-    const p = { lampZ, duckX };
-    if (read(p, wave, target).clean) out.push(p);
+  for (let lampZ = monster.lamp.min; lampZ <= monster.lamp.max; lampZ++) {
+    for (let duckX = monster.duck.min; duckX <= monster.duck.max; duckX++) {
+      const p = { lampZ, duckX };
+      if (read(p, target).clean) out.push(p);
+    }
   }
   return out;
 }

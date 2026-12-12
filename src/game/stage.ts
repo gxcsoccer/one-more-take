@@ -124,8 +124,8 @@ export class Stage {
   private duckBody = new THREE.Group();
   private key = new THREE.Group();
   private mark = new THREE.Group();
-  private cat = new THREE.Group();
-  private catLedge?: THREE.Mesh;
+  readonly cat = new THREE.Group();
+  catLedge?: THREE.Mesh;
   private catEyes: THREE.Mesh[] = [];
   private catTail: THREE.Group | null = null;
   private catGlow: THREE.MeshStandardMaterial[] = [];

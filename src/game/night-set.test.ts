@@ -21,7 +21,7 @@ describe('The fixed night shot', () => {
     // Both tablet sizes have the same viewpoint. Trace from the camera, not from the lamp.
     const camera = nightView(1180 / 820).pos;
     const glass = monster.windows;
-    const ground = monster.waves.flatMap(w => w.targets).filter(([, floor]) => floor === 0);
+    const ground = monster.waves.flatMap(w => w.targets.flatMap(t => t.windows)).filter(([, floor]) => floor === 0);
     for (const { x: cx, y: cy } of new Map(ground.map(w => [w[0], winCentre(w)])).values()) {
       const samples = Array.from({ length: 35 * 40 }, (_, n) => ({
         x: cx + glass.w * (((n % 35) + 0.5) / 35 - 0.5),

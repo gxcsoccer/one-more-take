@@ -1,6 +1,6 @@
 /** Paper architecture and window dressing for the fixed night shot. */
 import * as THREE from 'three';
-import { monster, project, winCentre, type Pair, type Wave } from './monster';
+import { eyeZ, monster, winCentre, type Pair, type Reading, type Target } from './monster';
 import { CAT, type Scene02 } from './scene02';
 import { canvasTexture, type Stage } from './stage';
 
@@ -155,7 +155,62 @@ function dressToys(stage: Stage, glow: THREE.Texture) {
   const spill = new THREE.PointLight(0xff9f45, 0, 22, 1.16);
   spill.position.set(0, monster.lamp.y, 0);
   stage.lampRig.add(halo, spill);
-  return { halo, spill };
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
+    map: glow, color: 0xff9e46, opacity: 0.38, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  pool.rotation.x = -Math.PI / 2;
+  stage.scene.add(pool);
+  return { halo, spill, pool };
+}
+
+/** Two folded strips at the edges of the block mark the allowed eye heights.
+ * The ends stay the same size when the strips get longer. */
+function tape(side: number) {
+  const group = new THREE.Group();
+  const paper = new THREE.MeshBasicMaterial({ color: 0xffc438 });
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1, 0.1), paper);
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.48, 0.14), paper);
+  const other = tab.clone();
+  group.add(strip, tab, other);
+  group.position.set(side * 44.2, 0, eyeZ + 0.42);
+  group.visible = false;
+  return {
+    group,
+    place(band: Target['band']) {
+      group.visible = !!band;
+      if (!band) return;
+      const [low, high] = band;
+      strip.scale.y = high - low;
+      strip.position.y = (high + low) / 2;
+      tab.position.set(-side, low, 0.1);
+      other.position.set(-side, high, 0.1);
+    },
+  };
+}
+
+/** The ledge slides with the cat. Only the cat jumps, and only during a cheer. */
+function travellingCat(stage: Stage) {
+  const ledge = new THREE.Group(), rider = new THREE.Group(), meter = tabs();
+  meter.group.position.set(CAT.seat.x, CAT.seat.y - 0.65, 5.5);
+  rider.add(stage.cat);
+  ledge.add(rider, meter.group);
+  if (stage.catLedge) ledge.add(stage.catLedge);
+  stage.scene.add(ledge);
+  meter.group.visible = false;
+  return {
+    meter,
+    place(x?: number) {
+      stage.catVisible = meter.group.visible = x !== undefined;
+      if (x !== undefined) ledge.position.x = x - CAT.seat.x;
+      rider.position.y = 0;
+    },
+    hop(from: number, to: number, time: number) {
+      const t = THREE.MathUtils.smoothstep(time, 0.08, 0.98);
+      ledge.position.x = THREE.MathUtils.lerp(from, to, t) - CAT.seat.x;
+      rider.position.y = Math.sin(Math.PI * t) * 5;
+    },
+    get x() { return ledge.position.x + CAT.seat.x; },
+  };
 }
 
 export function nightSet(stage: Stage) {
@@ -167,16 +222,15 @@ export function nightSet(stage: Stage) {
   const rooms = [{ asleep, awake }, { asleep: secondAsleep, awake: secondAwake }];
   const glass = new THREE.PlaneGeometry(w, h);
   // Reuse a fixed number of rooms on each replay.
-  const beds = Array.from({ length: Math.max(...monster.waves.map(wave => wave.sleepers.length)) }, () => {
+  const targets = monster.waves.flatMap(wave => wave.targets);
+  const beds = Array.from({ length: Math.max(...targets.map(t => t.sleepers.length)) }, () => {
     const pane = new THREE.Mesh(glass, asleep), meter = tabs();
     pane.receiveShadow = true;
     scene.add(pane, meter.group);
     pane.visible = meter.group.visible = false;
     return { pane, meter };
   });
-  const cat = tabs();
-  cat.group.position.set(CAT.seat.x, CAT.seat.y - 0.65, 5.5);
-  cat.group.visible = false;
+  const cat = travellingCat(stage), marks = [tape(-1), tape(1)];
   const target = new THREE.Group();
   const glow = glowTexture();
   const lens = dressToys(stage, glow);
@@ -187,22 +241,40 @@ export function nightSet(stage: Stage) {
   spill.position.z = -0.32;
   target.add(spill, frame);
   target.visible = false;
-  const eye = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
-    color: 0xffb537, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: glow,
+  // Both frames use the same two materials and pulse in unison.
+  const lights = [target, target.clone()];
+  // A dark rim keeps the gold eye legible even against a lit curtain.
+  const iris = canvasTexture(96, 96, k => {
+    for (const [x, y, radius, fill] of [[48, 48, 46, '#331520'], [48, 48, 37, '#ffc737'], [55, 48, 18, '#38172a'], [44, 35, 10, '#fffde1']] as const) {
+      k.fillStyle = fill;
+      k.beginPath();
+      k.arc(x, y, radius, 0, 2 * Math.PI);
+      k.fill();
+    }
+  });
+  const eye = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({
+    map: iris, transparent: true, depthWrite: false, toneMapped: false,
   }));
   eye.visible = false;
-  scene.add(eye, cat.group, target);
+  scene.add(eye, ...marks.map(m => m.group), ...lights);
   return {
     skins: {
       'window-sleeper-asleep-1': asleep, 'window-sleeper-awake-1': awake,
       'window-sleeper-asleep-2': secondAsleep, 'window-sleeper-awake-2': secondAwake,
     },
-    target,
-    setWave(wave?: Wave) {
-      target.visible = !!wave;
-      cat.group.visible = !!wave?.cat;
+    cat,
+    setTarget(t?: Target) {
+      cat.place(t?.catX);
+      for (const m of marks) m.place(t?.band);
+      lights.forEach((light, i) => {
+        const room = t?.windows[i];
+        light.visible = !!room;
+        if (!room) return;
+        const { x, y } = winCentre(room);
+        light.position.set(x, y, 0.72);
+      });
       beds.forEach(({ pane, meter }, i) => {
-        const room = wave?.sleepers[i];
+        const room = t?.sleepers[i];
         pane.visible = meter.group.visible = !!room;
         if (!room) return;
         const { x, y } = winCentre(room);
@@ -210,7 +282,7 @@ export function nightSet(stage: Stage) {
         meter.group.position.set(x, y - h / 2 - 0.82, 1.45);
       });
     },
-    update(pair: Pair, lit: boolean, scare: number, sleepers: Stir[], catMeter: Stir, time: number) {
+    update(pair: Pair, reading: Reading, lit: boolean, scare: number, sleepers: Stir[], catMeter: Stir, time: number) {
       const pulse = 0.5 + 0.5 * Math.sin(time / 240);
       frame.material.color.setRGB(1.8 + scare, 0.52 + scare, 0.05 + 0.22 * scare);
       spill.material.opacity = 0.68 + 0.13 * pulse + 0.18 * scare;
@@ -221,14 +293,17 @@ export function nightSet(stage: Stage) {
         beds[i].pane.material = stir.calm > 0 ? room.awake : room.asleep;
         beds[i].meter.update(stir);
       });
-      cat.update(catMeter);
-      lens.halo.visible = lit;
+      cat.meter.update(catMeter);
+      const gap = pair.lampZ - monster.duck.z;
+      lens.pool.visible = lens.halo.visible = lit;
+      lens.pool.position.set(monster.lamp.x, 0.08, monster.duck.z + 0.28 * gap);
+      lens.pool.scale.set(116 * gap / pair.lampZ, gap * 1.42, 1);
       lens.spill.distance = Math.max(8, pair.lampZ - monster.duck.z - 5);
       lens.spill.intensity = lit ? 49 : 0;
-      const e = project(pair, { x: 5.15, y: 13.05, z: 0 }, 1.3);
+      const e = reading.eye;
       eye.visible = lit && e.x > monster.wall.x0 && e.x < monster.wall.x1 && e.y < monster.wall.height;
-      eye.position.set(e.x, e.y, 1.3);
-      eye.scale.setScalar(e.scale * (0.78 + 0.1 * pulse));
+      eye.position.set(e.x, e.y, eyeZ);
+      eye.scale.setScalar(e.scale * (1.04 + 0.04 * pulse));
     },
   };
 }
