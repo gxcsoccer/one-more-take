@@ -7,7 +7,7 @@ import { prints, type Selection } from '../../kit/props/proofs';
 import { screen, type Point } from '../../kit/props/plugs';
 import { point } from '../../kit/props/rig';
 import { runway } from '../../kit/props/runway';
-import { group } from '../../kit/props/workshop';
+import { box, glow, group } from '../../kit/props/workshop';
 import type { Stage } from '../../kit/stage';
 import { clamp, jump, landing, parts, progress, ready, sit, smooth, windup, flight, type Part, type Picture, type Pose } from '../../sim/stunt';
 
@@ -18,7 +18,7 @@ export const view = (aspect: number, back = 0, pan = 0) => {
 export interface Frame extends Drive {
   jump?: number; miss?: number; press?: number; stance?: Pose; race?: number; climb?: boolean; pant?: number;
   report?: boolean; prediction?: boolean; canClap?: boolean; images?: Selection; mark?: Part | null;
-  focus?: number; close?: Picture | 'body'; tendon?: number;
+  focus?: number; close?: Picture | 'body' | 'cue' | 'stance'; tendon?: number;
 }
 export async function buildSet(stage: Stage, label: () => string, action: () => string) {
   const board = new Clapper(stage, { x: -22.84, z: 40.42, turn: .177, rest: .516, ready: .592 }, action);
@@ -26,6 +26,14 @@ export async function buildSet(stage: Stage, label: () => string, action: () => 
   const world = group(stage.scene), set = runway(stock, world, label);
   const actor = double(stock, world), rig = mechanisms(stage, stock, actor.torso, actor.arm);
   const signals = gesture(actor, rig), proofs = prints(world, stock, photos, { ...rig.units, shoe: actor.legs[0].shoe! });
+  // One hit volume for the whole case, including gaps between the parts.
+  // It follows the chest through the shuffle and the step.
+  const panel = box(actor.torso, 0, 0, 0, 1.5, 21, 14.2, 10.1);
+  panel.visible = false;
+  const onPanel = (x: number, y: number) => stage.hit(x, y, panel);
+  const light = glow(proofs.band, 0xffce59, 0, 0, .35, 7.32);
+  light.material.opacity = .22;
+  let lit: Part | null = null;
   const moustache = whiskers(stock, world, actor.hair, set.duck.body);
   const at = (node: Parameters<typeof screen>[1]) => screen(stage, node);
   const grips = { plug: at(world), hole: at(world), button: at(world), board: at(world), prints: proofs.cards.map(c => at(c.centre)), units: {} as Record<Part, Point> };
@@ -50,11 +58,22 @@ export async function buildSet(stage: Stage, label: () => string, action: () => 
           const foot = target === 'shoe', wide = target === 'body';
           const joint = target === 'reel' || target === 'frame';
           const [x, y, z] = f.stance.centre, scale = 238 / (238 - z - 4);
-          const ox = foot ? 1 : target === 'pump' ? 6.1 : target === 'air' ? -4.82 : 0;
-          const oy = foot ? -12.71 : joint || wide ? -4.84 : target === 'food' ? 6.47 : 2.33;
+          let ox = foot ? 1 : target === 'pump' ? 6.1 : target === 'air' ? -4.82 : 0;
+          let oy = foot ? -12.71 : joint || wide ? -4.84 : target === 'food' ? 6.47 : 2.33;
+          let crop = wide ? .292 : joint ? .379 : .535;
+          // Hold the camera steady as the frame lifts the double. Keep
+          // the knees in the shot and go closer for a biscuit or a breath.
+          if (target === 'stance') {
+            ox = -12.72 - x;
+            oy = 22.81 - y;
+            crop = .215;
+          } else if (target === 'cue') {
+            oy = 5.24;
+            crop = .379;
+          }
           v.centreX += (16 + (x + ox - 16) * scale - v.centreX) * focus;
           v.centreY += (92 + (y + oy - 92) * scale - v.centreY) * focus;
-          v.height *= 1 - (wide ? .292 : joint ? .379 : .535) * focus;
+          v.height *= 1 - crop * focus;
         }
         v.width = v.height * aspect;
         return v;
@@ -69,6 +88,8 @@ export async function buildSet(stage: Stage, label: () => string, action: () => 
     rig.drive(flex == null ? f : { ...f, effort: flex });
     signals.act(f);
     proofs.dress(f.images, f.mark ? rig.centres[f.mark] : undefined, t);
+    lit = f.race == null ? null : f.mark ?? null;
+    light.visible = !!lit;
     moustache.act(fall);
     set.stool.visible = set.duck.body.visible = set.pad.visible = !f.report;
     set.button.visible = !f.prediction && !f.report;
@@ -86,10 +107,10 @@ export async function buildSet(stage: Stage, label: () => string, action: () => 
       soles: actor.legs.map(l => point(l.sole!).toArray()), landing: point(set.landing).y,
       reach: actor.legs.map(l => l.reach), tip: point(rig.plugs.tip).toArray(), cap: rig.plugs.row.map(c => c.cap.visible),
       moustache: point(moustache.root).distanceTo(point(moustache.bill)), cover: rig.plugs.hem.scale.y,
-      snack: signals.snack.visible, dots: rig.dots.map(dot => dot.visible ? point(dot).toArray() : null),
+      lit, snack: signals.snack.visible, dots: rig.dots.map(dot => dot.visible ? point(dot).toArray() : null),
       stripe: set.bulb.visible, tendon: actor.tendon.mesh.visible, wheels: point(set.stool).x,
       hinge: rig.upper.rotation.z, reel: rig.winding.rotation.x, pump: rig.piston.position.x, breath: rig.folds.scale.x,
     };
   }
-  return { world, stock, photos, board, set, actor, rig, signals, proofs, moustache, dress, measure, paint, grips };
+  return { world, stock, photos, board, set, actor, rig, signals, proofs, moustache, dress, measure, paint, grips, onPanel };
 }

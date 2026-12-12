@@ -88,15 +88,18 @@ function next() {
 }
 
 function nearest(x: number, y: number) {
-  const units = set.grips.units;
+  const units = set.grips.units, running = rolling(s.done);
   let d = Infinity, chosen: Part | undefined;
   for (const part of parts) {
     const dx = Math.abs(x - units[part].x), dy = Math.abs(y - units[part].y);
-    if (dx > Math.max(25, innerHeight * (part === 'food' ? .033 : .057)) || dy > Math.max(22, innerHeight * .039)) continue;
+    if (!running && dx > Math.max(25, innerHeight * (part === 'food' ? .033 : .057))) continue;
+    if (!running && dy > Math.max(22, innerHeight * .039)) continue;
     const distance = Math.hypot(dx, dy);
     if (distance < d) { d = distance; chosen = part; }
   }
-  return chosen;
+  // A swipe belongs to the closest mechanism on first contact, even in
+  // the gaps. Keep a 44-point reach when it sits by the panel edge.
+  return !running || d <= 44 || set.onPanel(x, y) ? chosen : undefined;
 }
 const input = controls(stage, run, [], {
   tap(x, y) {

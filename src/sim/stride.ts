@@ -48,7 +48,13 @@ export function race(t: number, step: boolean): Pose {
     p.feet[1][1] += up * 7.19 - touch * (7.19 - 7.69 * .768);
     p.centre[1] += 1.04 * touch;
     p.hands[1][1] += up * 4;
-    if (t < 8) return interpolate(jog(t), p, smooth(t - 7));
+    if (t < 8) {
+      // Keep the panel at a steady sideways speed for the same one-second
+      // step. A half-second aim at the pump would otherwise land on the grinder.
+      const from = jog(t), stepPose = interpolate(from, p, smooth(t - 7));
+      stepPose.centre[0] = lerp(from.centre[0], p.centre[0], t - 7);
+      return stepPose;
+    }
     return interpolate(p, r, smooth((t - 11.39) / 1.11));
   }
   return interpolate(jog(t), r, smooth((t - 10.25) / 2.25));
@@ -56,7 +62,7 @@ export function race(t: number, step: boolean): Pose {
 
 /** Body language is the call for help. No name or colour is drawn over
  * the mechanism the child needs to work. */
-export function signal(p: Pose, cue: Part | undefined, time: number) {
+export function signal(p: Pose, cue: Part | undefined, time: number, beltTime?: number) {
   const wobble = Math.sin(time * 19), breathing = .5 - .5 * Math.cos(time * 8);
   if (cue === 'air') {
     p.hands = [[-12.3, -3.98, 1.21], [12.27, -4.42, 1.53]];
@@ -75,10 +81,20 @@ export function signal(p: Pose, cue: Part | undefined, time: number) {
     p.turn[1] += .14;
   }
   if (cue === 'frame') {
-    p.centre[1] -= 1.65 + .59 * wobble;
-    p.turn[2] += .121 * wobble;
-    p.hands = [[-18.16, 3 + 2 * wobble, 1.52], [18.23, 3 + 2 * wobble, 1.48]];
-    p.nod = .216;
+    // Until the frame takes his weight he can only shuffle, even at
+    // the stripe. Each planted shoe still travels with the belt.
+    if (beltTime != null) {
+      p = jog(belt(beltTime) / speed);
+      for (const shoe of p.feet) shoe[1] = lerp(ground + heel, shoe[1], .33);
+    }
+    const sag = .5 - .5 * Math.cos(3.7 * time);
+    p.centre[0] = origin + .91;
+    // Let the chest sag about the white bone so the grip stays under the finger.
+    p.centre[1] = 18.06 - .47 * sag;
+    p.turn[0] = .117;
+    p.turn[2] = -.146 - .086 * sag;
+    p.nod = .466 + .178 * sag;
+    p.droop = .91 + .09 * sag;
   }
   if (cue === 'reel') {
     p.nod = .32;

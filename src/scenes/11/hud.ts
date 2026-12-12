@@ -1,7 +1,7 @@
 import { t } from '../../i18n';
 import { $, setHTML } from '../../kit/hud';
 import type { Point } from '../../kit/props/plugs';
-import { impact, insert, lastAction, missAge, repair } from './direction';
+import { backToDouble, impact, insert, lastAction, missAge, repair } from './direction';
 import type { Save } from './progress';
 import { final, inTime, rehearsal, rolling, shut, test } from './rules';
 import type { buildSet } from './set';
@@ -28,7 +28,7 @@ function call(s: Save, age: number) {
   if (s.result) {
     const fall = missAge(s, age);
     if (fall < 1.58) return 'miss';
-    if (fall < 3.16) return 'duck';
+    if (fall < backToDouble) return 'duck';
     if (rolling(s.done)) return s.result === 'early' && s.actions.length < 2 ? 'two' : s.result;
     return age >= 5.1 ? 'fixed' : s.done ? 'broken' : 'loose';
   }

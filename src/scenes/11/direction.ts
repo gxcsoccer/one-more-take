@@ -7,10 +7,16 @@ import { final, lessons, need, rehearsal, rolling, test } from './rules';
 import type { Frame } from './set';
 
 export const insert = 2.87, impact = flight + windup, repair = 6.29;
+export const backToDouble = 3.16;
 export const missAge = (s: Save, age: number) => age - (s.result === 'wrong' ? insert : 0);
 export const lastAction = (s: Save) => s.actions[s.actions.length - 1];
-export const finished = (s: Save, age: number) => !!s.result && (s.done === final ? age >= 9.12 :
-  s.result === 'right' ? age >= impact + 1.86 : missAge(s, age) >= (rehearsal(s.done) ? 6.75 : 4.69));
+export function finished(s: Save, age: number) {
+  if (!s.result) return false;
+  if (s.done === final) return age >= 9.12;
+  if (s.result === 'right') return age >= impact + 1.86;
+  if (s.result === 'wrong') return missAge(s, age) >= backToDouble + 1;
+  return age >= (rehearsal(s.done) ? 6.75 : 4.69);
+}
 
 function secret(s: Save, age: number, t: number): Frame {
   const { fault, prints } = test(s.roll);
@@ -38,27 +44,29 @@ function secret(s: Save, age: number, t: number): Frame {
 
 function running(s: Save, age: number, t: number, held?: Part): Frame {
   const time = s.elapsed, step = s.done === lessons.length + 1;
-  const moving = race(time, step), call = need(s.done)[s.actions.length];
+  const moving = race(time, step);
+  const call = need(s.done)[s.actions.length - Number(s.result === 'wrong')];
   const base: Frame = { clock: t, speed: 1, cover: 0, fault: null, race: time, climb: step,
     carry: s.done === lessons.length ? 'food' : 'air',
     effort: .5 - .5 * Math.cos(time * Math.PI * 2), stance: moving };
   if (s.showing || s.result === 'wrong' && age < insert) {
     const show = lastAction(s), action = clamp(age / insert);
     const effort = Math.sin(Math.PI * action);
-    return { ...base, show, action, close: show, focus: smooth(action / .174) - smooth((action - .839) / .161),
-      stance: perform(moving, show, action, t), effort, tendon: show === 'reel' ? effort : undefined };
+    const close = s.showing && show === 'frame' ? 'stance' : show;
+    return { ...base, show, action, close, focus: smooth(action / .174) - smooth((action - .839) / .161),
+      stance: perform(moving, show, action, t, s.showing ? time : undefined), effort, tendon: show === 'reel' ? effort : undefined };
   }
   if (!s.result) return {
-    ...base, mark: held, cue: call, stance: signal(moving, call, t),
+    ...base, mark: held, cue: call, stance: signal(moving, call, t, time),
     pant: call === 'air' ? .57 + .43 * Math.cos(8 * t) : 0,
     tendon: call === 'reel' ? 0 : undefined,
   };
   const fall = missAge(s, age);
-  const needHelp = need(s.done)[s.actions.length - Number(s.result === 'wrong')];
-  if (fall >= 3.16) return {
-    ...base, race: undefined, climb: false, cue: needHelp,
-    stance: signal(ready(), needHelp, t), pant: needHelp === 'air' ? .62 + .35 * Math.cos(t * 8) : 0,
-    tendon: needHelp === 'reel' ? 0 : undefined,
+  if (fall >= backToDouble) return {
+    ...base, race: undefined, climb: false, cue: call,
+    close: call === 'frame' || call === 'reel' ? 'stance' : 'cue', focus: s.result === 'wrong' ? 1 : 0,
+    stance: signal(ready(), call, t), pant: call === 'air' ? .62 + .35 * Math.cos(t * 8) : 0,
+    tendon: call === 'reel' ? 0 : undefined,
   };
   const retreat = sit(fall);
   if (step && climb(time).box > 0) {
@@ -76,12 +84,12 @@ export function direct(s: Save, age: number, clock: number, lock = 1, drag?: Poi
   if (s.result === 'right') return { ...base, jump: age, press: age, effort: smooth((age - windup) / .3),
     race: rolling(s.done) ? s.elapsed : undefined };
   if (rolling(s.done)) return running(s, age, clock, held);
-  const part = lessons[s.done], replay = !!s.result && age >= 3.16;
+  const part = lessons[s.done], replay = !!s.result && age >= backToDouble;
   if (replay) {
     const repaired = age >= 5.1;
-    const effort = smooth((age - 3.16) / .94) - smooth((age - 4.29) / .62) + smooth((age - 5.13) / 1.11);
+    const effort = smooth((age - backToDouble) / .94) - smooth((age - 4.29) / .62) + smooth((age - 5.13) / 1.11);
     return { ...base, fault: repaired ? null : part, effort, stance: ready(repaired ? effort : 0),
-      close: 'body', focus: smooth((age - 3.16) / .53),
+      close: 'body', focus: smooth((age - backToDouble) / .53),
       lead: age >= 4.49 && !repaired ? { part, lock: smooth((age - 4.49) / .61) } : undefined };
   }
   const fault = s.connected && lock >= 1 ? null : part;

@@ -22,9 +22,15 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
     await page.tap('#stunt-next');
     await page.waitForFunction(() => window.__omt.phase !== 'shot');
   };
-  const swipe = async key => {
-    const a = await omt('o.grips.units.' + key);
-    await drag(a, { x: a.x + 32, y: a.y - 7 }, 3);
+  const swipe = async (key, a, picture) => {
+    await page.mouse.move(a.x, a.y);
+    if (a.age != null) await page.waitForFunction(t => window.__omt.age >= t + .47, a.age);
+    await page.mouse.down();
+    await page.waitForFunction(() => window.__omt.measures.lit, null, { timeout: 10000 });
+    assert.equal(await omt('o.measures.lit'), key);
+    if (picture) await shot(picture);
+    await page.mouse.move(a.x + 38, a.y, { steps: 3 });
+    await page.mouse.up();
     await page.waitForFunction(() => window.__omt.saved.showing || window.__omt.phase === 'shot');
     assert.equal(await omt('o.saved.actions.at(-1)'), key);
   };
@@ -65,8 +71,12 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
     if (!i) await shot('103-stunt-bow');
     await next();
   }
-  await swipe('frame');
+  // Start on the faceplate below the bone, beyond the usual reach.
+  const { frame, air } = await omt('o.grips.units');
+  await swipe('frame', { x: frame.x, y: frame.y + .94 * (frame.y - air.y) });
   assert.equal(await omt('o.saved.result'), 'wrong');
+  await page.waitForFunction(() => window.__omt.cue === 'food' && window.__omt.measures.snack);
+  await shot('103b-stunt-still-hungry');
   await next();
   assert.equal(await omt('o.stats.done'), 2);
   const pairs = [['food', 'pump'], ['air', 'pump'], ['frame', 'reel']];
@@ -74,11 +84,18 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
     assert.deepEqual(await omt('o.needs'), pair);
     for (const key of pair) {
       assert.equal(await omt('o.cue'), key);
+      if (key === 'frame') await shot('106b-stunt-sag');
       if (key === 'food') {
         assert.equal(await omt('o.measures.snack'), true);
         await shot('104-stunt-snack');
       }
-      await swipe(key);
+      // Let the actor move for half a second after aiming. Try the pump
+      // during the step and the lower edge of the bone during the shuffle.
+      if (i === 1 && key === 'pump') await page.waitForFunction(() => window.__omt.elapsed >= 7.38);
+      await page.waitForFunction(() => window.__omt.age >= .2);
+      const a = await omt(`({ ...o.grips.units.${key}, age: o.age })`);
+      if (key === 'frame') { a.x -= 15; a.y += 19; }
+      await swipe(key, a, key === 'frame' ? '106c-stunt-grip' : undefined);
       if (!i && key === 'pump') {
         await page.waitForFunction(() => window.__omt.age >= 1.66);
         await shot('105-stunt-bead');

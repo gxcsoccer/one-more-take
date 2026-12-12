@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cursor } from '../../kit/run';
-import { parts } from '../../sim/stunt';
-import { direct, finished, insert, repair } from './direction';
+import { ground, heel, parts } from '../../sim/stunt';
+import { backToDouble, direct, finished, insert, repair } from './direction';
 import { fresh } from './progress';
 import { absent, correct, cycle, final, lessons, need, test, total, verdict, waves } from './rules';
 
@@ -37,6 +37,39 @@ describe('Three waves on the pie set', () => {
       expect(verdict({ ...s, elapsed: 15 })).toBe('late');
     }
     expect(seen).toEqual(new Set(parts));
+  });
+  it('stays folded through the stripe and only stands up when the frame takes the weight', () => {
+    for (const t of [0, .5, 1, 6.25, 12.74, 13.5, 15.83]) {
+      const s = { ...fresh(1), done: 4, elapsed: t };
+      const before = direct(s, t, t).stance!;
+      expect(before.droop).toBeGreaterThan(.85);
+      expect(before.nod).toBeGreaterThan(.4);
+      expect(Math.min(...before.feet.map(p => p[1]))).toBeCloseTo(ground + heel);
+      s.actions.push('frame');
+      s.showing = true;
+      expect(direct(s, 0, t).stance).toEqual(before);
+      const supported = direct(s, insert * .6, t);
+      expect(supported.close).toBe('stance');
+      expect(supported.stance!.droop).toBe(0);
+      expect(supported.stance!.centre[1]).toBeGreaterThan(before.centre[1] + 1);
+    }
+  });
+  it('holds the unmet need for one second after the gag, including a wrong second swipe', () => {
+    const cut = insert + backToDouble;
+    for (const done of [2, 3, 4]) for (const i of [0, 1]) {
+      const expected = need(done)[i];
+      const wrong = parts.find(k => k !== expected)!;
+      const s = { ...fresh(1), done, actions: [...need(done).slice(0, i), wrong], result: 'wrong' as const };
+      expect(direct(s, 1, 1).show).toBe(wrong);
+      expect(direct(s, cut - .01, 1).cue).toBeUndefined();
+      const reminder = direct(s, cut + .02, 1);
+      expect(reminder.cue).toBe(expected);
+      expect(reminder.focus).toBe(1);
+      expect(reminder.close).toBe(done === 4 ? 'stance' : 'cue');
+      expect(finished(s, cut + .99)).toBe(false);
+      expect(finished(s, cut + 1.01)).toBe(true);
+      expect(direct(s, cut + 5, 1).cue).toBe(expected);
+    }
   });
   it('offers exactly one failed action and one winning pair in every layout', () => {
     const tested = new Map(parts.map(p => [p, new Set<number>()]));

@@ -3,9 +3,9 @@ import { smooth, type Part, type Pose } from './stunt';
 
 /** Keep the feet on the active step while the camera follows a process.
  * The arm only straightens after its bead arrives. */
-export function perform(pose: Pose, part: Part, action: number, clock: number, works = true) {
-  const release = works ? smooth((action - (part === 'pump' ? .717 : .16)) / .24) : 0;
-  const from = signal(structuredClone(pose), part, clock);
+export function perform(pose: Pose, part: Part, action: number, clock: number, beltTime?: number) {
+  const release = smooth((action - (part === 'pump' ? .717 : .16)) / .24);
+  const from = signal(structuredClone(pose), part, clock, beltTime);
   if (part === 'pump') {
     pose.hands[1] = [17.294, 9.461, 1.073];
     pose.nod = -.114;
