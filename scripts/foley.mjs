@@ -71,3 +71,11 @@ finish('miss', .23);
   note(at, .57, .49, t => sin(f * t) + .19 * sin(2.02 * f * t) + .07 * sin(4.01 * f * t), .006, 4);
 });
 finish('wrap', .36);
+
+// A rubber duck's short, reedy squeak with a falling pitch and a soft tail.
+note(0, .233, .7, (t, u) => {
+  const f = t * (344 - 92 * u) + .034 * sin(39 * t);
+  const reed = sin(f) + .76 * sin(2 * f) + .66 * sin(3 * f) + .25 * sin(5 * f + .24 * u);
+  return (.76 + .21 * sin(28 * t)) * Math.tanh(reed + .19 * random());
+}, .024, 1.36);
+finish('quack', .29);

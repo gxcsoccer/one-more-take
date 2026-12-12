@@ -1,0 +1,58 @@
+import { lang, rich, t } from '../i18n';
+import type { Album } from './album';
+import type { Evidence } from './evidence';
+import { card, closeCard, showScenes } from './hud';
+import type { Question } from './quiz';
+
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export function opening<T>(id: string, saved: T | null, done: number, total: number, start: (saved?: T) => void) {
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+  const label = !saved ? t('go') : done === total ? t('review.last')
+    : t(id + '.continue', { n: done + 1, total });
+  const el = card(`<h1>${t(id + '.name')}</h1><p>${rich(id + '.p')}</p>
+    ${touch ? '' : `<p class="controls">${t(id + '.controls')}</p>`}<button class="big" id="go">${label}</button>
+    ${saved ? `<button class="big ghost" id="restart">${t('restart')}</button>` : ''}`);
+  el.querySelector<HTMLElement>('#go')!.onclick = () => { closeCard(); start(saved ?? undefined); };
+  if (saved) el.querySelector<HTMLElement>('#restart')!.onclick = () => { closeCard(); start(); };
+}
+
+/** Only show numbers from the device log. Never use a saved string as markup. */
+export function firstAnswers(log: Evidence[], rounds: readonly string[], questions: Question[]) {
+  const entries = log.filter(e => e.kind === 'quiz');
+  return rounds.map(round => {
+    const pool = questions.filter(q => q.round === round);
+    const first = entries.find(e => typeof e.data?.right === 'boolean' && pool.some(q => q.id === e.data?.question));
+    const question = pool.find(q => q.id === first?.data?.question);
+    return { caption: question?.caption[lang] ?? '', marks: first?.data?.right === true ? 2 : 0 };
+  });
+}
+
+export function answerMarks(answers: ReturnType<typeof firstAnswers>) {
+  const asked = answers.filter(a => a.caption);
+  if (!asked.length) return '';
+  return `<p class="marks">${t('press.marks')} <b>${asked.reduce((sum, a) => sum + a.marks, 0)} / ${asked.length * 2}</b></p>
+      <ol class="answers">${asked.map(a => `<li>${a.caption}<b>${a.marks} / 2</b></li>`).join('')}</ol>`;
+}
+
+export function wrap(id: string, complete: boolean, album: Album, answers: ReturnType<typeof firstAnswers>,
+  html: string, again: () => void, press: () => void, expanded: boolean) {
+  const reading = !!document.querySelector('#modal:not([hidden]) .newspaper.reading');
+  const el = card(`${html}
+    ${!complete ? `<button class="big" id="press">${t('wrap.ask')}</button>` : ''}
+    <div class="wrap-actions"><button class="big ghost" id="again">${t('again')}</button>
+      <button class="big ghost" id="scenes">${t('scenes')}</button></div>`);
+  if (complete && album.prints.some(Boolean)) {
+    el.classList.add('front-page');
+    el.querySelector('.wrap-lead')!.prepend(album.paper(t(id + '.headline'), answers.map(a => a.caption), reading));
+  }
+  el.querySelector<HTMLElement>('#scenes')!.onclick = showScenes;
+  el.querySelector<HTMLElement>('#again')!.onclick = () => { closeCard(); again(); };
+  const details = el.querySelector<HTMLDetailsElement>('#notebook');
+  if (details) {
+    details.ontoggle = () => { if (details.open) details.scrollIntoView({ block: 'start' }); };
+    details.open = expanded;
+  }
+  const button = el.querySelector<HTMLElement>('#press');
+  if (button) button.onclick = press;
+}

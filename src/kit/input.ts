@@ -2,11 +2,19 @@ import type { Stage } from './stage';
 import type { Run } from './run';
 
 type Point = { x: number; y: number };
-export interface Grip {
+interface TableGrip {
   position(): Point;
   height: number;
   drag(point: { x: number; z: number }): void;
 }
+
+interface ScreenGrip {
+  position(): Point;
+  aim(point: Point): void;
+  /** A drag near the handle keeps its starting offset. Elsewhere point directly. */
+  handle(): Point;
+}
+export type Grip = TableGrip | ScreenGrip;
 
 /** Bind a finger to the nearest free grip until release. Preserve the
  * screen offset from the grip when projecting back onto its rail. */
@@ -27,17 +35,27 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
     let best = Infinity;
     for (const grip of grips) {
       if (held.has(grip)) continue;
-      const p = grip.position(), dx = p.x - e.clientX, dy = p.y - e.clientY;
+      const p = grip.position();
+      let dx = p.x - e.clientX, dy = p.y - e.clientY;
+      if ('aim' in grip) {
+        const handle = grip.handle();
+        if (Math.hypot(handle.x - e.clientX, handle.y - e.clientY) > 50) dx = dy = 0;
+      }
       const dist = Math.hypot(dx, dy);
       if (dist >= best) continue;
       best = dist;
       hands.set(e.pointerId, { grip, dx, dy });
     }
-    if (hands.has(e.pointerId)) { canvas.setPointerCapture(e.pointerId); touches++; }
+    const heldGrip = hands.get(e.pointerId);
+    if (!heldGrip) return;
+    canvas.setPointerCapture(e.pointerId);
+    touches++;
+    if ('aim' in heldGrip.grip) heldGrip.grip.aim({ x: e.clientX + heldGrip.dx, y: e.clientY + heldGrip.dy });
   });
   canvas.addEventListener('pointermove', e => {
     const h = hands.get(e.pointerId);
     if (!h || !run.canMove) return;
+    if ('aim' in h.grip) return h.grip.aim({ x: e.clientX + h.dx, y: e.clientY + h.dy });
     const p = stage.tablePoint(e.clientX + h.dx, e.clientY + h.dy, h.grip.height);
     if (p) h.grip.drag(p);
   });
@@ -48,7 +66,7 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
     if (e.code === 'Escape' && run.playing && !e.repeat) return on.pause(!run.paused);
     if (!run.canMove) return;
     if (e.code === 'Space' || e.code === 'Enter') {
-      if (run.phase === 'blind') { e.preventDefault(); if (!e.repeat) on.action(); }
+      if (run.phase === 'blind' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (!e.repeat) on.action(); }
       return;
     }
     keys.add(e.code);
