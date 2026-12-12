@@ -1,4 +1,4 @@
-import type { Act } from './acts';
+import { heightOf, type Act } from './acts';
 
 const line = (en: string, zh: string) => ({ en, zh });
 
@@ -25,10 +25,13 @@ export function observation(id: string, choice: number, act: Act) {
       }
       return line(`${mark} to ${h} cm. Three things moved. Which mattered?`, `${mark} 变成 ${h} 厘米。三样都动了，是哪样起作用？`);
     case 'L-brighter': return brighter();
-    case 'L-object-screen':
+    case 'L-object-screen': {
+      // The dotted prediction can differ from the starting shadow.
+      const before = heightOf(act.from);
       return choice === 3
         ? line(`Still upright and now ${h} cm tall.`, `影子还正着呢，现在高 ${h} 厘米。`)
-        : line(`The shadow shrank from ${mark} to ${h} cm.`, `影子从 ${mark} 厘米缩到了 ${h} 厘米。`);
+        : line(`The shadow shrank from ${before} to ${h} cm.`, `影子从 ${before} 厘米缩到了 ${h} 厘米。`);
+    }
     case 'L-position':
       if (!act.to.power) return line('Lamp off. The cat is still in the dark.', '灯关了，猫还在暗处。');
       return act.to.pale

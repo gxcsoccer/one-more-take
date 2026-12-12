@@ -58,6 +58,18 @@ describe('the reporter runs the option on the set', () => {
     }
   });
 
+  it('uses the real starting height, even when the prediction is taller', () => {
+    const id = 'L-object-screen';
+    const act = actFor(id, 1);
+    const before = heightOf(act.from), after = heightOf(act.to);
+    expect(act.compare).toBeGreaterThan(before);
+    expect(after).toBeLessThan(before);
+    const note = observation(id, 1, act)!;
+    for (const text of [note.en, note.zh]) {
+      expect(text.match(/\d+/g)?.map(Number)).toEqual([before, after]);
+    }
+  });
+
   it('holds a different final experiment for each claim about light', () => {
     for (const id of ['L-see', 'L-source', 'L-why-shadow']) {
       const pictures = new Set<string>();
