@@ -4,7 +4,9 @@ import { controls } from '../../kit/input';
 import { $, burst, chrome, clamp, playHud } from '../../kit/hud';
 import { Run } from '../../kit/run';
 import { settings } from '../../kit/save';
-import { nextQuestion, pressCard } from '../../kit/quiz';
+import { nextQuestion, interview } from '../../kit/quiz';
+import { Album, photograph } from '../../kit/album';
+import { reporters } from '../../kit/props/reporters';
 import { Stage } from '../../kit/stage';
 import { Lamp } from '../../kit/props/lamp';
 import { Duck } from '../../kit/props/duck';
@@ -13,13 +15,14 @@ import { Clapper } from '../../kit/props/clapper';
 import { Confetti } from '../../kit/props/confetti';
 import { Facade } from '../../kit/props/facade';
 import { monster as S, HOLD, homeIndex, read, WAKE, winCentre, type Pair } from './rules';
-import { nightView, gripHeight, lampBack } from './view';
+import { nightView, interviewView, gripHeight, lampBack } from './view';
 import { centre, hint } from './aim';
 import { newNoise, stir } from './noise';
 import { recordTake } from './evidence';
 import { windowsOn } from './windows';
 import { soundtrack } from './sound';
-import { QUESTIONS } from './questions';
+import { demonstration } from './demonstration';
+import { QUESTIONS, rounds } from './questions';
 import { opening, wrapCard } from './cards';
 import { book, freshStats, nextUp, total, type Checkpoint } from './progress';
 
@@ -46,7 +49,9 @@ let attempt = 0, advice = '', run = 0;
 let waveStart = { time: 0, woke: 0 };
 const stats = freshStats();
 const moved = { lamp: 0, duck: 0 };
-let answer = -1;
+let quiz: ReturnType<typeof interview> | undefined;
+let demo: ReturnType<typeof demonstration> | undefined, cast: ReturnType<typeof reporters> | undefined;
+let album: Album;
 
 const wave = () => S.waves[shoot.waveIx];
 const target = () => wave().targets[shoot.targetIx];
@@ -192,8 +197,15 @@ function frame(time: number) {
   $('burst').hidden = readiness !== 'title';
   sound.mute(!prefs.sound || paused);
   sound.update(dt, { phase, waveIx, noise, stats, advice, grips: input.touches, scale: now.eye.scale, hopping: next !== undefined });
-  lamp.update(dt, seconds, pair.lampZ, phase === 'live' && moved.lamp < 3);
-  duck.update(dt, seconds, pair.duckX, phase === 'live' && moved.duck < 3);
+  if (phase === 'quiz') {
+    demo!.update(dt);
+    cast!.update(seconds);
+    lamp.on = demo!.pose.power > 0;
+  }
+  const take = phase === 'quiz' ? demo?.pose : undefined;
+  facade.block.position.z = take?.wall ?? 0;
+  lamp.update(dt, seconds, take?.lampZ ?? pair.lampZ, phase === 'live' && moved.lamp < 3, take?.power, take?.duckZ);
+  duck.update(dt, seconds, take?.duckX ?? pair.duckX, phase === 'live' && moved.duck < 3, take?.duckZ, take?.size, take?.pale);
   cat.update(dt, seconds, phase === 'live' && readiness === 'moved' && now.cat);
   facade.update(dt);
   board.update(dt, seconds, phase === 'blind' || phase === 'shot', phase === 'blind' && readiness === 'moved');
@@ -230,6 +242,7 @@ function intro() {
 
 function begin(saved?: Checkpoint) {
   run = saved?.run ?? Math.max(Date.now(), run + 1);
+  album = new Album(S.id, run);
   Object.assign(stats, saved?.stats ?? freshStats());
   Object.assign(want, saved?.pair ?? { lampZ: 94, duckX: -24 });
   Object.assign(pair, want);
@@ -249,6 +262,11 @@ function begin(saved?: Checkpoint) {
   advice = saved.advice;
 }
 function wrap(celebrate = true) {
+  if (shoot.phase === 'quiz') {
+    cast?.hide();
+    demo?.hide();
+    stage.reframe(nightView);
+  }
   shoot.phase = 'wrap';
   lamp.on = false;
   stage.houseLights = 1;
@@ -257,16 +275,43 @@ function wrap(celebrate = true) {
   windows.setTarget();
   if (celebrate) confetti.celebrate(pair.duckX);
   checkpoint();
-  wrapCard(run, stats, begin, () => ask(stats.asked));
+  quiz = undefined;
+  showWrap();
 }
 
-/** Reporters ask their questions after the last wave. */
+function showWrap(expanded = false) {
+  wrapCard(run, stats, album, begin, () => ask(stats.asked), expanded);
+}
+
+/** A failed choice stays with this question across a trip to the slate. */
 function ask(n: number) {
   shoot.phase = 'quiz';
-  const q = nextQuestion(QUESTIONS, ['play', 'dark', 'cat'][n], book.asked());
-  answer = pressCard(q, {
-    answered: (right, chose) => { stats.asked++; if (right) stats.right++; book.record({ run, shot: 'monster-press', kind: 'quiz', objectives: q.objectives, data: { question: q.id, right, chose } }); checkpoint(); },
-    next: () => (n < 2 ? ask(n + 1) : wrap()),
+  stage.reframe(interviewView);
+  light(true);
+  const scene = demo ??= demonstration(stage), press = cast ??= reporters(stage);
+  const round = rounds[n];
+  const tries = book.forRun(run).filter(e => e.kind === 'quiz' && e.data?.round === round);
+  const q = QUESTIONS.find(x => x.round === round && x.id === tries.at(-1)?.data?.question)
+    ?? nextQuestion(QUESTIONS, round, book.asked());
+  cat.place(scene.begin(q.id));
+  const options = q.options.map((o, i) => ({ ...o, act: () => scene.play(i) }));
+  quiz = interview({ ...q, options }, n, tries.length, album, {
+    pose: mood => press.pose(n, mood),
+    record(right, chose, attempt) {
+      if (right) { stats.asked++; if (attempt === 1) stats.right++; }
+      book.record({ run, shot: 'monster-press', kind: 'quiz', objectives: q.objectives,
+        data: { round, question: q.id, right, chose, attempt } });
+      checkpoint();
+    },
+    reveal: right => sound.answer(right),
+    photo: () => stage.nextFrame(canvas => {
+      // Wide establishing shot, then a close-up and a detail of the light path.
+      if (!n) return photograph(canvas, .324, .409, .67);
+      if (n === 1) return photograph(canvas, .28, .482, .507);
+      return q.id === 'L-position' ? photograph(canvas, .28, .369, .486) : photograph(canvas, .43, .493, .406);
+    }),
+    next: () => n + 1 < rounds.length ? ask(n + 1) : wrap(),
+    leave: () => wrap(false),
   });
 }
 
@@ -286,7 +331,8 @@ Object.assign(window, {
     get stats() { return { ...stats }; },
     get saved() { return book.checkpoint; },
     get answer() { return centre(target()); },
-    get quizAnswer() { return answer; },
+    get interview() { return quiz && { ...quiz.status, pose: demo?.pose, progress: demo?.progress, photos: album.prints.filter(Boolean).length }; },
+    get quizAnswer() { return quiz?.answer ?? -1; },
     get fitted() { return stage.fitted; },
     get art() { return { ready: stage.art.ready, loaded: [...stage.art.loaded] }; },
     get handles() { return { lamp: lampAt(pair.lampZ), duck: duckAt(pair.duckX) }; },
@@ -316,7 +362,8 @@ chrome(prefs, 'monster.name', () => {
   hud.label();
   board.paint();
   if (shoot.phase === 'intro') intro();
-  if (shoot.phase === 'wrap') wrap(false);
+  if (shoot.phase === 'wrap') showWrap(document.querySelector<HTMLDetailsElement>('#notebook')?.open);
+  if (shoot.phase === 'quiz') { quiz?.redraw(); demo?.translate(); }
 });
 hud.label();
 intro();

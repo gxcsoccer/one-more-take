@@ -4,10 +4,12 @@ import type { Evidence as Entry } from './evidence';
 import type { Wave } from './run';
 import type { Lang } from '../i18n';
 
-type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;
+export const photoKey = (level: string) => `omt.photos.${level}.v1`;
+type StoragePort = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;
 const device: StoragePort = {
   getItem: k => typeof window === 'undefined' ? null : window.localStorage.getItem(k),
   setItem: (k, v) => window.localStorage.setItem(k, v),
+  removeItem: k => window.localStorage.removeItem(k),
 };
 
 function valid(e: Entry, level: string) {
@@ -45,7 +47,14 @@ export function openBook<T>(level: string, decode: (raw: unknown) => T | null, s
         entries = entries.slice(start < 0 ? -500 : Math.min(start, entries.length - 500));
       }
       try {
-        store.setItem(key, JSON.stringify({ v: 1, checkpoint, entries }));
+        const data = JSON.stringify({ v: 1, checkpoint, entries });
+        try { store.setItem(key, data); }
+        catch (error) {
+          // The next take has priority over our own optional newspaper cache.
+          if (!(error instanceof Error && error.name === 'QuotaExceededError') || !store.removeItem) return;
+          store.removeItem(photoKey(level));
+          store.setItem(key, data);
+        }
       } catch { /* A blocked or full store must not interrupt play. */ }
     },
   };

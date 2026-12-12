@@ -8,7 +8,7 @@ interface Front {
   residents: [number, number][];
 }
 
-function dressFacade(scene: THREE.Scene, wall: Front['wall']) {
+function dressFacade(scene: THREE.Group, wall: Front['wall']) {
   // The strips are layers of cut card. Batch them, including the little louvres
   // on the roof, so they all receive the same shadow in a single draw call.
   const pieces: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
@@ -60,6 +60,7 @@ interface Resident {
 }
 
 export class Facade {
+  readonly block = new THREE.Group();
   private residents: Resident[] = [];
   private facade: THREE.MeshStandardMaterial;
   private pane = new THREE.MeshLambertMaterial({ color: 0x101d2c });
@@ -86,13 +87,13 @@ export class Facade {
     ]);
     wall.position.set((W.x0 + W.x1) / 2, W.height / 2, -5);
     wall.receiveShadow = true;
-    this.stage.scene.add(wall);
+    this.block.add(wall);
     const frame = new THREE.MeshStandardMaterial({ color: 0xb1997d, roughness: 0.9 });
     const sill = new THREE.MeshStandardMaterial({ color: 0xc4ad8f, roughness: 0.9 });
     const bay = new THREE.Mesh(new THREE.PlaneGeometry(84, 48), this.bay);
     bay.position.set(0, 25, 0.03);
     bay.receiveShadow = true;
-    this.stage.scene.add(bay);
+    this.block.add(bay);
     const home = new Set(L.residents.map(([c, s]) => `${c}:${s}`));
     L.windows.cols.forEach((cx, ci) => {
       for (let s = 0; s < W.storeys; s++) {
@@ -107,11 +108,12 @@ export class Facade {
         led.position.set(cx, cy - L.windows.h / 2 - 0.6, 0.7);
         led.scale.z = 0.8; // Keep the sill behind the projected eye (z = 1.3).
         for (const part of [f, g, bar1, bar2, led]) part.receiveShadow = true;
-        this.stage.scene.add(f, g, bar1, bar2, led);
+        this.block.add(f, g, bar1, bar2, led);
         if (home.has(`${ci}:${s}`)) this.addResident(cx, cy);
       }
     });
-    dressFacade(stage.scene, layout.wall);
+    dressFacade(this.block, layout.wall);
+    stage.scene.add(this.block);
   }
 
   private addResident(x: number, y: number) {
@@ -126,7 +128,7 @@ export class Facade {
     room.position.z = -0.08;
     g.add(room);
     g.position.set(x, y, .9);
-    this.stage.scene.add(g);
+    this.block.add(g);
     g.visible = false;
     this.residents.push({ group: g, t: 9 });
   }

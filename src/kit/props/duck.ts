@@ -6,18 +6,24 @@ import { brassTrack, contactShadow, railGuide } from './track';
 /** Keep the silhouette rigid. All shadow casters use the simulation geometry. */
 export class Duck {
   private body = new THREE.Group();
+  private track = new THREE.Group();
+  private paint: THREE.MeshPhysicalMaterial;
+  private yellow = new THREE.Color(0xffca16);
+  private white = new THREE.Color(0xffffff);
   private guide: ReturnType<typeof railGuide>;
 
   constructor(private stage: Stage, private rail: { min: number; max: number; z: number }, readonly gripHeight: number) {
     const steel = brassTrack(), key = new THREE.Group();
     const dl = rail.max - rail.min + 15, dm = (rail.max + rail.min) / 2;
-    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, 0.82), steel); r.position.set(dm, 0.13, rail.z + z); stage.scene.add(r); }
+    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, 0.82), steel); r.position.set(dm, 0.13, z); this.track.add(r); }
+    stage.scene.add(this.track);
     const mats = {
       body: new THREE.MeshPhysicalMaterial({ color: 0xffca16, roughness: .43, clearcoat: .33, clearcoatRoughness: .29, emissive: 0xffbd16, emissiveIntensity: .25 }),
       bill: new THREE.MeshPhysicalMaterial({ color: 0xf07a3c, roughness: .34, clearcoat: .6, emissive: 0xee5d18, emissiveIntensity: .32 }),
       foot: new THREE.MeshPhysicalMaterial({ color: 0xf07a3c, roughness: .34, clearcoat: .6, emissive: 0xd35410, emissiveIntensity: .32 }),
       key: new THREE.MeshStandardMaterial({ color: 0xb8973f, roughness: .42, metalness: .4, emissive: 0x89501c, emissiveIntensity: .45 }),
     };
+    this.paint = mats.body;
     // The judge uses the exact ellipsoids; the meshes only have to look round at toy size.
     const big = new THREE.SphereGeometry(1, 32, 20), small = new THREE.SphereGeometry(1, 16, 10);
     // The key turns about its own stem.
@@ -62,8 +68,11 @@ export class Duck {
 
   grip(x: number) { return this.stage.toClient(x, this.gripHeight, this.rail.z); }
 
-  update(dt: number, time: number, x: number, showGrip: boolean) {
-    this.body.position.set(x, 0, this.rail.z);
-    this.guide(x, .32, this.rail.z, showGrip, dt, time);
+  update(dt: number, time: number, x: number, showGrip: boolean, z = this.rail.z, size = 1, pale = 0) {
+    this.track.position.z = z;
+    this.body.position.set(x, 0, z);
+    this.body.scale.setScalar(size);
+    this.paint.color.copy(this.yellow).lerp(this.white, pale);
+    this.guide(x, .32, z, showGrip, dt, time);
   }
 }

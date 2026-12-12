@@ -11,6 +11,7 @@ export interface View {
   width: number;
   height: number;
   centreY: number;
+  centreX?: number;
 }
 export const ease = (cur: number, to: number, dt: number, rate: number) => cur + (to - cur) * Math.min(1, dt * rate);
 const TABLE = { w: 330, d: 200, z0: -48 };
@@ -177,12 +178,26 @@ export class Stage {
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
-    const { pos, width, height, centreY } = this.view(this.camera.aspect);
+    this.reframe(this.view);
+    this.fitted = `${w}x${h}`;
+  }
+
+  /** Change the framing without stretching the image or resizing the drawing buffer. */
+  reframe(view: (aspect: number) => View) {
+    this.view = view;
+    const { pos, width, height, centreY, centreX = 0 } = view(this.camera.aspect);
     this.camera.position.set(pos.x, pos.y, pos.z);
     this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * pos.z)));
-    this.camera.setViewOffset(width, height, -pos.x, pos.y - centreY, width, height);
+    this.camera.setViewOffset(width, height, centreX - pos.x, pos.y - centreY, width, height);
     this.camera.updateMatrixWorld();
-    this.fitted = `${w}x${h}`;
+  }
+
+  /** Read the finished frame before WebGL discards its drawing buffer. */
+  private readers: ((canvas: HTMLCanvasElement) => void)[] = [];
+  nextFrame<T>(read: (canvas: HTMLCanvasElement) => T) {
+    return new Promise<T>((resolve, reject) => {
+      this.readers.push(canvas => { try { resolve(read(canvas)); } catch (error) { reject(error); } });
+    });
   }
 
   render(dt: number) {
@@ -194,6 +209,7 @@ export class Stage {
     this.skins.floor.color.copy(NIGHT_WOOD).lerp(WARM_WOOD, this.warmth);
     this.bloom.strength = .22 + .16 * (1 - this.house);
     this.composer.render();
+    if (this.readers.length) for (const read of this.readers.splice(0)) read(this.renderer.domElement);
 
     // If frames are slow, render fewer pixels.
     if (!this.ratio) {
