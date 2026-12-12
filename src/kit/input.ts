@@ -19,6 +19,7 @@ export type Grip = TableGrip | ScreenGrip;
 export interface Stroke {
   move(dx: number, dy: number): void;
   release?(): void;
+  cancel?(): void;
 }
 
 /** Bind a finger to the nearest free grip until release. Preserve the
@@ -34,7 +35,13 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
   const hands = new Map<number, { grip: Grip; dx: number; dy: number }>();
   const keys = new Set<string>();
   let touches = 0, slide: { id: number; from: Point; stroke: Stroke } | undefined;
-  function clear() { keys.clear(); hands.clear(); slide = undefined; }
+  function clear() {
+    keys.clear();
+    hands.clear();
+    const stroke = slide?.stroke;
+    slide = undefined;
+    stroke?.cancel?.();
+  }
   canvas.addEventListener('pointerdown', e => {
     if (!run.canMove || on.tap(e.clientX, e.clientY)) return;
     if (on.stroke) {
@@ -84,6 +91,7 @@ export function controls(stage: Stage, run: Run, grips: Grip[], on: {
         const { stroke } = slide;
         slide = undefined;
         if (type === 'pointerup' && run.canMove) stroke.release?.();
+        else stroke.cancel?.();
         on.checkpoint();
       } else if (hands.delete(e.pointerId)) on.checkpoint();
     });
