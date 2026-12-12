@@ -312,7 +312,9 @@ try {
   if ((await omt('o.phase')) !== 'block' || (await omt('o.takeNo')) !== 0) fail('scene 01: a take started with nothing ticked');
   // The switch puts the studio in the dark, and it comes back by itself.
   await tap((await omt('o.handles')).switch);
-  if ((await omt('o.blackout')) !== 1) fail('scene 01: the switch did not black out the studio');
+  // The switch starts the timer on pointerdown. The next game frame applies the blackout,
+  // which can take longer than tap's 200 ms with software rendering.
+  await page.waitForFunction(() => window.__omt.blackout === 1, null, { timeout: 5000 * SLOW });
   await wait(900);
   await shot('23-s01-switch');
   await page.waitForFunction(() => window.__omt.blackout === 0, null, { timeout: 8000 * SLOW });
@@ -331,6 +333,7 @@ try {
   await wait(1000);
   await shot('26-s01-guess');
   await tap((await omt('o.handles')).switch);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   if ((await omt('o.blackout')) !== 0) fail('scene 01: the taped-over switch still worked');
   // Shiny and white things are not sources, and neither is the duck.
   await setMarks(['torch', 'ball', 'sheet', 'duck']);
