@@ -29,9 +29,9 @@ export const WAKE = 0.25;
 export const HOLD = { scare: 0.55, wake: 1.1 };
 
 const waves: Wave[] = [
-  { id: 'big', targets: [[3, 0], [4, 1], [2, 2], [4, 3]], sleepers: [], cat: false, blind: false },
-  { id: 'hush', targets: [[2, 1], [5, 0], [0, 1], [1, 2]], sleepers: [[3, 0], [4, 1], [3, 3]], cat: false, blind: false },
-  { id: 'cat', targets: [[3, 1], [1, 0], [5, 1], [1, 2]], sleepers: [[2, 3]], cat: true, blind: false },
+  { id: 'big', targets: [[3, 0], [6, 1], [2, 2], [4, 3]], sleepers: [], cat: false, blind: false },
+  { id: 'hush', targets: [[2, 1], [5, 0], [1, 2], [6, 1]], sleepers: [[3, 0], [4, 1], [3, 3]], cat: false, blind: false },
+  { id: 'cat', targets: [[3, 1], [5, 1], [0, 2], [5, 0]], sleepers: [[2, 3]], cat: true, blind: false },
   { id: 'dark', targets: [[3, 0], [5, 1], [2, 2]], sleepers: [], cat: false, blind: true },
 ];
 
@@ -49,7 +49,7 @@ const homes: Win[] = [...new Map(waves.flatMap(w => [...w.targets, ...w.sleepers
  */
 export const monster = {
   ...scene02,
-  id: '02',
+  id: 'monster',
   lamp: { ...scene02.lamp, min: 52, max: 98 },
   duck: { ...scene02.duck, min: -30, max: 30 },
   residents: homes.map(w => [w[0], w[1]] as [number, number]),

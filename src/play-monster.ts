@@ -38,7 +38,9 @@ const stats = { scared: 0, woke: 0, time: 0, shots: 0, right: 0, asked: 0 };
 const moved = { lamp: 0, duck: 0 };
 let answer = -1;
 let paused = false;
-let showingTitle = false;
+// Reading a title costs nothing. When it clears the clock and noise start,
+// but a position carried over from the last window cannot score on its own.
+let readiness: 'title' | 'waiting' | 'moved' = 'waiting';
 
 const wave = (): Wave => S.waves[waveIx];
 const target = (): Win => wave().targets[targetIx];
@@ -59,7 +61,6 @@ hud.appendChild(resumeBtn);
 
 // ---------- waves ----------
 function startWave(ix: number) {
-  showingTitle = true;
   waveIx = ix;
   targetIx = 0;
   const w = wave();
@@ -75,6 +76,7 @@ function startWave(ix: number) {
 }
 
 function nextTarget() {
+  readiness = $('burst').hidden ? 'waiting' : 'title';
   const w = wave(), tg = target(), c = winCentre(tg);
   stage.setHome(homeIndex(tg), true);
   windows.target.position.set(c.x, c.y, 0.72);
@@ -106,8 +108,7 @@ function afterCheer() {
 
 /** The last wave: the lamp comes on only when the player taps the board. */
 function action() {
-  if (phase !== 'blind') return;
-  if (showingTitle) $('burst').hidden = true;
+  if (phase !== 'blind' || readiness !== 'moved') return;
   phase = 'shot';
   shotT = 0;
   shotJudged = false;
@@ -153,12 +154,14 @@ function live(dt: number) {
   };
   w.sleepers.forEach((_, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake));
   if (w.cat) stir(catMeter, now.cat, HOLD.wake * 0.8);
+  if (readiness !== 'moved') return;
   scare = clamp(scare + (now.clean ? dt / HOLD.scare : -dt / HOLD.scare * 2), 0, 1);
   if (scare >= 1) scared();
 }
 
 function caption(): string {
-  if (showingTitle) return '';
+  if (readiness === 'title') return '';
+  if (readiness === 'waiting' && (phase === 'blind' || (phase === 'live' && now.clean))) return t('monster.cap.move');
   if (phase === 'blind') return t('monster.cap.blind');
   if (phase === 'cheer') return t('monster.eek');
   if (phase !== 'live') return '';
@@ -178,7 +181,8 @@ function move(hand: Hand, value: number) {
   if (Math.abs(next - want[axis]) < 1e-6) return;
   moved[hand] += Math.abs(next - want[axis]);
   want[axis] = next;
-  if (showingTitle) $('burst').hidden = true;
+  if (readiness === 'title') $('burst').hidden = true;
+  readiness = 'moved';
 }
 
 const keys = new Set<string>();
@@ -203,11 +207,9 @@ function frame(time: number) {
 
   const playing = phase === 'live' || phase === 'blind' || phase === 'shot' || phase === 'cheer';
   if (playing) now = read(pair, wave(), target());
-  // Show the live shadow while the player reads. The last position may already
-  // shade a sleeper in the next wave, so hold all timers until the title goes.
-  if (showingTitle && $('burst').hidden) showingTitle = false;
-  if (!showingTitle && phase === 'live') live(dt);
-  if (!showingTitle && phase === 'blind') stats.time += dt;
+  if (readiness === 'title' && $('burst').hidden) readiness = 'waiting';
+  if (readiness !== 'title' && phase === 'live') live(dt);
+  if (readiness !== 'title' && phase === 'blind') stats.time += dt;
   if (phase === 'shot') runShot(dt);
   if (phase === 'cheer' && (cheerT += dt) > 1.15) afterCheer();
   stage.catSulking = playing && stage.lampOn && now.cat;

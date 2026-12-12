@@ -427,14 +427,20 @@ try {
   for (let n = 1; n <= 4; n++) {
     const home = await omt('o.targetHome');
     if (Math.abs(home.spot.x - home.window.x) > 0.01 || Math.abs(home.spot.y - home.window.y) > 0.01) fail(`Shadow Monster: the neighbour to scare is not in the glowing window: ${JSON.stringify(home)}`);
-    const to = await omt('o.answer');
+    // The first pose covers both windows. The second still needs its own move.
+    const to = n === 1 ? { lampZ: 55, duckX: 7 } : await omt('o.answer');
     await put('lamp', to.lampZ);
     await wait(700 * SLOW);
     if (n === 4 && (await omt('o.stats.scared')) !== 3) fail('Shadow Monster: the lamp alone should not scare the top-floor neighbour');
-    await put('duck', to.duckX);
+    if ((await omt('o.stats.scared')) < n) await put('duck', to.duckX);
     await page.waitForFunction(k => window.__omt.stats.scared === k, n, { timeout: 20000 * SLOW });
     if (n === 3) await shot('40-monster-scared');
     await scaredIs(n);
+    if (n === 1) {
+      const before = await omt('o.stats.time');
+      await page.waitForFunction(t => window.__omt.stats.time > t + 0.75 || window.__omt.stats.scared > 1, before, { timeout: 20000 * SLOW });
+      if (!(await omt('o.reading.clean && !o.scare && o.stats.scared === 1'))) fail('Shadow Monster: an overlapping window scored without a move');
+    }
   }
   await page.waitForFunction(() => window.__omt.wave === 'hush' && window.__omt.phase === 'live', null, { timeout: 20000 * SLOW });
   // Leave the toys at the last correct position. It covers sleepers in
@@ -454,6 +460,8 @@ try {
   }
   if ((await omt('o.wave')) !== 'cat') fail('Shadow Monster: one pointer should reach the third wave');
 
+  const monsterRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').filter(e => e.shot.startsWith('monster-')));
+  if (monsterRecords.some(e => e.level !== 'monster')) fail('Shadow Monster: the new scene shared an old evidence key');
   const kinds = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').map(e => `${e.shot}:${e.kind}`));
   for (const k of ['play:take', 'dark:take', 'cat:take', 'play:got-shot', 'dark:got-shot', 'cat:got-shot', 'play:quiz', 'dark:quiz', 'cat:quiz', 'spot:take', 'guess:take', 'star:take', 'spot:got-shot', 'guess:got-shot', 'star:got-shot', 'spot:quiz', 'guess:quiz', 'star:quiz', 'monster-big:take', 'monster-big:got-shot', 'monster-hush:take', 'monster-hush:got-shot']) if (!kinds.includes(k)) fail(`no "${k}" evidence was logged`);
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
