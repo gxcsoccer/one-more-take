@@ -9,16 +9,6 @@
   "props": {
     "window-sleeper-asleep-2": "props/window-sleeper-asleep-2.webp",
     "window-sleeper-awake-2": "props/window-sleeper-awake-2.webp",
-    "resident-1-idle": "props/resident-1-idle.png",
-    "resident-1-raised": "props/resident-1-raised.png",
-    "resident-2-idle": "props/resident-2-idle.png",
-    "resident-2-raised": "props/resident-2-raised.png",
-    "resident-3-idle": "props/resident-3-idle.png",
-    "resident-3-raised": "props/resident-3-raised.png",
-    "block-a-front": "props/block-a-front.webp",
-    "block-a-side": "props/block-a-side.webp",
-    "block-b-front": "props/block-b-front.webp",
-    "block-b-side": "props/block-b-side.webp",
     "clapper-board": "props/clapper-board.webp",
     "target-waiting": "monster/target-waiting.webp",
     "target-scared": "monster/target-scared.webp",
@@ -33,5 +23,18 @@
     "viewfinder-corner": "models/viewfinder-corner.glb",
     "lamp": "models/lamp.glb",
     "cat": "models/cat.glb"
+  },
+  "audio": {
+    "clap": "audio/clap.wav",
+    "grip": "audio/grip.wav",
+    "grow": "audio/grow.wav",
+    "hiss": "audio/hiss.wav",
+    "hit": "audio/hit.wav",
+    "hop": "audio/hop.wav",
+    "miss": "audio/miss.wav",
+    "shrink": "audio/shrink.wav",
+    "stir": "audio/stir.wav",
+    "wake": "audio/wake.wav",
+    "wrap": "audio/wrap.wav"
   }
 }
