@@ -56,15 +56,17 @@ function dressFacade(scene: THREE.Group, wall: Front['wall']) {
 interface Faces { waiting: THREE.Texture; scared: THREE.Texture; spooked: THREE.Texture }
 interface Resident {
   group: THREE.Group;
-  t: number;
-  card?: { mat: THREE.MeshStandardMaterial; idle: THREE.Texture; raised: THREE.Texture };
+  standIn: THREE.Group;
+  x: number;
+  y: number;
+  slide: number;
+  card?: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>; idle: THREE.Texture; raised: THREE.Texture };
 }
 
 export class Facade {
   readonly block = new THREE.Group();
   private residents: Resident[] = [];
   private cast = new Map<number, Faces>();
-  get available() { return [...this.cast.keys()].filter(Boolean); }
   private facade: THREE.MeshStandardMaterial;
   private pane = new THREE.MeshLambertMaterial({ color: 0x101d2c });
   private bay = new THREE.MeshLambertMaterial({ color: 0xe7cba3 });
@@ -130,10 +132,12 @@ export class Facade {
     const room = new THREE.Mesh(new THREE.PlaneGeometry(this.layout.windows.w, this.layout.windows.h), new THREE.MeshBasicMaterial({ color: 0xffb753 }));
     room.position.z = -0.08;
     g.add(room);
-    g.position.set(x, y, .9);
-    this.block.add(g);
-    g.visible = false;
-    this.residents.push({ group: g, t: 9 });
+    const group = new THREE.Group();
+    group.add(g);
+    group.position.set(x, y, .9);
+    this.block.add(group);
+    group.visible = false;
+    this.residents.push({ group, standIn: g, x, y, slide: 0 });
   }
 
   async dress(actors: number[] = []) {
@@ -151,7 +155,7 @@ export class Facade {
     trios.forEach(([waiting, scared, spooked], i) => {
       if (waiting && scared && spooked) this.cast.set(actors[i], { waiting, scared, spooked });
     });
-    if (idle) this.cast.set(0, { waiting: idle, scared: raised ?? idle, spooked: raised ?? idle });
+    if (idle && raised) this.cast.set(0, { waiting: idle, scared: raised, spooked: raised });
     if (facade) { this.facade.map = facade; this.facade.needsUpdate = true; }
     if (pane) {
       this.pane.map = this.pane.emissiveMap = pane;
@@ -168,45 +172,64 @@ export class Facade {
     }
   }
 
-  scare(i: number) { this.residents[i].t = 0; }
-  /** The night card is the entire interior. Swap it in place, even between frames. */
-  setHome(i: number, home: boolean, actor = 0, repeat = false) {
+  clearHomes() {
+    for (const r of this.residents) r.group.visible = false;
+  }
+
+  /** Seat the whole trio or the original pair for this take. The rim travels with the actor. */
+  seat(i: number, actor: number, repeat: boolean, rim: THREE.Group) {
     const r = this.residents[i];
-    r.group.visible = home;
-    if (!home) return;
-    r.t = 9;
-    const faces = this.cast.get(actor) ?? this.cast.get(0) ?? this.cast.values().next().value;
+    // Separate side-by-side portraits without moving either target while aiming.
+    const other = this.residents.find(a => a.group.visible && a.y === r.y);
+    r.slide = other ? Math.sign(r.x - other.x) * this.layout.windows.w / 2 : 0;
+    if (other) other.slide = -r.slide;
+    r.group.add(rim);
+    r.group.visible = true;
+    const faces = this.cast.get(actor) ?? this.cast.get(0);
+    r.standIn.visible = !faces;
+    if (r.card) r.card.mesh.visible = !!faces;
     if (!faces) return;
-    // Seat a full trio at the start of a take, never half way through a scare.
     if (!r.card) {
       const mat = new THREE.MeshStandardMaterial({ map: faces.waiting, alphaTest: .5, roughness: 1, side: THREE.DoubleSide,
         emissiveMap: faces.waiting, emissive: 0xffebc9, emissiveIntensity: .93 });
       const { w, h } = this.layout.windows;
-      const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-      card.receiveShadow = true;
-      r.group.clear().add(card);
-      r.card = { mat, idle: faces.waiting, raised: faces.scared };
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      mesh.receiveShadow = true;
+      r.group.add(mesh);
+      r.card = { mesh, idle: faces.waiting, raised: faces.scared };
     }
     r.card.idle = faces.waiting;
     r.card.raised = repeat ? faces.spooked : faces.scared;
-    r.card.mat.map = r.card.mat.emissiveMap = faces.waiting;
+    const mat = r.card.mesh.material;
+    mat.map = mat.emissiveMap = r.card.idle;
   }
+
   get residentSpots() {
     return this.residents.map(r => {
-      const { x, y } = r.group.position;
-      return { x, y, face: r.card?.mat.map?.name, glow: r.card?.mat.emissiveMap?.name };
+      const { x, y, z } = r.group.position;
+      const mat = r.card?.mesh.visible ? r.card.mesh.material : undefined;
+      return { x, y, z, scale: r.group.scale.x, face: mat?.map?.name, glow: mat?.emissiveMap?.name };
     });
   }
-  update(dt: number) {
+
+  update(cheer?: number) {
+    const t = cheer ?? 0;
+    // Leave a full frame back on the sill, even at the 50 ms simulation cap.
+    const pop = THREE.MathUtils.smoothstep(t, 0, .18) * (1 - THREE.MathUtils.smoothstep(t, .72, .94));
+    const scale = 1 + pop * (1.08 + .12 * Math.sin(t * Math.PI * 2));
     for (const r of this.residents) {
-      r.t += dt;
-      const up = r.t < 0.9 ? Math.sin((r.t / 0.9) * Math.PI) : 0;
-      if (r.card) {
-        const want = r.t < 1.15 ? r.card.raised : r.card.idle;
-        if (r.card.mat.map !== want) r.card.mat.map = r.card.mat.emissiveMap = want;
+      if (!r.group.visible) continue;
+      // Lift ground-floor windows clear of the tabletop.
+      const lift = r.y === this.layout.windows.y0 ? this.layout.windows.h / 2 : 0;
+      r.group.scale.set(scale, scale, 1);
+      r.group.position.set(r.x + r.slide * pop, r.y + lift * pop, .9 + 2.3 * pop);
+      if (r.card?.mesh.visible) {
+        const mat = r.card.mesh.material;
+        mat.map = mat.emissiveMap = cheer === undefined ? r.card.idle : r.card.raised;
       } else {
+        const up = Math.sin(t * Math.PI);
         for (const side of ['armL', 'armR']) {
-          const arm = r.group.getObjectByName(side)!;
+          const arm = r.standIn.getObjectByName(side)!;
           arm.position.y = -1.9 + up * 2.4;
           arm.rotation.z = (side === 'armL' ? -1 : 1) * (.3 + up * 2);
         }

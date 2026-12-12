@@ -80,9 +80,9 @@ function light(on: boolean) {
 }
 
 function seatCast() {
-  S.residents.forEach((_, i) => facade.setHome(i, false));
-  S.castFor(wave(), shoot.targetIx, facade.available).forEach(({ actor, repeat }, i) => {
-    facade.setHome(homeIndex(target().windows[i]), true, actor, repeat);
+  facade.clearHomes();
+  S.castFor(wave(), shoot.targetIx).forEach(({ actor, repeat }, i) => {
+    facade.seat(homeIndex(target().windows[i]), actor, repeat, windows.lights[i]);
   });
 }
 
@@ -109,7 +109,6 @@ function hit() {
   const { targetIx } = shoot;
   stats.scared++;
   if (target().blind && attempt === 1) stats.first++;
-  for (const w of target().windows) facade.scare(homeIndex(w));
   if (!target().blind) recordTake(run, wave(), targetIx, pair, now, 1, '');
   if (targetIx + 1 === wave().targets.length) {
     book.record({ run, shot: `monster-${wave().id}`, kind: 'got-shot', objectives: ['L04'],
@@ -216,9 +215,9 @@ function frame(time: number) {
   lamp.update(dt, seconds, take?.lampZ ?? pair.lampZ, phase === 'live' && moved.lamp < 3, take?.power, phase === 'quiz' ? demo!.beamStop : undefined);
   duck.update(dt, seconds, take?.duckX ?? pair.duckX, phase === 'live' && moved.duck < 3, take?.duckZ, take?.size, take?.pale, phase === 'quiz' && demo!.inShade);
   cat.update(dt, seconds, phase === 'live' && readiness === 'moved' && now.cat);
-  facade.update(dt);
+  facade.update(shoot.cheer);
   board.update(dt, seconds, phase === 'blind' || phase === 'shot', phase === 'blind' && readiness === 'moved');
-  windows.update(now, lamp.on && playing, shoot.progress, noise.beds, noise.cat, time);
+  windows.update(now, lamp.on && playing && phase !== 'cheer', phase === 'live' ? shoot.progress : 0, noise.beds, noise.cat, time);
   confetti.update(dt);
   hud.update(playing, paused, waveIx, stats.scared, caption());
   stage.render(dt);
@@ -280,7 +279,7 @@ function wrap(celebrate = true) {
   lamp.on = false;
   stage.houseLights = 1;
   stage.moon = 0;
-  S.residents.forEach((_, i) => facade.setHome(i, false));
+  facade.clearHomes();
   windows.setTarget();
   if (celebrate) confetti.celebrate(pair.duckX);
   checkpoint();

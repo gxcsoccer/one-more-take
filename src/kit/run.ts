@@ -13,6 +13,8 @@ export function cursor(waves: readonly Wave[], done: number) {
   return null;
 }
 
+const CHEER = 1.05;
+
 export class Run {
   waveIx = 0;
   targetIx = 0;
@@ -25,6 +27,7 @@ export class Run {
 
   constructor(private waves: readonly Wave[], private hold: number) {}
 
+  get cheer() { return this.phase === 'cheer' ? this.age / CHEER : undefined; }
   get canMove() { return !this.paused && (this.phase === 'live' || this.phase === 'blind'); }
   get playing() { return ['live', 'blind', 'shot', 'cheer'].includes(this.phase); }
   get timing() { return this.canMove && this.readiness !== 'title'; }
@@ -55,7 +58,7 @@ export class Run {
     this.age += dt;
     if (this.readiness === 'title' && this.age >= 2.6) this.readiness = 'waiting';
     if (this.phase === 'cheer') {
-      if (this.age < 1.05) return;
+      if (this.age < CHEER) return;
       if (this.targetIx + 1 < this.waves[this.waveIx].targets.length) this.open(this.waveIx, this.targetIx + 1);
       else if (this.waveIx + 1 < this.waves.length) this.open(this.waveIx + 1, 0);
       else { this.phase = 'wrap'; return 'wrap'; }

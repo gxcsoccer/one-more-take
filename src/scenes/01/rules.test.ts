@@ -3,7 +3,7 @@ import { answers, monster, homeIndex, project, read, SCARE, windowShade, type Ta
 import { centre, hint } from './aim';
 import { lampTravel } from './view';
 
-const { waves, lamp, duck, actors, castFor } = monster;
+const { waves, lamp, duck, castFor } = monster;
 const predictions = waves[3].targets;
 
 describe('Shadow Monster', () => {
@@ -28,13 +28,10 @@ describe('Shadow Monster', () => {
     expect([...repeats].sort()).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
-  it('casts a replacement once per wave and keeps both faces stable on retakes', () => {
-    const pair = waves[2], available = actors.filter(i => i !== 4);
-    const magician = castFor(pair, 0, available)[0];
-    expect(magician).toEqual({ actor: 1, repeat: false });
-    expect(castFor(pair, 2, available)).toEqual([{ actor: 5, repeat: false }, { actor: 1, repeat: true }]);
-    expect(castFor(pair, 0, available)[0]).toEqual(magician);
-    expect(castFor(pair, 1, [])).toEqual([{ actor: 0, repeat: true }, { actor: 0, repeat: false }]);
+  it('keeps both roles stable on a retake, including one returning neighbour', () => {
+    const pair = waves[2];
+    expect(castFor(pair, 0)[0]).toEqual({ actor: 4, repeat: false });
+    expect(castFor(pair, 2)).toEqual([{ actor: 5, repeat: false }, { actor: 4, repeat: true }]);
     for (let i = 0; i < 3; i++) expect(castFor(waves[3], 1)[0]).toEqual({ actor: 2, repeat: false });
     expect(castFor(waves[3], 4)[0]).toEqual({ actor: 2, repeat: true });
   });
