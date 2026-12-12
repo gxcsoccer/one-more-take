@@ -4,6 +4,29 @@
 
 [素材清单](../../public/assets/manifest.json)引用六张 WebP。人物为 280 × 320，窗纸为 140 × 160，宽高比都与画面里的窗户相同。立面单元为 320 × 320，在墙面横向重复七次、纵向重复四次。
 
+## 续拍、重拍记录和声音
+
+| 续拍与结算 | 1366 × 1024 | 1180 × 820 |
+| --- | --- | --- |
+| 暂停后离开，再回到第六个目标 | [英文](previews/shadow-monster/1366x1024-continue.jpg) | [中文](previews/shadow-monster/1180x820-continue.jpg) |
+| 两次拍错、四次命中 | [结算](previews/shadow-monster/1366x1024-wrap.jpg) | [结算](previews/shadow-monster/1180x820-wrap.jpg) |
+| 对照摆法、黄条、实际眼高和遮窗比例 | [记录](previews/shadow-monster/1366x1024-details.jpg) | [记录](previews/shadow-monster/1180x820-details.jpg) |
+
+黄条始终留在真实的目标高度。换题时两头的折边短暂变亮、加宽，纵向不动。
+最窄的一条在开灯排练时出现，目标高度为 19.5 到 21.5 厘米。两个屏幕上的
+灯把手分别有 76.5 和 61.4 像素的可用行程。
+
+**音效来源与授权**　11 个音效由本项目的 [生成脚本](../../scripts/foley.mjs)
+直接合成。只有波形、固定种子的噪声和振幅包络，未使用外部采样、付费素材或第三方音色库，
+无额外的第三方授权或署名要求。单声道、24 kHz、16 位 PCM WAV，共 205,588 字节。
+运行 `node scripts/foley.mjs` 可重建。替换时改 [清单](../../public/assets/manifest.json)
+的 `audio` 项。缺少某一项时只有该项静音。
+
+- [拍板](../../public/assets/audio/clap.wav)和[抓握](../../public/assets/audio/grip.wav)用两次短促的木块敲击区分力度。
+- [放大](../../public/assets/audio/grow.wav)和[缩小](../../public/assets/audio/shrink.wav)采用相反的滑音。关灯时只保留固定抓握声。
+- [翻身](../../public/assets/audio/stir.wav)、[猫警告](../../public/assets/audio/hiss.wav)和[惊醒](../../public/assets/audio/wake.wav)分别用轻声哼鸣、气声、上扬的双音。
+- [跳跃](../../public/assets/audio/hop.wav)、[命中](../../public/assets/audio/hit.wav)、[重拍](../../public/assets/audio/miss.wav)和[杀青](../../public/assets/audio/wrap.wav)各自对应一次画面变化。
+
 ## [暖窗里的邻居](../../public/assets/monster/target-waiting.webp)
 
 Use case: stylized-concept. Reproduce a miniature stage art detail as a full-bleed game texture plane. The reference is a view of the ENTIRE original game to match, but export only ONE isolated window INTERIOR filling the whole image edge to edge. Portrait proportion seven wide by eight high. No exterior building, frame, windowsill, mullions, glass reflections, empty margins, collage, room furniture, extraneous decoration, letters, logos, watermark or interface. Straight-on, flat, orthographic. A theatrical shallow relief of real layered cut construction paper, fine visible warm fibres, charming handmade asymmetry, paper edges and delicate contact shadows. Original friendly childlike stop-motion design. Simple bold shapes, dramatic strong silhouettes, readable in a tiny 65 pixel window. Make the glowing target room in the centre. Only a warm, luminous honey-gold full-frame backdrop with a gentle radial paper texture, a pair of parted, hand-folded coral and brick-red paper stage curtains which touch the top and outer left and right edges of the image, each gathered around 67 percent of the way down with a narrow golden tie. Open curtains on the left and right frame the head of ONE big cute cut-paper NEIGHBOUR: waist-up paper figure exactly like the person in the bright window of the reference. She leans forward expectantly facing us. Round peach face, short simple dark brown bob cut and a centre part, tiny upturned nose, small round dark eyes and sweet closed-mouth curious smile. Warm yellow jumper with cream collar. Hands rest low at bottom. Head and chest centered, head occupies 65% of width, cream edge light, short neck. Lower chest cropped by bottom edge. No text, no shadow of a duck. Entirely lit from the room.

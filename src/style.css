@@ -127,3 +127,23 @@ body.monster #burst b { font-size: calc(var(--u) * 3.8); white-space: nowrap; }
 body.monster #burst span { max-width: 88vw; font-size: calc(var(--u) * 1.85); padding: var(--u) calc(var(--u) * 2); }
 body.monster-live #slate, body.monster-live #top-right { visibility: hidden; }
 body.monster-paused .monster-pips, body.monster-paused .monster-count, body.monster-paused .monster-pause, body.monster-paused #caption { opacity: 0; }
+
+/* The take book opens inside the wrap card. Failed takes stay beside their retakes. */
+.monster-score { display: flex; justify-content: space-evenly; margin: 0 0 1em; padding: .95em .5em; border-radius: 1em; background: #f2e6c9; font-size: clamp(14px, calc(var(--u) * 1.6), 22px); }
+.monster-score span { flex: 1; display: grid; align-content: start; gap: .25em; text-align: center; padding: 0 .25em; }
+.monster-score span + span { border-left: 1px solid #cabc99; }
+.monster-score b { font-size: 1.55em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+body.monster #modal:has(#notebook[open]) { padding-top: calc(var(--u) * 7.5); }
+.sheet:has(#notebook[open]) { max-height: calc(96vh - var(--u) * 7.5); }
+#notebook { scroll-margin-top: 1em; text-align: left; font-size: clamp(16px, calc(var(--u) * 1.9), 24px); }
+#notebook summary { cursor: pointer; font-weight: 800; color: #78431c; padding: .6em 0; margin: 0 0 .5em; min-height: 48px; touch-action: manipulation; }
+#notebook caption { font-weight: 800; text-align: left; margin-bottom: .55em; }
+#notebook table { font-size: .9em; }
+#notebook th, #notebook td { text-align: right; padding: .4em; }
+#notebook th:first-child, #notebook td:first-child { text-align: left; }
+#notebook th { font-size: .86em; color: #725840; }
+#notebook .hit { color: #14614b; }
+#notebook .miss { color: #a4271e; }
+body.monster-paused #top-right .chip { min-height: 60px; }
+body.monster-paused .monster-pause { pointer-events: none !important; }
+body.monster .sheet p.next-star { margin: -.1em auto .3em; font-size: .95em; color: #774017; }

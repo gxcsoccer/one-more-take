@@ -7,6 +7,7 @@ import { lang, rich, setLang, t } from './i18n';
 import { inProgress, loadSave, storeSave } from './save';
 import { SCENE_BEATS, SCENES } from './scenes';
 import { $, card } from './ui';
+import { book, total } from './game/monster-progress';
 
 const want = new URLSearchParams(location.search).get('scene');
 if (want === '01') void import('./play01');
@@ -24,10 +25,13 @@ function lot() {
     $('slate-scene').textContent = t('lot');
     $('btn-lang').textContent = lang === 'en' ? '中文' : 'English';
     $('btn-sound').hidden = true;
+    const progress = book.checkpoint;
+    const state = !progress ? t('monster.state') : progress.stats.scared === total ? t('lot.done')
+      : t('monster.continue', { n: progress.stats.scared + 1, total });
     const rows = SCENES.map(s => {
       const sv = save.scenes[s.id], state = inProgress(sv) ? t('lot.going', { n: sv.takeNo + 1 }) : sv.completed ? t('lot.done') : t('lot.new');
       return `<button class="slate-card" data-scene="${s.id}"><i>${s.id}</i><b>${rich(`s${s.id}.name`)}</b><span>${state}</span></button>`;
-    }).join('') + `<button class="slate-card monster" data-scene="monster"><i>★</i><b>${t('monster.name')}</b><span>${t('monster.state')}</span></button>`;
+    }).join('') + `<button class="slate-card monster" data-scene="monster"><i>★</i><b>${t('monster.name')}</b><span>${state}</span></button>`;
     const el = card(`<h1>${t('lot.h')}</h1><div class="lot">${rows}</div>`);
     el.querySelectorAll<HTMLButtonElement>('.slate-card').forEach(b => (b.onclick = () => { location.search = `?scene=${b.dataset.scene}`; }));
   };

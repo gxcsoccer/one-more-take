@@ -26,5 +26,18 @@
   "models": {
     "lamp": "models/lamp.glb",
     "cat": "models/cat.glb"
+  },
+  "audio": {
+    "clap": "audio/clap.wav",
+    "grip": "audio/grip.wav",
+    "grow": "audio/grow.wav",
+    "hiss": "audio/hiss.wav",
+    "hit": "audio/hit.wav",
+    "hop": "audio/hop.wav",
+    "miss": "audio/miss.wav",
+    "shrink": "audio/shrink.wav",
+    "stir": "audio/stir.wav",
+    "wake": "audio/wake.wav",
+    "wrap": "audio/wrap.wav"
   }
 }
