@@ -47,7 +47,7 @@
 
 ## 05 · 分开显示试块和冰鸭的温度
 
-参考两辆车的正常画面，放大记录仪上的试块并给各自加一个读数。[正常画面定稿](../concept/save-the-ice-duck/01-play.jpg)
+参考两辆车的正常画面，放大记录仪上的试块并给各自加一个读数。这是开口箱的试稿。
 
 <details>
 <summary>展开提示词</summary>
@@ -58,13 +58,40 @@
 
 ## 05 · 只显示新一轮的起温
 
-参考滑杆草稿和正常画面定稿，保留两个起点，隐藏接下来的曲线。[预测画面定稿](../concept/save-the-ice-duck/02-prediction.jpg)
+参考滑杆草稿和正常画面定稿，保留两个起点，隐藏接下来的曲线。这版保留了开口箱，下一步将箱体封闭。
 
 <details>
 <summary>展开提示词</summary>
 
 > Use case: precise-object-edit. Make the final ice-duck prediction frame. Use the FIRST image as the base, preserve its composition to the pixel. Change JUST THE TWO TINY BLOCKS on top of its teal recorder to be the same larger red and blue thermal blocks with cream digital temperature displays as in the SECOND image; copy the size, orientation and placement from image 2. Those two masses are together but the new experiment is about to start. The two displays show NEW starting temperatures: the RED block must read exactly "36°C", the BLUE one exactly "16°C", all in clear black on ivory screens. Do NOT repeat the old numbers from image 2.
 > Everything else must exactly match the first image. On the instrument screen keep the two starting dots, high orange and low blue at the left, empty chart and vertical brass slider at right, NO curves yet. Preserve both equal unmelted translucent ducks and the "0°C" thermometer on each of the wood and silver boxes. Leave the 0% to 100% slider pairs, toy wagons, entire background, HUD "Ice left in 10 min", four amber dots, 4/5, pause and ACTION! clapper just as in image 1. Same angle, lighting, framing and 4:3 aspect ratio. Images 3–5 are for materials only.
+
+</details>
+
+## 05 · 盖住箱子，隔开外部空气
+
+参考上面的正常画面试稿。两只冰鸭装入深箱，盖子与箱体同材质，前面保留相同的密封观察窗。[正常画面定稿](../concept/save-the-ice-duck/01-play.jpg)
+
+<details>
+<summary>展开提示词</summary>
+
+> Use case: precise-object-edit. Edit ONLY the two ice duck containers in this FIRST game picture to make a scientifically fair insulated cargo test. Keep the entire rest of image 1 exactly fixed at 4:3.
+> CRITICAL: the ice ducks are now COMPLETELY ENCLOSED INSIDE TWO DEEP CLOSED BOXES, with no ice sticking out, no duck heads or tails on top, no air gaps, no exposed shoulders. Retain the warm deep-grain wooden box on the middle red wagon and the brushed silver metal box on the right red wagon. Make each a handsome tall, broad, square insulated cargo chest. Extend the front and side walls UP and add a solid horizontal, flush, close-fitting LID on top of each, made out of exactly the same material as its walls. Wooden chest has wooden lid. Brushed silver chest has silver lid. Give wood its dovetail corners and natural grain, metal its neat brushed surface. Both boxes have EXACTLY the same square size, wall thickness, position on wagon and height (just a little above eye level of the current ducks). Both lids must be completely closed and clearly visible. No handles, external ornament, logo or lettering.
+> Each solid front wall has a matching SMALL sealed circular double-glazed inspection porthole high in its center with the same slim round brass ship-style bezel. Circular porthole diameter is about 45 percent of the box width, leaving most of the front opaque, its glazing transparent and nonreflective. THROUGH each sealed porthole you can see the identical adorable translucent frost-blue ice duck inside in left-facing profile, filling that little circular glass area, round ice head, small beak, eye and a hint of wing against a dark interior. It must be obvious each duck is inside behind glass. No duck icon or drawing on the outside. Preserve an identical, clearly visible little cream thermometer marked "0°C" BELOW the porthole on each front like image 1, at the original vertical location.
+> Everything except the two cargo boxes is UNCHANGED. Keep the red block at "26°C" and blue at "24°C", converging red and blue recorder curves, both red cars on the rails, closed bottom left clapper, original "Try two liners" HUD, 2/5 and pause, teak table, curtains, film reels, same lighting, no new UI, no cutaway opening. Last three references give material context only.
+
+</details>
+
+## 05 · 带盖箱的预测画面
+
+参考带盖箱的正常画面和旧版预测滑杆。箱体和冰鸭保持不动，只更换起温、仪表和拍板状态。[预测画面定稿](../concept/save-the-ice-duck/02-prediction.jpg)
+
+<details>
+<summary>展开提示词</summary>
+
+> Use case: precise-object-edit. Turn the FIRST new CLOSED-box game picture into its prediction frame. Keep those TWO DEEP, CLOSED, insulated rectangular boxes with same-material matching flush lids. Both ice ducks must stay fully INSIDE and ONLY be visible behind identical sealed little circular brass-edged glass portholes as shown in image ONE. Use the entire scene of image 1, not the open crates of image 2! The two remaining changes are to copy ONLY the control surfaces and HUD of the older prediction interface in the second image, as follows:
+> 1. The top pair of little temperature blocks now display exactly "36°C" (red) and "16°C" (blue), the chart now has only a red start dot and a lower blue start dot, no curve, and a vertical brass slider on its right edge. Leave both white "0°C" thermometers on front of the two large boxes untouched.
+> 2. Match the two identical brass-trimmed horizontal remaining-ice sliders of image 2 directly beneath both wagons, labeled "0%" on the left and "100%" on the right, thumbs both halfway along. Clapperboard at bottom left is lifted and reads "ACTION!". Four filled dots, HUD center reads exactly "Ice left in 10 min", score "4/5" and pause. No other changes. Do not change the two closed wood and silver metal cargo boxes of the FIRST image. Maintain exact first 4:3 camera, colors, layout, cold blue ice-duck portraits in portholes, studio set, lights and trains. No open tops and absolutely no ice outside the boxes. Last three images for material context only.
 
 </details>
 
