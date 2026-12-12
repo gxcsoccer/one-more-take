@@ -53,6 +53,7 @@ function dressFacade(scene: THREE.Group, wall: Front['wall']) {
   scene.add(card);
 }
 
+interface Faces { waiting: THREE.Texture; scared: THREE.Texture; spooked: THREE.Texture }
 interface Resident {
   group: THREE.Group;
   t: number;
@@ -62,6 +63,8 @@ interface Resident {
 export class Facade {
   readonly block = new THREE.Group();
   private residents: Resident[] = [];
+  private cast = new Map<number, Faces>();
+  get available() { return [...this.cast.keys()].filter(Boolean); }
   private facade: THREE.MeshStandardMaterial;
   private pane = new THREE.MeshLambertMaterial({ color: 0x101d2c });
   private bay = new THREE.MeshLambertMaterial({ color: 0xe7cba3 });
@@ -133,12 +136,22 @@ export class Facade {
     this.residents.push({ group: g, t: 9 });
   }
 
-  async dress() {
+  async dress(actors: number[] = []) {
     const { art } = this.stage;
-    const [facade, pane, bay, idle, raised] = await Promise.all([
+    const face = async (name: string) => {
+      const image = await art.texture(name);
+      if (image) image.name = name;
+      return image;
+    };
+    const [facade, pane, bay, idle, raised, trios] = await Promise.all([
       art.texture('facade', 'slots'), art.texture('night-pane', 'slots'), art.texture('night-bay', 'slots'),
-      art.texture('target-waiting'), art.texture('target-scared'),
+      face('target-waiting'), face('target-scared'),
+      Promise.all(actors.map(id => Promise.all(['waiting', 'scared', 'spooked'].map(pose => face(`target-${id}-${pose}`))))),
     ]);
+    trios.forEach(([waiting, scared, spooked], i) => {
+      if (waiting && scared && spooked) this.cast.set(actors[i], { waiting, scared, spooked });
+    });
+    if (idle) this.cast.set(0, { waiting: idle, scared: raised ?? idle, spooked: raised ?? idle });
     if (facade) { this.facade.map = facade; this.facade.needsUpdate = true; }
     if (pane) {
       this.pane.map = this.pane.emissiveMap = pane;
@@ -153,30 +166,35 @@ export class Facade {
       this.bay.color.setHex(0xffffff);
       this.bay.needsUpdate = true;
     }
-    if (!idle) return;
-    const { w, h } = this.layout.windows;
-    for (const r of this.residents) {
-      const mat = new THREE.MeshStandardMaterial({ map: idle, alphaTest: .5, roughness: 1, side: THREE.DoubleSide,
-        emissiveMap: idle, emissive: 0xffebc9, emissiveIntensity: .93 });
-      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-      cardMesh.receiveShadow = true;
-      r.group.clear();
-      r.group.add(cardMesh);
-      r.card = { mat, idle, raised: raised ?? idle };
-    }
   }
 
   scare(i: number) { this.residents[i].t = 0; }
   /** The night card is the entire interior. Swap it in place, even between frames. */
-  setHome(i: number, home: boolean) {
+  setHome(i: number, home: boolean, actor = 0, repeat = false) {
     const r = this.residents[i];
     r.group.visible = home;
-    if (home) r.t = 9;
+    if (!home) return;
+    r.t = 9;
+    const faces = this.cast.get(actor) ?? this.cast.get(0) ?? this.cast.values().next().value;
+    if (!faces) return;
+    // Seat a full trio at the start of a take, never half way through a scare.
+    if (!r.card) {
+      const mat = new THREE.MeshStandardMaterial({ map: faces.waiting, alphaTest: .5, roughness: 1, side: THREE.DoubleSide,
+        emissiveMap: faces.waiting, emissive: 0xffebc9, emissiveIntensity: .93 });
+      const { w, h } = this.layout.windows;
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      card.receiveShadow = true;
+      r.group.clear().add(card);
+      r.card = { mat, idle: faces.waiting, raised: faces.scared };
+    }
+    r.card.idle = faces.waiting;
+    r.card.raised = repeat ? faces.spooked : faces.scared;
+    r.card.mat.map = r.card.mat.emissiveMap = faces.waiting;
   }
   get residentSpots() {
     return this.residents.map(r => {
       const { x, y } = r.group.position;
-      return { x, y };
+      return { x, y, face: r.card?.mat.map?.name, glow: r.card?.mat.emissiveMap?.name };
     });
   }
   update(dt: number) {
@@ -185,10 +203,7 @@ export class Facade {
       const up = r.t < 0.9 ? Math.sin((r.t / 0.9) * Math.PI) : 0;
       if (r.card) {
         const want = r.t < 1.15 ? r.card.raised : r.card.idle;
-        if (r.card.mat.map !== want) {
-          r.card.mat.map = r.card.mat.emissiveMap = want;
-          r.card.mat.needsUpdate = true;
-        }
+        if (r.card.mat.map !== want) r.card.mat.map = r.card.mat.emissiveMap = want;
       } else {
         for (const side of ['armL', 'armR']) {
           const arm = r.group.getObjectByName(side)!;

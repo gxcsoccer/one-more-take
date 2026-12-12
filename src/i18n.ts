@@ -18,6 +18,8 @@ const en: Dict = {
   title: 'One More Take!',
   go: 'Let’s shoot',
   restart: 'Start over',
+  scenes: 'Scenes',
+  'monster.action': 'ACTION!',
   'wrap.h': 'That’s a wrap!',
   sound: 'Sound',
   press: 'Reporter {n} / 3',
@@ -97,6 +99,8 @@ const zh: Dict = {
   title: '再拍一条！',
   go: '开工',
   restart: '从头开始',
+  scenes: '选场次',
+  'monster.action': '开拍！',
   'wrap.h': '杀青！',
   sound: '声音',
   press: '记者 {n} / 3',
@@ -181,6 +185,7 @@ export function setLang(l: Lang) {
 }
 
 export function t(key: string, vars: Record<string, string | number> = {}): string {
+  if (dicts[lang][key] == null) console.error(`Missing ${lang} translation for ${key}`);
   let s = dicts[lang][key] ?? en[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;

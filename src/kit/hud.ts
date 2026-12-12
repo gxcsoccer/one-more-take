@@ -24,6 +24,8 @@ export function burst(big: string, sub: string) {
   $('burst-sub').textContent = sub;
   el.hidden = false;
 }
+export const showScenes = () => { location.search = ''; };
+
 export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
   const render = () => {
     $('slate-title').textContent = t('title');
@@ -38,7 +40,7 @@ export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
     storeSettings(prefs);
     render();
   };
-  $('slate').onclick = () => { location.search = ''; };
+  $('slate').onclick = showScenes;
   document.addEventListener('click', e => {
     const pop = $('pop'), el = (e.target as HTMLElement).closest<HTMLElement>('.term');
     if (!el) { if (!(e.target as HTMLElement).closest('#pop')) pop.hidden = true; return; }
@@ -59,7 +61,7 @@ export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
   render();
 }
 
-export function playHud(waves: readonly unknown[], total: number, pause: (on: boolean) => void) {
+export function playHud(waves: readonly unknown[], total: number, pause: (on: boolean) => void, restart: () => void) {
   document.body.classList.add('shoot');
   const hud = $('hud');
   const make = (cls: string, parent: HTMLElement = hud) => { const d = document.createElement('div'); d.className = cls; parent.appendChild(d); return d; };
@@ -67,21 +69,30 @@ export function playHud(waves: readonly unknown[], total: number, pause: (on: bo
   const pauseBtn = document.createElement('button');
   pauseBtn.className = 'shoot-pause';
   hud.appendChild(pauseBtn);
-  const resumeBtn = document.createElement('button');
-  resumeBtn.className = 'shoot-resume';
-  resumeBtn.textContent = '▶';
-  resumeBtn.hidden = true;
-  hud.appendChild(resumeBtn);
+  const menu = make('shoot-menu');
+  menu.hidden = true;
+  const button = (cls: string, click: () => void) => {
+    const el = document.createElement('button');
+    el.className = cls;
+    el.onclick = click;
+    menu.appendChild(el);
+    return el;
+  };
+  const resumeBtn = button('shoot-resume', () => pause(false));
+  const scenesBtn = button('shoot-scenes', showScenes);
+  const restartBtn = button('shoot-restart', () => { pause(false); restart(); });
   pauseBtn.textContent = 'Ⅱ';
   pauseBtn.onclick = () => pause(true);
-  resumeBtn.onclick = () => pause(false);
   return {
     label() {
       pauseBtn.setAttribute('aria-label', t('pause'));
+      resumeBtn.textContent = '▶  ' + t('resume');
       resumeBtn.setAttribute('aria-label', t('resume'));
+      scenesBtn.textContent = t('scenes');
+      restartBtn.textContent = t('restart');
     },
     paused(on: boolean) {
-      resumeBtn.hidden = !on;
+      menu.hidden = !on;
       document.body.classList.toggle('shoot-paused', on);
     },
     update(playing: boolean, paused: boolean, waveIx: number, done: number, caption: string) {
