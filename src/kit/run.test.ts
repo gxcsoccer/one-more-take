@@ -14,7 +14,14 @@ it('requires movement after a cut, even if the toys still meet the next goal', (
   r.tick(.1, false);
   expect(r.progress).toBeCloseTo(.2);
   expect(r.tick(.5, true)).toBe('hit');
-  expect(r.tick(1.1, true)).toBe('target');
+  expect(r.cheer).toBe(0);
+  r.tick(.525, false);
+  r.paused = true;
+  r.tick(2, false);
+  expect(r.cheer).toBeCloseTo(.5);
+  r.paused = false;
+  expect(r.tick(.525, true)).toBe('target');
+  expect(r.cheer).toBeUndefined();
   expect(r.phase).toBe('blind');
   expect(r.submit()).toBe(false);
 });

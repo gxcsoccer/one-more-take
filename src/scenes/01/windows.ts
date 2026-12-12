@@ -78,6 +78,7 @@ export function windowsOn(stage: Stage, cat: Cat) {
   const frame = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.6, h + 0.6), new THREE.MeshBasicMaterial({ color: 0xffb643 }));
   spill.position.z = -0.32;
   target.add(spill, frame);
+  target.position.z = -.18; // Just behind the portrait, in the same local frame.
   target.visible = false;
   // Both frames use the same two materials and pulse in unison.
   const lights = [target, target.clone()];
@@ -94,8 +95,9 @@ export function windowsOn(stage: Stage, cat: Cat) {
     map: iris, transparent: true, depthWrite: false, toneMapped: false,
   }));
   eye.visible = false;
-  scene.add(eye, ...marks.map(m => m.group), ...lights);
+  scene.add(eye, ...marks.map(m => m.group));
   return {
+    lights,
     async dress() {
       await Promise.all(rooms.flatMap((room, i) => (['asleep', 'awake'] as const).map(async pose => {
         const texture = await stage.art.texture(`window-sleeper-${pose}-${i + 1}`);
@@ -109,13 +111,7 @@ export function windowsOn(stage: Stage, cat: Cat) {
     setTarget(t?: Target) {
       cat.place(t?.catX);
       for (const m of marks) m.place(t?.band);
-      lights.forEach((light, i) => {
-        const room = t?.windows[i];
-        light.visible = !!room;
-        if (!room) return;
-        const { x, y } = winCentre(room);
-        light.position.set(x, y, 0.72);
-      });
+      lights.forEach((light, i) => { light.visible = !!t?.windows[i]; });
       beds.forEach(({ pane, meter }, i) => {
         const room = t?.sleepers[i];
         pane.visible = meter.group.visible = !!room;
@@ -125,11 +121,12 @@ export function windowsOn(stage: Stage, cat: Cat) {
         meter.group.position.set(x, y - h / 2 - 0.82, 1.45);
       });
     },
-    update(reading: Reading, lit: boolean, scare: number, sleepers: Stir[], catMeter: Stir, time: number) {
+    update(reading: Reading, showEye: boolean, scare: number, sleepers: Stir[], catMeter: Stir, time: number) {
       for (const m of marks) m.update(time);
       const pulse = 0.5 + 0.5 * Math.sin(time / 240);
       frame.material.color.setRGB(1.8 + scare, 0.52 + scare, 0.05 + 0.22 * scare);
-      spill.material.opacity = 0.68 + 0.13 * pulse + 0.18 * scare;
+      // Keep the two pools of light distinct when the frames come forward.
+      spill.material.opacity = (0.68 + 0.13 * pulse + 0.18 * scare) / (target.parent?.scale.x ?? 1);
       // Never change character in the middle of waking up if one pose failed to load.
       const variants = stage.art.loaded.includes('window-sleeper-asleep-2') && stage.art.loaded.includes('window-sleeper-awake-2') ? 2 : 1;
       sleepers.forEach((stir, i) => {
@@ -139,7 +136,7 @@ export function windowsOn(stage: Stage, cat: Cat) {
       });
       cat.meter.update(catMeter);
       const e = reading.eye;
-      eye.visible = lit && e.x > monster.wall.x0 && e.x < monster.wall.x1 && e.y < monster.wall.height;
+      eye.visible = showEye && e.x > monster.wall.x0 && e.x < monster.wall.x1 && e.y < monster.wall.height;
       eye.position.set(e.x, e.y, eyeZ);
       eye.scale.setScalar(e.scale * (1.04 + 0.04 * pulse));
     },

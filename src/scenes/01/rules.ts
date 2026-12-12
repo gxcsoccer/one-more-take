@@ -66,16 +66,10 @@ const waves: Wave[] = [
 // Chef, glasses, bear, magician, drummer, fan. Each window has its own part.
 const actors = [...new Set(waves.flatMap(w => w.targets.flatMap(t => t.cast)))].sort();
 
-/** Every earlier target in this wave was a hit. Neither a miss nor a reload
- * can advance the joke. Reserve a complete substitute for a missing actor
- * throughout this wave, using the original unnumbered pair as a last resort. */
-function castFor(wave: Wave, index: number, available = actors) {
-  const roles = [...new Set(wave.targets.flatMap(t => t.cast))];
-  const spare = available.filter(id => !roles.includes(id));
-  const cast = new Map(roles.map(id => [id, available.includes(id) ? id : spare.shift() ?? 0]));
-  return wave.targets[index].cast.map(id => ({
-    actor: cast.get(id)!,
-    repeat: wave.targets.slice(0, index).some(t => t.cast.includes(id)),
+/** Only an earlier hit in this wave advances a neighbour's reaction. */
+function castFor(wave: Wave, index: number) {
+  return wave.targets[index].cast.map(actor => ({
+    actor, repeat: wave.targets.slice(0, index).some(t => t.cast.includes(actor)),
   }));
 }
 

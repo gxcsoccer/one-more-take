@@ -92,7 +92,7 @@ try {
   const lame = await browser.newPage({ viewport: page.viewportSize() });
   await lame.addInitScript(watchWords);
   lame.on('console', m => { if (/Raw translation key|Missing .* translation/.test(m.text())) errors.push(m.text()); });
-  await lame.route('**/assets/floor.png', r => r.fulfill({ status: 404, body: '' }));
+  await lame.route('**/assets/{floor.png,monster/target-4-spooked.webp}', r => r.fulfill({ status: 404, body: '' }));
   // A second 3D page next to the first is slow under software rendering: allow for it, and do not
   // wait for the load event, only for the game to report that its art has finished loading.
   lame.setDefaultTimeout(30000 * SLOW);
@@ -100,9 +100,15 @@ try {
   await lame.waitForFunction(() => window.__omt && window.__omt.art.ready, null, { timeout: 30000 * SLOW });
   if (!(await lame.locator('.controls').isVisible())) fail('Keyboard instructions missing on desktop');
   const some = await lame.evaluate(() => window.__omt.art.loaded.sort());
+  const pair = await lame.evaluate(() => {
+    const o = window.__omt;
+    o.show(2, 2);
+    return o.targetHomes.map(h => h.spot.face);
+  });
+  if (pair.join() !== 'target-5-waiting,target-waiting') fail('A missing pose should affect only that actor and use the original pair');
   await lame.close();
   const missing = all.filter(n => !some.includes(n));
-  if (missing.join() !== 'floor') fail(`with only floor.png missing, these failed to load: ${missing.join(', ') || '(nothing, not even floor)'}`);
+  if (missing.join() !== 'floor,target-4-spooked') fail('Unexpected missing art: ' + missing.join());
   const acted = state => page.waitForFunction(s => window.__omt.interview?.state === s, state);
   const answer = async (translate = false) => {
     await phase('quiz');
@@ -210,8 +216,7 @@ try {
     if ((await omt('o.stats.shots')) !== tries) fail('Shadow Monster: a retry must need a new move');
   };
   const cast = new Set(nightArt.filter(s => /^target-\d+-/.test(s)));
-  const props = await page.evaluate(async () => (await (await fetch('assets/manifest.json')).json()).props);
-  if (Object.keys(props).some(name => /^target-\d+-/.test(name)) && cast.size !== 18) fail('Expected six full sets of three reactions');
+  if (cast.size !== 18) fail('Expected six full sets of three reactions');
   const seen = new Set(), reactions = new Set();
   for (let n = 0; n < 17; n++) {
     await page.waitForFunction(k => {
@@ -227,8 +232,9 @@ try {
     const roles = await omt('o.target.cast');
     const checkFaces = (rooms, hit) => rooms.forEach(({ spot }, i) => {
       const actor = roles[i];
-      const pose = !hit ? 'waiting' : cast.size && seen.has(actor) ? 'spooked' : 'scared';
-      const name = cast.size ? `target-${actor}-${pose}` : `target-${pose}`;
+      const pose = !hit ? 'waiting' : seen.has(actor) ? 'spooked' : 'scared';
+      const name = `target-${actor}-${pose}`;
+      if (hit ? !(spot.scale > 1.8 && spot.z > 2) : spot.scale !== 1) fail('Window popped outside its cheer or stayed flat: ' + name);
       if (spot.face !== name || spot.glow !== name) fail(`Window at target ${n + 1} expected ${name}, got ${spot.face}/${spot.glow}`);
       reactions.add(name);
     });
@@ -293,10 +299,16 @@ try {
       await clap();
     }
     await page.waitForFunction(k => window.__omt.stats.scared === k + 1, n, { timeout: 20000 * SLOW });
-    checkFaces(await omt('o.targetHomes'), true);
+    await page.waitForFunction(() => window.__omt.phase !== 'cheer' || window.__omt.targetHomes.every(h => h.spot.scale >= 2));
+    const popped = await omt('o.targetHomes');
+    checkFaces(popped, true);
+    if (popped.length === 2) {
+      const [a, b] = popped.map(h => h.spot);
+      if (Math.abs(a.x - b.x) < 7.6 * a.scale && Math.abs(a.y - b.y) < 8.6 * a.scale) fail('Overlapping windows during the cheer');
+    }
     roles.forEach(id => seen.add(id));
     if (n === 2) await shot('40-monster-scared');
-    if (cast.size && n === 10) await shot('42-monster-reactions');
+    if (n === 10) await shot('42-monster-reactions');
     if (n === 13) await shot('45-monster-hit');
   }
   if ([...cast].some(name => !reactions.has(name))) fail('Some neighbours never got their second fright');
