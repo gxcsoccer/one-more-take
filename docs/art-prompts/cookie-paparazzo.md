@@ -2,7 +2,7 @@
 
 [看两张玩法图](../concept/cookie-paparazzo/README.md)
 
-在本地临时页面用 [片场组件 eedd444](https://github.com/gxcsoccer/one-more-take/tree/eedd444322ac50cbf07407c84176cabc9fa91bdf/src/kit) 的 Stage、Duck 和 Clapper 搭台。帷幕沿用 02，取景四角用同一批道具的 viewfinder-corner。记者帽、相机、书、人偶、放大镜、问号贴和底片是临时模型。右前方用 [#38 的话筒记者](https://github.com/gxcsoccer/one-more-take/blob/3b5d8a7fcec5771f0441da3f22363b23882bcac0/docs/art-prompts/shadow-monster-cast.md) 试站，脚下加接触阴影。记者只在拍完后入场。两张主图分别从下表的操作和预测机位起稿。操作图参考 [06 的片场材质](https://github.com/gxcsoccer/one-more-take/blob/dbf562161484cdcc01fc5dbf1839febea26efdfc/docs/concept/top-hat-escape/01-play.jpg)，预测图沿用操作图的造型。
+在本地临时页面用 [片场组件 eedd444](https://github.com/gxcsoccer/one-more-take/tree/eedd444322ac50cbf07407c84176cabc9fa91bdf/src/kit) 的 Stage、Duck 和 Clapper 搭台。帷幕沿用 02，取景四角用同一批道具的 viewfinder-corner。记者帽、相机、书、人偶、放大镜、问号贴和底片是临时模型。右前方用 [#38 的话筒记者](https://github.com/gxcsoccer/one-more-take/blob/3b5d8a7fcec5771f0441da3f22363b23882bcac0/docs/art-prompts/shadow-monster-cast.md) 试站，脚下加接触阴影。记者只在拍完后入场。两张主图分别从下表的操作和预测机位起稿。操作图参考 [06 的片场材质](https://github.com/gxcsoccer/one-more-take/blob/dbf562161484cdcc01fc5dbf1839febea26efdfc/docs/concept/top-hat-escape/01-play.jpg)，预测图沿用操作图的造型。改画时先重搭人偶颈部和肠道接头，再从新机位画两张主图。取景照、记者试摆和花絮号外也用这套人偶。
 
 | 操作机位 | 预测机位 | 采访站位试摆 |
 | --- | --- | --- |
@@ -17,6 +17,8 @@
 - **回看**　把委托、预测位置、两张实拍、落空原因和重拍记录留下。停在第一张错过的照片，找一张动作前的对比。卡住时回放食物离开上一站的那一段，再让孩子布置一次镜头。
 
 ## 取景框里要看见动作
+
+**沿着食物走一遍**　人偶面朝左。舌头平放在下排牙齿后面，食团从舌根往后，经过咽部，沿颈部剖面内的食道进入胃。顺着浅黄色小肠走到画面左下方，细管末端接入紫色大肠的侧口。用一小团余物带几颗蓝滴穿过这个接头，再顺着外圈向上走。镜头跟过去，余物和水分的去向才分得清。
 
 ![口、食道、胃三个拍摄位置。牙齿把饼干嚼碎，唾液混入。食管壁在食团后面收紧。胃把食物和胃液混合。](previews/cookie-paparazzo/10-chase.webp)
 
@@ -43,13 +45,13 @@
 ## 机位和选择检查
 
 - **镜头**　移轴相机在 (0, 72, 232)，z = 0 处视野为 83.2 × 62.4。桌上的照相机有自己的朝向。操作帧中，镜头指向小肠上方的金点。从机身沿镜头轴线投射，五个位置分别先碰到牙齿、食道壁、胃、小肠上的金点和大肠。只露出机背和镜筒侧面，镜头正面背向观众。
-- **触点**　按 1180 × 820 等比显示，五个取景中心约在 (519, 239)、(581, 293)、(630, 379)、(588, 534)、(702, 530)。最近两个中心相距约 82 像素。试摆能分别放下 52 × 52 的方形触点。大肠沿外圈都可接，内圈接小肠。委托卡整张能抓，两个图标中心上下相隔约 120 像素。
+- **触点**　按 1180 × 820 等比显示，五个取景中心约在 (519, 239)、(601, 293)、(630, 379)、(588, 534)、(702, 530)。最近两个中心相距约 90 像素。试摆能分别放下 52 × 52 的方形触点。大肠沿外圈都可接，内圈接小肠。委托卡整张能抓，两个图标中心上下相隔约 120 像素。
 - **盲摆**　两张卡有区别，每张都能选五处，后一张避开已占的位置。共有 5 × 4 = 20 种摆法。编辑给每轮安排至少一个中间部位，去掉只拍头尾的两种顺序，剩 18 组有顺序的委托。逐组验算共 360 次，每组只有一种交片方式两张都对。均匀盲摆为 1/20。只挑头尾，两种次序都失败。实际命中率、触控手感、时长和独立完成情况要在可玩版测。
 
 ## 提示词
 
 <details>
-<summary>10 · 操作</summary>
+<summary>10 · 操作初稿</summary>
 
 > One 4:3 landscape screenshot of an exceptionally beautiful playable stop-motion toy theatre, a picture desk scoop. Carefully handcraft a photographic version of the FIRST reference with the same framing, silhouettes, poses, anatomical connections and controls. These are the actual 3D kit props. Reference TWO is just an example of our polished visual finish, little tin wind-up duck, gold silk-edged teal velvet drapes, deep rich backdrop, warm pools of light and glinting highlights on a varnished wood desktop. No magic props, no hat trick, no moustache, no clock. This is a cheeky press photographer game. Background deep dark peacock-teal with a subtle pool of stage light behind the human model, a few glints of dust. Exquisite enamel, hand-painted wooden toys and miniature brass hardware, tactile fabric, clean large shapes.
 >
@@ -66,7 +68,7 @@
 </details>
 
 <details>
-<summary>10 · 预测</summary>
+<summary>10 · 预测初稿</summary>
 
 > One delightful 4:3 landscape stop-motion toy theater game photograph. Recreate reference ONE as a perfect tactile miniature with the elite material finish and exact matching character identities from reference TWO. Freeze the scene BEFORE the action. Observe all of these changes from reference TWO, as depicted exactly in reference ONE. Be precise about the text.
 >
@@ -79,5 +81,29 @@
 > 4. Foreground as shown in reference ONE, bottom left upright OPEN hinged black striped movie clapboard with “ACTION!” in white. Two empty blue-green frames on the little black perforated filmstrip on the desk. Keep the exact same round red button with white camera glyph. NO gesture arrow, no other words, icons or marks, keep lower right desk bare. No humans, additional birds or extra toys.
 >
 > Beautiful dark teal stage with warm key lighting, glints of dust, gold tipped deep teal curtains, honey wood table, glossy sculptural reflections, craftsmanship exactly like reference TWO.
+
+</details>
+
+<details>
+<summary>10 · 操作，颈部剖面和左下方的肠道接口</summary>
+
+> Make the exact corrected educational game shot shown in reference ONE, in the beautiful tactile stop-motion finish of reference TWO. We rebuilt two details of the human-shaped toy. Match the NEW anatomy of the first image literally. The older second shot is perfect for every other toy, all the type, lighting, wood, tripod, duck and quality. Do NOT copy its old neck. Full uncropped 4:3.
+>
+> The most important correction is the carved wooden sagittal cutaway of the head and neck, exactly as reference ONE. In this profile the face points left, the BACK of the mouth is to the RIGHT, deep inside the head, just in front of the ear. Behind the lower teeth a separate short pink tongue lies FLAT HORIZONTALLY inside the mouth. There are a few cookie crumbs. The open dark maroon oral cavity goes all the way back behind the tongue, then turns downward into a RECESSED, straight, vertical, smooth coral pink food passage inside the neck, centered directly under the back of the mouth just to the LEFT OF THE EAR, down to the top inlet of the pink stomach. The passage must be surrounded on BOTH sides by wide, plainly visible, solid flesh-colored golden wooden sides of the neck the ENTIRE way down to the white shirt collar. Show the sturdy L-shaped wooden chin continuing into the front wall of the neck IN FRONT of this recessed channel, as in reference 1. This is a hollow tube IN an open cutaway, clear inside contour, NOT an external hose, NOT a protruding tube, no horizontal rings. Nothing hangs out of the mouth. The chin stays fully intact. Keep the brown swoop hair, one eye, cheek and ear.
+>
+> Second small correction at the bottom left of the display board on the toy. Clearly show the lowest cream-apricot small intestine curving all the way left, fitting visibly INSIDE the slightly flared open purple socket on the INNER EDGE of the lower left section of the thick outer plum intestine. One seamless fork join with a visible purple rim gripping the cream tubing. Keep this junction fully exposed to the left of the white finder corner. Same exact path and number of loops as reference ONE.
+>
+> Everything else as in the polished second shot, tiny gold dots on inner coil, white brackets inside the purple frame, magnifier depicting nutrient beads through the intestinal wall, question mark note, two empty film frames, blank closed clapper. Preserve the red camera shutter button and white arrow, the head of the glossy yellow wind-up duck in newsboy cap marked “PRESS” and all desk props. Text exactly “Catch the nutrients!” with two amber and two outlined dots, “2/5” and pause. No new labels or words or arrows.
+
+</details>
+
+<details>
+<summary>10 · 预测，沿用新的人偶</summary>
+
+> A single landscape 4:3 educational game photo of the two assignments BEFORE the first bite. The FIRST reference is the exact new pose and camera layout to reproduce. The SECOND is our master photograph for character models, corrected anatomy, materials, and teal velvet theater with tactile wood, tin toys and brass. Preserve the second photo's beautiful CORRECT anatomy literally. The THIRD is only a prop reference for the two assignment cards, intact cookie, tilted camera and open clapper, ignore its old head, neck and intestine.
+>
+> This is the very same new toy puppet as reference TWO with its side cutaway face, a FLAT SHORT HORIZONTAL tongue resting behind lower teeth. The dark red open mouth reaches all the way back to just before the ear on the right, then turns down into a recessed SMOOTH VERTICAL salmon pink gullet set INSIDE the neck with THICK WOODEN WALLS on BOTH sides all the way down to the white collar, an L-shaped continuous wooden chin in front and the passage behind it, at the FAR BACK of the mouth. Exactly as second photo. No external tubes, no rings. Nothing comes out of the mouth. The lowest curve of the cream apricot intestine fits right into a distinct flared plum purple socket, lower left of the plum colored outer intestine. Match photo TWO. Keep yellow question mark sticky on the shoulder and the same carved hair swoop. Now put one whole round chocolate chip cookie BETWEEN the front teeth as shot ONE shows.
+>
+> Only these changes from the second shot. BEFORE it starts, no arrows, gold particles, dotted lines or finder corners on the body or desk. In place of the magnifier use reference THREE's exact TWO stacked ivory job cards on a square board on the stand to the right, including the yellow and blue viewfinder signs on the left of each card. Top sign with three golden beads and lettering “Nutrients” then “enter the body” on the next line, lower sign with one blue drop and lettering “Water from” then “the leftovers” on the next line. Centered top HUD exactly “Two shots. One take!” with FOUR amber dots on left, “4/5” and pause on right. Same duck with PRESS cap. The vintage camera is tipped up a little on its tripod and the “ACTION!” striped slate now upright, hinge open. Same filmstrip with two empty dark teal frames, same red button with white camera glyph, keep bottom right bare polished wood. No extra elements.
 
 </details>
