@@ -1,0 +1,148 @@
+// Real taps and a drag. The test hook only reads the set and projects points.
+import assert from 'node:assert/strict';
+
+export async function blackout({ page, root, shot, phase, omt, drag }) {
+  const tap = async key => {
+    const p = await omt('o.' + key);
+    await page.touchscreen.tap(p.x, p.y);
+  };
+  const found = n => page.waitForFunction(n => {
+    const o = window.__omt;
+    return o.stats.found === n && o.phase !== 'cheer';
+  }, n);
+  const ready = () => page.waitForFunction(() => window.__omt?.id === 'blackout' && window.__omt.art.ready);
+  const resume = async () => { await page.reload(); await ready(); await page.click('#go'); };
+  const monster = () => page.evaluate(() => localStorage.getItem('omt.scene.monster.v1'));
+  await page.goto(root);
+  const saved = await monster();
+  await page.waitForSelector('.slate-card.blackout');
+  if (await page.getAttribute('html', 'lang') !== 'en') await page.click('#btn-lang');
+  await page.click('.slate-card.blackout');
+  await ready();
+  const art = await omt('o.art.loaded');
+  for (const name of ['blackout-stage', 'exit-sign', 'paper-star', 'lamp-switch', 'viewfinder-corner', 'lamp', 'cat'])
+    assert(art.includes('model:' + name), 'Blackout: missing ' + name);
+  assert(!await omt('o.saved'), 'A retired level was resumed');
+  await page.click('#go');
+  await phase('live');
+  await tap('face');
+  await page.waitForFunction(() => window.__omt.stats.woke === 1);
+  await shot('60-blackout-awake');
+  await page.waitForFunction(() => !window.__omt.resetting);
+  assert(!await omt('o.rig.on || o.stats.found'));
+  await tap('switch');
+  const [handle, aim, duck] = await omt('[o.handle, o.aim, o.duck]');
+  await drag(handle, { x: handle.x + duck.x - aim.x, y: handle.y + duck.y - aim.y }, 5);
+  await found(1);
+  await shot('61-blackout-swing');
+  await tap('duck');
+  await found(2);
+  await page.click('.shoot-pause');
+  const charge = await omt('o.charge');
+  await page.click('#btn-lang');
+  assert.equal(await omt('o.charge'), charge);
+  await page.click('.shoot-resume');
+  await tap('switch');
+  await page.waitForFunction(() => window.__omt.measured.byExit);
+  await shot('62-blackout-exit-zh');
+  await tap('duck');
+  await found(3);
+  assert(await omt('o.charge') >= charge, 'Green light consumed battery');
+  await tap('switch');
+  await tap('duck');
+  assert(await omt('!o.measured.clean && o.measured.end.x < o.measured.duck.x'), 'The direct ray crossed the flag');
+  await tap('mirror');
+  assert(await omt('o.measured.bounce && !o.measured.clean && o.measured.catLit'));
+  await page.click('#rotate');
+  await page.waitForFunction(() => window.__omt.progress > 0 || window.__omt.phase === 'cheer');
+  await shot('63-blackout-mirror-zh');
+  await found(4);
+  await phase('blind');
+
+  const emitting = ['jar', 'exit', 'candle', 'bulb'];
+  const mark = async (i, lit) => page.click('.choice[data-item="' + i + '"][data-pick="' + lit + '"]');
+  const trays = [];
+  for (let n = 0; n < 3; n++) {
+    await page.waitForSelector('#cut');
+    const items = await omt('o.lineup');
+    assert.equal(new Set(items).size, 5);
+    if (n) assert(items.some(k => !trays.at(-1).includes(k)), 'A missed tray was repeated');
+    if (n === 2) {
+      assert(items.every(k => trays.flat().includes(k)));
+      assert.equal(await page.locator('.boxes em').count(), 5);
+      await shot('66-blackout-help');
+    }
+    trays.push(items);
+    assert(await page.isDisabled('#cut'));
+    for (const [i, item] of items.entries()) {
+      await mark(i, emitting.includes(item) !== (n < 2 && i === 1));
+      if (!n && i === 2) {
+        const partial = await omt('o.picks');
+        await resume();
+        await phase('blind');
+        assert.deepEqual(await omt('o.picks'), partial);
+        assert(await page.isDisabled('#cut'));
+        await page.click('.shoot-pause');
+        await page.click('#btn-lang');
+        await page.click('.shoot-resume');
+        assert.deepEqual(await omt('o.lineup'), items);
+        await shot('64-blackout-predictions');
+      }
+    }
+    await page.click('#cut');
+    await phase('shot');
+    if (!n) { await resume(); await phase('shot'); }
+    await page.waitForSelector('#bring');
+    assert.equal(await page.locator('.choice').count(), 0);
+    assert.equal(await page.locator('.boxes .match').count(), n === 2 ? 5 : 4);
+    assert.equal(await omt('o.stats.shots'), n + 1);
+    if (!n) await shot('65-blackout-compare');
+    if (n === 2) await shot('67-blackout-reveal');
+    await page.click('#bring');
+    if (n < 2) await phase('blind');
+  }
+  await phase('wrap');
+  assert.equal(await omt('o.stats.found'), 5);
+  assert.equal(await omt('o.stats.first'), 0);
+  const log = await omt('o.log');
+  assert.equal(log.filter(e => e.kind === 'got-shot').length, 5);
+  const records = log.filter(e => e.shot === 'blackout-prediction');
+  assert.equal(records.length, 15);
+  assert.equal(records.filter(e => e.data.reason).length, 2);
+  for (const { data } of records) {
+    assert.equal(data.observed, emitting.includes(data.item));
+    assert.equal(data.correct, data.observed === data.prediction);
+    assert.equal(data.assisted, data.tray === 3);
+  }
+
+  await page.click('#press');
+  for (let n = 0; n < 3; n++) {
+    await page.waitForSelector('.opts button');
+    const choose = i => page.click('.opts button[data-i="' + i + '"]');
+    if (!n) {
+      await choose(((await omt('o.quizAnswer')) + 1) % 4);
+      await page.waitForSelector('[data-state="retry"] .observation');
+      const q = await omt('o.interview.id');
+      await resume();
+      await phase('wrap');
+      await page.click('#press');
+      await page.waitForSelector('[data-state="retry"] .observation');
+      assert.equal(await omt('o.interview.id'), q);
+    }
+    await choose(await omt('o.quizAnswer'));
+    await page.waitForSelector('[data-state="photo"]');
+    assert.equal(await omt('o.interview.photos'), n + 1);
+    if (n === 2) { await page.waitForTimeout(460); await shot('68-blackout-evidence'); }
+    await page.click('#go');
+  }
+  await phase('wrap');
+  await page.waitForFunction(() => [...document.querySelectorAll('.newspaper img')].filter(x => x.naturalWidth === 448).length === 3);
+  await shot('69-blackout-paper');
+  assert.equal(await omt('o.stats.right'), 2);
+  assert.equal(await monster(), saved);
+  await page.click('#again');
+  await phase('live');
+  assert.equal(await omt('o.stats.found'), 0);
+  assert((await omt('o.lineup')).some(k => !trays.at(-1).includes(k)));
+  console.log('Blackout ok: five rescues, two missed predictions, guided third, reloads, reporters, newspaper, replay');
+}

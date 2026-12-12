@@ -93,6 +93,7 @@
     "hiss": "audio/hiss.wav",
     "hit": "audio/hit.wav",
     "hop": "audio/hop.wav",
+    "quack": "audio/quack.wav",
     "miss": "audio/miss.wav",
     "shrink": "audio/shrink.wav",
     "stir": "audio/stir.wav",

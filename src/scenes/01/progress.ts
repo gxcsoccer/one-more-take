@@ -32,3 +32,5 @@ export function checkpointOf(raw: unknown): Checkpoint | null {
 }
 
 export const book = openBook(monster.id, checkpointOf);
+
+export const status = () => book.checkpoint && { done: book.checkpoint.stats.scared, total };

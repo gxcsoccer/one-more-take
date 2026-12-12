@@ -4,7 +4,7 @@ import { controls } from '../../kit/input';
 import { $, burst, chrome, clamp, playHud } from '../../kit/hud';
 import { Run } from '../../kit/run';
 import { settings } from '../../kit/save';
-import { nextQuestion, interview } from '../../kit/quiz';
+import { pressRound, type interview } from '../../kit/quiz';
 import { Album, photograph } from '../../kit/album';
 import { reporters } from '../../kit/props/reporters';
 import { Stage } from '../../kit/stage';
@@ -23,7 +23,8 @@ import { windowsOn } from './windows';
 import { soundtrack } from './sound';
 import { demonstration } from './demonstration';
 import { QUESTIONS, rounds } from './questions';
-import { opening, wrapCard } from './cards';
+import { opening } from '../../kit/cards';
+import { wrapCard } from './cards';
 import { book, freshStats, nextUp, total, type Checkpoint } from './progress';
 
 const prefs = settings();
@@ -245,7 +246,7 @@ function checkpoint() {
 }
 
 function intro() {
-  opening(book.checkpoint, begin);
+  opening(S.id, book.checkpoint, book.checkpoint?.stats.scared ?? 0, total, begin);
 }
 
 function begin(saved?: Checkpoint) {
@@ -297,28 +298,18 @@ function ask(n: number) {
   stage.reframe(interviewView);
   light(true);
   const scene = demo ??= demonstration(stage), press = cast ??= reporters(stage);
-  const round = rounds[n];
-  const tries = book.forRun(run).filter(e => e.kind === 'quiz' && e.data?.round === round);
-  const q = QUESTIONS.find(x => x.round === round && x.id === tries.at(-1)?.data?.question)
-    ?? nextQuestion(QUESTIONS, round, book.asked());
-  const lastChoice = q.options.findIndex(o => o.en === tries.at(-1)?.data?.chose);
-  cat.place(scene.begin(q.id, lastChoice));
-  const options = q.options.map((o, i) => ({ ...o, act: () => scene.play(i) }));
-  quiz = interview({ ...q, options }, n, tries.length, album, {
+  quiz = pressRound(S.id, n, rounds, QUESTIONS, album, run, stats, book, {
     pose: mood => press.pose(n, mood),
-    lastChoice, observe: scene.observation,
-    record(right, chose, attempt) {
-      if (right) { stats.asked++; if (attempt === 1) stats.right++; }
-      book.record({ run, shot: 'monster-press', kind: 'quiz', objectives: q.objectives,
-        data: { round, question: q.id, right, chose, attempt } });
-      checkpoint();
-    },
+    begin: (id, lastChoice) => cat.place(scene.begin(id, lastChoice)),
+    play: i => scene.play(i),
+    observe: scene.observation,
+    checkpoint,
     reveal: right => sound.answer(right),
-    photo: () => stage.nextFrame(canvas => {
+    photo: id => stage.nextFrame(canvas => {
       // Wide establishing shot, then a close-up and a detail of the light path.
       if (!n) return photograph(canvas, .324, .409, .67);
       if (n === 1) return photograph(canvas, .28, .482, .507);
-      return q.id === 'L-position' ? photograph(canvas, .28, .369, .486) : photograph(canvas, .43, .493, .406);
+      return id === 'L-position' ? photograph(canvas, .28, .369, .486) : photograph(canvas, .43, .493, .406);
     }),
     next: () => n + 1 < rounds.length ? ask(n + 1) : wrap(),
     leave: () => wrap(false),
