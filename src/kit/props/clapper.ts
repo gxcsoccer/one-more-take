@@ -12,7 +12,6 @@ export class Clapper {
   private clapBoard: HTMLImageElement | null = null;
   private clapT = 1;
   private size: number;
-  private ready = false;
   readonly paint: () => void;
 
   constructor(private stage: Stage, private at: Stand, label: () => string) {
@@ -24,14 +23,14 @@ export class Clapper {
     this.paint = () => {
       k.fillStyle = '#1b2224'; k.fillRect(0, 0, 512, 384);
       if (this.clapBoard) k.drawImage(this.clapBoard, 0, 0, 512, 384);
-      // Blank chalkboard at rest. Only the last wave asks for a tap.
+      // The arm and glow signal when a take is ready. Keep the name visible on a retake.
       k.strokeStyle = '#b99b71';
       k.lineWidth = 5;
       k.strokeRect(12, 12, 488, 360);
       k.fillStyle = '#ffeac0';
       k.font = '900 103px system-ui, sans-serif';
       k.textAlign = 'center';
-      if (this.ready) k.fillText(label(), 256, 236, 460);
+      k.fillText(label(), 256, 236, 460);
       tex.needsUpdate = true;
     };
     this.paint();
@@ -66,9 +65,8 @@ export class Clapper {
   hit(x: number, y: number) { return this.body.visible && this.stage.hit(x, y, this.handle); }
 
   update(dt: number, t: number, visible: boolean, ready: boolean) {
-    if (this.ready !== ready) { this.ready = ready; this.paint(); }
     this.body.visible = visible;
-    this.face.emissiveIntensity = ready ? .75 : .12;
+    this.face.emissiveIntensity = ready ? .82 : .48;
     this.clapT = Math.min(1, this.clapT + dt * 3.5);
     this.arm.rotation.z = !ready ? 0 : this.clapT < .35 ? .55 * (1 - this.clapT / .35) : this.clapT < 1 ? 0 : .3 + Math.sin(t * 6) * .08;
     this.size = ease(this.size, ready ? this.at.ready : this.at.rest, dt, 7);

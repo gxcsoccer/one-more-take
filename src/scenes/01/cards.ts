@@ -1,16 +1,17 @@
 import { stars } from '../../kit/stars';
 import { rich, t } from '../../i18n';
-import { card, closeCard } from '../../kit/hud';
+import { card, closeCard, showScenes } from '../../kit/hud';
 import { monster } from './rules';
 import { blindCount, book, total, type Checkpoint, type Stats } from './progress';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function opening(saved: Checkpoint | null, start: (saved?: Checkpoint) => void) {
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
   const label = !saved ? t('go') : saved.stats.scared === total ? t('monster.review.last')
     : t('monster.continue', { n: saved.stats.scared + 1, total });
   const el = card(`<h1>${t('monster.name')}</h1><p>${rich('monster.p')}</p>
-    <p class="controls">${t('monster.controls')}</p><button class="big" id="go">${label}</button>
+    ${touch ? '' : `<p class="controls">${t('monster.controls')}</p>`}<button class="big" id="go">${label}</button>
     ${saved ? `<button class="big ghost" id="restart">${t('restart')}</button>` : ''}`);
   el.querySelector<HTMLElement>('#go')!.onclick = () => { closeCard(); start(saved ?? undefined); };
   if (saved) el.querySelector<HTMLElement>('#restart')!.onclick = () => { closeCard(); start(); };
@@ -46,7 +47,7 @@ function notebook(run: number) {
     ${headings(['tries', 'lamp', 'duck', 'aim', 'eye', 'glass'])}${takes}</table></details>`;
 }
 
-export function wrapCard(run: number, stats: Stats, again: () => void, press: () => void) {
+export function wrapCard(run: number, stats: Stats, again: () => void, press: () => void, expanded = false) {
   const score = stars(monster.stars, stats.woke, stats.first);
   const tip = score === 1 ? t('monster.wrap.quiet', { n: monster.stars.slips })
     : score === 2 ? t('monster.wrap.aim', { n: monster.stars.first, total: blindCount }) : '';
@@ -60,10 +61,15 @@ export function wrapCard(run: number, stats: Stats, again: () => void, press: ()
     ${stats.asked ? `<span><b>${stats.right} / ${stats.asked}</b>${t('monster.wrap.press')}</span>` : ''}
     </div>${tip ? `<p class="next-star">${tip}</p>` : ''}${notebook(run)}
     ${stats.asked < 3 ? `<button class="big" id="press">${t('monster.wrap.ask')}</button>` : ''}
-    <button class="big ghost" id="again">${t('monster.again')}</button>`);
+    <div class="wrap-actions"><button class="big ghost" id="again">${t('monster.again')}</button>
+      <button class="big ghost" id="scenes">${t('scenes')}</button></div>`);
+  el.querySelector<HTMLElement>('#scenes')!.onclick = showScenes;
   el.querySelector<HTMLElement>('#again')!.onclick = () => { closeCard(); again(); };
   const details = el.querySelector<HTMLDetailsElement>('#notebook');
-  if (details) details.ontoggle = () => { if (details.open) details.scrollIntoView({ block: 'start' }); };
+  if (details) {
+    details.ontoggle = () => { if (details.open) details.scrollIntoView({ block: 'start' }); };
+    details.open = expanded;
+  }
   const button = el.querySelector<HTMLElement>('#press');
   if (button) button.onclick = press;
 }
