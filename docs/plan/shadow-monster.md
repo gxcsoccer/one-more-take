@@ -18,16 +18,21 @@ Set by the user on 12 Dec 2026. When two of these pull apart, the earlier one wi
 
 ## 1. What we are building
 
-One scene, playable by two people on one iPad, that teaches Primary 4 Light by playing with a
-real shadow. One player holds the lamp, the other the duck. The shadow on the building is live.
+One scene for **one player** on an iPad that teaches Primary 4 Light by playing with a real
+shadow. The child moves the lamp and the duck directly, and the shadow on the building is live.
 It scares the neighbour in the lit window; it must not rest on a sleeper or on the cat. In the
-last wave the lamp is off: the players agree where to stand, call ACTION, and the lamp shows
-whether they were right.
+last wave the lamp is off: the child predicts where the shadow will fall, calls ACTION, and the
+lamp shows whether they were right.
+
+The user decided on 12 Dec 2026 that the game is not for two players. What stays from the
+prototype: live direct control, the waves, the rules and the picture. What goes: everything that
+says or assumes two people (section 5, package S).
 
 The picture to match is `docs/concept/shadow-monster/` (PR #16), with one correction in section 4.
+The two fingers in the third key frame are one child's two hands.
 
-Not decided yet: whether this is fun for two real people. Nobody has played it. Do not build
-further scenes on this design until the user has played it and said so.
+Not decided yet: whether this is fun. Nobody has played it. Do not build further scenes on this
+design until the user has played it and said so.
 
 ## 2. Where the code stands
 
@@ -109,6 +114,23 @@ Do not move the lamp off the line through the duck to the wall to get the compos
 Each is one PR against `main` (PR #15 first, then PRs on top of it or after it merges). Each PR
 says what was checked and attaches screenshots at 1366 × 1024.
 
+### S. One player (do first; it is small and it changes names everything else touches)
+
+- Remove from the game everything that speaks of two people: the "Player 1" and "Player 2"
+  tags, the two role cards on the opening card, "for two" in the scene's name and state, the
+  words "one of you", "together", "agree" in the captions and the wrap-up, in both languages,
+  and `twoHands` in the evidence record.
+- Rename so the code says what it is: `duo.ts`, `duo.test.ts`, `play-duo.ts`, `?scene=duo`,
+  the `duo.*` strings, the `.duo-*` styles and `body.duo` become `monster`. No alias is kept.
+- Input stays as it is: a finger takes the nearer toy, and a second finger may take the other.
+  A child can use one hand or two. Keys stay for the desktop.
+- Check the rules for one hand: with only one thing moving at a time, every target in every
+  wave must still be reachable without passing the shadow over a sleeper for longer than the
+  wake time. If a wave fails that, change the wave's data and keep the test true; say so in the PR.
+
+Accepted when no string, name or comment in the repository says two players, the smoke test
+plays wave 1 and wave 2 with one pointer only, and all checks pass.
+
 ### A. Picture to the key frames
 
 - Camera as in section 4.
@@ -156,7 +178,7 @@ Measured on 12 Dec: 7,600 lines outside assets and docs.
 | Debt | Size | When |
 |---|---|---|
 | `src/v1/`, `v1.html`, `scripts/smoke-v1.mjs`, the `pixi.js` dependency: the first 2D prototype, no longer the game | about 2,000 lines, a quarter of the code | Now. Its own PR against `main`, independent of everything else. |
-| Two ways of playing side by side: set up and watch (`play01.ts`, `play02.ts`) and live play for two (`play-duo.ts`) | about 870 lines against 530 | The day the user decides after playing. The way that loses is deleted, not kept as a mode. |
+| Two ways of playing side by side: set up and watch (`play01.ts`, `play02.ts`) and live play (`play-duo.ts`) | about 870 lines against 530 | The day the user decides after playing. The way that loses is deleted, not kept as a mode. |
 | `stage.ts` is one 1,180-line class that builds Scene 02's building, lamp, duck, cat and clapperboard for every scene, with an option flag for each difference | 1,180 lines | Straight after the decision above, before a second scene is built on the winning way. Target: a stage that knows light, camera, table and input; each prop a builder in its own file; a scene is a list of props plus its rules. |
 | Art drawn in code as stand-ins inside scene files | small | Removed as each piece of art is delivered. |
 
