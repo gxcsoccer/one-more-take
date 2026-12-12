@@ -1,6 +1,7 @@
 // Launch from the lot, use the real grips and verify each checkpoint.
 // Usage: npm run smoke   (starts its own dev server)
 import { chromium } from 'playwright-core';
+import { watchWords } from './words.mjs';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
@@ -15,6 +16,7 @@ const gpu = SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...gpu, '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: SOFT ? { width: 1024, height: 768 } : { width: 1180, height: 820 }, deviceScaleFactor: SOFT ? 1 : 2, hasTouch: true });
 page.setDefaultTimeout(30000 * SLOW);
+await page.addInitScript(watchWords);
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => m.type() === 'error' && errors.push(m.text()));
@@ -86,18 +88,46 @@ try {
   if (catModel.surfaceGap > 0.35) fail(`the judged cat surface is ${catModel.surfaceGap.toFixed(2)} cm from the model's on average`);
   if (catModel.height < 7 || catModel.height > 9.5 || catModel.width > 6 || catModel.depth > 5.4) fail(`cat size is off: ${JSON.stringify(catModel)}`);
   console.log(`cat model: ${JSON.stringify(Object.fromEntries(Object.entries(catModel).map(([k, v]) => [k, +v.toFixed(2)])))}`);
+  if (await page.locator('.controls').isVisible()) fail('Keyboard instructions on a touch screen');
   const lame = await browser.newPage({ viewport: page.viewportSize() });
+  await lame.addInitScript(watchWords);
+  lame.on('console', m => { if (/Raw translation key|Missing .* translation/.test(m.text())) errors.push(m.text()); });
   await lame.route('**/assets/floor.png', r => r.fulfill({ status: 404, body: '' }));
   // A second 3D page next to the first is slow under software rendering: allow for it, and do not
   // wait for the load event, only for the game to report that its art has finished loading.
   lame.setDefaultTimeout(30000 * SLOW);
   await lame.goto(`${server.resolvedUrls.local[0]}?scene=monster`, { waitUntil: 'commit' });
   await lame.waitForFunction(() => window.__omt && window.__omt.art.ready, null, { timeout: 30000 * SLOW });
+  if (!(await lame.locator('.controls').isVisible())) fail('Keyboard instructions missing on desktop');
   const some = await lame.evaluate(() => window.__omt.art.loaded.sort());
   await lame.close();
   const missing = all.filter(n => !some.includes(n));
   if (missing.join() !== 'floor') fail(`with only floor.png missing, these failed to load: ${missing.join(', ') || '(nothing, not even floor)'}`);
-  const answer = async () => { await phase('quiz'); await wait(400); await page.click(`.opts button[data-i="${await omt('o.quizAnswer')}"]`); await wait(300); await page.click('#go'); };
+  const answer = async (translate = false) => {
+    await phase('quiz');
+    const index = await omt('o.quizAnswer');
+    const words = () => page.locator('#modal h2, .opts span').allTextContents();
+    const before = await words();
+    if (translate) {
+      await page.click('#btn-lang');
+      const after = await words();
+      if (after.length !== 5 || !after.every(s => /\p{Script=Han}/u.test(s)) || index !== await omt('o.quizAnswer'))
+        fail('Question or choices did not switch to Chinese in place');
+      await shot('48-monster-question-zh');
+    }
+    await page.click(`.opts button[data-i="${index}"]`);
+    if (translate) {
+      if (!(await page.textContent('#why')).includes('答对了')) fail('Wrong feedback language');
+      await page.click('#btn-lang');
+      if (JSON.stringify(before) !== JSON.stringify(await words()) || !(await page.textContent('#why')).startsWith('Correct!') ||
+        await page.locator('.opts button:enabled').count() || await omt('o.stats.asked') !== 1)
+        fail('Translating the answer changed the order or lost the verdict');
+    }
+    await page.click('#go');
+  };
+  const board = async word => {
+    if (!(await page.evaluate(w => window.hasPaintedLabel(w), word))) fail('Missing clapper label ' + word);
+  };
   const tablet = page.viewportSize();
   for (const { width, height } of [{ width: 1366, height: 1024 }, { width: 1180, height: 820 }, tablet]) {
     await page.setViewportSize({ width, height });
@@ -112,6 +142,12 @@ try {
   await phase('live');
   await page.click('.shoot-pause');
   await page.waitForSelector('body.shoot-paused');
+  await page.click('#btn-lang');
+  if (await page.textContent('.shoot-restart') !== '从头开始' || await page.textContent('.shoot-scenes') !== '选场次')
+    fail('Pause menu did not translate');
+  await board('开拍！');
+  await shot('39-monster-pause-zh');
+  await page.click('#btn-lang');
   const enabled = await page.getAttribute('#btn-sound', 'aria-pressed');
   await page.click('#btn-sound');
   if (!enabled || await page.getAttribute('#btn-sound', 'aria-pressed') === enabled || await omt('o.activeSounds'))
@@ -130,13 +166,17 @@ try {
     fail(`Shadow Monster: could not drag the ${what} to ${v}: ${JSON.stringify(await omt('o.pair'))}`);
   };
   const clap = async () => {
+    await board('ACTION!');
     const c = await omt('o.clapper');
     await page.mouse.click(c.x, c.y);
     await phase('shot');
   };
-  const reloadTake = async () => {
+  const reloadTake = async exit => {
     const saved = await omt('o.saved');
-    await page.reload();
+    if (exit) {
+      await page.click(exit);
+      await page.click('.slate-card[data-scene="monster"]');
+    } else await page.reload();
     await page.waitForFunction(() => window.__omt?.art.ready && document.getElementById('restart'), null, { timeout: 30000 * SLOW });
     const back = await omt('o.saved');
     if (back.run !== saved.run || back.stats.scared !== saved.stats.scared || back.stats.shots !== saved.stats.shots) {
@@ -149,8 +189,10 @@ try {
     if (direction === 'left') await reloadTake();
     await page.waitForFunction(d => window.__omt.advice === d, direction, { timeout: 10000 * SLOW });
     if (!(await omt('o.lampOn')) || (await omt('o.reading.clean'))) fail('Shadow Monster: a miss should reveal the wrong pose');
+    await board('ACTION!');
     await shot('44-monster-' + direction);
     await phase('blind');
+    await board('ACTION!');
     if (direction === 'closer') {
       await reloadTake();
       await phase('blind');
@@ -160,6 +202,10 @@ try {
     await page.keyboard.press('Space');
     if ((await omt('o.stats.shots')) !== tries) fail('Shadow Monster: a retry must need a new move');
   };
+  const cast = new Set(nightArt.filter(s => /^target-\d+-/.test(s)));
+  const props = await page.evaluate(async () => (await (await fetch('assets/manifest.json')).json()).props);
+  if (Object.keys(props).some(name => /^target-\d+-/.test(name)) && cast.size !== 18) fail('Expected six full sets of three reactions');
+  const seen = new Set(), reactions = new Set();
   for (let n = 0; n < 17; n++) {
     await page.waitForFunction(k => {
       const o = window.__omt;
@@ -170,6 +216,16 @@ try {
     for (const home of homes) {
       if (Math.abs(home.spot.x - home.window.x) > 0.01 || Math.abs(home.spot.y - home.window.y) > 0.01) fail(`Shadow Monster: neighbour in wrong room: ${JSON.stringify(home)}`);
     }
+    if ([0, 4, 8, 12].includes(n)) seen.clear();
+    const roles = await omt('o.target.cast');
+    const checkFaces = (rooms, hit) => rooms.forEach(({ spot }, i) => {
+      const actor = roles[i];
+      const pose = !hit ? 'waiting' : cast.size && seen.has(actor) ? 'spooked' : 'scared';
+      const name = cast.size ? `target-${actor}-${pose}` : `target-${pose}`;
+      if (spot.face !== name || spot.glow !== name) fail(`Window at target ${n + 1} expected ${name}, got ${spot.face}/${spot.glow}`);
+      reactions.add(name);
+    });
+    checkFaces(homes, false);
     if (n === 4 || n === 12) {
       await page.waitForFunction(() => document.getElementById('burst').hidden && document.getElementById('caption').textContent, null, { timeout: 20000 * SLOW });
       if (!(await omt('o.lampOn && !!o.target.band && !o.target.sleepers.length'))) fail('Shadow Monster: teach height in the light, without sleepers');
@@ -193,7 +249,7 @@ try {
       await page.waitForFunction(t => window.__omt.stats.time > t + 4, before, { timeout: 30000 * SLOW });
       if (!(await omt('o.stats.woke === 1 && o.stats.scared === 5'))) fail('Shadow Monster: one resting pose counted more than once');
       await page.click('.shoot-pause');
-      await reloadTake();
+      await reloadTake('.shoot-scenes');
       await phase('live');
       if (!(await omt('o.saved.woken[0] && o.stats.woke === 1'))) fail('Shadow Monster: forgot who already woke on this target');
     }
@@ -210,6 +266,7 @@ try {
       await put('duck', to.duckX);
       await put('lamp', 94);
       await missed('closer');
+      checkFaces(await omt('o.targetHomes'), false);
     }
     if (n < 4) {
       await put('lamp', to.lampZ);
@@ -229,9 +286,13 @@ try {
       await clap();
     }
     await page.waitForFunction(k => window.__omt.stats.scared === k + 1, n, { timeout: 20000 * SLOW });
+    checkFaces(await omt('o.targetHomes'), true);
+    roles.forEach(id => seen.add(id));
     if (n === 2) await shot('40-monster-scared');
+    if (cast.size && n === 10) await shot('42-monster-reactions');
     if (n === 13) await shot('45-monster-hit');
   }
+  if ([...cast].some(name => !reactions.has(name))) fail('Some neighbours never got their second fright');
   await phase('wrap');
   if (!(await page.textContent('#modal h1')).includes('★★★')) fail('Shadow Monster: counted retries against a first-try hit');
   await shot('46-monster-wrap');
@@ -240,8 +301,11 @@ try {
       await page.locator('#notebook table:last-of-type tr:nth-child(2) td').count() !== 6 ||
       await page.locator('#notebook table:last-of-type tr').count() !== 7) fail('Shadow Monster: missing waves or takes at wrap');
   await shot('47-monster-notebook');
+  await page.click('#btn-lang');
+  if (!(await page.locator('#notebook[open]').count()) || await page.textContent('#scenes') !== '选场次') fail('Lost the open notebook');
+  await page.click('#btn-lang');
   await page.click('#press');
-  await answer();
+  await answer(true);
   await phase('quiz');
   await reloadTake();
   await phase('wrap');
@@ -259,9 +323,17 @@ try {
   const finished = await omt('o.saved.run');
   const preserved = await page.evaluate(old => Object.entries(old).every(([k, v]) => localStorage.getItem(k) === v), old);
   if (!preserved) fail('A previous save or evidence file was modified');
+  await reloadTake('#scenes');
+  await phase('wrap');
+  if (await omt('o.stats.right') !== 3) fail('Leaving wrap lost the answers');
   await page.click('#again');
   await phase('live');
   if ((await omt('o.saved.run')) === finished) fail('Shadow Monster: replay reused the previous take book');
+  const firstReplay = await omt('o.saved.run');
+  await page.click('.shoot-pause');
+  await page.click('.shoot-restart');
+  await page.waitForSelector('body.shoot-live');
+  if (await omt('o.saved.run') === firstReplay || await page.locator('.shoot-menu').isVisible()) fail('Start over stayed in pause');
   await page.reload();
   await page.click('#restart');
   await phase('live');

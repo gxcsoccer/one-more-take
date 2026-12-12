@@ -33,7 +33,9 @@ const cat = new Cat(stage);
 const board = new Clapper(stage, { x: -72, z: 88, turn: .24, rest: .62, ready: .94 }, () => t('monster.action'));
 const confetti = new Confetti(stage.scene);
 const windows = windowsOn(stage, cat);
-void stage.art.load(stage.dress(), lamp.dress(), cat.dress(), facade.dress(), windows.dress(), board.dress());
+void stage.art.load(stage.dress(), lamp.dress(), cat.dress(), facade.dress(S.actors).then(() => {
+  if (shoot.playing && shoot.phase !== 'cheer') seatCast();
+}), windows.dress(), board.dress());
 stage.moon = .6;
 
 type Hand = 'lamp' | 'duck';
@@ -46,11 +48,11 @@ let attempt = 0, advice = '', run = 0;
 let waveStart = { time: 0, woke: 0 };
 const stats = freshStats();
 const moved = { lamp: 0, duck: 0 };
-let answer = -1;
+let quiz: ReturnType<typeof pressCard> | undefined;
 
 const wave = () => S.waves[shoot.waveIx];
 const target = () => wave().targets[shoot.targetIx];
-const hud = playHud(S.waves, total, pause), sound = soundtrack();
+const hud = playHud(S.waves, total, pause, begin), sound = soundtrack();
 const lampAt = (z: number) => lamp.grip(z);
 const duckAt = (x: number) => duck.grip(x);
 const input = controls(stage, shoot, [
@@ -72,6 +74,13 @@ function light(on: boolean) {
   stage.moon = on ? 0.6 : 1;
 }
 
+function seatCast() {
+  S.residents.forEach((_, i) => facade.setHome(i, false));
+  S.castFor(wave(), shoot.targetIx, facade.available).forEach(({ actor, repeat }, i) => {
+    facade.setHome(homeIndex(target().windows[i]), true, actor, repeat);
+  });
+}
+
 function setTarget() {
   if (shoot.readiness === 'title') {
     const w = wave();
@@ -80,7 +89,7 @@ function setTarget() {
     board.clap();
   }
   const tg = target();
-  S.residents.forEach((_, i) => facade.setHome(i, tg.windows.some(w => homeIndex(w) === i)));
+  seatCast();
   windows.setTarget(tg);
   noise = newNoise(tg);
   idle = 0;
@@ -257,14 +266,19 @@ function wrap(celebrate = true) {
   windows.setTarget();
   if (celebrate) confetti.celebrate(pair.duckX);
   checkpoint();
-  wrapCard(run, stats, begin, () => ask(stats.asked));
+  quiz = undefined;
+  showWrap();
+}
+
+function showWrap(expanded = false) {
+  wrapCard(run, stats, begin, () => ask(stats.asked), expanded);
 }
 
 /** Reporters ask their questions after the last wave. */
 function ask(n: number) {
   shoot.phase = 'quiz';
   const q = nextQuestion(QUESTIONS, ['play', 'dark', 'cat'][n], book.asked());
-  answer = pressCard(q, {
+  quiz = pressCard(q, {
     answered: (right, chose) => { stats.asked++; if (right) stats.right++; book.record({ run, shot: 'monster-press', kind: 'quiz', objectives: q.objectives, data: { question: q.id, right, chose } }); checkpoint(); },
     next: () => (n < 2 ? ask(n + 1) : wrap()),
   });
@@ -286,7 +300,7 @@ Object.assign(window, {
     get stats() { return { ...stats }; },
     get saved() { return book.checkpoint; },
     get answer() { return centre(target()); },
-    get quizAnswer() { return answer; },
+    get quizAnswer() { return quiz?.answer ?? -1; },
     get fitted() { return stage.fitted; },
     get art() { return { ready: stage.art.ready, loaded: [...stage.art.loaded] }; },
     get handles() { return { lamp: lampAt(pair.lampZ), duck: duckAt(pair.duckX) }; },
@@ -316,7 +330,12 @@ chrome(prefs, 'monster.name', () => {
   hud.label();
   board.paint();
   if (shoot.phase === 'intro') intro();
-  if (shoot.phase === 'wrap') wrap(false);
+  if (shoot.phase === 'wrap') showWrap(document.querySelector<HTMLDetailsElement>('#notebook')?.open);
+  if (shoot.phase === 'quiz') quiz?.redraw();
+  if (shoot.readiness === 'title') {
+    $('burst-big').textContent = t(`monster.${wave().id}`);
+    $('burst-sub').textContent = t(`monster.${wave().id}.sub`);
+  }
 });
 hud.label();
 intro();
