@@ -1,44 +1,46 @@
 # One More Take! · 再拍一条！
 
-A science game for iPad. The player directs a monster film starring a wind-up duck on a tabletop film set; the science of Singapore Primary 4 decides whether the shot works.
+A tabletop film set for one child on an iPad. Each scene puts a Singapore Primary 4 science idea in the director’s hands.
 
-This repository currently holds one sample level in real 3D: **Scene 02 — Three Storeys, One Cat** (Light: shadows).
+**Scene 01 · Shadow Monster** is playable in English and Chinese. Move the spotlight and a wind-up duck to cast a giant shadow, scare a neighbour and keep the cat asleep. Then predict where the shadow will fall with the lamp switched off.
 
-## Run it
+[Scene plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
 
-```sh
-npm install
-npm run dev        # prints a Network URL; open it in Safari on an iPad on the same Wi-Fi
-```
-
-On the iPad, use Share → Add to Home Screen to run it full screen in landscape.
+## Play locally
 
 ```sh
-npm test           # physics facts and level solvability
-npm run smoke      # plays the whole level in Chrome, screenshots land in qa-out/
-npm run build      # production build in dist/
+npm ci
+npm run dev
 ```
 
-## How the level plays
+Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Choose Shadow Monster or open `?scene=monster` directly.
 
-Each beat chalks a storyboard outline on the building: the shadow the director wants.
+- Drag either toy with one finger. Cover each glowing window and line up the gold eye with the yellow tape. With the light off, move the toys before tapping the board.
+- On desktop, W and S move the lamp, the left and right arrows move the duck and Space taps the board.
+- Pause to mute or return to the lot. Continue from the last target on the same device. At wrap, open the take book to compare predictions and see the results. The reporters have three optional questions.
 
-1. **Lights on**: drag the lamp along its track and watch the duck's shadow grow until it fills the outline.
-2. **Lights out**: the lamp is off while you set up. Place the lamp where you think it must go, tap the clapperboard, and watch the take. A miss leaves a blue chalk trace of where the shadow really fell.
-3. **Save the cat**: two things to set (the lamp and the duck's floor mark), and a cat that must stay in the light.
+## Check the game
 
-There is no separate "predict" step: with the lamp off, every set-up is a prediction and every take tests it.
+```sh
+npm run typecheck
+npm test
+npm run build
+npm run smoke
+```
+
+The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all four waves, a wake, two misses, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
-| Path | What lives there |
-|---|---|
-| `src/sim/light.ts` | Pure maths: straight-line light against ellipsoid objects, shadow masks, tests |
-| `src/game/scene02.ts` | Level data and the keeper rule |
-| `src/game/stage.ts` | The 3D set: models, lights, camera, reactions |
-| `src/main.ts` | Flow, input, captions |
-| `src/i18n.ts` | Every word, English first, Chinese alternative, tappable science terms |
-| `src/evidence.ts` | On-device log of every take, keyed to curriculum rows |
-| `public/assets/` | Delivered textures and `manifest.json`; missing slots keep their placeholders |
-| `docs/art-brief.md` | Art requirements for the image-generation agent |
-| `docs/curriculum/` | Primary 4 objectives table the evidence log refers to |
+| Path | Responsibility |
+| --- | --- |
+| `src/sim/` | Straight rays, the duck’s solid geometry and the surface samples for the cat |
+| `src/kit/stage.ts` | Table, room light, rendering and camera projection with framing supplied by the scene |
+| `src/kit/props/` | Reusable models, animation and grip positions |
+| `src/kit/run.ts`, `input.ts`, `hud.ts`, `quiz.ts` | Shared timing, prediction and reveal, controls, cards and reporter questions |
+| `src/kit/save.ts`, `evidence.ts` | Device preferences and an atomic per-scene checkpoint with its evidence |
+| `src/scenes/01/` | Scene assembly, data, verdicts, hints and tests |
+| `src/i18n.ts` | Shared copy and science terms in both languages |
+| `public/assets/manifest.json` | Textures, models and sounds. Missing art retains a stand-in and missing sounds are silent. |
+
+The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`.

@@ -1,4 +1,4 @@
-// Measures frame time in the lit blocking view at an iPad-like size on this
+// Measures frame time in the live scene at an iPad-like size on this
 // machine's GPU, for a few rendering settings. Usage: node scripts/perf.mjs
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -10,10 +10,10 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const variants = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'bloom=0', 'sm=1024', 'pr=1.5', 'pr=1', 'pr=1.5&bloom=0', 'pr=1.5&sm=1024'];
 for (const v of variants) {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 });
-  await page.goto(`${base}?${v}`);
+  await page.goto(`${base}?scene=monster&${v}`);
   await page.waitForFunction(() => window.__omt, null, { timeout: 20000 });
   await page.click('#go');
-  await page.waitForFunction(() => window.__omt.phase === 'block');
+  await page.waitForFunction(() => window.__omt.phase === 'live' && window.__omt.art.ready);
   await page.waitForTimeout(1500);
   const r = await page.evaluate(() => new Promise(res => {
     const ts = []; let last = performance.now();
