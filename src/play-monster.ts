@@ -10,13 +10,15 @@ import { recordTake } from './game/monster-evidence';
 import { Stage } from './game/stage';
 import { gripHeight, lampBack } from './game/monster-view';
 import { nightSet } from './game/night-set';
-import { sfx, unlock } from './game/audio';
-import { record } from './evidence';
-import { rich, t } from './i18n';
+import { soundOn } from './game/audio';
+import { soundtrack } from './game/monster-sound';
+import { t } from './i18n';
 import { nextQuestion } from './game/questions';
 import { SCENE_BEATS } from './scenes';
 import { loadSave } from './save';
-import { $, burst, card, chrome, clamp, closeCard, pressCard, setHTML, tickBurst } from './ui';
+import { opening, playHud, wrapCard } from './game/monster-cards';
+import { book, freshStats, nextUp, type Checkpoint } from './game/monster-progress';
+import { $, burst, chrome, clamp, pressCard, tickBurst } from './ui';
 
 type Phase = 'intro' | 'live' | 'cheer' | 'blind' | 'shot' | 'wrap' | 'quiz';
 type Hand = 'lamp' | 'duck';
@@ -39,7 +41,8 @@ let idle = 0, guide = '';
 let now = read(pair, S.waves[0].targets[0]);
 let cheerT = 0, shotT = 0, attempt = 0, advice = '';
 let waveStart = { time: 0, woke: 0 };
-const stats = { scared: 0, woke: 0, time: 0, shots: 0, right: 0, asked: 0 };
+let run = 0, grips = 0;
+const stats = freshStats();
 const moved = { lamp: 0, duck: 0 };
 let answer = -1;
 let paused = false;
@@ -49,20 +52,8 @@ let readiness: 'title' | 'waiting' | 'moved' = 'waiting';
 
 const wave = () => S.waves[waveIx];
 const target = () => wave().targets[targetIx];
-const total = S.waves.reduce((n, w) => n + w.targets.length, 0);
 
-// ---------- things drawn over the picture ----------
-const hud = $('hud');
-const make = (cls: string, parent: HTMLElement = hud) => { const d = document.createElement('div'); d.className = cls; parent.appendChild(d); return d; };
-const pips = make('monster-pips'), count = make('monster-count');
-const pauseBtn = document.createElement('button');
-pauseBtn.className = 'monster-pause';
-hud.appendChild(pauseBtn);
-const resumeBtn = document.createElement('button');
-resumeBtn.className = 'monster-resume';
-resumeBtn.textContent = '▶';
-resumeBtn.hidden = true;
-hud.appendChild(resumeBtn);
+const hud = playHud(pause), sound = soundtrack(import.meta.env.BASE_URL);
 
 // ---------- waves ----------
 function startWave(ix: number) {
@@ -71,7 +62,6 @@ function startWave(ix: number) {
   const w = wave();
   waveStart = { time: stats.time, woke: stats.woke };
   burst(t(`monster.${w.id}`), t(`monster.${w.id}.sub`), true);
-  sfx.clap();
   stage.clap();
   nextTarget();
 }
@@ -99,13 +89,18 @@ function nextTarget() {
 
 function scared() {
   stats.scared++;
+  if (target().blind && attempt === 1) stats.first++;
   for (const w of target().windows) stage.scare(homeIndex(w));
-  recordTake(wave(), targetIx, pair, now, attempt || 1, '');
-  sfx.roar(now.eye.scale);
-  sfx.eek();
+  if (!target().blind) recordTake(run, wave(), targetIx, pair, now, 1, '');
+  if (targetIx + 1 === wave().targets.length) {
+    book.record({ run, shot: `monster-${wave().id}`, kind: 'got-shot', objectives: ['L04'],
+      data: { woke: stats.woke - waveStart.woke, seconds: Math.floor(stats.time) - Math.floor(waveStart.time) } });
+    waveStart = { time: stats.time, woke: stats.woke };
+  }
   phase = 'cheer';
   cheerT = 0;
   hands.clear();
+  checkpoint();
 }
 
 function cheer(dt: number) {
@@ -114,24 +109,24 @@ function cheer(dt: number) {
   if (from !== undefined && to !== undefined) windows.cat.hop(from, to, cheerT);
   if (cheerT < 1.05) return;
   if (targetIx + 1 < wave().targets.length) { targetIx++; return nextTarget(); }
-  record({ level: S.id, shot: `monster-${wave().id}`, kind: 'got-shot', objectives: ['L04'],
-    data: { woke: stats.woke - waveStart.woke, seconds: Math.round(stats.time - waveStart.time) } });
   if (waveIx + 1 < S.waves.length) return startWave(waveIx + 1);
   wrap();
 }
 
 /** Freeze the submitted pose. No more input or easing while the light reveals it. */
 function action() {
-  if (phase !== 'blind' || readiness !== 'moved') return;
+  if (paused || phase !== 'blind' || readiness !== 'moved') return;
   Object.assign(pair, want);
   phase = 'shot';
   shotT = 0;
   advice = '';
   stats.shots++;
   attempt++;
+  now = read(pair, target());
+  recordTake(run, wave(), targetIx, pair, now, attempt, now.clean ? '' : hint(pair, target()));
+  checkpoint();
   hands.clear();
   stage.clap();
-  sfx.clap();
   light(true);
 }
 
@@ -140,8 +135,7 @@ function runShot(dt: number) {
   if (!advice && shotT >= 0.8) {
     if (now.clean) return scared();
     advice = hint(pair, target());
-    recordTake(wave(), targetIx, pair, now, attempt, advice);
-    sfx.sulk();
+    checkpoint();
   }
   if (shotT >= 3) {
     phase = 'blind';
@@ -153,14 +147,13 @@ function runShot(dt: number) {
 // ---------- every frame ----------
 function live(dt: number) {
   const tg = target();
-  stats.time += dt;
   if (readiness !== 'moved') return;
-  if (stir(noise, now, dt)) { stats.woke++; scare = 0; sfx.sulk(); }
+  if (stir(noise, now, dt)) { stats.woke++; scare = 0; checkpoint(); }
   // Let the hand settle before suggesting a single correction. Do not
   // search the lamp track on every animation frame or in the dark.
   idle += dt;
   const danger = now.cat || now.sleepers.some(s => s >= WAKE);
-  if (tg.band && !now.clean && idle >= (danger ? 0.45 : 4) && !guide) guide = hint(pair, tg);
+  if (tg.band && !now.clean && idle >= (danger ? 0.09 : 4) && !guide) guide = hint(pair, tg);
   scare = clamp(scare + (now.clean ? dt / HOLD.scare : -dt / HOLD.scare * 2), 0, 1);
   if (scare >= 1) scared();
 }
@@ -176,8 +169,7 @@ function caption(): string {
   if (guide && !now.clean) return t(`monster.miss.${guide}`);
   if (noise.cat.calm > 1.4) return t('monster.hiss');
   if (noise.beds.some(s => s.calm > 1.4)) return t('monster.woke');
-  if (now.cat) return t('monster.warn.cat');
-  if (now.sleepers.some(s => s >= WAKE)) return t('monster.warn.sleeper');
+  if (now.cat || now.sleepers.some(s => s >= WAKE)) return '';
   if (target().band && !now.inBand) return t('monster.cap.height');
   if (waveIx === 0 && targetIx === 0 && (!moved.lamp || !moved.duck)) return t('monster.cap.start');
   return t(`monster.cap.${wave().id}`);
@@ -194,13 +186,15 @@ function move(hand: Hand, value: number) {
   moved[hand] += Math.abs(next - want[axis]);
   want[axis] = next;
   if (readiness === 'title') $('burst').hidden = true;
+  advice = '';
   readiness = 'moved';
 }
 
 const keys = new Set<string>();
 let last = performance.now();
 function frame(time: number) {
-  const dt = paused ? 0 : Math.min(0.05, (time - last) / 1000);
+  const elapsed = paused || document.hidden ? 0 : Math.max(0, time - last) / 1000;
+  const dt = Math.min(0.05, elapsed);
   last = time;
 
   // Keys: W/S or up/down for the lamp, left/right or A/D for the duck.
@@ -220,8 +214,8 @@ function frame(time: number) {
   const playing = phase === 'live' || phase === 'blind' || phase === 'shot' || phase === 'cheer';
   if (playing) now = read(pair, target());
   if (readiness === 'title' && $('burst').hidden) readiness = 'waiting';
+  if (readiness !== 'title' && (phase === 'live' || phase === 'blind')) stats.time += elapsed;
   if (readiness !== 'title' && phase === 'live') live(dt);
-  if (readiness !== 'title' && phase === 'blind') stats.time += dt;
   if (phase === 'shot') runShot(dt);
   if (phase === 'cheer') cheer(dt);
   stage.catSulking = phase === 'live' && readiness === 'moved' && now.cat;
@@ -229,16 +223,12 @@ function frame(time: number) {
   stage.clapperReady = phase === 'blind' && readiness === 'moved';
   stage.clapper.visible = phase === 'blind' || phase === 'shot';
 
+  sound.mute(!soundOn || paused);
+  sound.update(dt, { phase, waveIx, noise, stats, advice, grips, scale: now.eye.scale,
+    hopping: wave().targets[targetIx + 1]?.catX !== undefined });
   windows.update(pair, now, stage.lampOn && playing, scare, noise.beds, noise.cat, time);
-  document.body.classList.toggle('monster-live', playing && !paused);
-  pips.hidden = count.hidden = pauseBtn.hidden = !playing;
-  if (playing) {
-    setHTML(pips, S.waves.map((_, i) => `<i class="${i <= waveIx ? 'on' : ''}"></i>`).join(''));
-    setHTML(count, `${stats.scared}/${total}`);
-  }
-
   tickBurst(dt);
-  setHTML($('caption'), caption());
+  hud.update(playing, paused, waveIx, stats.scared, caption());
   stage.update(dt);
   requestAnimationFrame(frame);
 }
@@ -249,7 +239,6 @@ const hands = new Map<number, { what: Hand; dx: number; dy: number }>();
 const lampAt = (z: number) => stage.toClient(S.lamp.x, gripHeight.lamp, z + lampBack);
 const duckAt = (x: number) => stage.toClient(x, gripHeight.duck, S.duck.z);
 const grip = (h: Hand) => h === 'lamp' ? lampAt(pair.lampZ) : duckAt(pair.duckX);
-window.addEventListener('pointerdown', unlock, { capture: true });
 canvas.addEventListener('pointerdown', e => {
   $('pop').hidden = true;
   if (paused) return;
@@ -263,8 +252,8 @@ canvas.addEventListener('pointerdown', e => {
   // A finger stays the same number of screen pixels off the grip as the toy recedes.
   const p = grip(what);
   canvas.setPointerCapture(e.pointerId);
+  grips++;
   hands.set(e.pointerId, { what, dx: p.x - e.clientX, dy: p.y - e.clientY });
-  sfx.tick();
 });
 canvas.addEventListener('pointermove', e => {
   const h = hands.get(e.pointerId);
@@ -273,59 +262,73 @@ canvas.addEventListener('pointermove', e => {
   if (!p) return;
   move(h.what, h.what === 'lamp' ? p.z - lampBack : p.x);
 });
-for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, e => hands.delete(e.pointerId));
+for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, e => { if (hands.delete(e.pointerId)) checkpoint(); });
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && (phase === 'live' || phase === 'blind')) return pause(!paused);
   if (paused) return;
   if (e.code === 'Space' || e.code === 'Enter') { if (phase === 'blind') { e.preventDefault(); action(); } return; }
   keys.add(e.code);
 });
-window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('keyup', e => { if (keys.delete(e.code)) checkpoint(); });
 window.addEventListener('blur', () => keys.clear());
+window.addEventListener('pagehide', checkpoint);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && ['live', 'blind', 'shot', 'cheer'].includes(phase)) pause(true);
+});
 function pause(on: boolean) {
   paused = on;
+  sound.mute(!soundOn || on);
+  last = performance.now();
+  if (on) checkpoint();
   keys.clear();
   hands.clear();
-  resumeBtn.hidden = !on;
-  document.body.classList.toggle('monster-paused', on);
+  hud.paused(on);
 }
-pauseBtn.onclick = () => pause(true);
-resumeBtn.onclick = () => pause(false);
 
-// ---------- cards ----------
+// ---------- cards and the on-device checkpoint ----------
+function checkpoint() {
+  if (!run || phase === 'intro') return;
+  const active = phase === 'blind' || phase === 'shot';
+  book.write({
+    run, stats: { ...stats }, pair: { ...want }, waveStart,
+    woken: phase === 'live' ? [...noise.beds, noise.cat].map(m => m.woken) : [],
+    pending: phase === 'shot' && !advice, attempt: active ? attempt : 0, advice: active ? advice : '',
+  });
+}
+
 function intro() {
-  phase = 'intro';
-  const el = card(`<h1>${t('monster.name')}</h1><p>${rich('monster.p')}</p><p class="monster-controls">${t('monster.controls')}</p><button class="big" id="go">${t('go')}</button>`);
-  el.querySelector<HTMLElement>('#go')!.onclick = () => { closeCard(); begin(); };
+  opening(book.checkpoint, begin);
 }
 
-function begin() {
-  Object.assign(stats, { scared: 0, woke: 0, time: 0, shots: 0, right: 0, asked: 0 });
-  Object.assign(want, { lampZ: 94, duckX: -24 });
+function begin(saved?: Checkpoint) {
+  run = saved?.run ?? Math.max(Date.now(), run + 1);
+  Object.assign(stats, saved?.stats ?? freshStats());
+  Object.assign(want, saved?.pair ?? { lampZ: 94, duckX: -24 });
+  Object.assign(pair, want);
   moved.lamp = moved.duck = 0;
-  startWave(0);
+  if (!saved) { startWave(0); return checkpoint(); }
+  const cursor = nextUp(stats.scared);
+  waveIx = cursor?.wave ?? S.waves.length - 1;
+  targetIx = cursor?.target ?? wave().targets.length - 1;
+  if (!cursor) { waveStart = saved.waveStart; return wrap(false); }
+  if (!targetIx) startWave(waveIx); else nextTarget();
+  waveStart = saved.waveStart;
+  [...noise.beds, noise.cat].forEach((m, i) => { m.woken = saved.woken[i] ?? false; });
+  attempt = saved.attempt;
+  advice = saved.advice;
+  if (saved.pending) { phase = 'shot'; shotT = 0; light(true); }
 }
 
-function wrap() {
+function wrap(celebrate = true) {
   phase = 'wrap';
   stage.lampOn = false;
   stage.houseLights = 1;
   stage.moon = 0;
   S.residents.forEach((_, i) => stage.setHome(i, false));
   windows.setTarget();
-  stage.celebrate();
-  sfx.win();
-  const stars = stats.woke === 0 ? 3 : stats.woke <= 3 ? 2 : 1, blind = S.waves.flatMap(w => w.targets).filter(t => t.blind).length;
-  const el = card(`<h1>${t('wrap.h')} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</h1><p>${rich('monster.wrap.p')}</p><table>
-    <tr><td>${t('monster.wrap.scared')}</td><td>${stats.scared}</td></tr>
-    <tr><td>${t('monster.wrap.woke')}</td><td>${stats.woke}</td></tr>
-    <tr><td>${t('monster.wrap.blind')}</td><td>${blind} / ${stats.shots}</td></tr>
-    <tr><td>${t('monster.wrap.time')}</td><td>${Math.floor(stats.time / 60)}:${String(Math.floor(stats.time % 60)).padStart(2, '0')}</td></tr>
-    ${stats.asked ? `<tr><td>${t('monster.wrap.press')}</td><td>${stats.right} / ${stats.asked}</td></tr>` : ''}
-  </table>${stats.asked ? '' : `<button class="big" id="press">${t('monster.wrap.ask')}</button>`}<button class="big ghost" id="again">${t('monster.again')}</button>`);
-  el.querySelector<HTMLElement>('#again')!.onclick = () => { closeCard(); begin(); };
-  const press = el.querySelector<HTMLElement>('#press');
-  if (press) press.onclick = () => ask(0);
+  if (celebrate) stage.celebrate();
+  checkpoint();
+  wrapCard(run, stats, begin, () => ask(stats.asked));
 }
 
 /** Reporters ask their questions after the last wave. */
@@ -333,7 +336,7 @@ function ask(n: number) {
   phase = 'quiz';
   const q = nextQuestion((['play', 'dark', 'cat'] as const)[n]);
   answer = pressCard(q, {
-    answered: (right, chose) => { stats.asked++; if (right) stats.right++; record({ level: S.id, shot: 'monster-press', kind: 'quiz', objectives: q.objectives, data: { question: q.id, right, chose } }); },
+    answered: (right, chose) => { stats.asked++; if (right) stats.right++; book.record({ run, shot: 'monster-press', kind: 'quiz', objectives: q.objectives, data: { question: q.id, right, chose } }); checkpoint(); },
     next: () => (n < 2 ? ask(n + 1) : wrap()),
   });
 }
@@ -341,6 +344,7 @@ function ask(n: number) {
 // Hooks for the automated playthrough; harmless in play.
 Object.assign(window, {
   __omt: {
+    get activeSounds() { return sound.active; },
     get phase() { return phase; },
     get wave() { return wave().id; },
     get target() { return target(); },
@@ -351,6 +355,7 @@ Object.assign(window, {
     get reading() { return now; },
     get scare() { return scare; },
     get stats() { return { ...stats }; },
+    get saved() { return book.checkpoint; },
     get answer() { return centre(target()); },
     get quizAnswer() { return answer; },
     get fitted() { return stage.fitted; },
@@ -374,18 +379,12 @@ Object.assign(window, {
   },
 });
 
-pauseBtn.textContent = 'Ⅱ';
-document.body.classList.add('monster');
-function labelControls() {
-  pauseBtn.setAttribute('aria-label', t('monster.pause'));
-  resumeBtn.setAttribute('aria-label', t('monster.resume'));
-}
 chrome(save, 'monster.name', () => {
-  labelControls();
+  hud.label();
   stage.setTake(1);
   if (phase === 'intro') intro();
-  if (phase === 'wrap') wrap();
+  if (phase === 'wrap') wrap(false);
 });
-labelControls();
+hud.label();
 intro();
 requestAnimationFrame(frame);

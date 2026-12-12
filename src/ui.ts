@@ -120,6 +120,7 @@ export function chrome(save: Save, sceneKey: string, redraw: () => void) {
     $('slate-title').textContent = t('title');
     $('slate-scene').textContent = t(sceneKey);
     $('btn-lang').textContent = lang === 'en' ? '中文' : 'English';
+    $('btn-sound').setAttribute('aria-pressed', String(soundOn));
     $('btn-sound').textContent = `${t('sound')} ${soundOn ? '🔊' : '🔇'}`;
   };
   $('btn-lang').onclick = () => { setLang(lang === 'en' ? 'zh' : 'en'); save.lang = lang; storeSave(save); render(); redraw(); };

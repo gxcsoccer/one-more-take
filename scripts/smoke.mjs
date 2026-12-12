@@ -409,6 +409,14 @@ try {
   }
   await page.click('#go');
   await phase('live');
+  await page.click('.monster-pause');
+  await page.waitForSelector('body.monster-paused');
+  const enabled = await page.getAttribute('#btn-sound', 'aria-pressed');
+  await page.click('#btn-sound');
+  if (!enabled || await page.getAttribute('#btn-sound', 'aria-pressed') === enabled || await omt('o.activeSounds'))
+    fail('Shadow Monster: pause did not silence the set or expose the sound switch');
+  await page.click('#btn-sound');
+  await page.click('.monster-resume');
   // One pointer; a cut can arrive before the second drag on an easy window.
   const put = async (what, v) => {
     const before = await omt('o.stats.scared');
@@ -425,12 +433,28 @@ try {
     await page.mouse.click(c.x, c.y);
     await phase('shot');
   };
+  const reloadTake = async () => {
+    const saved = await omt('o.saved');
+    await page.reload();
+    await page.waitForFunction(() => window.__omt?.art.ready && document.getElementById('restart'), null, { timeout: 30000 * SLOW });
+    const back = await omt('o.saved');
+    if (back.run !== saved.run || back.stats.scared !== saved.stats.scared || back.stats.shots !== saved.stats.shots) {
+      fail('Shadow Monster: reload changed the run or its scores');
+    }
+    await page.click('#go');
+  };
   const missed = async direction => {
     await clap();
+    if (direction === 'left') await reloadTake();
     await page.waitForFunction(d => window.__omt.advice === d, direction, { timeout: 10000 * SLOW });
     if (!(await omt('o.lampOn')) || (await omt('o.reading.clean'))) fail('Shadow Monster: a miss should reveal the wrong pose');
     await shot('44-monster-' + direction);
     await phase('blind');
+    if (direction === 'closer') {
+      await reloadTake();
+      await phase('blind');
+      if ((await omt('o.advice')) !== direction) fail('Shadow Monster: lost the correction on reload');
+    }
     const tries = await omt('o.stats.shots');
     await page.keyboard.press('Space');
     if ((await omt('o.stats.shots')) !== tries) fail('Shadow Monster: a retry must need a new move');
@@ -467,6 +491,10 @@ try {
       const before = await omt('o.stats.time');
       await page.waitForFunction(t => window.__omt.stats.time > t + 4, before, { timeout: 30000 * SLOW });
       if (!(await omt('o.stats.woke === 1 && o.stats.scared === 5'))) fail('Shadow Monster: one resting pose counted more than once');
+      await page.click('.monster-pause');
+      await reloadTake();
+      await phase('live');
+      if (!(await omt('o.saved.woken[0] && o.stats.woke === 1'))) fail('Shadow Monster: forgot who already woke on this target');
     }
     if (n >= 8 && n < 12) {
       if (!(await omt('o.catX === o.target.catX'))) fail('Shadow Monster: the cat did not land on its ledge');
@@ -504,21 +532,41 @@ try {
     if (n === 13) await shot('45-monster-hit');
   }
   await phase('wrap');
+  if (!(await page.textContent('#modal h1')).includes('★★★')) fail('Shadow Monster: counted retries against a first-try hit');
   await shot('46-monster-wrap');
+  await page.click('#notebook summary');
+  if (await page.locator('#notebook table:first-of-type tr').count() !== 5 ||
+      await page.locator('#notebook table:last-of-type tr:nth-child(2) td').count() !== 6 ||
+      await page.locator('#notebook table:last-of-type tr').count() !== 7) fail('Shadow Monster: missing waves or takes at wrap');
+  await shot('47-monster-notebook');
   await page.click('#press');
-  for (let i = 0; i < 3; i++) await answer();
+  await answer();
+  await phase('quiz');
+  await reloadTake();
   await phase('wrap');
-  if (!(await omt('o.stats.shots === 6 && o.stats.right === 3'))) fail('Shadow Monster: wrong attempts or reporter score');
-  const monsterRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').filter(e => e.shot.startsWith('monster-')));
+  if ((await omt('o.stats.asked')) !== 1) fail('Shadow Monster: lost the first reporter answer');
+  await page.click('#press');
+  for (let i = 1; i < 3; i++) await answer();
+  await phase('wrap');
+  if (!(await omt('o.stats.shots === 6 && o.stats.right === 3 && o.stats.first === 3'))) fail('Shadow Monster: wrong attempts or reporter score');
+  const monsterRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.scene.monster.v1')).entries);
   if (monsterRecords.some(e => e.level !== 'monster')) fail('Shadow Monster: the new scene shared an old evidence key');
   const takes = monsterRecords.filter(e => e.kind === 'take' && e.data?.blind).map(e => e.data);
-  if (takes.length !== 6 || takes.map(t => t.attempt).join() !== '1,2,3,1,1,1' || takes.some((t, i) => t.hit !== (i >= 2) || t.retake !== (t.attempt > 1) || !t.reason || !t.actualEyeHeight || !t.predictedEyeMin || t.coverage == null)) {
+  if (takes.length !== 6 || takes.map(t => t.attempt).join() !== '1,2,3,1,1,1' || takes.some((t, i) => t.hit !== (i >= 2) || t.retake !== (t.attempt > 1) || !t.reason || !t.actualEyeHeight || !t.bandMin || !(t.bandMax > t.bandMin) || t.duckX == null || !t.lampToDuck || t.coverage == null)) {
     fail(`Shadow Monster: incomplete prediction evidence: ${JSON.stringify(takes)}`);
   }
+  const finished = await omt('o.saved.run');
+  const earlier = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.save.v1')).scenes);
+  if (JSON.stringify(earlier) !== JSON.stringify(both)) fail('Shadow Monster: changed an earlier scene save');
   await page.click('#again');
   await phase('live');
+  if ((await omt('o.saved.run')) === finished) fail('Shadow Monster: replay reused the previous take book');
+  await page.reload();
+  await page.click('#restart');
+  await phase('live');
   if (await omt('o.stats.scared || o.stats.woke || o.stats.shots')) fail('Shadow Monster: replay kept the previous scores');
-  const kinds = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').map(e => `${e.shot}:${e.kind}`));
+  const oldLog = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]'));
+  const kinds = [...oldLog, ...monsterRecords].map(e => `${e.shot}:${e.kind}`);
   for (const k of ['play:take', 'dark:take', 'cat:take', 'play:got-shot', 'dark:got-shot', 'cat:got-shot', 'play:quiz', 'dark:quiz', 'cat:quiz', 'spot:take', 'guess:take', 'star:take', 'spot:got-shot', 'guess:got-shot', 'star:got-shot', 'spot:quiz', 'guess:quiz', 'star:quiz', 'monster-big:take', 'monster-big:got-shot', 'monster-hush:take', 'monster-hush:got-shot', 'monster-cat:take', 'monster-cat:got-shot', 'monster-dark:take', 'monster-dark:got-shot', 'monster-press:quiz']) if (!kinds.includes(k)) fail(`no "${k}" evidence was logged`);
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
   console.log(`smoke ok: scene 02 (3 beats, ${sv.keepers.length} keepers, resume and fresh start) and scene 01 (3 beats, ${sv01.keepers.length} keepers, resume) played from the list of scenes; Shadow Monster: four waves with one pointer, a woken sleeper, two retakes, reporters and replay`);

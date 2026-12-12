@@ -168,6 +168,7 @@ function dressToys(stage: Stage, glow: THREE.Texture) {
 function tape(side: number) {
   const group = new THREE.Group();
   const paper = new THREE.MeshBasicMaterial({ color: 0xffc438 });
+  let placed = 0;
   const strip = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1, 0.1), paper);
   const tab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.48, 0.14), paper);
   const other = tab.clone();
@@ -176,7 +177,15 @@ function tape(side: number) {
   group.visible = false;
   return {
     group,
+    update(time: number) {
+      if (!group.visible) return;
+      // Accentuate the new ends without moving the boundaries of the answer.
+      const flash = Math.sin(Math.PI * Math.max(0, Math.min(1, (time - placed) / 950))) ** 2;
+      tab.scale.x = other.scale.x = 1 + flash * .65;
+      paper.color.setRGB(1, .55 + flash * .24, .04 + flash * .19);
+    },
     place(band: Target['band']) {
+      placed = performance.now();
       group.visible = !!band;
       if (!band) return;
       const [low, high] = band;
@@ -283,6 +292,7 @@ export function nightSet(stage: Stage) {
       });
     },
     update(pair: Pair, reading: Reading, lit: boolean, scare: number, sleepers: Stir[], catMeter: Stir, time: number) {
+      for (const m of marks) m.update(time);
       const pulse = 0.5 + 0.5 * Math.sin(time / 240);
       frame.material.color.setRGB(1.8 + scare, 0.52 + scare, 0.05 + 0.22 * scare);
       spill.material.opacity = 0.68 + 0.13 * pulse + 0.18 * scare;
