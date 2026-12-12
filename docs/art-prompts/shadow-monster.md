@@ -28,3 +28,18 @@ Create one full-bleed miniature MATERIAL SAMPLE for a dark unlit miniature windo
 
 Use case: stylized-concept. Extract an element of the PHYSICAL house model in the reference into an orthographic one-to-one square 1:1 texture swatch. Show just ONE square module of warm cream chipboard from a miniature movie-set dollhouse facade, viewed exactly frontally. Full bleed square, neutral white light, nearly uniform ambient occlusion and beautifully tactile hand cut layered paper, realistic tiny flecks pressed into cardstock. For use as a repeated color texture in a real 3D game.
 The whole image shows one cream-buff handmade card panel, a slightly recessed very pale blank sunken rectangular area in the center, layered matte biscuit tan paper moulding around that area with tiny inner bevels. A very thin vertical join of two paper layers sits at each far outer edge. Thick gently worn handcut edges, tiny round brass brads set near the outer corners, a corrugated detail along a narrow ledge and subtle occlusion shadows. The BLANK central unprinted, empty pale rectangular area is roughly 58% as wide and 66% as tall as the whole square, exactly centered. This area gets a real glass window in the game later. Leave this face empty, pale cream, continuous. Retain blank panels around it. Neutral bone and biscuit paper monochrome, low key wear, very shallow relief. No colored stripes, no openings, no windows, no black glass, no lettering, no text, no props, no toys, no figures, no perspective, no diagonal or strong light source. Must tile at sides. Beautiful set decoration department craftsmanship.
+
+## 单人版实拍
+
+以下是浏览器里用一根手指依次拖灯和鸭子时截下的画面。左右端点和最大遮挡三张都以同一扇一楼窗户为目标，方便看清鸭子在镜头前挡住了哪里。判定依据是光源到窗户之间的遮挡。
+
+| 画面 | 1366 × 1024 | 1180 × 820 |
+|---|---|---|
+| 亮窗受惊 | [大屏](previews/shadow-monster/1366x1024-big.jpg) | [小屏](previews/shadow-monster/1180x820-big.jpg) |
+| 睡着的邻居和猫 | [大屏](previews/shadow-monster/1366x1024-cat.jpg) | [小屏](previews/shadow-monster/1180x820-cat.jpg) |
+| 熄灯预测 | [大屏](previews/shadow-monster/1366x1024-dark.jpg) | [小屏](previews/shadow-monster/1180x820-dark.jpg) |
+| 鸭子在左端，灯在近端 | [大屏](previews/shadow-monster/1366x1024-left.jpg) | [小屏](previews/shadow-monster/1180x820-left.jpg) |
+| 鸭子在右端，灯在远端 | [大屏](previews/shadow-monster/1366x1024-right.jpg) | [小屏](previews/shadow-monster/1180x820-right.jpg) |
+| 鸭头挡住窗台上方 | [大屏](previews/shadow-monster/1366x1024-overlap.jpg) | [小屏](previews/shadow-monster/1180x820-overlap.jpg) |
+
+另见[场次列表](previews/shadow-monster/1366x1024-list.jpg)、[关灯找光原型](previews/shadow-monster/1366x1024-scene01.jpg)、[英文开场](previews/shadow-monster/1366x1024-intro.jpg)、[中文开场](previews/shadow-monster/1366x1024-chinese.jpg)和[第二波](previews/shadow-monster/1366x1024-hush.jpg)。
