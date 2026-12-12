@@ -25,6 +25,7 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   assert(!await omt('o.saved'), 'A retired level was resumed');
   await page.click('#go');
   await phase('live');
+  assert(await omt('o.doorDuck && o.rig.on'), 'The duck should already be standing under the EXIT sign');
   await tap('face');
   await page.waitForFunction(() => window.__omt.stats.woke === 1);
   await shot('60-blackout-awake');
@@ -42,12 +43,17 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   await page.click('#btn-lang');
   assert.equal(await omt('o.charge'), charge);
   await page.click('.shoot-resume');
-  await tap('switch');
-  await page.waitForFunction(() => window.__omt.measured.byExit);
+  const wall = await omt('o.aimAt(25, 8.74)');
+  await page.touchscreen.tap(wall.x, wall.y);
+  assert(await omt('o.rig.on && o.doorDuck && o.measured.byExit && o.measured.blocked && o.measured.end.x < o.measured.duck.x'),
+    'The green sign lights the duck while the red beam stops on the partition');
   await shot('62-blackout-exit-zh');
+  await tap('switch');
+  await page.waitForFunction(() => !window.__omt.rig.on && window.__omt.measured.byExit);
+  const remaining = await omt('o.charge');
   await tap('duck');
   await found(3);
-  assert(await omt('o.charge') >= charge, 'Green light consumed battery');
+  assert(await omt('o.charge') >= remaining, 'Green light consumed battery');
   await tap('switch');
   await tap('duck');
   assert(await omt('!o.measured.clean && o.measured.end.x < o.measured.duck.x'), 'The direct ray crossed the flag');
@@ -60,16 +66,28 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   await phase('blind');
 
   const emitting = ['jar', 'exit', 'candle', 'bulb'];
-  const mark = async (i, lit) => page.click('.choice[data-item="' + i + '"][data-pick="' + lit + '"]');
+  const mark = async (i, lit) => {
+    const selector = '.prop-box[data-item="' + i + '"]';
+    const { x, y, width, height } = await page.locator(selector).boundingBox();
+    assert(width >= 40 && height >= 40);
+    await page.touchscreen.tap(x + width / 2, y + height * .32);
+    await page.waitForSelector(selector + '[data-tag="lantern"]');
+    if (!lit) {
+      await page.touchscreen.tap(x + width / 2, y + height * .81);
+      await page.waitForSelector(selector + '[data-tag="cover"]');
+    }
+  };
   const trays = [];
   for (let n = 0; n < 3; n++) {
     await page.waitForSelector('#cut');
     const items = await omt('o.lineup');
     assert.equal(new Set(items).size, 5);
+    assert.equal(await page.locator('.prop-box[data-tag="empty"]').count(), 5);
+    assert(!await omt('o.lastDuck.visible'), 'The last duck is still hiding');
     if (n) assert(items.some(k => !trays.at(-1).includes(k)), 'A missed tray was repeated');
     if (n === 2) {
       assert(items.every(k => trays.flat().includes(k)));
-      assert.equal(await page.locator('.boxes em').count(), 5);
+      assert.equal(await page.locator('.prop-box:not([data-clue=""])').count(), 5);
       await shot('66-blackout-help');
     }
     trays.push(items);
@@ -89,12 +107,22 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
         await shot('64-blackout-predictions');
       }
     }
+    if (n === 2) {
+      await page.tap('.prop-box[data-item="0"]');
+      await page.waitForSelector('#cut:disabled');
+      await page.tap('.prop-box[data-item="0"]');
+    }
     await page.click('#cut');
     await phase('shot');
     if (!n) { await resume(); await phase('shot'); }
     await page.waitForSelector('#bring');
-    assert.equal(await page.locator('.choice').count(), 0);
-    assert.equal(await page.locator('.boxes .match').count(), n === 2 ? 5 : 4);
+    assert.equal(await page.locator('.prop-box:disabled').count(), 5);
+    assert.equal(await page.locator('.prop-box[data-result="match"]').count(), n === 2 ? 5 : 4);
+    assert.equal(await omt('o.stats.found'), 4);
+    const last = await omt('o.lastDuck');
+    assert.equal(last.visible, n === 2);
+    if (last.visible) assert(emitting.includes(items[last.item]) && last.z > 0 && last.x < 0,
+      'The fifth duck should walk out in the light from a real source');
     assert.equal(await omt('o.stats.shots'), n + 1);
     if (!n) await shot('65-blackout-compare');
     if (n === 2) await shot('67-blackout-reveal');

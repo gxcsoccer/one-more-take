@@ -17,7 +17,7 @@ export function wings(stage: Stage, parent: THREE.Group) {
   const oldSign = group(sign), oldCard = group(card);
   exitPanel(oldSign);
   paperStar(oldCard);
-  const spill = put(oldSign, new THREE.SpotLight(0x5dffbc, 225, 27, .91, .61), 0, 0, 3.47);
+  const spill = put(oldSign, new THREE.SpotLight(0x5dffbc, 410, 27, .91, .61), 0, 0, 3.47);
   put(oldSign, spill.target, 0, -12, 0);
   const halo = glow(sign, 0x40ffc4, 0, 1.5, 1, 12);
   halo.material.opacity = .082;
@@ -37,6 +37,8 @@ export function wings(stage: Stage, parent: THREE.Group) {
   const exit = stage.art.mount('exit-sign', sign, oldSign, m => {
     const panel = m.getObjectByName('ExitPanel') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     panel.material.emissiveIntensity = 1.24;
+    const lamp = m.getObjectByName('ExitSpill') as THREE.SpotLight;
+    if (lamp) lamp.intensity = 410;
   });
   const star = stage.art.mount('paper-star', card, oldCard, m => {
     sway = m.getObjectByName('StarSwing')!;

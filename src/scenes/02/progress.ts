@@ -32,7 +32,6 @@ export function checkpointOf(raw: unknown): Save | null {
   if ((s.exposed || v.shots >= 2) && !lineup.every(item => seen.includes(item))) return null;
   if (!s.exposed && v.shots === 1 && lineup.every(item => seen.includes(item))) return null;
   if (!s.exposed && picks.some(p => p !== null) && !s.moved) return null;
-  if (guided(s) && picks.some((p, i) => p !== null && p !== s.observed[lineup[i]])) return null;
   if (!count(v.shots) || v.shots > 3 || (s.exposed && !v.shots) || (v.found < 4 && v.shots)) return null;
   const hit = s.exposed && lineup.every((item, i) => emits(item) === picks[i]);
   if ((v.shots === 3 && !hit) || (v.found === total && !hit) || v.first !== Number(hit && v.shots === 1)) return null;

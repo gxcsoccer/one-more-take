@@ -23,24 +23,28 @@ export function buildSet(stage: Stage) {
     world.add(toy.body);
     return toy.body;
   });
-  crate(world, 1.2, 0, plane, 13, 7.4, 10.2).rotation.y = -.18;
+  const boxStand = crate(world, 1.2, 0, plane, 13, 7.4, 10.2);
+  boxStand.rotation.y = -.18;
   crate(world, catEyes.x, 0, 8.6, 10, 9.4, 9.8).rotation.y = .18;
   const seat = group(world, catEyes.x, 9.45, 8.6), cat = new Cat(stage), lightEyes = cat.perch(seat);
   const board = roost(world);
   const ball = group(world, -2.8, 0, 39.4);
   const spin = mirrorBall(ball);
-  const jar = group(world, 7.72, 0, 43);
+  const jar = group(world, 5.86, 0, 43);
   jar.scale.setScalar(1.12);
   const flit = fireflies(jar);
-  const amber = put(world, new THREE.PointLight(0xffb530, 39, 15), 7.72, 4.2, 43);
+  const amber = put(world, new THREE.PointLight(0xffb530, 39, 15), 5.86, 4.2, 43);
   const warm = put(world, new THREE.PointLight(0xffb05c, 378, 50), -10.8, 17.5, 51);
   const key = put(world, new THREE.PointLight(0xffc379, 132, 32), -9, 27, 21);
-  put(world, new THREE.PointLight(0x6bb2e8, 295, 45), -29, 32, 20);
-  put(world, new THREE.PointLight(0x6bb2e8, 344, 46), 30, 30, 21);
+  const left = put(world, new THREE.PointLight(0x6bb2e8, 295, 45), -29, 32, 20);
+  const right = put(world, new THREE.PointLight(0x6bb2e8, 344, 46), 30, 30, 21);
+  // This lamp points down at the four waiting ducks, clear of the five boxes.
+  const roostLight = put(world, new THREE.SpotLight(0xffd68a, 0, 19, .85, .4, 0), -9.65, 11.6, 59);
+  put(world, roostLight.target, -9.65, 1.5, 54);
   const swing = group(world);
   box(swing, 0xa6642c, 0, -.33, 0, 11.2, .66, 6.7, .12);
   for (const s of [-1, 1]) spool(swing, brass, s * 5.21, 10, 0, .1, 21);
-  const screen = group(world, flag.x, 0, (flag.near + flag.far) / 2);
+  const screen = group(world, flag.x + .445, 0, (flag.near + flag.far) / 2);
   const depth = flag.far - flag.near;
   box(screen, 0x36252b, 0, flag.height / 2, 0, .89, flag.height, depth, .09).castShadow = true;
   for (const s of [-1, 1]) {
@@ -65,22 +69,30 @@ export function buildSet(stage: Stage) {
     box(ray, ivory, -1.26, 0, 0, 1.38, .3, .26, .12);
   }
   const reflect = turningMirror(world, origin, mirror, mirror.y - 7.4);
-  let door = 0;
 
   return {
-    world, lamp,
+    world, lamp, returning: new THREE.Vector3(),
+    get doorDuck() { return toys[2].visible; },
     load: () => stage.art.load(stage.dress(false), cat.dress(), ...lamp.dress(), ...wall.loads, finder.load),
-    update(dt: number, index: number, clock: number, rig: Rig, charge: number, time: number, meter: number, startled: boolean,
-      retreat: number, cheer?: number, aim = false) {
+    update(dt: number, time: number, state: {
+      index: number; clock: number; rig: Rig; charge: number; meter?: number; startled?: boolean;
+      retreat?: number; cheer?: number; aim?: boolean; cabinet?: boolean;
+    }) {
+      const { index, clock, rig, charge, meter = 0, startled = false, retreat = 0, cheer, aim = false, cabinet } = state;
       const hit = read(index, clock, rig);
       const { duck } = hit;
       stage.warmth = .86;
       stage.houseLights = .22;
       stage.fill(rig.on ? .54 : .12);
-      warm.intensity = rig.on ? 475 : 168;
-      key.intensity = rig.on ? 175 : 14;
-      amber.intensity = 39 + 6 * Math.sin(4 * time);
-      lamp.aim(hit.end, rig.on, charge, hit.angle, time);
+      warm.intensity = cabinet ? 0 : rig.on ? 475 : 168;
+      key.intensity = cabinet ? 0 : rig.on ? 175 : 14;
+      left.distance = right.distance = cabinet ? 24 : 45;
+      roostLight.intensity = cabinet ? 2.4 : 0;
+      lamp.stand.visible = ball.visible = jar.visible = !cabinet;
+      amber.intensity = cabinet ? 0 : 39 + 6 * Math.sin(4 * time);
+      lamp.aim(hit.end, rig.on, charge, hit.angle, time, hit.blocked);
+      boxStand.position.x += ((index === 2 ? -2.6 : 1.2) - boxStand.position.x) * Math.min(1, 6 * dt);
+      boxStand.position.z += ((index === 2 ? 12.8 : plane) - boxStand.position.z) * Math.min(1, 6 * dt);
       const looking = index === 3 && !rig.turned && hit.bounce;
       reflect(index === 3, hit.bounce, rig.turned ? corner : catEyes, time);
       finder.frame.visible = aim && rig.on && index !== 2;
@@ -88,8 +100,7 @@ export function buildSet(stage: Stage) {
       lightEyes(hit.catLit);
       seat.rotation.y = looking ? -.6 : -.26;
       seat.position.y = 9.45 + (looking ? Math.abs(Math.sin(time * 7)) * 1.4 : 0);
-      door += ((hit.byExit ? 1 : 0) - door) * Math.min(1, dt * 9);
-      wall.update(time, door * .35);
+      wall.update(time, index === 2 ? .19 : 0);
       sleep(time, meter, startled);
       rail(time);
       spin(time);
@@ -99,21 +110,19 @@ export function buildSet(stage: Stage) {
       swing.position.set(duck.x, duck.y - 4.2, duck.z);
       chirp.visible = cheer !== undefined && cheer < .58;
       toys.forEach((body, i) => {
-        body.visible = i <= index && (i !== 2 || index > 2 || hit.byExit);
+        body.visible = i === 2 || (i <= index && !(cabinet && i === 4));
         if (!body.visible) return;
         const p = hidingPlace(i, clock), home = board(i);
-        const f = index > i ? 1 : cheer ?? 0;
+        const f = index > i ? 1 : index === i ? cheer ?? 0 : 0;
         const travel = THREE.MathUtils.smoothstep(f, .02, .95);
         const jump = Math.sin(Math.PI * f);
-        const size = (i === 2 ? .39 : .52) * (i === index ? 1 - retreat * .99 : 1);
+        const size = (i === 2 ? .39 : i === 4 ? .26 : .52) * (i === index ? 1 - retreat * .99 : 1);
         body.scale.setScalar(THREE.MathUtils.lerp(size, .26, travel));
-        body.position.set(p.x, p.y - (i === 2 ? 3.4 : 4.19), p.z).lerp(home, travel);
+        if (i === 4) body.position.copy(this.returning);
+        else body.position.set(p.x, p.y - (i === 2 ? 3.4 : 4.19), p.z);
+        body.position.lerp(home, travel);
         body.position.y += jump * 7 + Math.abs(Math.sin(time * 13)) * jump;
         body.position.z += jump * 7;
-        if (i === 2 && index === 2) {
-          body.scale.multiplyScalar(door);
-          body.position.x -= (1 - door) * 3.46;
-        }
         if (i === index && chirp.visible && cheer !== undefined) {
           chirp.position.copy(body.position).add(new THREE.Vector3(-5.1, 6.84, 1.6));
           chirp.scale.setScalar(Math.sin(Math.PI * cheer / .58));

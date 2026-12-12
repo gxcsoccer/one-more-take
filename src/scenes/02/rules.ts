@@ -14,8 +14,11 @@ export const origin = { x: -21, y: 10, z: 35 };
 export const face = { x: -15.4, y: 20.7, z: 17 };
 export const catEyes = { x: 10, y: 15.5, z: 10 };
 export const mirror = { x: 4, y: 17, z: plane };
-export const flag = { x: 14.1, height: 9.3, near: 13.25, far: 36 };
+// Lamp-facing surfaces, including the 0.52 cm partition in blackout-stage.glb.
+export const alcove = { x: 17.45, height: 26.74, near: 0, far: 13.1 };
+export const flag = { x: 13.655, height: 9.3, near: 13.25, far: 36 };
 export const exit = { x: 28.4, y: 3.5, z: 4.8 };
+export const focus = (index: number) => index === 2 ? exit.z : plane;
 export const corner = { x: 23, y: 4.2, z: plane };
 export const start = { x: -2.8, y: 9.4 };
 export const frameRadius = 3.8;
@@ -32,16 +35,17 @@ export function hidingPlace(index: number, time: number) {
 }
 
 export function read(index: number, time: number, rig: Rig, exitOn = true) {
-  const duck = hidingPlace(index, time), point = { ...rig.aim, z: plane };
+  const duck = hidingPlace(index, time), point = { ...rig.aim, z: focus(index) };
   const angle = Math.atan2(5, Math.hypot(point.x - origin.x, point.y - origin.y, plane - origin.z));
   const fallsOn = (target: typeof duck) => rig.on && inBeam(origin, point, target, angle);
   const framed = (target: typeof duck) => fallsOn(target) && distance(point, target) <= frameRadius;
-  const stop = index === 3 && intercept(origin, point, flag);
+  const obstacle = index === 2 ? alcove : index === 3 ? flag : undefined;
+  const stop = obstacle && rig.on ? intercept(origin, point, obstacle) : undefined;
   const bounce = index === 3 && !stop && framed(mirror);
   const clean = index < 2 ? framed(duck) : index === 3 && bounce && rig.turned;
   return {
-    duck, angle, clean, bounce, end: stop || point,
-    byExit: index === 2 && !rig.on && visibleByLight(false, exitOn),
+    duck, angle, clean, bounce, blocked: !!stop, end: stop ?? point,
+    byExit: index === 2 && visibleByLight(false, exitOn),
     catLit: fallsOn(catEyes) || (bounce && !rig.turned),
     disturbing: fallsOn(face),
   };

@@ -4,7 +4,7 @@ import type { Vec3 } from '../../sim/light';
 import { canvasTexture } from '../assets';
 import type { Stage } from '../stage';
 import { fitLamp } from './lamp';
-import { contactShadow } from './track';
+import { contactShadow, glowTexture } from './track';
 import { box, brass, glow, group, hoop, oval, put, spool, trim } from './workshop';
 
 const white = 0xffedbc, red = 0xaa211c;
@@ -18,7 +18,7 @@ function shaft(parent: THREE.Group, origin: Vec3, startRadius: number, endRadius
     for (const [stop, alpha] of [[0, 0], [.17, .27], [.5, .84], [.83, .27], [1, 0]]) g.addColorStop(stop, 'rgba(255,255,255,' + alpha + ')');
     k.fillStyle = g;
     for (let i = 0; i < 128; i++) {
-      k.globalAlpha = (1 - i / 128) ** .68;
+      k.globalAlpha = .36 + .64 * (1 - i / 128) ** .86;
       k.fillRect(0, i, 128, 1);
     }
   });
@@ -109,6 +109,13 @@ export function searchlight(stage: Stage, parent: THREE.Group, origin: Vec3) {
   const shine = glow(cart, 0xffaa40, 0, 4, -.52, 7);
   shine.material.opacity = .42;
   const beam = shaft(parent, origin, 2.9, 6.8);
+  const impact = group(parent);
+  const patch = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.1), new THREE.MeshBasicMaterial({
+    map: glowTexture(), color: 0xffba50, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  patch.rotation.y = -Math.PI / 2;
+  impact.add(patch);
+  glow(impact, 0xffbf5b, -.22, 0, .13, 3.9).material.opacity = .68;
   const spot = beam.light;
   spot.castShadow = true;
   spot.shadow.mapSize.setScalar(Math.min(1024, stage.shadowSize));
@@ -121,7 +128,7 @@ export function searchlight(stage: Stage, parent: THREE.Group, origin: Vec3) {
     return stage.toClient(p.x, p.y, p.z);
   };
   return {
-    handle: () => screen(ring), power: () => screen(power),
+    stand, handle: () => screen(ring), power: () => screen(power),
     dress: () => [
       stage.art.model('lamp').then(model => {
         if (!model) return;
@@ -133,7 +140,7 @@ export function searchlight(stage: Stage, parent: THREE.Group, origin: Vec3) {
       }),
       stage.art.mount('lamp-switch', mount, dummy, model => { rocker = model.getObjectByName('Rocker')!; }),
     ],
-    aim(end: Vec3, on: boolean, charge: number, angle: number, time: number) {
+    aim(end: Vec3, on: boolean, charge: number, angle: number, time: number, blocked: boolean) {
       const d = direction(origin, end);
       pivot.rotation.set(Math.asin(d.y), Math.atan2(-d.x, -d.z), 0, 'YXZ');
       ring.rotation.y = -pivot.rotation.y;
@@ -142,6 +149,8 @@ export function searchlight(stage: Stage, parent: THREE.Group, origin: Vec3) {
       shine.visible = on;
       bars.forEach((b, i) => (b.material as THREE.MeshBasicMaterial).color.setHex(
         i >= Math.ceil(charge * 4) ? 0x352924 : charge <= .25 ? 0xff4022 : 0xffce62));
+      impact.visible = blocked;
+      impact.position.set(end.x - .075, end.y, end.z);
       beam.show(end, on ? 7.3 : 0, angle, time, 6.27);
     },
   };

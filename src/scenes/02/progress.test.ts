@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMark, expose, replaceTray, rescue, retake, win } from './evidence';
+import { canCut, expose, mark, replaceTray, rescue, retake, win } from './evidence';
 import { book, checkpointOf, fresh, guided, type Save } from './progress';
 import { emits } from './rules';
 
@@ -22,23 +22,41 @@ describe('the blackout take book', () => {
     for (const n of [1, 2]) {
       const tray = s.lineup;
       expect(guided(s)).toBe(false);
-      expect(s.lineup.every(k => canMark(s, k, true) && canMark(s, k, false))).toBe(true);
+      expect(canCut(s)).toBe(false);
+      for (const i of s.lineup.keys()) {
+        mark(s, i);
+        expect(s.picks[i]).toBe(true);
+        mark(s, i);
+        expect(s.picks[i]).toBe(false);
+        mark(s, i);
+        expect(s.picks[i]).toBe(true);
+      }
+      expect(canCut(s)).toBe(true);
       predict(s, false);
       expect(win(s)).toBe(false);
       expect(s.stats.shots).toBe(n);
       expect(checkpointOf(structuredClone(s))).toEqual(s);
-      expect(canMark(s, s.lineup[2], true)).toBe(false);
+      expect(canCut(s)).toBe(false);
+      const locked = [...s.picks];
+      mark(s, 2);
+      expect(s.picks).toEqual(locked);
       replaceTray(s);
       expect(s.picks.every(p => p === null)).toBe(true);
       expect(s.lineup.some(k => !tray.includes(k))).toBe(true);
       expect(checkpointOf(s)).toBe(s);
     }
     expect(guided(s)).toBe(true);
-    for (const item of s.lineup) {
-      expect(canMark(s, item, emits(item))).toBe(true);
-      expect(canMark(s, item, !emits(item))).toBe(false);
+    for (const [i, item] of s.lineup.entries()) {
+      expect(s.observed[item]).toBe(emits(item));
+      mark(s, i);
+      if (emits(item)) mark(s, i);
+      expect(canCut(s)).toBe(false);
+      expect(checkpointOf(structuredClone(s))).toEqual(s);
+      mark(s, i);
     }
-    predict(s, true);
+    expect(canCut(s)).toBe(true);
+    expect(s.stats.found).toBe(4);
+    expose(s);
     expect(win(s)).toBe(true);
     replaceTray(s);
     expect(s.exposed).toBe(true);

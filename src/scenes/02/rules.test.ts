@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { battery, visibleByLight } from '../../kit/blackout';
 import { Run } from '../../kit/run';
 import { bounded, direction, intercept, mirrorNormal, reflect } from '../../sim/beam';
-import { bounds, catEyes, corner, draw, emits, exit, face, flag, hidingPlace, hold, mirror, origin, plane, pool, read, recap, result, seconds, total, waves, type Prop, type Rig } from './rules';
+import { alcove, bounds, catEyes, corner, draw, emits, exit, face, flag, hidingPlace, hold, mirror, origin, plane, pool, read, recap, result, seconds, total, waves, type Prop, type Rig } from './rules';
 
 const aim = (point: Rig['aim'], on = true, turned = false): Rig => ({ aim: point, on, turned });
 
@@ -33,7 +33,12 @@ describe('Blackout Hide-and-Seek', () => {
   });
 
   it('borrows real green light and never consumes battery while the red lamp is off', () => {
-    expect(read(2, 0, aim(exit)).byExit).toBe(false);
+    const direct = read(2, 0, aim(exit));
+    expect(direct.byExit).toBe(true);
+    expect(direct.blocked).toBe(true);
+    expect(direct.end.x).toBe(alcove.x);
+    expect(direct.end.z).toBeLessThan(alcove.far);
+    expect(read(2, 0, aim(exit), false).byExit).toBe(false);
     expect(read(2, 0, aim(exit, false)).byExit).toBe(true);
     expect(read(2, 0, aim(exit, false), false).byExit).toBe(false);
     expect(battery(1, true, seconds, seconds)).toBe(0);

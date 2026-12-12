@@ -15,11 +15,11 @@ import { bounded, distance, type Point } from '../../sim/beam';
 import { bench } from './bench';
 import { wrapCard } from './cards';
 import { demonstration } from './demonstration';
-import { canMark, expose, replaceTray, rescue, retake, win } from './evidence';
+import { canCut, expose, mark, replaceTray, rescue, retake, win } from './evidence';
 import { consoleOnSet, word } from './hud';
 import { book, fresh, type Save } from './progress';
 import { QUESTIONS, rounds } from './questions';
-import { bounds, exit, face, hidingPlace, hold, id, mirror, plane, read, seconds, start, total, wakeTime, waves } from './rules';
+import { bounds, exit, face, focus, hidingPlace, hold, id, mirror, read, seconds, start, total, wakeTime, waves } from './rules';
 import { buildSet, night } from './set';
 
 const stage = new Stage($('stage'), night);
@@ -35,10 +35,10 @@ let last = performance.now(), time = 0, reset = 0, startled = false, caught = fa
 const here = () => s.stats.found - Number(shoot.phase === 'cheer');
 const measure = () => read(here(), s.clock, s.rig);
 const screen = ({ x, y, z }: { x: number; y: number; z: number }) => stage.toClient(x, y, z);
-const aimPoint = () => screen({ ...s.rig.aim, z: plane });
+const aimPoint = () => screen({ ...s.rig.aim, z: focus(here()) });
 const ready = () => shoot.canMove && shoot.phase === 'live' && !reset;
-const reveal = () => shoot.phase === 'shot' && shoot.age >= 1.3;
-const powerHint = () => here() === 2 && s.rig.on && (shoot.age > 5 || s.charge < .22);
+const reveal = () => shoot.phase === 'shot' && shoot.age >= (win(s) ? 2.52 : 1.3);
+const powerHint = () => s.rig.on && s.charge < .2;
 
 function checkpoint() {
   if (s.run) book.write(s);
@@ -56,8 +56,7 @@ function aim(p: Point) {
 function power() {
   if (!ready() || !s.rig.on && s.charge < .1) return;
   s.rig.on = !s.rig.on;
-  caught = false;
-  shoot.progress = 0;
+  if (!caught) shoot.progress = 0;
   moved();
   void sound.play('grip', s.rig.on ? 1.28 : .82);
   checkpoint();
@@ -71,18 +70,19 @@ function turn() {
 }
 function collect() {
   if (!ready() || !measure().byExit) return;
+  s.rig.aim = { x: exit.x, y: exit.y };
   caught = true;
   moved();
 }
-function pick(i: number, stays: boolean) {
-  if (shoot.paused || shoot.phase !== 'blind' || !canMark(s, s.lineup[i], stays)) return;
-  s.picks[i] = stays;
+function pick(i: number) {
+  if (shoot.paused || shoot.phase !== 'blind') return;
+  mark(s, i);
   moved();
   void sound.play('grip');
   checkpoint();
 }
 function cut() {
-  if (s.picks.includes(null) || s.exposed || !shoot.submit()) return;
+  if (!canCut(s) || !shoot.submit()) return;
   input.clear();
   expose(s);
   void sound.play('clap');
@@ -99,7 +99,7 @@ function next() {
 
 const input = controls(stage, shoot, [{
   position: aimPoint, handle: set.lamp.handle,
-  aim: p => aim(stage.frontPoint(p.x, p.y, plane)),
+  aim: p => aim(stage.frontPoint(p.x, p.y, focus(here()))),
 }], {
   tap(x, y) {
     if (!ready()) return true;
@@ -146,6 +146,7 @@ function enter() {
   if (here() === 4) {
     boxes ??= bench(stage);
     boxes.show(s.lineup);
+    if (!s.exposed) void sound.play('quack', .81);
   } else boxes?.hide();
   void sound.play('clap');
 }
@@ -168,7 +169,7 @@ function live(dt: number) {
   if (!ready()) return false;
   s.clock += dt;
   if (input.x || input.z) aim({ x: s.rig.aim.x + input.x * 18 * dt, y: s.rig.aim.y - input.z * 18 * dt });
-  if (s.stats.found || s.moved || !s.rig.on) s.charge = battery(s.charge, s.rig.on, dt, seconds);
+  if (!caught && (s.stats.found || s.moved || !s.rig.on)) s.charge = battery(s.charge, s.rig.on, dt, seconds);
   const hit = measure();
   const noise = s.stirring;
   s.stirring = Math.max(0, Math.min(1, noise + (hit.disturbing ? 1 : -2) * dt / wakeTime));
@@ -186,7 +187,7 @@ function caption() {
   if (shoot.phase !== 'live') return '';
   if (reset) return word(startled ? 'wake' : 'flat');
   if (s.stirring > .19) return word('quiet');
-  if (here() === 2) return word(!s.rig.on ? 'green' : powerHint() ? 'off' : 'search');
+  if (here() === 2) return word(shoot.age > 5 || !s.rig.on ? 'green' : 'search');
   if (!s.rig.on) return word('saves');
   if (shoot.progress) return word('steady');
   if (here() === 3) return word(measure().bounce ? 'turn' : shoot.age < 5 ? 'blocked' : 'aimMirror');
@@ -216,7 +217,10 @@ function step(dt: number, elapsed: number) {
     case 'target': enter(); break;
     case 'wrap': finish(); void sound.play('wrap'); break;
   }
-  if (!wasVisible && reveal()) void sound.play(win(s) ? 'hit' : 'miss');
+  if (!wasVisible && reveal()) {
+    void sound.play(win(s) ? 'hit' : 'miss');
+    if (!win(s)) void sound.play('quack', .82);
+  }
 }
 function frame(now: number) {
   const elapsed = shoot.paused || document.hidden ? 0 : Math.max(0, now - last) / 1000;
@@ -228,18 +232,20 @@ function frame(now: number) {
   const { phase, paused, playing, waveIx } = shoot;
   $('burst').hidden = !reset;
   const predicting = phase === 'blind' || phase === 'shot';
-  set.world.visible = !predicting && phase !== 'quiz';
+  set.world.visible = phase !== 'quiz';
   if (phase === 'quiz') {
     demo!.update(dt, time);
     cast!.update(time);
   } else if (predicting) {
-    boxes!.update(s.lineup, time, phase === 'shot' ? shoot.age / .72 : 0, win(s));
-    if (!paused) panel.predict(s, reveal());
+    set.update(dt, time, { index: 4, clock: s.clock, rig: { ...s.rig, on: false }, charge: s.charge, cabinet: true });
+    set.returning.copy(boxes!.update(s, time, shoot.age, win(s), reveal()));
+    if (!paused) panel.predict(s, reveal(), boxes!);
   } else {
     const retreat = reset ? Math.min(1, (1.55 - reset) * 6, reset * 3) : 0;
     const rig = phase === 'intro' ? { ...s.rig, aim: { x: 1.2, y: 11.6 } } : s.rig;
-    set.update(dt, here(), s.clock, rig, s.charge, time, s.stirring, startled, retreat, shoot.cheer, ready() && s.moved);
-    if (phase === 'live' && !paused) panel.live(s, set.lamp.power(), shoot.progress, powerHint());
+    set.update(dt, time, { index: here(), clock: s.clock, rig, charge: s.charge, meter: s.stirring,
+      startled, retreat, cheer: shoot.cheer, aim: ready() && s.moved });
+    if (phase === 'live' && !paused) panel.live(s, set.lamp.power(), shoot.progress, powerHint(), shoot.age > 5 || !s.rig.on);
   }
   hud.update(playing, paused, waveIx, s.stats.found, caption());
   stage.render(dt);
@@ -284,12 +290,13 @@ Object.assign(window, {
     get stats() { return s.stats; }, get wave() { return shoot.waveIx; },
     get saved() { return book.checkpoint; }, get progress() { return shoot.progress; },
     get measured() { return measure(); }, get resetting() { return reset > 0; },
-    get aim() { return aimPoint(); }, aimAt: (x: number, y: number) => screen({ x, y, z: plane }),
+    get aim() { return aimPoint(); }, aimAt: (x: number, y: number) => screen({ x, y, z: focus(here()) }),
     get duck() { return screen(hidingPlace(here(), s.clock)); },
     get face() { return screen(face); }, get mirror() { return screen(mirror); },
     get rig() { return s.rig; }, get charge() { return s.charge; },
     get handle() { return set.lamp.handle(); }, get switch() { return set.lamp.power(); },
     get lineup() { return s.lineup; }, get picks() { return s.picks; },
+    get doorDuck() { return set.doorDuck; }, get lastDuck() { return boxes?.duck; },
     get log() { return book.forRun(s.run); },
     get ready() { return stage.art.ready; }, get art() { return stage.art; },
     get interview() { return quiz && { ...quiz.status, photos: album.prints.filter(Boolean).length }; },

@@ -50,7 +50,16 @@ export function replaceTray(s: Save) {
   s.exposed = s.moved = false;
 }
 
-/** On the third tray every repeated prop has already been observed. */
-export function canMark(s: Save, item: Prop, stays: boolean) {
-  return !s.exposed && (!guided(s) || stays === s.observed[item]);
+/** No locked-in prediction can be changed. On the guided take, all five
+ * tags have to agree with the stored observations before the switch works. */
+export function canCut(s: Save) {
+  return !s.exposed && s.lineup.every((item, i) =>
+    s.picks[i] !== null && (!guided(s) || s.picks[i] === s.observed[item]));
+}
+
+export function mark(s: Save, i: number) {
+  if (!s.exposed && Number.isInteger(i) && i >= 0 && i < s.picks.length) {
+    s.picks[i] = s.picks[i] !== true;
+    s.moved = true;
+  }
 }
