@@ -35,6 +35,8 @@ const TABLE = { w: 330, d: 200, z0: -48 };
 const BLOCK = { a: { w: 44, h: 30 }, b: { w: 39, h: 42 }, d: 16 };
 /** How far below the table top the room's floor lies. */
 const ROOM_FLOOR = 82;
+/** Moonlight: what the room's two lights turn into when `moon` is 1. */
+const MOON = { sky: new THREE.Color(0x5f86e6), ground: new THREE.Color(0x1c2440), key: new THREE.Color(0x86a8ff) };
 
 export type Pickable = 'lamp' | 'mark' | 'clapper';
 
@@ -49,6 +51,13 @@ export interface StageOptions {
   /** 'building' is Scene 02's set. 'studio' is the bare table in front of a dark backdrop. */
   set?: 'building' | 'studio';
   /** Points that must be on screen in the wide view and in the film view, and where the film camera looks. */
+  /**
+   * A night set for play: every window dark, no measuring pole or tape, and the paper neighbours
+   * lit from inside their rooms so they can be seen in a shadow.
+   */
+  night?: boolean;
+  /** Where the clapperboard stands, how it is turned, and how big it is at rest and when it is waiting to be tapped. */
+  clapper?: { x: number; z: number; turn: number; rest: number; ready: number };
   frame?: { wide: [number, number, number][]; wideLook: [number, number, number]; film: [number, number, number][]; look: [number, number, number]; height: number; /** Direction from the look-at point to the wide camera. */ dir?: [number, number, number]; /** How low and how high on screen those points may sit, -1 bottom to 1 top. */ low?: number; high?: number };
 }
 
@@ -77,6 +86,10 @@ export class Stage {
   walking = false;
   lampOn = false;
   houseLights = 1;
+  /** 0 = the warm working lights of the studio, 1 = blue moonlight. */
+  moon = 0;
+  private moonT = 0;
+  private clapScale = 1;
   film = false;
   /** Push in on the cat, for its entrance. */
   closeUp = false;
@@ -328,7 +341,7 @@ export class Stage {
     L.windows.cols.forEach((cx, ci) => {
       for (let s = 0; s < W.storeys; s++) {
         const cy = L.windows.y0 + s * W.storeyH;
-        const lit = home.has(`${ci}:${s}`) || (ci * 7 + s * 5) % 3 !== 0;
+        const lit = !this.opts.night && (home.has(`${ci}:${s}`) || (ci * 7 + s * 5) % 3 !== 0);
         const f = new THREE.Mesh(new THREE.BoxGeometry(L.windows.w + 1, L.windows.h + 1, 0.5), frame);
         f.position.set(cx, cy, 0.2);
         const g = new THREE.Mesh(new THREE.PlaneGeometry(L.windows.w, L.windows.h), lit ? glassLit[(ci + s) % 3] : glassDark);
@@ -350,7 +363,7 @@ export class Stage {
     });
     const stick = new THREE.Mesh(new THREE.PlaneGeometry(3.2, W.height), new THREE.MeshStandardMaterial({ map: pole, roughness: 1 }));
     stick.position.set(W.x0 - 3.2, W.height / 2, 0.3);
-    this.scene.add(stick);
+    if (!this.opts.night) this.scene.add(stick);
 
     // Chalk layer for the storyboard outline and the trace of the last take.
     const c = document.createElement('canvas');
@@ -399,7 +412,7 @@ export class Stage {
     strip.rotation.x = -Math.PI / 2;
     strip.position.set(L.lamp.x + 7.6, 0.08, L.duck.z + 10 + 40);
     strip.receiveShadow = true;
-    this.scene.add(strip);
+    if (!this.opts.night) this.scene.add(strip);
 
     // The duck's floor mark: a tape cross with a pin to grab.
     const tapeMat = new THREE.MeshStandardMaterial({ color: 0xff7a59, roughness: 0.7 });
@@ -550,8 +563,9 @@ export class Stage {
     foot.position.y = 0.5;
     this.clapper.add(board, base, this.clapArm, foot);
     this.clapper.traverse(o => { (o as THREE.Mesh).castShadow = false; });
-    this.clapper.position.set(44, 0, 92);
-    this.clapper.rotation.y = -0.5;
+    const at = this.opts.clapper;
+    this.clapper.position.set(at?.x ?? 44, 0, at?.z ?? 92);
+    this.clapper.rotation.y = at?.turn ?? -0.5;
     this.scene.add(this.clapper);
   }
 
@@ -831,6 +845,8 @@ export class Stage {
       const p = people[i % 3];
       if (!p.idle || !p.raised) return;
       const mat = new THREE.MeshStandardMaterial({ map: p.idle, transparent: true, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide });
+      // At night the neighbour is lit by the lamp in their own room, not by ours.
+      if (this.opts.night) { mat.emissiveMap = p.idle; mat.emissive = new THREE.Color(0xffe2b8); mat.emissiveIntensity = 0.85; }
       const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), mat);
       // Stand the bust's bottom edge on the window's lower frame.
       cardMesh.position.y = -this.L.windows.h / 2 + SIZE / 2 - FOOT * SIZE;
@@ -905,7 +921,7 @@ export class Stage {
       stripes(ck, 7, 5);
       k.drawImage(c, 0, 0);
     }
-    if (this.catVisible) {
+    if (this.catVisible && !this.opts.night) {
       // The director's note around the cat: a little chalk sun. Keep this one in the light.
       const cx = (CAT.seat.x - this.L.wall.x0) * 10, cy = H - (CAT.seat.y + 4.1) * 10, r = 66;
       k.save();
@@ -1043,6 +1059,10 @@ export class Stage {
     const room = 1 - this.black;
     this.hemi.intensity = (0.16 + 1.05 * this.house) * room;
     this.work.intensity = (0.05 + 1.25 * this.house) * room;
+    this.moonT = ease(this.moonT, this.moon, dt, 3);
+    this.hemi.color.setHex(0xa9c4d6).lerp(MOON.sky, this.moonT);
+    this.hemi.groundColor.setHex(0x3a2c24).lerp(MOON.ground, this.moonT);
+    this.work.color.setHex(0xffe9cf).lerp(MOON.key, this.moonT);
     (this.skins.sky as THREE.MeshBasicMaterial).color.setHex(0x9aa7a8).multiplyScalar(room);
     (this.skirt.material as THREE.MeshBasicMaterial).color.setHex(0x1b4f43).multiplyScalar(room);
     (this.scene.background as THREE.Color).setHex(0x0f2d31).multiplyScalar(room);
@@ -1088,6 +1108,12 @@ export class Stage {
     this.clapT = Math.min(1, this.clapT + dt * 3.5);
     this.clapArm.rotation.z = this.clapT < 0.35 ? 0.55 * (1 - this.clapT / 0.35) : this.clapT < 1 ? 0 : this.clapperReady ? 0.3 + Math.sin(t * 6) * 0.08 : 0.3;
     this.clapper.position.y = this.clapperReady && !this.film ? Math.abs(Math.sin(t * 4)) * 0.9 : 0;
+    if (this.opts.clapper) {
+      this.clapScale = ease(this.clapScale, this.clapperReady ? this.opts.clapper.ready : this.opts.clapper.rest, dt, 7);
+      this.clapper.scale.setScalar(this.clapScale);
+      this.handles.clapper.scale.setScalar(this.clapScale);
+      this.handles.clapper.position.y = 8 * this.clapScale;
+    }
 
     // Residents throw their arms up and drop out of sight when the shadow reaches them.
     for (const r of this.residents) {
@@ -1102,7 +1128,7 @@ export class Stage {
       if (r.card) {
         // Paper resident: same rise and drop, and the pose is a second cut-out rather than moving arms.
         const want = up > 0.12 ? r.card.raised : r.card.idle;
-        if (r.card.mat.map !== want) { r.card.mat.map = want; r.card.mat.needsUpdate = true; }
+        if (r.card.mat.map !== want) { r.card.mat.map = want; if (r.card.mat.emissiveMap) r.card.mat.emissiveMap = want; r.card.mat.needsUpdate = true; }
       } else for (const side of ['armL', 'armR']) { const arm = r.group.getObjectByName(side)!; arm.position.y = -1.9 + up * 2.4; arm.rotation.z = (side === 'armL' ? 1 : -1) * up * 0.5; }
     }
 
