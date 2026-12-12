@@ -36,8 +36,7 @@ function camera(i: number) {
 
 /** Only the speaker stands on the live set. The camera pulls back for the
  * demonstration, so place the cutout by its feet under the speech bubble. */
-export function reporters(stage: Stage) {
-  const height = 25;
+export function reporters(stage: Stage, height = 25, front = 102) {
   const cast = [0, 1, 2].map(i => {
     const body = new THREE.Group(), fallback = camera(i);
     const material = new THREE.MeshBasicMaterial({ map: fallback, transparent: true, alphaTest: .066, depthWrite: false, toneMapped: false });
@@ -79,7 +78,7 @@ export function reporters(stage: Stage) {
         // Stay on the camera side of the far lamp stop, never in the light path.
         const p = stage.tablePoint(w * .742, h * .722, 0);
         const body = cast[active].body;
-        if (p) body.position.set(p.x, 0, Math.max(102, p.z));
+        if (p) body.position.set(p.x, 0, Math.max(front, p.z));
       }
       const me = cast[active].figure;
       me.rotation.z = (mood === 'puzzled' ? -.038 : 0) + .012 * Math.sin(t * 3);

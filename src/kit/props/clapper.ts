@@ -36,7 +36,7 @@ export class Clapper {
     this.paint();
     const board = new THREE.Mesh(new THREE.BoxGeometry(16, 12, 0.9), [0, 1, 2, 3].map(() => new THREE.MeshStandardMaterial({ color: 0x1b2224, roughness: 0.6 })).concat([(this.face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.25 })), new THREE.MeshStandardMaterial({ color: 0x1b2224 })]));
     board.position.y = 7;
-    const stripes = canvasTexture(512, 64, s => { s.fillStyle = '#f3e7c9'; s.fillRect(0, 0, 512, 64); s.fillStyle = '#1b2224'; for (let i = -1; i < 9; i++) { s.beginPath(); s.moveTo(i * 64, 64); s.lineTo(i * 64 + 32, 64); s.lineTo(i * 64 + 64, 0); s.lineTo(i * 64 + 32, 0); s.fill(); } });
+    const stripes = slateStripes();
     const armMat = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6, emissiveMap: stripes, emissive: 0x8e7960 });
     const base = new THREE.Mesh(new THREE.BoxGeometry(16, 1.8, 1), armMat);
     base.position.y = 13.9;
@@ -78,3 +78,13 @@ export class Clapper {
     this.handle.position.set(this.at.x, 8 * this.size, this.at.z);
   }
 }
+
+export const slateStripes = () => canvasTexture(512, 64, s => {
+  s.fillStyle = '#f3e7c9'; s.fillRect(0, 0, 512, 64);
+  s.fillStyle = '#1b2224';
+  for (let i = -1; i < 9; i++) {
+    s.beginPath(); s.moveTo(i * 64, 64);
+    s.lineTo(i * 64 + 32, 64); s.lineTo(i * 64 + 64, 0);
+    s.lineTo(i * 64 + 32, 0); s.fill();
+  }
+});

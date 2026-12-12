@@ -54,6 +54,17 @@ export class Cat {
     this.rider.position.y = Math.sin(Math.PI * t) * 5;
   }
 
+  /** A scene with its own stand can seat the model without the ledge or meter. */
+  perch(parent: THREE.Group) {
+    parent.add(this.cat);
+    this.cat.position.set(0, 0, 0);
+    this.cat.scale.setScalar(1);
+    return (lit: boolean) => {
+      for (const mat of this.catGlow) mat.emissiveIntensity = lit ? 1 : 0;
+      for (const eye of this.catEyes) (eye.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 1.6 : 0;
+    };
+  }
+
   get x() { return this.ledge.position.x + CAT.seat.x; }
 
   update(dt: number, t: number, sulking: boolean) {

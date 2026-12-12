@@ -32,6 +32,7 @@ export class Stage {
   private bloom: UnrealBloomPass;
   private raycaster = new THREE.Raycaster();
   private hemi = new THREE.HemisphereLight(0x8cbae0, 0x3a2c24, .67);
+  private rim = new THREE.DirectionalLight(0xa4cfff, .8);
   private work = new THREE.DirectionalLight(0xb8d7ff, 1.12);
   private quality: AdaptiveResolution;
   private ratio: number;
@@ -60,9 +61,8 @@ export class Stage {
     this.scene.background = new THREE.Color(0x0f2d31);
 
     this.work.position.set(-100, 155, 112);
-    const rim = new THREE.DirectionalLight(0xa4cfff, .8);
-    rim.position.set(35, 60, -70);
-    this.scene.add(this.hemi, this.work, rim);
+    this.rim.position.set(35, 60, -70);
+    this.scene.add(this.hemi, this.work, this.rim);
     this.skins = { floor: this.buildTable(), sky: this.buildBackdrop() };
     this.composer = new EffectComposer(r);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -73,8 +73,15 @@ export class Stage {
     window.addEventListener('resize', () => this.resize());
   }
 
-  async dress() {
-    const [wood, sky] = await Promise.all([this.art.texture('floor', 'slots'), this.art.texture('sky', 'slots')]);
+  /** Artistic fill is independent of the sources under test. */
+  fill(amount: number) {
+    this.hemi.intensity = .67 * amount;
+    this.work.intensity = 1.12 * amount;
+    this.rim.intensity = .8 * amount;
+  }
+
+  async dress(backdrop = true) {
+    const [wood, sky] = await Promise.all([this.art.texture('floor', 'slots'), backdrop ? this.art.texture('sky', 'slots') : null]);
     if (wood) {
       wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
       wood.repeat.set(TABLE.w / 180, TABLE.d / 180);
@@ -170,6 +177,12 @@ export class Stage {
     const out = new THREE.Vector3();
     return this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), out) ? out : null;
   }
+  /** Intersect the pointer with an upright aiming plane through the set. */
+  frontPoint(cx: number, cy: number, z: number) {
+    this.raycaster.setFromCamera(this.ndc(cx, cy), this.camera);
+    return this.raycaster.ray.at((z - this.camera.position.z) / this.raycaster.ray.direction.z, new THREE.Vector3());
+  }
+
   /** Screen position of a point on the set, for hints and automated tests. */
   toClient(x: number, y: number, z: number) {
     const v = new THREE.Vector3(x, y, z).project(this.camera), r = this.renderer.domElement.getBoundingClientRect();

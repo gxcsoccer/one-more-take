@@ -53,7 +53,7 @@ export class Run {
     return true;
   }
 
-  tick(dt: number, clean: boolean): Transition {
+  tick(dt: number, clean?: boolean): Transition {
     if (this.paused || !this.playing) return;
     this.age += dt;
     if (this.readiness === 'title' && this.age >= 2.6) this.readiness = 'waiting';
@@ -68,7 +68,8 @@ export class Run {
       this.progress = Math.max(0, Math.min(1, this.progress + dt / this.hold * (clean ? 1 : -2)));
       if (this.progress < 1) return;
     } else if (this.phase === 'shot') {
-      if (this.age < .8) return;
+      // An interactive reveal can keep the shutter open until the player continues.
+      if (this.age < .8 || clean === undefined) return;
       if (this.revealed) {
         if (this.age < 3) return;
         this.phase = 'blind';

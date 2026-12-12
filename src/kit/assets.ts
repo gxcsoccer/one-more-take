@@ -23,6 +23,16 @@ export class Art {
     } catch { return null; }
   }
 
+  /** Keep each stand-in independent of the other downloads on the same set. */
+  async mount(name: string, parent: THREE.Object3D, fallback: THREE.Object3D, fit?: (model: THREE.Group) => void) {
+    const model = await this.model(name);
+    if (!model) return;
+    fit?.(model);
+    parent.add(model);
+    fallback.removeFromParent();
+    this.loaded.push('model:' + name);
+  }
+
   async model(name: string) {
     const file = (await manifest).models?.[name];
     if (!file) return;
