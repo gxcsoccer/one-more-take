@@ -30,8 +30,8 @@ export const HOLD = { scare: 0.55, wake: 1.1 };
 
 const waves: Wave[] = [
   { id: 'big', targets: [[3, 0], [4, 1], [2, 2], [4, 3]], sleepers: [], cat: false, blind: false },
-  { id: 'hush', targets: [[2, 1], [5, 0], [6, 1], [1, 2]], sleepers: [[3, 0], [4, 1], [1, 3]], cat: false, blind: false },
-  { id: 'cat', targets: [[3, 1], [1, 0], [6, 2], [0, 3]], sleepers: [[2, 1]], cat: true, blind: false },
+  { id: 'hush', targets: [[2, 1], [5, 0], [0, 1], [1, 2]], sleepers: [[3, 0], [4, 1], [3, 3]], cat: false, blind: false },
+  { id: 'cat', targets: [[3, 1], [1, 0], [5, 1], [1, 2]], sleepers: [[2, 3]], cat: true, blind: false },
   { id: 'dark', targets: [[3, 0], [5, 1], [2, 2]], sleepers: [], cat: false, blind: true },
 ];
 

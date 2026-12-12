@@ -397,7 +397,9 @@ try {
   // Lamp first, then the duck: the take is only good once both are right.
   // Drag like a person would: aim, look, correct.
   const put = async (what, v) => {
+    const before = await omt('o.stats.scared');
     for (let i = 0; i < 4; i++) {
+      if ((await omt('o.stats.scared')) !== before) return;
       await drag((await omt('o.handles'))[what], await omt(what === 'lamp' ? `o.lampAt(${v})` : `o.duckAt(${v})`));
       await wait(250 * SLOW);
       if (Math.abs((await omt(what === 'lamp' ? 'o.pair.lampZ' : 'o.pair.duckX')) - v) < 0.4) return;
@@ -422,11 +424,17 @@ try {
   await page.waitForFunction(() => window.__omt.stats.woke >= 1, null, { timeout: 20000 * SLOW });
   await shot('41-monster-woke');
   if ((await omt('o.stats.scared')) !== 4) fail('Shadow Monster: waking a sleeper must not count as a scare');
-  await aim(await omt('o.answer'));
-  await scaredIs(5);
+  for (let n = 5; n <= 8; n++) {
+    const to = await omt('o.answer');
+    await put('duck', to.duckX);
+    // A broad target may already be covered after the first drag.
+    if ((await omt('o.stats.scared')) < n && !(await omt('o.reading.clean'))) await put('lamp', to.lampZ);
+    await scaredIs(n);
+  }
+  if ((await omt('o.wave')) !== 'cat') fail('Shadow Monster: one pointer should reach the third wave');
 
   const kinds = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.evidence.v2') || '[]').map(e => `${e.shot}:${e.kind}`));
-  for (const k of ['play:take', 'dark:take', 'cat:take', 'play:got-shot', 'dark:got-shot', 'cat:got-shot', 'play:quiz', 'dark:quiz', 'cat:quiz', 'spot:take', 'guess:take', 'star:take', 'spot:got-shot', 'guess:got-shot', 'star:got-shot', 'spot:quiz', 'guess:quiz', 'star:quiz', 'monster-big:take', 'monster-big:got-shot', 'monster-hush:take']) if (!kinds.includes(k)) fail(`no "${k}" evidence was logged`);
+  for (const k of ['play:take', 'dark:take', 'cat:take', 'play:got-shot', 'dark:got-shot', 'cat:got-shot', 'play:quiz', 'dark:quiz', 'cat:quiz', 'spot:take', 'guess:take', 'star:take', 'spot:got-shot', 'guess:got-shot', 'star:got-shot', 'spot:quiz', 'guess:quiz', 'star:quiz', 'monster-big:take', 'monster-big:got-shot', 'monster-hush:take', 'monster-hush:got-shot']) if (!kinds.includes(k)) fail(`no "${k}" evidence was logged`);
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
   console.log(`smoke ok: scene 02 (3 beats, ${sv.keepers.length} keepers, resume and fresh start) and scene 01 (3 beats, ${sv01.keepers.length} keepers, resume) played from the list of scenes; Shadow Monster: first two waves with one pointer, a woken sleeper`);
 } catch (e) {
