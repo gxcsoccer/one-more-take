@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { answers, duo, homeIndex, project, read, SCARE, WAKE, windowShade } from './duo';
+import { answers, monster, homeIndex, project, read, SCARE, WAKE, windowShade } from './monster';
 
-describe('Shadow Monster: the two-player waves', () => {
+describe('Shadow Monster: the waves', () => {
   it('every neighbour can be scared without disturbing a sleeper or the cat, with room to spare', () => {
-    for (const wave of duo.waves) for (const target of wave.targets) {
+    for (const wave of monster.waves) for (const target of wave.targets) {
       // At least 40 places a centimetre apart: a child does not need to find the one right spot.
       expect(answers(wave, target).length, `${wave.id} ${target.join(':')}`).toBeGreaterThanOrEqual(40);
     }
   });
 
-  it('neither player can do it alone: for a high window no duck position works with the lamp far away', () => {
-    const wave = duo.waves[0], top = wave.targets[3];
-    for (let duckX = duo.duck.min; duckX <= duo.duck.max; duckX++) expect(windowShade({ lampZ: duo.lamp.max, duckX }, top)).toBeLessThan(SCARE);
+  it('the top floor is out of reach with the lamp far from the duck', () => {
+    const wave = monster.waves[0], top = wave.targets[3];
+    for (let duckX = monster.duck.min; duckX <= monster.duck.max; duckX++) expect(windowShade({ lampZ: monster.lamp.max, duckX }, top)).toBeLessThan(SCARE);
     expect(answers(wave, top).every(p => p.lampZ < 62)).toBe(true);
   });
 
@@ -22,7 +22,7 @@ describe('Shadow Monster: the two-player waves', () => {
   });
 
   it('sleepers and the cat really are in the way: some clean answers stop being clean', () => {
-    const [, hush, cat] = duo.waves;
+    const [, hush, cat] = monster.waves;
     const free = { ...hush, sleepers: [] };
     expect(answers(free, hush.targets[0]).length).toBeGreaterThan(answers(hush, hush.targets[0]).length);
     expect(answers({ ...cat, cat: false }, cat.targets[0]).length).toBeGreaterThan(answers(cat, cat.targets[0]).length);
@@ -31,7 +31,7 @@ describe('Shadow Monster: the two-player waves', () => {
   });
 
   it('every neighbour in every wave has a home on the stage', () => {
-    for (const wave of duo.waves) for (const w of [...wave.targets, ...wave.sleepers]) expect(homeIndex(w)).toBeGreaterThanOrEqual(0);
-    expect(new Set(duo.residents.map(r => r.join(':'))).size).toBe(duo.residents.length);
+    for (const wave of monster.waves) for (const w of [...wave.targets, ...wave.sleepers]) expect(homeIndex(w)).toBeGreaterThanOrEqual(0);
+    expect(new Set(monster.residents.map(r => r.join(':'))).size).toBe(monster.residents.length);
   });
 });

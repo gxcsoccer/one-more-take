@@ -42,9 +42,9 @@ Branch `feat/duo-prototype` (draft PR #15). `npm run typecheck`, `npm test` (50 
 | File | Role | State |
 |---|---|---|
 | `src/sim/light.ts` | Geometry of light and shadow. Pure, tested. | Stable. |
-| `src/game/duo.ts` | Rules and data of this scene: waves, `windowShade`, `read`, `answers`. Pure, tested. | Stable. |
+| `src/game/monster.ts` | Rules and data of this scene: waves, `windowShade`, `read`, `answers`. Pure, tested. | Stable. |
 | `src/game/stage.ts` | The 3D set. Shows things, never decides. | Has `night`, `moon`, `clapper`, `frame` options added for this scene. |
-| `src/play-duo.ts` | The scene itself: phases, input, HUD, what is added to the set. | Works end to end. Picture half way to the key frames. |
+| `src/play-monster.ts` | The scene itself: phases, input, HUD, what is added to the set. | Works end to end. Picture half way to the key frames. |
 | `scripts/smoke.mjs` | Plays the game in Chrome through `window.__omt`. | Covers wave 1 and a woken sleeper. |
 
 The last commit on the branch is a half-finished pass towards the key frames. What it has:
@@ -52,7 +52,7 @@ all windows dark, one lit window with curtains, sleepers drawn inside their wind
 the sill as the disturbance meter, a HUD of wave dots, one line and a count, a pause button,
 moonlight for the lights-out wave, the clapperboard at the lower left growing when it is wanted.
 
-What is wrong with it (see for yourself at `/?scene=duo`):
+What is wrong with it (see for yourself at `/?scene=monster`):
 
 1. The building is about 42% of the picture's width. The key frames have about 79%.
 2. The sleeper and curtain art is drawn in code as a stand-in.
@@ -66,14 +66,14 @@ What is wrong with it (see for yourself at `/?scene=duo`):
 These are what a review will check first.
 
 1. **The simulation decides, the stage shows.** Whether a window is in shadow is computed in
-   `src/sim` and `src/game/duo.ts` from the lamp's and the duck's positions. Nothing in
-   `stage.ts` or `play-duo.ts` may decide an outcome from what is drawn. The picture and the
+   `src/sim` and `src/game/monster.ts` from the lamp's and the duck's positions. Nothing in
+   `stage.ts` or `play-monster.ts` may decide an outcome from what is drawn. The picture and the
    verdict share the geometry, so they cannot disagree.
 2. **Light travels in straight lines, everywhere.** The lamp, the duck and its shadow are always
    on one line. The spotlight in the 3D scene sits at `lampAt()`. No picture, effect or camera
    trick may show a shadow where a straight ray would not put it. This is the lesson of the game.
 3. **Rules are data and are tested.** A change to a wave, a threshold or the lamp's or duck's
-   range goes in `duo.ts` and keeps `duo.test.ts` true: every target has at least 40 clean
+   range goes in `monster.ts` and keeps `monster.test.ts` true: every target has at least 40 clean
    answers on a 1 cm grid. Add a test for any new rule.
 4. **Art arrives through `public/assets/manifest.json`.** Code loads what the manifest lists and
    keeps a stand-in for anything missing or broken. No art path is written into game code.
@@ -178,7 +178,7 @@ Measured on 12 Dec: 7,600 lines outside assets and docs.
 | Debt | Size | When |
 |---|---|---|
 | `src/v1/`, `v1.html`, `scripts/smoke-v1.mjs`, the `pixi.js` dependency: the first 2D prototype, no longer the game | about 2,000 lines, a quarter of the code | Now. Its own PR against `main`, independent of everything else. |
-| Two ways of playing side by side: set up and watch (`play01.ts`, `play02.ts`) and live play (`play-duo.ts`) | about 870 lines against 530 | The day the user decides after playing. The way that loses is deleted, not kept as a mode. |
+| Two ways of playing side by side: set up and watch (`play01.ts`, `play02.ts`) and live play (`play-monster.ts`) | about 870 lines against 530 | The day the user decides after playing. The way that loses is deleted, not kept as a mode. |
 | `stage.ts` is one 1,180-line class that builds Scene 02's building, lamp, duck, cat and clapperboard for every scene, with an option flag for each difference | 1,180 lines | Straight after the decision above, before a second scene is built on the winning way. Target: a stage that knows light, camera, table and input; each prop a builder in its own file; a scene is a list of props plus its rules. |
 | Art drawn in code as stand-ins inside scene files | small | Removed as each piece of art is delivered. |
 

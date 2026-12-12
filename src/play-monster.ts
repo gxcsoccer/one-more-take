@@ -1,13 +1,10 @@
 /**
- * "Shadow Monster" — the two-player prototype, on Scene 02's set.
- *
- * Nothing is set up and then watched. One player holds the lamp, the other the duck, and the
- * shadow on the building answers at once. It scares the neighbour in the glowing window; it must
- * not rest on a sleeper or on the cat. In the last wave the lamp is off: the two agree where to
- * stand, call ACTION, and the lamp shows whether they were right.
+ * Shadow Monster on Scene 02's set. Move the lamp and the duck to scare the
+ * neighbour in the glowing window. Avoid the sleepers and the cat. In the
+ * final wave, predict the shadow before tapping the clapperboard.
  */
 import * as THREE from 'three';
-import { answers, duo as S, HOLD, homeIndex, project, read, SCARE, WAKE, winCentre, type Pair, type Reading, type Wave, type Win } from './game/duo';
+import { answers, monster as S, HOLD, homeIndex, project, read, SCARE, WAKE, winCentre, type Pair, type Reading, type Wave, type Win } from './game/monster';
 import { CAT } from './game/scene02';
 import { canvasTexture, Stage } from './game/stage';
 import { sfx, unlock } from './game/audio';
@@ -41,7 +38,7 @@ stage.moon = 0.6;
 
 let phase: Phase = 'intro';
 let waveIx = 0, targetIx = 0;
-/** Where the players' hands want things, and where the toys have got to. */
+/** Where the player wants things, and where the toys have got to. */
 const want: Pair = { lampZ: 94, duckX: -24 }, pair: Pair = { ...want };
 let scare = 0;
 let sleep: { meter: number; calm: number }[] = [];
@@ -180,24 +177,18 @@ let eyeOpen = 0, blink = 3;
 // ---------- things drawn over the picture ----------
 const hud = $('hud');
 const make = (cls: string, parent: HTMLElement = hud) => { const d = document.createElement('div'); d.className = cls; parent.appendChild(d); return d; };
-const pips = make('duo-pips'), count = make('duo-count');
-const tags: Record<Hand, HTMLElement> = { lamp: make('duo-tag', document.body), duck: make('duo-tag', document.body) };
+const pips = make('monster-pips'), count = make('monster-count');
 const pauseBtn = document.createElement('button');
-pauseBtn.className = 'duo-pause';
+pauseBtn.className = 'monster-pause';
 hud.appendChild(pauseBtn);
 const resumeBtn = document.createElement('button');
-resumeBtn.className = 'duo-resume';
+resumeBtn.className = 'monster-resume';
 resumeBtn.textContent = '▶';
 resumeBtn.hidden = true;
 hud.appendChild(resumeBtn);
 
-function place(el: HTMLElement, x: number, y: number, z: number, size?: number) {
-  const c = stage.toClient(x, y, z);
-  if (size !== undefined) el.style.width = el.style.height = `${size}px`;
-  el.style.transform = `translate(${c.x}px, ${c.y}px) translate(-50%, -50%)`;
-}
 function pop(text: string, x: number, y: number, z: number, cls = '') {
-  const el = make(`duo-pop ${cls}`, document.body), c = stage.toClient(x, y, z);
+  const el = make(`monster-pop ${cls}`, document.body), c = stage.toClient(x, y, z);
   el.textContent = text;
   el.style.left = `${c.x}px`; el.style.top = `${c.y}px`;
   setTimeout(() => el.remove(), 1300);
@@ -221,7 +212,7 @@ function startWave(ix: number) {
   Object.assign(catMeter, { meter: 0, calm: 0 });
   stage.catVisible = w.cat;
   stage.drawChalk({ x0: S.wall.x0, y0: 0, cols: 1, rows: 1, cell: 1 }, null, null);
-  burst(t(`duo.${w.id}`), t(`duo.${w.id}.sub`), true);
+  burst(t(`monster.${w.id}`), t(`monster.${w.id}.sub`), true);
   sfx.clap();
   stage.clap();
   nextTarget();
@@ -247,22 +238,22 @@ function scared() {
   stage.roar();
   sfx.roar(k);
   sfx.eek();
-  pop(t('duo.eek'), c.x, c.y + 7, 1);
+  pop(t('monster.eek'), c.x, c.y + 7, 1);
   glow.visible = false;
   phase = 'cheer';
   cheerT = 0;
-  record({ level: S.id, shot: `duo-${wave().id}`, kind: 'take', objectives: wave().blind ? ['L04', 'L05', 'I04'] : ['L03', 'L04'], data: { lampToDuck: Math.round(pair.lampZ - S.duck.z), duckX: Math.round(pair.duckX), storey: tg[1], blind: wave().blind, twoHands: true } });
+  record({ level: S.id, shot: `monster-${wave().id}`, kind: 'take', objectives: wave().blind ? ['L04', 'L05', 'I04'] : ['L03', 'L04'], data: { lampToDuck: Math.round(pair.lampZ - S.duck.z), duckX: Math.round(pair.duckX), storey: tg[1], blind: wave().blind } });
 }
 
 function afterCheer() {
   stage.setHome(homeIndex(target()), false);
   if (++targetIx < wave().targets.length) return nextTarget();
-  record({ level: S.id, shot: `duo-${wave().id}`, kind: 'got-shot', objectives: ['L04'], data: { woke: stats.woke, seconds: Math.round(stats.time) } });
+  record({ level: S.id, shot: `monster-${wave().id}`, kind: 'got-shot', objectives: ['L04'], data: { woke: stats.woke, seconds: Math.round(stats.time) } });
   if (waveIx + 1 < S.waves.length) return startWave(waveIx + 1);
   wrap();
 }
 
-/** The last wave: the lamp comes on only when the players say they are ready. */
+/** The last wave: the lamp comes on only when the player taps the board. */
 function action() {
   if (phase !== 'blind') return;
   phase = 'shot';
@@ -283,7 +274,7 @@ function runShot(dt: number) {
     shotJudged = true;
     shotHit = now.clean;
     if (shotHit) return scared();
-    burst(t('duo.miss'), t(now.target >= SCARE ? 'duo.miss.woke' : pair.lampZ > mid().lampZ + 4 ? 'duo.miss.small' : pair.lampZ < mid().lampZ - 4 ? 'duo.miss.big' : 'duo.miss.side'), false);
+    burst(t('monster.miss'), t(now.target >= SCARE ? 'monster.miss.woke' : pair.lampZ > mid().lampZ + 4 ? 'monster.miss.small' : pair.lampZ < mid().lampZ - 4 ? 'monster.miss.big' : 'monster.miss.side'), false);
     sfx.sulk();
   }
   if (shotJudged && !shotHit && shotT > 3) { phase = 'blind'; stage.lampOn = false; stage.houseLights = 0.55; stage.moon = 1; }
@@ -308,20 +299,20 @@ function live(dt: number) {
     m.meter = clamp(m.meter + (on ? dt / hold : -dt / hold * 1.6), 0, 1);
     if (m.meter >= 1) { m.meter = 0; m.calm = 2.4; stats.woke++; scare = 0; sfx.sulk(); woke(); }
   };
-  w.sleepers.forEach((s, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake, () => { const c = winCentre(s); pop(t('duo.woke'), c.x, c.y + 7, 1, 'bad'); }));
-  if (w.cat) stir(catMeter, now.cat, HOLD.wake * 0.8, () => pop(t('duo.hiss'), CAT.seat.x, CAT.seat.y + 11, CAT.seat.z, 'bad'));
+  w.sleepers.forEach((s, i) => stir(sleep[i], now.sleepers[i] >= WAKE, HOLD.wake, () => { const c = winCentre(s); pop(t('monster.woke'), c.x, c.y + 7, 1, 'bad'); }));
+  if (w.cat) stir(catMeter, now.cat, HOLD.wake * 0.8, () => pop(t('monster.hiss'), CAT.seat.x, CAT.seat.y + 11, CAT.seat.z, 'bad'));
   scare = clamp(scare + (now.clean ? dt / HOLD.scare : -dt / HOLD.scare * 2), 0, 1);
   if (scare >= 1) scared();
 }
 
 function caption(): string {
-  if (phase === 'blind') return rich('duo.cap.blind');
+  if (phase === 'blind') return rich('monster.cap.blind');
   if (phase === 'shot' || phase === 'cheer') return '';
   if (phase !== 'live') return '';
-  if (now.cat) return rich('duo.warn.cat');
-  if (now.sleepers.some(s => s >= WAKE)) return rich('duo.warn.sleeper');
-  if (!moved.lamp || !moved.duck) return rich('duo.cap.start');
-  return rich(`duo.cap.${wave().id}`);
+  if (now.cat) return rich('monster.warn.cat');
+  if (now.sleepers.some(s => s >= WAKE)) return rich('monster.warn.sleeper');
+  if (!moved.lamp || !moved.duck) return rich('monster.cap.start');
+  return rich(`monster.cap.${wave().id}`);
 }
 
 const keys = new Set<string>();
@@ -337,7 +328,7 @@ function frame(time: number) {
     if (lamp) { want.lampZ = clamp(want.lampZ + lamp * 34 * dt, S.lamp.min, S.lamp.max); moved.lamp += dt * 34; }
     if (duck) { want.duckX = clamp(want.duckX + duck * 20 * dt, S.duck.min, S.duck.max); moved.duck += dt * 20; }
   }
-  // The toys follow the hands closely, with just enough weight to feel like toys.
+  // The toys follow the pointer closely, with just enough weight to feel like toys.
   const f = 1 - Math.exp(-dt * 22), before = pair.duckX;
   pair.lampZ += (want.lampZ - pair.lampZ) * f;
   pair.duckX += (want.duckX - pair.duckX) * f;
@@ -381,12 +372,7 @@ function frame(time: number) {
     r.pane.position.x = r.x + (m.meter > 0.05 && !up ? Math.sin(time / 28) * 0.12 * m.meter : 0);
   });
   catDots.set(catMeter.calm > 0 ? 1 : catMeter.meter);
-  for (const h of ['lamp', 'duck'] as Hand[]) {
-    const show = playing && moved[h] < 3;
-    tags[h].hidden = !show;
-    if (show) h === 'lamp' ? place(tags.lamp, S.lamp.x, 17, pair.lampZ + 3) : place(tags.duck, pair.duckX, 25, S.duck.z);
-  }
-  document.body.classList.toggle('duo-live', playing && !paused);
+  document.body.classList.toggle('monster-live', playing && !paused);
   pips.hidden = count.hidden = pauseBtn.hidden = !playing;
   if (playing) {
     setHTML(pips, S.waves.map((_, i) => `<i class="${i <= waveIx ? 'on' : ''}"></i>`).join(''));
@@ -399,7 +385,7 @@ function frame(time: number) {
   requestAnimationFrame(frame);
 }
 
-// ---------- input: two hands at once ----------
+// ---------- input: one or two pointers ----------
 const canvas = stage.renderer.domElement;
 const hands = new Map<number, { what: Hand; offset: number }>();
 const grip = (h: Hand) => (h === 'lamp' ? stage.toClient(S.lamp.x, 5, pair.lampZ + 3) : stage.toClient(pair.duckX, 7, S.duck.z));
@@ -409,7 +395,7 @@ canvas.addEventListener('pointerdown', e => {
   if (paused) return;
   if (phase !== 'live' && phase !== 'blind') return;
   if (phase === 'blind' && stage.pick(e.clientX, e.clientY) === 'clapper') return action();
-  // A finger takes whichever toy is nearer and not already in the other hand.
+  // A finger takes whichever toy is nearer and still free.
   const held = new Set([...hands.values()].map(h => h.what));
   const free = (['lamp', 'duck'] as Hand[]).filter(h => !held.has(h)).sort((a, b) => Math.hypot(grip(a).x - e.clientX, grip(a).y - e.clientY) - Math.hypot(grip(b).x - e.clientX, grip(b).y - e.clientY));
   const p = stage.tablePoint(e.clientX, e.clientY);
@@ -440,7 +426,7 @@ function pause(on: boolean) {
   keys.clear();
   hands.clear();
   resumeBtn.hidden = !on;
-  document.body.classList.toggle('duo-paused', on);
+  document.body.classList.toggle('monster-paused', on);
 }
 pauseBtn.onclick = () => pause(true);
 resumeBtn.onclick = () => pause(false);
@@ -448,7 +434,7 @@ resumeBtn.onclick = () => pause(false);
 // ---------- cards ----------
 function intro() {
   phase = 'intro';
-  const el = card(`<h1>${t('duo.h')}</h1><p>${rich('duo.p')}</p><div class="duo-roles"><div><b>🔦</b>${t('duo.role.lamp')}</div><div><b>🦆</b>${t('duo.role.duck')}</div></div><button class="big" id="go">${t('go')}</button>`);
+  const el = card(`<h1>${t('monster.name')}</h1><p>${rich('monster.p')}</p><p class="monster-controls">${t('monster.controls')}</p><button class="big" id="go">${t('go')}</button>`);
   el.querySelector<HTMLElement>('#go')!.onclick = () => { closeCard(); begin(); };
 }
 
@@ -471,24 +457,24 @@ function wrap() {
   stage.celebrate();
   sfx.win();
   const stars = stats.woke === 0 ? 3 : stats.woke <= 3 ? 2 : 1, blind = S.waves[S.waves.length - 1].targets.length;
-  const el = card(`<h1>${t('wrap.h')} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</h1><p>${rich('duo.wrap.p')}</p><table>
-    <tr><td>${t('duo.wrap.scared')}</td><td>${stats.scared}</td></tr>
-    <tr><td>${t('duo.wrap.woke')}</td><td>${stats.woke}</td></tr>
-    <tr><td>${t('duo.wrap.blind')}</td><td>${blind} / ${stats.shots}</td></tr>
-    <tr><td>${t('duo.wrap.time')}</td><td>${Math.floor(stats.time / 60)}:${String(Math.floor(stats.time % 60)).padStart(2, '0')}</td></tr>
-    ${stats.asked ? `<tr><td>${t('duo.wrap.press')}</td><td>${stats.right} / ${stats.asked}</td></tr>` : ''}
-  </table>${stats.asked ? '' : `<button class="big" id="press">${t('duo.wrap.ask')}</button>`}<button class="big ghost" id="again">${t('duo.again')}</button>`);
+  const el = card(`<h1>${t('wrap.h')} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</h1><p>${rich('monster.wrap.p')}</p><table>
+    <tr><td>${t('monster.wrap.scared')}</td><td>${stats.scared}</td></tr>
+    <tr><td>${t('monster.wrap.woke')}</td><td>${stats.woke}</td></tr>
+    <tr><td>${t('monster.wrap.blind')}</td><td>${blind} / ${stats.shots}</td></tr>
+    <tr><td>${t('monster.wrap.time')}</td><td>${Math.floor(stats.time / 60)}:${String(Math.floor(stats.time % 60)).padStart(2, '0')}</td></tr>
+    ${stats.asked ? `<tr><td>${t('monster.wrap.press')}</td><td>${stats.right} / ${stats.asked}</td></tr>` : ''}
+  </table>${stats.asked ? '' : `<button class="big" id="press">${t('monster.wrap.ask')}</button>`}<button class="big ghost" id="again">${t('monster.again')}</button>`);
   el.querySelector<HTMLElement>('#again')!.onclick = () => { closeCard(); begin(); };
   const press = el.querySelector<HTMLElement>('#press');
   if (press) press.onclick = () => ask(0);
 }
 
-/** The questions come after the playing, all together, as reporters at the premiere. */
+/** Reporters ask their questions after the last wave. */
 function ask(n: number) {
   phase = 'quiz';
   const q = nextQuestion((['play', 'dark', 'cat'] as const)[n]);
   answer = pressCard(q, {
-    answered: (right, chose) => { stats.asked++; if (right) stats.right++; record({ level: S.id, shot: 'duo-press', kind: 'quiz', objectives: q.objectives, data: { question: q.id, right, chose } }); },
+    answered: (right, chose) => { stats.asked++; if (right) stats.right++; record({ level: S.id, shot: 'monster-press', kind: 'quiz', objectives: q.objectives, data: { question: q.id, right, chose } }); },
     next: () => (n < 2 ? ask(n + 1) : wrap()),
   });
 }
@@ -520,13 +506,9 @@ Object.assign(window, {
   },
 });
 
-tags.lamp.textContent = t('duo.tag.lamp');
-tags.duck.textContent = t('duo.tag.duck');
 pauseBtn.textContent = 'Ⅱ';
-document.body.classList.add('duo');
-chrome(save, 'duo.scene', () => {
-  tags.lamp.textContent = t('duo.tag.lamp');
-  tags.duck.textContent = t('duo.tag.duck');
+document.body.classList.add('monster');
+chrome(save, 'monster.name', () => {
   if (phase === 'intro') intro();
   if (phase === 'wrap') wrap();
 });

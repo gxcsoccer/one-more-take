@@ -1,15 +1,11 @@
 /**
- * "Shadow Monster" — the two-player prototype on Scene 02's set. Data and rules only.
- *
- * One player holds the lamp, the other the duck, and the shadow on the building is live. The
- * shadow is what the two of them play with: it scares the neighbour in the glowing window, and
- * it must not rest on anyone who is asleep, or on the cat. How big it is depends on how far the
- * lamp is from the duck, so neither player can do it alone.
+ * Shadow Monster. The lamp and the duck control a live shadow. Cover the glowing
+ * window without letting the shadow rest on a sleeper or on the cat.
  */
 import { DUCK, hidden, type Vec3 } from '../sim/light';
 import { catShade, duckAt, lampAt, scene02 } from './scene02';
 
-/** Where the two players have put things: the lamp along its track, the duck along its rail. */
+/** Lamp position along the track and duck position along the rail. */
 export interface Pair { lampZ: number; duckX: number }
 /** A window, as [column, storey]. */
 export type Win = readonly [number, number];
@@ -21,7 +17,7 @@ export interface Wave {
   /** Neighbours asleep for the whole wave. */
   sleepers: Win[];
   cat: boolean;
-  /** Lamp off while the players set up; they call the shot and the lamp shows who was right. */
+  /** Keep the lamp off until the player commits to a prediction. */
   blind: boolean;
 }
 
@@ -51,7 +47,7 @@ const homes: Win[] = [...new Map(waves.flatMap(w => [...w.targets, ...w.sleepers
  * Scene 02's set, rearranged for play: the lamp can come closer to the duck and its track is
  * shorter, so the building fills the picture; the duck's rail runs the width of the building.
  */
-export const duo = {
+export const monster = {
   ...scene02,
   id: '02',
   lamp: { ...scene02.lamp, min: 52, max: 98 },
@@ -64,12 +60,12 @@ export const duo = {
 export const homeIndex = (w: Win) => homes.findIndex(h => key(h) === key(w));
 
 export function winCentre(w: Win): { x: number; y: number } {
-  return { x: duo.windows.cols[w[0]], y: duo.windows.y0 + w[1] * duo.wall.storeyH };
+  return { x: monster.windows.cols[w[0]], y: monster.windows.y0 + w[1] * monster.wall.storeyH };
 }
 
 /** Share of a window's glass that the duck hides from the lamp. */
 export function windowShade(p: Pair, w: Win): number {
-  const lamp = lampAt({ lampZ: p.lampZ, markX: p.duckX }), pose = duckAt(p.duckX), c = winCentre(w), W = duo.windows;
+  const lamp = lampAt({ lampZ: p.lampZ, markX: p.duckX }), pose = duckAt(p.duckX), c = winCentre(w), W = monster.windows;
   const nx = 6, ny = 7;
   let n = 0;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -81,7 +77,7 @@ export function windowShade(p: Pair, w: Win): number {
 
 /** Where a point on the duck lands on the wall, and how many times bigger the shadow is than the duck. */
 export function project(p: Pair, local: Vec3): { x: number; y: number; scale: number } {
-  const L = lampAt({ lampZ: p.lampZ, markX: p.duckX }), q = { x: p.duckX + local.x, y: local.y, z: duo.duck.z + local.z };
+  const L = lampAt({ lampZ: p.lampZ, markX: p.duckX }), q = { x: p.duckX + local.x, y: local.y, z: monster.duck.z + local.z };
   const k = L.z / (L.z - q.z);
   return { x: L.x + (q.x - L.x) * k, y: L.y + (q.y - L.y) * k, scale: k };
 }
@@ -104,12 +100,12 @@ export function read(p: Pair, wave: Wave, target: Win): Reading {
 }
 
 /**
- * Every place the two players could stand to scare this neighbour cleanly, on a grid one
+ * Every position that scares this neighbour cleanly, on a grid one
  * centimetre apart. Used to prove a wave can be played, and how forgiving it is.
  */
 export function answers(wave: Wave, target: Win, step = 1): Pair[] {
   const out: Pair[] = [];
-  for (let lampZ = duo.lamp.min; lampZ <= duo.lamp.max; lampZ += step) for (let duckX = duo.duck.min; duckX <= duo.duck.max; duckX += step) {
+  for (let lampZ = monster.lamp.min; lampZ <= monster.lamp.max; lampZ += step) for (let duckX = monster.duck.min; duckX <= monster.duck.max; duckX += step) {
     const p = { lampZ, duckX };
     if (read(p, wave, target).clean) out.push(p);
   }
