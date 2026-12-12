@@ -3,6 +3,19 @@
 Status: 12 Dec 2026. Owner of this document: Claude (architecture, plan, code review).
 Implementation, art and code together: Codex. Merging: the user only.
 
+## 0. What comes first
+
+Set by the user on 12 Dec 2026. When two of these pull apart, the earlier one wins.
+
+1. **The player's experience and how it looks.** A change that is correct but makes the game
+   feel or look worse is not done. Every PR that touches what the player sees carries
+   screenshots, and is judged on them before the code is read.
+2. **A simple, single architecture.** One way to do each thing. Iteration must not leave
+   layers behind: when a new way replaces an old one, the old one is deleted in the same piece
+   of work, not kept beside it. Less code is better than clever code.
+3. **Pace.** Small PRs that can be played the same day. Nothing waits on a decision that can
+   be made now; what does need the user is asked for once, plainly, with a recommendation.
+
 ## 1. What we are building
 
 One scene, playable by two people on one iPad, that teaches Primary 4 Light by playing with a
@@ -136,11 +149,31 @@ Accepted on the user's playtest, not on a checklist.
 - Scene 01 (Lights Out) redone the same way.
 - The other four units.
 
-## 6. How we work
+## 6. Debt, and when it is paid
+
+Measured on 12 Dec: 7,600 lines outside assets and docs.
+
+| Debt | Size | When |
+|---|---|---|
+| `src/v1/`, `v1.html`, `scripts/smoke-v1.mjs`, the `pixi.js` dependency: the first 2D prototype, no longer the game | about 2,000 lines, a quarter of the code | Now. Its own PR against `main`, independent of everything else. |
+| Two ways of playing side by side: set up and watch (`play01.ts`, `play02.ts`) and live play for two (`play-duo.ts`) | about 870 lines against 530 | The day the user decides after playing. The way that loses is deleted, not kept as a mode. |
+| `stage.ts` is one 1,180-line class that builds Scene 02's building, lamp, duck, cat and clapperboard for every scene, with an option flag for each difference | 1,180 lines | Straight after the decision above, before a second scene is built on the winning way. Target: a stage that knows light, camera, table and input; each prop a builder in its own file; a scene is a list of props plus its rules. |
+| Art drawn in code as stand-ins inside scene files | small | Removed as each piece of art is delivered. |
+
+Rules that keep new debt out:
+
+- No new option flag on `Stage` without removing or replacing one, until the split above is done.
+  The three added for this scene (`night`, `moon`, `clapper`) are the limit.
+- A scene file stays under about 400 lines. Past that, something in it belongs in a shared
+  module or should not exist.
+- Do not tidy code that the next decision may delete.
+
+## 7. How we work
 
 - Codex implements and opens PRs. The PR text lists what was run and what was not.
-- Claude reviews every PR against section 3 and the package's acceptance list, and runs the
-  checks itself. Findings go on the PR.
+- Claude reviews every PR in the order of section 0: the screenshots first, then sections 3
+  and 6, then the package's acceptance list, and runs the checks itself. Findings go on the PR.
+- Claude keeps this document true: one page that says where the whole thing stands.
 - The user plays and merges. Nobody else merges.
 - A question about rules, scope or architecture goes to Claude before code is written for it.
 - Secrets (the Meshy key) never appear in code, commits, PRs or messages.
