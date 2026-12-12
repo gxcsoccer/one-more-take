@@ -1,8 +1,9 @@
 /** The checkpoint and all the evidence it describes travel in one write.
  * Neither the old numbered scenes nor their evidence are read or migrated. */
-import type { Evidence } from '../evidence';
+import type { Evidence as Entry } from './evidence';
+import type { Wave } from './run';
+import type { Lang } from '../i18n';
 
-type Entry = Evidence & { run: number };
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;
 const device: StoragePort = {
   getItem: k => typeof window === 'undefined' ? null : window.localStorage.getItem(k),
@@ -29,6 +30,9 @@ export function openBook<T>(level: string, decode: (raw: unknown) => T | null, s
 
   return {
     get checkpoint() { return checkpoint; },
+    asked() {
+      return entries.flatMap(e => e.kind === 'quiz' && typeof e.data?.question === 'string' ? [e.data.question] : []);
+    },
     forRun(run: number) { return entries.filter(e => e.run === run); },
     record(e: Omit<Entry, 'at' | 'level'>) {
       entries.push({ ...e, at: new Date().toISOString(), level });
@@ -45,4 +49,51 @@ export function openBook<T>(level: string, decode: (raw: unknown) => T | null, s
       } catch { /* A blocked or full store must not interrupt play. */ }
     },
   };
+}
+
+export interface Settings { lang: Lang; sound: boolean }
+const key = 'omt.settings.v1';
+
+/** On first use read just the shared preferences. Leave the old file intact. */
+export function settings(store: StoragePort = device): Settings {
+  try {
+    const raw = JSON.parse(store.getItem(key) ?? store.getItem('omt.save.v1') ?? '{}');
+    return { lang: raw?.lang === 'zh' ? 'zh' : 'en', sound: raw?.sound !== false };
+  } catch { return { lang: 'en', sound: true }; }
+}
+
+export function storeSettings(prefs: Settings, store: StoragePort = device) {
+  try { store.setItem(key, JSON.stringify(prefs)); } catch { /* This tab still has the preferences. */ }
+}
+
+/** Values shared by the live, prediction and reporter phases. */
+export const counts = () => ({ time: 0, shots: 0, first: 0, asked: 0, right: 0 });
+export interface SavedTake {
+  run: number;
+  stats: ReturnType<typeof counts>;
+  waveStart: { time: number };
+  attempt: number;
+  advice: string;
+  /** The pose has been submitted and logged, but its reveal has not finished. */
+  pending: boolean;
+}
+
+export const count = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+export const inside = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >= lo && n <= hi;
+
+export function validTake<T extends SavedTake>(c: T | undefined, waves: readonly Wave[], done: unknown): c is T {
+  if (!c?.stats || !c.waveStart || !count(c.run) || !c.run || !count(done)) return false;
+  const { stats: s, waveStart, attempt, pending, advice } = c;
+  if (![s.shots, s.first, s.asked, s.right, attempt].every(count)) return false;
+  if (!inside(s.time, 0, 1e8) || !inside(waveStart.time, 0, s.time)) return false;
+  if (typeof pending !== 'boolean' || typeof advice !== 'string') return false;
+  if (((pending || advice) && !attempt) || (pending && advice)) return false;
+  const targets = waves.flatMap(w => w.targets);
+  if (done > targets.length || s.asked > 3 || s.right > s.asked || (done < targets.length && s.asked)) return false;
+  if (attempt && !targets[done]?.blind) return false;
+  const hits = targets.slice(0, done).filter(t => t.blind).length;
+  // Each hit cost at least one shot and each second-try hit at least two.
+  if (s.first > hits || s.shots < hits * 2 - s.first + attempt) return false;
+  if (s.first === hits && s.shots !== hits + attempt) return false;
+  return true;
 }

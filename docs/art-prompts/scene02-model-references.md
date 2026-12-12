@@ -1,16 +1,16 @@
 # 第 02 场道具素材
 
-聚光灯和黑猫使用多视图重建。其余六件道具通过平面与盒子贴图接入。下表链接到实际交付文件。[总览](previews/scene02-model-references.jpg)
+聚光灯和黑猫使用多视图重建。其余六件道具通过平面与盒子贴图接入。下表中的居民和邻楼链接到旧版交付文件。[总览](previews/scene02-model-references.jpg)
 
 | 道具 | 文件 | 用途 |
 | --- | --- | --- |
 | 聚光灯 | [正面](scene02-models/lamp-front.jpg) · [侧面](scene02-models/lamp-side.jpg) | 一对模型参考，1024 × 1024 |
 | 黑猫 | [正面](scene02-models/cat-front.jpg) · [侧后方](scene02-models/cat-three-quarter.jpg) | 一对模型参考，1024 × 1024 |
-| 短发居民 | [常态](../../public/assets/props/resident-1-idle.png) · [举手](../../public/assets/props/resident-1-raised.png) | 单个平面上的两个姿势 |
-| 鸭舌帽居民 | [常态](../../public/assets/props/resident-2-idle.png) · [举手](../../public/assets/props/resident-2-raised.png) | 单个平面上的两个姿势 |
-| 卷发居民 | [常态](../../public/assets/props/resident-3-idle.png) · [举手](../../public/assets/props/resident-3-raised.png) | 单个平面上的两个姿势 |
-| 三层邻楼 | [正面](../../public/assets/props/block-a-front.webp) · [侧面](../../public/assets/props/block-a-side.webp) | 880 × 600 与 320 × 600 |
-| 四层邻楼 | [正面](../../public/assets/props/block-b-front.webp) · [侧面](../../public/assets/props/block-b-side.webp) | 780 × 840 与 320 × 840 |
+| 短发居民 | [常态](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/resident-1-idle.png) · [举手](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/resident-1-raised.png) | 单个平面上的两个姿势 |
+| 鸭舌帽居民 | [常态](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/resident-2-idle.png) · [举手](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/resident-2-raised.png) | 单个平面上的两个姿势 |
+| 卷发居民 | [常态](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/resident-3-idle.png) · [举手](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/resident-3-raised.png) | 单个平面上的两个姿势 |
+| 三层邻楼 | [正面](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/block-a-front.webp) · [侧面](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/block-a-side.webp) | 880 × 600 与 320 × 600 |
+| 四层邻楼 | [正面](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/block-b-front.webp) · [侧面](https://github.com/gxcsoccer/one-more-take/blob/0a85ac5c6ec207215e26fd47cc62dee88c26c39a/public/assets/props/block-b-side.webp) | 780 × 840 与 320 × 840 |
 | 场记板 | [固定板面](../../public/assets/props/clapper-board.webp) | 768 × 576，动态文字的底图 |
 
 ## 贴图接入
@@ -130,7 +130,7 @@ Turn the exact same handmade cardboard building from reference 1 by approximatel
 - 产出 6208 个三角面，一个网格，三张 2K 贴图，原文件 7.5 MB。
 - 用 `node scripts/shrink-glb.mjs` 缩贴图后得到 [`public/assets/models/cat.glb`](../../public/assets/models/cat.glb)，0.8 MB。
 - 接入时由代码从贴图里找出头上的黄色眼睛，把猫转到眼睛朝向观众；再按“头的半径等于判定用的头”缩放。缩放后猫高 8.3 cm、宽 4.9 cm、深 4.9 cm（宽和深都含尾巴）。
-- 模型的身体比占位的猫窄、前后更深，所以判定用的形状（`src/game/scene02.ts` 的 `CAT`）一并改了：头半径 1.9 → 1.8，身体半宽 2.3 → 1.9，座位离墙 1.9 → 2.8 cm，窗台相应加深。改后单元测试里的两组回归位置、第三拍目标和两个“轮廓达标但猫被挡”的位置全部照旧通过。
+- 模型的身体比占位的猫窄、前后更深，所以判定用的形状（现位于 [src/sim/cat.ts](../../src/sim/cat.ts) 的 `CAT`）一并改了：头半径 1.9 → 1.8，身体半宽 2.3 → 1.9，座位离墙 1.9 → 2.8 cm，窗台相应加深。改后单元测试里的两组回归位置、第三拍目标和两个“轮廓达标但猫被挡”的位置全部照旧通过。
 - 轮廓验收：从正面看，判定取样点有 95% 落在模型上，判定表面和模型表面平均相差 0.25 cm。自动试玩对这两个数设了下限（92%）和上限（0.35 cm）。
 - 模型是单个网格，尾巴和眼睛不能单独动。占位猫的摇尾巴和眯眼没有了，保留弹出和跳起。
 - 被影子盖住时，猫不再转身背对观众：黑猫背对着站在黑影里几乎看不见。现在它保持正面，缩身发抖，眼睛自己发亮（从贴图里取出黄色部分做自发光）。
