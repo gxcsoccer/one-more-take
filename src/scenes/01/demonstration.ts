@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { t } from '../../i18n';
 import { canvasTexture } from '../../kit/assets';
 import type { Stage } from '../../kit/stage';
-import { mirrorAt, mirrorNormal, moonAt, observer, raysFor } from './rays';
+import { flag, mirrorAt, mirrorNormal, moonAt, observer, prediction, raysFor, shutter } from './rays';
+import { observation } from './observations';
 import { actFor, home, interpolate, seat, startPose, type Act } from './acts';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -13,6 +14,14 @@ function ray() {
   const group = new THREE.Group();
   const line = new THREE.Mesh(new THREE.CylinderGeometry(.29, .29, 1, 8), gold);
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(1.18, 3.4, 10), gold);
+  // A narrow outline keeps the incident ray legible over the lamp's glow.
+  const ink = new THREE.MeshBasicMaterial({ color: 0x533525, side: THREE.BackSide, toneMapped: false });
+  for (const part of [line, arrow]) {
+    const edge = new THREE.Mesh(part.geometry, ink);
+    const scale = part === line ? 1.82 : 1.3;
+    edge.scale.set(scale, part === line ? 1 : 1.15, scale);
+    part.add(edge);
+  }
   group.add(line, arrow);
   return {
     group,
@@ -100,18 +109,57 @@ function lightPaths() {
   mirror.add(new THREE.Mesh(new THREE.TorusGeometry(5.1, .6, 10, 48), brass));
   const stand = new THREE.Mesh(new THREE.CylinderGeometry(.6, .9, 12, 16), brass);
   stand.position.set(mirrorAt.x, 6, mirrorAt.z);
-  group.add(eye, moon, mirror, stand, ...rays.map(r => r.group));
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(9, 10, .45), new THREE.MeshStandardMaterial({ color: 0x182432 }));
+  screen.castShadow = true;
+  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(screen.geometry), new THREE.LineBasicMaterial({ color: 0xffcb72 }));
+  screen.add(edge);
+
+  // The grey dashes are the child's prediction. They stop short, at a hollow ring.
+  const trial = new THREE.Group();
+  const chalk = new THREE.MeshBasicMaterial({ color: 0xd7d3c6, toneMapped: false });
+  const dots = Array.from({ length: 5 }, () => new THREE.Mesh(new THREE.SphereGeometry(.46, 10, 8), chalk));
+  const stop = new THREE.Mesh(new THREE.TorusGeometry(1.5, .32, 8, 24), chalk);
+  const focus = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const bracket = new THREE.Mesh(new THREE.TorusGeometry(1, .048, 5, 12, Math.PI / 4), chalk);
+    bracket.rotation.z = (i + .25) * Math.PI / 2;
+    focus.add(bracket);
+  }
+  trial.add(...dots, stop, focus);
+  group.add(eye, moon, mirror, stand, screen, trial, ...rays.map(r => r.group));
   return {
     group,
     draw(id: string, option: number, progress: number) {
       const source = id === 'L-source';
       moon.visible = stand.visible = mirror.visible = source;
-      eye.visible = id === 'L-see' || (source && option > 0);
+      eye.visible = id === 'L-see' || (source && option > 0) || (id === 'L-why-shadow' && option === 3);
+      screen.visible = shutter(id, option) && progress > 0;
+      const slide = Math.min(1, progress * 3);
+      screen.position.set(flag.x + 19 * (1 - slide), 5, flag.z - .225);
+      const guess = prediction(id, option);
+      trial.visible = !!guess && progress > .28;
+      focus.visible = source;
+      const dim = guess ? 1 - .82 * slide : 1;
+      moon.material.color.setHex(0xffefcb).multiplyScalar(dim);
+      mirror.material.color.setScalar(dim);
+      grey.color.setHex(0xaba491).multiplyScalar(dim);
+      if (guess) {
+        const [from, to] = guess;
+        focus.position.copy(option === 1 ? moonAt : from);
+        focus.scale.setScalar(option === 2 ? 3.2 : 7);
+        dots.forEach((dot, i) => {
+          dot.position.lerpVectors(from, to, .15 + .045 * i);
+          dot.visible = progress > .28 + i * .08;
+        });
+        stop.position.lerpVectors(from, to, .4);
+        stop.visible = progress > .68;
+      }
       const paths = raysFor(id, option);
       rays.forEach((r, i) => {
         if (!paths[i]) { r.group.visible = false; return; }
         const { a, b, reflected } = paths[i];
-        r.trace(a, b, progress * 2.6 - (reflected ? 1.12 : i * .55), reflected);
+        const travel = screen.visible ? Math.max(0, progress - .33) : progress;
+        r.trace(a, b, travel * 2.6 - (reflected ? 1.12 : i * .55), reflected);
       });
     },
   };
@@ -132,13 +180,27 @@ export function demonstration(stage: Stage) {
     hide,
     get pose() { return pose; },
     get progress() { return progress; },
-    begin(question: string) {
+    get beamStop() { return shutter(id, option) && progress >= .33 ? flag.z : pose.duckZ; },
+    get inShade() { return !pose.power || this.beamStop > pose.duckZ; },
+    observation: () => act && observation(id, option, act),
+    begin(question: string, lastChoice: number) {
       hide();
       id = question;
       pose = startPose(id);
+      option = Math.max(0, lastChoice);
       progress = 0;
+      if (option) {
+        act = actFor(id, option);
+        pose = act.to;
+        progress = 1;
+        tape.strip.visible = act.kind === 'measure';
+        if (tape.strip.visible) {
+          tape.strip.position.set(-31, 26, pose.wall + 1.6);
+          tape.draw(act, true);
+        }
+      }
       paths.group.visible = ['L-source', 'L-why-shadow', 'L-see'].includes(id);
-      if (paths.group.visible) paths.draw(id, 0, 0);
+      if (paths.group.visible) paths.draw(id, option, progress);
       return id === 'L-position' ? seat : undefined;
     },
     play(choice: number) {
@@ -164,10 +226,8 @@ export function demonstration(stage: Stage) {
         if (was < 1 && progress === 1) tape.draw(act, true);
       }
       if (kind === 'ray') {
-        // Is a chosen reflector luminous on its own? Cut the working lamp briefly first.
-        const blink = option > 0 && id !== 'L-why-shadow';
-        if (blink && progress < .24) pose.power = 0;
-        paths.draw(id, option, blink ? Math.max(0, (progress - .24) / .76) : progress);
+        if (!to.power && progress > .2) pose.power = 0;
+        paths.draw(id, option, progress);
       }
       if (time >= reset + duration + 1.02) { done(); done = undefined; }
     },

@@ -3,7 +3,8 @@ import { DUCK, hidden } from '../../sim/light';
 import { actFor, heightOf, home, interpolate, seat } from './acts';
 import { QUESTIONS } from './questions';
 import { catShade, duckAt, monster } from './rules';
-import { mirrorAt, mirrorNormal, observer, raysFor } from './rays';
+import { flag, mirrorAt, mirrorNormal, observer, prediction, raysFor, shutter } from './rays';
+import { observation } from './observations';
 
 describe('the reporter runs the option on the set', () => {
   it('can act all 36 choices, always starting from the same setup on retry', () => {
@@ -57,6 +58,37 @@ describe('the reporter runs the option on the set', () => {
     }
   });
 
+  it('holds a different final experiment for each claim about light', () => {
+    for (const id of ['L-see', 'L-source', 'L-why-shadow']) {
+      const pictures = new Set<string>();
+      for (let i = 0; i < 4; i++) {
+        const { to } = actFor(id, i);
+        const rays = raysFor(id, i);
+        if (!to.power) expect(rays).toEqual([]);
+        pictures.add(JSON.stringify({ power: to.power, rays, trial: prediction(id, i), flag: shutter(id, i) }));
+      }
+      expect(pictures.size).toBe(4);
+    }
+    expect(raysFor('L-see', 0)[1].b).toEqual(observer);
+    expect(prediction('L-see', 1)?.[1]).toEqual(observer);
+    expect(prediction('L-see', 2)?.[0]).toEqual(observer);
+    expect(raysFor('L-see', 3).map(r => r.b)).toEqual([flag]);
+  });
+
+  it('explains every miss in both languages and quotes the actual ruler', () => {
+    for (const { id } of QUESTIONS) {
+      for (let i = 1; i < 4; i++) {
+        const act = actFor(id, i), note = observation(id, i, act)!;
+        expect(note.en).toMatch(/[a-z]/);
+        expect(note.zh).toMatch(/\p{Script=Han}/u);
+        if (act.kind === 'measure' && id !== 'L-fair') {
+          expect(note.en).toContain(String(act.actual));
+          expect(note.zh).toContain(String(act.actual));
+        }
+      }
+    }
+  });
+
   it('stops at the lit surface and never draws a ray through the duck', () => {
     for (const id of ['L-see', 'L-why-shadow', 'L-source']) {
       for (let i = 0; i < 4; i++) {
@@ -70,8 +102,8 @@ describe('the reporter runs the option on the set', () => {
         }
       }
     }
-    const [incident, outgoing] = raysFor('L-source', 3);
+    const incident = raysFor('L-source', 0)[2];
     const bounced = incident.b.clone().sub(incident.a).normalize().reflect(mirrorNormal(mirrorAt));
-    expect(bounced.dot(outgoing.b.clone().sub(outgoing.a).normalize())).toBeCloseTo(1, 6);
+    expect(bounced.dot(observer.clone().sub(mirrorAt).normalize())).toBeCloseTo(1, 6);
   });
 });

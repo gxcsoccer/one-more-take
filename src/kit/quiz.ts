@@ -28,6 +28,8 @@ type Result = 'asking' | 'acting' | 'retry' | 'photo';
  * Never reveal the answer until the chosen action has actually finished. */
 export function interview(q: Question, index: number, attempts: number, album: Album, on: {
   pose: (mood: Mood) => void;
+  observe?: () => Text | undefined;
+  lastChoice?: number;
   record: (right: boolean, choice: string, attempt: number) => void;
   reveal: (right: boolean) => void;
   photo: () => Promise<string>;
@@ -40,13 +42,13 @@ export function interview(q: Question, index: number, attempts: number, album: A
     [order[i], order[j]] = [order[j], order[i]];
   }
   const answer = order.indexOf(0);
-  let state: Result = attempts ? 'retry' : 'asking', chosen = -1;
+  let state: Result = attempts ? 'retry' : 'asking', chosen = order.indexOf(on.lastChoice ?? -1);
   closeCard();
   $('modal').replaceChildren();
   const el = document.createElement('section');
   el.id = 'interview';
   el.innerHTML = `<div class="film"></div>
-    <div class="speech" aria-live="polite"><b></b><h2></h2></div>
+    <div class="speech" aria-live="polite"><b></b><h2></h2><p class="observation" hidden></p></div>
     <div class="opts">${order.map((_, i) =>
       `<button data-i="${i}"><i>${'ABCD'[i]}</i><span></span></button>`).join('')}</div>
     <div class="press-result" hidden><p id="why"></p><button class="big" id="go"></button></div>`;
@@ -61,6 +63,10 @@ export function interview(q: Question, index: number, attempts: number, album: A
     const photo = state === 'photo', busy = state === 'acting';
     el.dataset.state = state;
     el.querySelector('.speech b')!.textContent = t(({ asking: 'press', acting: 'press.rolling', retry: 'press.retry', photo: 'press.photo' })[state], { n: index + 1 });
+    const observed = el.querySelector<HTMLElement>('.observation')!;
+    const note = state === 'retry' ? on.observe?.() : undefined;
+    observed.textContent = note?.[lang] ?? '';
+    observed.hidden = !note;
     const question = el.querySelector('h2')!;
     question.textContent = photo ? t('right') : q.ask[lang];
     question.classList.toggle('multiline', !photo && q.ask[lang].includes('\n'));

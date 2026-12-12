@@ -14,7 +14,8 @@ export interface View {
   centreX?: number;
 }
 export const ease = (cur: number, to: number, dt: number, rate: number) => cur + (to - cur) * Math.min(1, dt * rate);
-const TABLE = { w: 330, d: 200, z0: -48 };
+// Continue the existing grain beyond the pulled-back interview frame.
+const TABLE = { w: 495, d: 300, z0: -48 };
 const ROOM_FLOOR = 82;
 const NIGHT_WOOD = new THREE.Color(0x6c9fc2), WARM_WOOD = new THREE.Color(0.84, 0.48, 0.23);
 const MOON = { sky: new THREE.Color(0x5f86e6), ground: new THREE.Color(0x1c2440), key: new THREE.Color(0x86a8ff) };
@@ -78,6 +79,7 @@ export class Stage {
       wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
       wood.repeat.set(TABLE.w / 180, TABLE.d / 180);
       wood.rotation = Math.PI / 2;
+      wood.offset.set((330 - TABLE.w) / 180, (TABLE.d - 200) / 360);
       this.skins.floor.map = wood;
       this.skins.floor.needsUpdate = true;
     }
@@ -102,6 +104,7 @@ export class Stage {
     });
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(TABLE.w / 180, TABLE.d / 180);
+    tex.offset.set((330 - TABLE.w) / 360, (200 - TABLE.d) / 180);
     // The set stands on a wooden table, as in the concept art: a top with an edge, an apron,
     // four legs, and the room's floor far below.
     const top = new THREE.MeshStandardMaterial({ map: tex, roughness: .62 });

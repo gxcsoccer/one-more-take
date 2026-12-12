@@ -204,8 +204,8 @@ function frame(time: number) {
   }
   const take = phase === 'quiz' ? demo?.pose : undefined;
   facade.block.position.z = take?.wall ?? 0;
-  lamp.update(dt, seconds, take?.lampZ ?? pair.lampZ, phase === 'live' && moved.lamp < 3, take?.power, take?.duckZ);
-  duck.update(dt, seconds, take?.duckX ?? pair.duckX, phase === 'live' && moved.duck < 3, take?.duckZ, take?.size, take?.pale);
+  lamp.update(dt, seconds, take?.lampZ ?? pair.lampZ, phase === 'live' && moved.lamp < 3, take?.power, phase === 'quiz' ? demo!.beamStop : undefined);
+  duck.update(dt, seconds, take?.duckX ?? pair.duckX, phase === 'live' && moved.duck < 3, take?.duckZ, take?.size, take?.pale, phase === 'quiz' && demo!.inShade);
   cat.update(dt, seconds, phase === 'live' && readiness === 'moved' && now.cat);
   facade.update(dt);
   board.update(dt, seconds, phase === 'blind' || phase === 'shot', phase === 'blind' && readiness === 'moved');
@@ -293,10 +293,12 @@ function ask(n: number) {
   const tries = book.forRun(run).filter(e => e.kind === 'quiz' && e.data?.round === round);
   const q = QUESTIONS.find(x => x.round === round && x.id === tries.at(-1)?.data?.question)
     ?? nextQuestion(QUESTIONS, round, book.asked());
-  cat.place(scene.begin(q.id));
+  const lastChoice = q.options.findIndex(o => o.en === tries.at(-1)?.data?.chose);
+  cat.place(scene.begin(q.id, lastChoice));
   const options = q.options.map((o, i) => ({ ...o, act: () => scene.play(i) }));
   quiz = interview({ ...q, options }, n, tries.length, album, {
     pose: mood => press.pose(n, mood),
+    lastChoice, observe: scene.observation,
     record(right, chose, attempt) {
       if (right) { stats.asked++; if (attempt === 1) stats.right++; }
       book.record({ run, shot: 'monster-press', kind: 'quiz', objectives: q.objectives,

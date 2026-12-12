@@ -273,14 +273,22 @@ try {
   if (await page.locator('#modal').isVisible() || !(await omt('o.lampOn'))) fail('The question covered or darkened the set');
   await page.locator('.opts button').filter({ hasText: 'Move the lamp further' }).click();
   await acted('acting');
-  if (await page.locator('.wrong, .opts button:enabled').count() || await omt('o.stats.asked')) fail('Revealed a verdict before acting');
+  if (await page.locator('.wrong, .observation:visible, .opts button:enabled').count() || await omt('o.stats.asked')) fail('Revealed a verdict before acting');
   await acted('retry');
   if (!(await omt('o.interview.pose.lampZ === 98 && !o.interview.photos && !o.stats.asked')) ||
     !await page.locator('.wrong').isVisible() || await page.locator('#go').isVisible()) fail('Wrong answer did not act and retry');
+  const observation = () => page.locator('.observation:visible').innerText();
+  const clue = await observation();
+  if (!clue.includes('25 cm')) fail('The reporter did not describe the measured miss');
+  await page.click('#btn-lang');
+  if (!(await observation()).includes('25 厘米')) fail('Untranslated observation after a miss');
+  await page.click('#btn-lang');
   await shot('49-monster-retry');
   await page.click('.press-back');
   await page.click('#press');
   if (await omt('o.interview.id') !== first || await omt('o.interview.attempts') !== 1) fail('A miss skipped a question');
+  if (await observation() !== clue || !await page.locator('.wrong').isVisible() ||
+    await omt('o.interview.pose.lampZ') !== 98) fail('Returning lost the failed experiment');
   await answer(true);
   await phase('quiz');
   await reloadTake();

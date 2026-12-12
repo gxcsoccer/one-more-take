@@ -8,7 +8,7 @@ export class Duck {
   private body = new THREE.Group();
   private track = new THREE.Group();
   private paint: THREE.MeshPhysicalMaterial;
-  private yellow = new THREE.Color(0xffca16);
+  private finishes: { mat: THREE.MeshStandardMaterial; color: THREE.Color; glow: number }[];
   private white = new THREE.Color(0xffffff);
   private guide: ReturnType<typeof railGuide>;
 
@@ -24,6 +24,7 @@ export class Duck {
       key: new THREE.MeshStandardMaterial({ color: 0xb8973f, roughness: .42, metalness: .4, emissive: 0x89501c, emissiveIntensity: .45 }),
     };
     this.paint = mats.body;
+    this.finishes = Object.values(mats).map(mat => ({ mat, color: mat.color.clone(), glow: mat.emissiveIntensity }));
     // The judge uses the exact ellipsoids; the meshes only have to look round at toy size.
     const big = new THREE.SphereGeometry(1, 32, 20), small = new THREE.SphereGeometry(1, 16, 10);
     // The key turns about its own stem.
@@ -68,11 +69,16 @@ export class Duck {
 
   grip(x: number) { return this.stage.toClient(x, this.gripHeight, this.rail.z); }
 
-  update(dt: number, time: number, x: number, showGrip: boolean, z = this.rail.z, size = 1, pale = 0) {
+  update(dt: number, time: number, x: number, showGrip: boolean, z = this.rail.z, size = 1, pale = 0, inShade = false) {
     this.track.position.z = z;
     this.body.position.set(x, 0, z);
     this.body.scale.setScalar(size);
-    this.paint.color.copy(this.yellow).lerp(this.white, pale);
+    for (const { mat, color, glow } of this.finishes) {
+      mat.color.copy(color);
+      if (mat === this.paint) mat.color.lerp(this.white, pale);
+      if (inShade) mat.color.multiplyScalar(.035);
+      mat.emissiveIntensity = inShade ? 0 : glow;
+    }
     this.guide(x, .32, z, showGrip, dt, time);
   }
 }

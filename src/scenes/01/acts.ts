@@ -49,8 +49,10 @@ export function actFor(id: string, option: number): Act {
       return measure({ duckZ: 18 }, heightOf(from) + [0, 10, 0, 0][option]);
     case 'L-position':
       return { kind: 'position', from, to: move([{ duckX: -10 }, { size: 1.18 }, { pale: .95 }, { power: 0 }][option]) };
-    case 'L-see': case 'L-source': case 'L-why-shadow':
-      return { kind: 'ray', from, to: move({}) };
+    case 'L-see': case 'L-source': case 'L-why-shadow': {
+      const off = id === 'L-source' ? option > 0 : id === 'L-see' ? option === 1 || option === 2 : option === 2;
+      return { kind: 'ray', from, to: move({ power: off ? 0 : 1 }) };
+    }
     default: throw new Error('Unknown experiment ' + id);
   }
 }
