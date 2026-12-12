@@ -420,6 +420,10 @@ try {
     await scaredIs(n);
   }
   await page.waitForFunction(() => window.__omt.wave === 'hush' && window.__omt.phase === 'live', null, { timeout: 20000 * SLOW });
+  // Leave the toys at the last correct position. It covers sleepers in
+  // the new wave, but the player must have the whole title to read for free.
+  await page.waitForFunction(() => document.getElementById('burst').hidden, null, { timeout: 15000 * SLOW });
+  if ((await omt('o.stats.woke')) !== 0) fail('Shadow Monster: reading the second wave title woke a sleeper');
   await aim(await omt('o.wakeSpot'));
   await page.waitForFunction(() => window.__omt.stats.woke >= 1, null, { timeout: 20000 * SLOW });
   await shot('41-monster-woke');

@@ -50,6 +50,7 @@ const moved = { lamp: 0, duck: 0 };
 let duckSpeed = 0;
 let answer = -1;
 let paused = false;
+let showingTitle = false;
 
 const wave = (): Wave => S.waves[waveIx];
 const target = (): Win => wave().targets[targetIx];
@@ -196,6 +197,7 @@ function pop(text: string, x: number, y: number, z: number, cls = '') {
 
 // ---------- waves ----------
 function startWave(ix: number) {
+  showingTitle = true;
   waveIx = ix;
   targetIx = 0;
   const w = wave();
@@ -256,6 +258,7 @@ function afterCheer() {
 /** The last wave: the lamp comes on only when the player taps the board. */
 function action() {
   if (phase !== 'blind') return;
+  if (showingTitle) $('burst').hidden = true;
   phase = 'shot';
   shotT = 0;
   shotJudged = false;
@@ -315,6 +318,17 @@ function caption(): string {
   return rich(`monster.cap.${wave().id}`);
 }
 
+// Use the existing title's lifetime. The first real move can dismiss it early.
+// Both input methods update the same desired position, even on the first frame.
+function move(hand: Hand, value: number) {
+  const axis = hand === 'lamp' ? 'lampZ' : 'duckX';
+  const next = clamp(value, S[hand].min, S[hand].max);
+  if (next === want[axis]) return;
+  moved[hand] += Math.abs(next - want[axis]);
+  want[axis] = next;
+  if (showingTitle) $('burst').hidden = true;
+}
+
 const keys = new Set<string>();
 let last = performance.now();
 function frame(time: number) {
@@ -325,8 +339,8 @@ function frame(time: number) {
   if (phase === 'live' || phase === 'blind') {
     const lamp = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
     const duck = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
-    if (lamp) { want.lampZ = clamp(want.lampZ + lamp * 34 * dt, S.lamp.min, S.lamp.max); moved.lamp += dt * 34; }
-    if (duck) { want.duckX = clamp(want.duckX + duck * 20 * dt, S.duck.min, S.duck.max); moved.duck += dt * 20; }
+    if (lamp) move('lamp', want.lampZ + lamp * 34 * dt);
+    if (duck) move('duck', want.duckX + duck * 20 * dt);
   }
   // The toys follow the pointer closely, with just enough weight to feel like toys.
   const f = 1 - Math.exp(-dt * 22), before = pair.duckX;
@@ -339,8 +353,11 @@ function frame(time: number) {
 
   const playing = phase === 'live' || phase === 'blind' || phase === 'shot' || phase === 'cheer';
   if (playing) now = read(pair, wave(), target());
-  if (phase === 'live') live(dt);
-  if (phase === 'blind') stats.time += dt;
+  // Show the live shadow while the player reads. The last position may already
+  // shade a sleeper in the next wave, so hold all timers until the title goes.
+  if (showingTitle && $('burst').hidden) showingTitle = false;
+  if (!showingTitle && phase === 'live') live(dt);
+  if (!showingTitle && phase === 'blind') stats.time += dt;
   if (phase === 'shot') runShot(dt);
   if (phase === 'cheer' && (cheerT += dt) > 1.15) afterCheer();
   stage.catSulking = playing && stage.lampOn && now.cat;
@@ -409,8 +426,7 @@ canvas.addEventListener('pointermove', e => {
   if (!h || paused || (phase !== 'live' && phase !== 'blind')) return;
   const p = stage.tablePoint(e.clientX, e.clientY);
   if (!p) return;
-  if (h.what === 'lamp') { const z = clamp(p.z + h.offset, S.lamp.min, S.lamp.max); moved.lamp += Math.abs(z - want.lampZ); want.lampZ = z; }
-  else { const x = clamp(p.x + h.offset, S.duck.min, S.duck.max); moved.duck += Math.abs(x - want.duckX); want.duckX = x; }
+  move(h.what, (h.what === 'lamp' ? p.z : p.x) + h.offset);
 });
 for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, e => hands.delete(e.pointerId));
 window.addEventListener('keydown', e => {
