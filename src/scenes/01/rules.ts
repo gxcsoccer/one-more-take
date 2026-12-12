@@ -13,6 +13,7 @@ export type Win = readonly [number, number];
 export type Band = readonly [low: number, high: number];
 export interface Target {
   windows: Win[];
+  cast: number[];
   sleepers: Win[];
   /** The x of the ledge, in the gap between two window columns. */
   catX?: number;
@@ -34,33 +35,49 @@ export const HOLD = { scare: 0.55, wake: 1.1 };
 const short: Band = [20, 24], tall: Band = [26, 36];
 const waves: Wave[] = [
   { id: 'big', targets: [
-    { windows: [[3, 1]], sleepers: [] },
-    { windows: [[5, 1]], sleepers: [] },
-    { windows: [[2, 2]], sleepers: [] },
-    { windows: [[4, 3]], sleepers: [] },
+    { windows: [[3, 1]], cast: [1], sleepers: [] },
+    { windows: [[5, 1]], cast: [4], sleepers: [] },
+    { windows: [[2, 2]], cast: [1], sleepers: [] },
+    { windows: [[4, 3]], cast: [4], sleepers: [] },
   ] },
   { id: 'hush', targets: [
-    { windows: [[5, 1]], sleepers: [], band: short },
-    { windows: [[3, 2]], sleepers: [[5, 0], [5, 3]], band: tall },
-    { windows: [[1, 1]], sleepers: [[2, 0], [1, 2]], band: short },
-    { windows: [[4, 2]], sleepers: [[0, 0], [6, 3]], band: tall },
+    { windows: [[5, 1]], cast: [2], sleepers: [], band: short },
+    { windows: [[3, 2]], cast: [3], sleepers: [[5, 0], [5, 3]], band: tall },
+    { windows: [[1, 1]], cast: [2], sleepers: [[2, 0], [1, 2]], band: short },
+    { windows: [[4, 2]], cast: [3], sleepers: [[0, 0], [6, 3]], band: tall },
   ] },
   { id: 'cat', targets: [
-    { windows: [[2, 0], [3, 0]], sleepers: [[3, 2]], catX: 18, band: short },
-    { windows: [[3, 0], [3, 2]], sleepers: [[0, 2]], catX: 30, band: tall },
-    { windows: [[1, 0], [2, 0]], sleepers: [[2, 2]], catX: 6, band: short },
-    { windows: [[2, 0], [4, 2]], sleepers: [[6, 1]], catX: -30, band: tall },
+    { windows: [[2, 0], [3, 0]], cast: [4, 6], sleepers: [[3, 2]], catX: 18, band: short },
+    { windows: [[3, 0], [3, 2]], cast: [6, 3], sleepers: [[0, 2]], catX: 30, band: tall },
+    { windows: [[1, 0], [2, 0]], cast: [5, 4], sleepers: [[2, 2]], catX: 6, band: short },
+    { windows: [[2, 0], [4, 2]], cast: [5, 3], sleepers: [[6, 1]], catX: -30, band: tall },
   ] },
   // One last lit take. The narrower low marks prevent even non-consecutive
   // reuse of the same distance on all three short targets.
   { id: 'dark', targets: [
-    { windows: [[3, 1]], sleepers: [], band: [19.5, 21.5] },
-    { windows: [[4, 2]], sleepers: [], band: tall, blind: true },
-    { windows: [[1, 1]], sleepers: [], band: [21.6, 25], blind: true },
-    { windows: [[3, 2]], sleepers: [], band: tall, blind: true },
-    { windows: [[5, 1]], sleepers: [], band: short, blind: true },
+    { windows: [[3, 1]], cast: [1], sleepers: [], band: [19.5, 21.5] },
+    { windows: [[4, 2]], cast: [2], sleepers: [], band: tall, blind: true },
+    { windows: [[1, 1]], cast: [6], sleepers: [], band: [21.6, 25], blind: true },
+    { windows: [[3, 2]], cast: [1], sleepers: [], band: tall, blind: true },
+    { windows: [[5, 1]], cast: [2], sleepers: [], band: short, blind: true },
   ] },
 ];
+
+// Chef, glasses, bear, magician, drummer, fan. Each window has its own part.
+const actors = [...new Set(waves.flatMap(w => w.targets.flatMap(t => t.cast)))].sort();
+
+/** Every earlier target in this wave was a hit. Neither a miss nor a reload
+ * can advance the joke. Reserve a complete substitute for a missing actor
+ * throughout this wave, using the original unnumbered pair as a last resort. */
+function castFor(wave: Wave, index: number, available = actors) {
+  const roles = [...new Set(wave.targets.flatMap(t => t.cast))];
+  const spare = available.filter(id => !roles.includes(id));
+  const cast = new Map(roles.map(id => [id, available.includes(id) ? id : spare.shift() ?? 0]));
+  return wave.targets[index].cast.map(id => ({
+    actor: cast.get(id)!,
+    repeat: wave.targets.slice(0, index).some(t => t.cast.includes(id)),
+  }));
+}
 
 const key = (w: Win) => `${w[0]}:${w[1]}`;
 /**
@@ -79,7 +96,7 @@ export const monster = {
   lamp: { x: 0, y: 4, min: 48, max: 98 },
   duck: { z: 40, min: -30, max: 30 },
   residents: homes.map(w => [w[0], w[1]] as [number, number]),
-  waves,
+  waves, actors, castFor,
 };
 
 export const GRID: Grid = { x0: monster.wall.x0, y0: 0, cols: monster.wall.x1 - monster.wall.x0, rows: monster.wall.height, cell: 1 };
