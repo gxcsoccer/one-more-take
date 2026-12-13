@@ -1,5 +1,5 @@
 // Launch from the lot, use the real grips and verify each checkpoint.
-// Usage: npm run smoke   (starts its own dev server)
+// npm run smoke plays the whole lot. Pass one stable scene id to start with a fresh save.
 import { chromium } from 'playwright-core';
 import { stunt } from './stunt.mjs';
 import { bath } from './bath.mjs';
@@ -8,6 +8,12 @@ import { blackout } from './blackout.mjs';
 import { watchWords } from './words.mjs';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
+
+const plays = { monster, blackout, wardrobe, bath, stunt };
+const ids = Object.keys(plays);
+const [only, ...rest] = process.argv.slice(2);
+if (rest.length || (only !== undefined && !ids.includes(only))) throw new Error('Expected one of: ' + ids.join(', '));
+if (process.env.SCENE_COUNT && Number(process.env.SCENE_COUNT) !== ids.length) throw new Error('Update the scene matrix in ci.yml');
 
 const out = 'qa-out';
 mkdirSync(out, { recursive: true });
@@ -18,9 +24,32 @@ await server.listen();
 const SOFT = !!process.env.CI || process.platform !== 'darwin', SLOW = SOFT ? 8 : 1;
 const gpu = SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu'];
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...gpu, '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: SOFT ? { width: 1024, height: 768 } : { width: 1180, height: 820 }, deviceScaleFactor: SOFT ? 1 : 2, hasTouch: true });
+const root = server.resolvedUrls.local[0];
+// Each isolated job starts without its own save. Leave distinct entries in
+// earlier books so the existing cross-scene checks still catch a wipe.
+const earlier = only ? ids.slice(0, ids.indexOf(only)) : [];
+const storageState = {
+  cookies: [],
+  origins: [{ origin: new URL(root).origin, localStorage: earlier.map(level => ({
+    name: 'omt.scene.' + level + '.v1',
+    value: JSON.stringify({ v: 1, entries: [{ level, run: 1, kind: 'take', shot: 'previous', at: '2026-01-01', objectives: [] }] }),
+  })) }],
+};
+const page = await browser.newPage({ storageState, viewport: SOFT ? { width: 1024, height: 768 } : { width: 1180, height: 820 }, deviceScaleFactor: SOFT ? 1 : 2, hasTouch: true });
 page.setDefaultTimeout(30000 * SLOW);
 await page.addInitScript(watchWords);
+// Only the software-rendered CI jobs use the stage's render-scale knobs.
+// Keep the tablet viewport, touch geometry, shadows, bloom and game clock.
+if (only && process.env.CI) {
+  await page.addInitScript(() => {
+    const url = new URL(location.href);
+    const scene = url.searchParams.get('scene');
+    if (!scene) return;
+    url.searchParams.set('pr', scene === 'stunt' ? '.375' : '.5');
+    url.searchParams.set('sm', '512');
+    history.replaceState(history.state, '', url);
+  });
+}
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => m.type() === 'error' && errors.push(m.text()));
@@ -39,8 +68,7 @@ async function drag(from, to, steps = 12) {
   await wait(80);
 }
 
-try {
-  const root = server.resolvedUrls.local[0];
+async function monster() {
   await page.goto(root);
   const old = {
     'omt.save.v1': JSON.stringify({ v: 1, lang: 'zh', sound: true, scenes: { '01': { completed: 1 }, '02': { takeNo: 2 } } }),
@@ -407,12 +435,17 @@ try {
   const responses = monsterRecords.filter(e => e.kind === 'quiz').map(e => e.data);
   if (responses.map(r => r.attempt).join() !== '1,2,1,1' || responses[0].right || !responses.slice(1).every(r => r.right) ||
     responses[0].question !== responses[1].question) fail('Missing or repeated reporter evidence');
-  await blackout({ page, root, shot, phase, omt, drag });
-  await wardrobe({ page, root, shot, phase, omt, drag });
-  await bath({ page, root, shot, phase, omt, drag });
-  await stunt({ page, root, shot, phase, omt, drag });
+  console.log('Monster ok: retired links and saves, lens, wheels, cat, 17 live targets, wake, retakes, resume, three reporters and replay');
+}
+
+try {
+  for (const id of only ? [only] : ids) {
+    console.time(id);
+    await plays[id]({ page, root, shot, phase, omt, drag });
+    console.timeEnd(id);
+  }
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
-  console.log('smoke ok: retired links and saves, lens, wheels, cat, 17 live targets, wake, retakes, resume, three reporters and replay');
+  console.log('smoke ok:', only || ids.join(', '));
 } catch (e) {
   await shot('zz-failure').catch(() => {});
   console.error(String(e.message || e));

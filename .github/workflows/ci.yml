@@ -17,6 +17,7 @@ jobs:
   check:
     name: Types, tests, build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,9 +29,14 @@ jobs:
       - run: npm test
       - run: npx vite build
 
-  smoke:
-    name: Automated playthrough
+  scene:
+    name: Play ${{ matrix.scene }}
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [monster, blackout, wardrobe, bath, stunt]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,14 +52,27 @@ jobs:
       - run: npm ci
       - name: Check Chrome draws distinct Chinese characters
         run: node scripts/glyphs.mjs
-      - run: npm run smoke
+      - run: npm run smoke -- ${{ matrix.scene }}
+        env:
+          SCENE_COUNT: ${{ strategy.job-total }}
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playthrough-screenshots
+          name: playthrough-screenshots-${{ matrix.scene }}
           path: qa-out/
-          if-no-files-found: ignore
+          if-no-files-found: error
+
+  # Keep the required check on failures and cancellations as well as success.
+  smoke:
+    name: Automated playthrough
+    needs: scene
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require every scene to pass
+        run: test "${{ needs.scene.result }}" = success
 
   # Publishes main to GitHub Pages, so the latest build is always at one
   # address. It runs only after every check has passed on the same commit:
@@ -63,6 +82,7 @@ jobs:
     needs: [check, smoke]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pages: write
