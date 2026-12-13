@@ -1,6 +1,7 @@
 // Launch from the lot, use the real grips and verify each checkpoint.
 // npm run smoke plays the whole lot. Pass one stable scene id to start with a fresh save.
 import { chromium } from 'playwright-core';
+import { mail } from './mail.mjs';
 import { ice } from './ice.mjs';
 import { stunt } from './stunt.mjs';
 import { bath } from './bath.mjs';
@@ -10,7 +11,7 @@ import { watchWords } from './words.mjs';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
-const plays = { monster, blackout, wardrobe, bath, stunt, ice };
+const plays = { monster, blackout, wardrobe, bath, stunt, ice, mail };
 const ids = Object.keys(plays);
 const [only, ...rest] = process.argv.slice(2);
 if (rest.length || (only !== undefined && !ids.includes(only))) throw new Error('Expected one of: ' + ids.join(', '));
@@ -79,7 +80,7 @@ async function monster() {
   for (const id of ['01', '02']) {
     await page.goto(`${root}?scene=${id}`);
     await page.waitForSelector('.slate-card[data-scene="monster"]');
-    if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath,stunt,ice' ||
+    if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath,stunt,ice,mail' ||
         await page.evaluate(() => !!window.__omt))
       fail('An earlier scene still opens');
   }

@@ -1,0 +1,64 @@
+@import '../../kit/film.css';
+.post-key {
+  position: absolute; transform: translate(-50%, -50%);
+  width: max(48px, min(10.8vw, 14vh)); aspect-ratio: 1;
+  background: transparent; border-radius: 50%;
+}
+#mail-clap { width: max(56px, min(13vw, 17vh)); border-radius: 8%; }
+.post-key:focus-visible { outline: 4px solid #fff3bb; }
+.post-key.help { animation: ring-mail 1.3s ease-in-out infinite; }
+@keyframes ring-mail {
+  0%, 100% { box-shadow: 0 0 0 2px #ffdd7c60; }
+  50% { box-shadow: 0 0 0 3px #ffdd7c, 0 0 1.3em .3em #fd952ab0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-key.help { animation: none; box-shadow: 0 0 0 3px #ffdd7c; }
+}
+
+.post-tag, .post-choices, .post-says {
+  position: absolute; font: 800 clamp(16px, 2.6vh, 32px)/1.22 ui-rounded, system-ui, "PingFang SC", sans-serif;
+}
+.post-tag {
+  display: flex; align-items: flex-start; justify-content: center;
+  transform: translate(-50%, -50%); height: 26vh; width: min(19vw, 23vh);
+  background: transparent; padding: 0;
+}
+.post-tag span, .post-answer {
+  background: linear-gradient(#fff3da, #ffdf94); color: #332013;
+  min-height: max(48px, 7vh); padding: .62em .85em;
+  box-shadow: 0 .18em #9b5217, 0 .32em .6em #1a050b6b;
+  border: 2px solid #ffe8b2; border-radius: .62em; white-space: nowrap;
+}
+.post-tag span { position: absolute; bottom: 95%; }
+.post-tag span::after, .post-says::after {
+  content: ""; position: absolute; top: 100%; left: 44%; width: 1em; height: .82em;
+  background: #ffdf94; clip-path: polygon(0 0, 100% 0, 48% 100%);
+}
+.post-tag:active span, .post-answer:active { transform: translateY(.15em); }
+#mail-bell { width: 28vw; height: 33vh; }
+.post-choices {
+  bottom: 3.35vh; left: 50%; transform: translateX(-50%); display: flex; gap: 2vw;
+}
+.post-answer { min-width: max(19vw, 142px); }
+#mail-next { min-width: 14vw; }
+.post-says {
+  background: #fff0d5; color: #202323; border-radius: .75em;
+  padding: .6em .94em; max-width: min(28vw, 38vh); left: 65%; top: 13vh;
+  box-shadow: 0 .2em .55em #10080166;
+}
+.post-says::after { background: #fff0d5; left: 9%; height: 2.2em; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.post-says.weigh { top: auto; bottom: 71vh; left: 58%; }
+.post-says.weigh::after { left: 58%; height: 1.42em; }
+.post-seal, #mail-undo { width: max(48px, min(6vw, 7.6vh)); }
+.post-seal span {
+  position: absolute; top: 50%; right: 91%; transform: translateY(-50%);
+  border-radius: .4em; background: #193875; color: #fff1d9;
+  font: 900 min(1.52vw, 2.13vh)/1.2 system-ui,sans-serif; padding: .14em .3em;
+}
+.post-seal span.out { background: #a42018; }
+.post-seal span + span { right: auto; left: 91%; }
+.post-key:disabled { cursor: default; }
+.mail-timer {
+  position: absolute; top: 7.2vh; width: 100%; height: max(4px, .62vh);
+  background: #ffbf51; transform-origin: left; box-shadow: 0 0 .65em #fa941b;
+}
