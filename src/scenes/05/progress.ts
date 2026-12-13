@@ -13,6 +13,13 @@ export interface Save {
   /** A spoon set aside temporarily. Its home is the only gap in the chain. */
   parked: number | null;
   misses: number;
+  /** Burns since entering this board, including misses before a spoon was released. */
+  burns: number;
+  stamped: boolean[];
+  /** The child may still be reading when a tab is closed after the crossing demo. */
+  crossingNotes?: true;
+  /** Keep the original three endings for shoots already on those boards. */
+  original?: boolean;
   // Winning arrangements are the negatives. Only these few bytes per
   // level are needed to reshoot the whole album on a different screen.
   wins: Material[][];
@@ -28,6 +35,8 @@ export function fresh(run: number): Save {
     released: false,
     parked: null,
     misses: 0,
+    burns: 0,
+    stamped: [],
     wins: [],
     stats: { ...counts(), misses: 0 },
   };
@@ -35,7 +44,9 @@ export function fresh(run: number): Save {
 export function openLevel(s: Save, level: number) {
   if (!count(level) || level >= total || level > s.wins.length) return false;
   s.level = level;
-  s.materials = layout(level).start;
+  delete s.crossingNotes;
+  s.materials = layout(level, s.original).start;
+  s.burns = 0;
   s.phase = 'arrange';
   s.released = false;
   s.parked = null;
@@ -43,14 +54,25 @@ export function openLevel(s: Save, level: number) {
   return true;
 }
 
+/** Only a player's completed burns use film. A pending exposure is
+ * displayed as already fed into the camera, even after a reload. */
+export const frames = (level: number) => 1 + Number(layout(level).gift !== undefined);
+export function film(s: Save) {
+  const used = s.burns + Number(s.phase === 'burn');
+  return Math.max(0, frames(s.level) - used);
+}
+export function cleanPrint(s: Save) {
+  return s.phase === 'photo' && !s.misses && s.burns === frames(s.level);
+}
+
 export function locked(s: Save, slot: number) {
   return slot === s.materials.length - 1 && layout(s.level).gift !== undefined && !s.released;
 }
-export function onChain(level: number, i: number) {
-  return count(i) && layout(level).links.some((link) => link.slot === i);
+export function onChain(level: number, i: number, original = false) {
+  return count(i) && layout(level, original).links.some((link) => link.slot === i);
 }
 export function park(s: Save, i: number) {
-  if (s.phase !== 'arrange' || s.parked !== null || !onChain(s.level, i)) return false;
+  if (s.phase !== 'arrange' || s.parked !== null || !onChain(s.level, i, s.original)) return false;
   s.parked = i;
   return true;
 }
@@ -67,15 +89,20 @@ export function exchange(s: Save, a: number, b: number) {
 // Committing the result and its observation is a single book write.
 export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
   if (s.phase !== 'burn' || s.parked !== null) return null;
-  const board = layout(s.level);
+  const board = layout(s.level, s.original);
   const result = outcome(board, s.materials, s.released);
   const step = Number(s.released) + 1;
   const attempt = s.misses + 1;
   s.stats.shots++;
+  s.burns++;
   s.phase = result.reward ? 'reward' : 'photo';
   if (result.won) {
-    s.wins[s.level] = s.materials.slice();
     s.misses = 0;
+    // A later, messy win cannot borrow the gold stamp or replace its picture.
+    if (!s.stamped[s.level] || cleanPrint(s)) {
+      s.wins[s.level] = s.materials.slice();
+      s.stamped[s.level] = cleanPrint(s);
+    }
   } else if (result.reward) s.misses = 0;
   else {
     s.misses++;
@@ -96,6 +123,7 @@ export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
       reason: result.reason,
       right: result.won || result.reward,
       freed: result.reward,
+      clean: result.won && cleanPrint(s),
     },
   };
 }
@@ -108,8 +136,8 @@ export function retryTake(s: Save) {
   return true;
 }
 
-function validLayout(index: number, pieces: unknown, released: boolean): pieces is Material[] {
-  const { start, gift } = layout(index);
+function validLayout(index: number, pieces: unknown, released: boolean, original = false): pieces is Material[] {
+  const { start, gift } = layout(index, original);
   if (!Array.isArray(pieces) || pieces.length !== start.length || (released && gift === undefined)) return false;
   if (!released && gift !== undefined && pieces.at(-1) !== 'steel') return false;
   return (['wood', 'steel'] as const).every(
@@ -117,11 +145,31 @@ function validLayout(index: number, pieces: unknown, released: boolean): pieces 
   );
 }
 export function checkpointOf(raw: unknown): Save | null {
-  const s = raw as Save;
+  let s = raw as Save;
   if (!s?.stats || !Array.isArray(s.wins) || s.wins.length > total || typeof s.released !== 'boolean') return null;
   const v = s.stats,
     done = s.wins.length;
+  if (s.burns === undefined && s.stamped === undefined) {
+    // The old book had no per-board exposure count. Keep the shot and
+    // its actual layout. A new board or a reshoot starts with fresh film.
+    const original = s.level >= 5 || done > 5;
+    const won = s.phase === 'photo' && !s.misses;
+    const earlier = s.released || s.phase === 'reward';
+    // Misses were cleared at the spoon release. Never infer a perfect
+    // first half when an old take might have needed another burn.
+    const used = s.misses + Number(won) + Number(earlier);
+    const burns = used + Number(earlier && v.misses > s.misses);
+    s = { ...s, original, burns, stamped: s.wins.map(() => false) };
+  }
   if (
+    (s.original !== undefined && typeof s.original !== 'boolean') ||
+    (s.crossingNotes !== undefined && (s.crossingNotes !== true || s.level !== 2 || s.phase !== 'arrange')) ||
+    !count(s.burns) ||
+    s.burns > v.shots ||
+    s.burns < s.misses ||
+    !Array.isArray(s.stamped) ||
+    s.stamped.length !== done ||
+    !s.stamped.every((x) => typeof x === 'boolean') ||
     ![s.run, s.level, s.misses, v.shots, v.misses, v.asked, v.right, v.first].every(count) ||
     !s.run ||
     s.level >= total ||
@@ -132,26 +180,27 @@ export function checkpointOf(raw: unknown): Save | null {
     v.right > v.asked ||
     v.asked > 3 ||
     (done < total && v.asked) ||
-    !validLayout(s.level, s.materials, s.released)
+    !validLayout(s.level, s.materials, s.released, s.original)
   )
     return null;
   if (!['arrange', 'burn', 'reward', 'photo', 'album', 'wrap'].includes(s.phase)) return null;
   if ((s.phase === 'album' || s.phase === 'wrap') && done !== total) return null;
-  if (s.parked !== null && (s.phase !== 'arrange' || !onChain(s.level, s.parked))) return null;
+  if (s.parked !== null && (s.phase !== 'arrange' || !onChain(s.level, s.parked, s.original))) return null;
   let minimum = done;
   for (let i = 0; i < done; i++) {
-    const board = layout(i),
+    const board = layout(i, s.original),
       earned = board.gift !== undefined;
-    if (!validLayout(i, s.wins[i], earned) || !outcome(board, s.wins[i], earned).won) return null;
+    if (!validLayout(i, s.wins[i], earned, s.original) || !outcome(board, s.wins[i], earned).won) return null;
     if (earned) minimum++;
   }
   if (s.level === done && (s.released || s.phase === 'reward')) minimum++;
-  if (v.shots < minimum + v.misses) return null;
-  const result = outcome(layout(s.level), s.materials, s.released);
+  if (v.shots < minimum + v.misses || s.burns < s.misses + Number(s.released || s.phase === 'reward')) return null;
+  const result = outcome(layout(s.level, s.original), s.materials, s.released);
   if (s.phase === 'reward' && (!result.reward || s.misses)) return null;
   if (s.phase === 'photo') {
-    if (result.reward || result.won !== !s.misses) return null;
-    if (result.won && s.wins[s.level]?.join() !== s.materials.join()) return null;
+    if (result.reward || result.won !== !s.misses || (result.won && s.burns < frames(s.level))) return null;
+    if (result.won && !(s.stamped[s.level] && !cleanPrint(s)) && s.wins[s.level]?.join() !== s.materials.join())
+      return null;
   }
   return s;
 }

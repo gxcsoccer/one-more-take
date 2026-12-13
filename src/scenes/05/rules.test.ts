@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { advance, burn, duration, pulse, spoon, type Material } from '../../sim/ice';
+import { advance, burn, duration, pulse, reach, routes, spoon, type Material } from '../../sim/ice';
+import { nudge } from './nudge';
 import { layout, total } from './layout';
 import { cause, outcome } from './rules';
 
@@ -35,38 +36,113 @@ describe('Spoon puzzles', () => {
     }
   });
   it('preserves the tempting first mistake and its actual reason on each board', () => {
-    const tempting = ['melt', 'blocked', 'blocked', 'detour', 'melt', 'blocked', 'melt', 'melt'];
+    const tempting = ['melt', 'blocked', 'blocked', 'detour', 'melt', 'melt', 'melt', 'melt'];
     expect(
       tempting.map((_, i) => {
         const board = layout(i);
         return outcome(board, board.start, false).reason;
       })
     ).toEqual(tempting);
-    // Taking only the newly freed spoon still leaves the long path broken.
+    // Borrowing the obvious silver spoon still lets a second branch
+    // reach the Queen. The wood must guard her own plate.
     for (const [index, moves] of [
-      [5, [[4, 0]]],
+      [
+        5,
+        [
+          [4, 2],
+          [3, 1],
+        ],
+      ],
       [
         6,
         [
-          [0, 4],
-          [1, 3],
+          [0, 6],
+          [5, 7],
         ],
       ],
       [
         7,
         [
-          [1, 2],
-          [5, 3],
+          [4, 2],
+          [1, 3],
         ],
       ],
     ] as const) {
       const board = layout(index),
         m = board.start.slice();
-      for (const [a, b] of moves) [m[a], m[b]] = [m[b], m[a]];
+      const [[a, b], [c, d]] = moves;
+      [m[a], m[b]] = [m[b], m[a]];
+      expect(outcome(board, m, false).reason).toBe('melt');
+      [m[c], m[d]] = [m[d], m[c]];
       expect(outcome(board, m, false).reason).toBe('gift');
       expect(outcome(board, m, true).reason).toBe('blocked');
     }
   });
+  it('brings the glow to the last wooden guard on every solution of both stages', () => {
+    for (let i = 5; i < total; i++) {
+      const board = layout(i);
+      const queen = board.actors.find((p) => !p.thaw)!;
+      const guard = board.links.find((e) => e.b === queen.at)!;
+      for (const released of [false, true])
+        for (const m of all(i, released)) {
+          const result = outcome(board, m, released);
+          if (!result.won && !result.reward) continue;
+          expect(m[guard.slot]).toBe('wood');
+          const run = pulse(board, m),
+            pieces = m.map(spoon);
+          advance(board, pieces, run, duration(board, m, run));
+          expect(run.contacts[guard.a]).toBe(true);
+          expect(run.contacts[guard.b]).toBe(false);
+          expect(pieces[guard.slot].surface[0]).toBeGreaterThan(0.15);
+          // There is time to melt her. Only the material is keeping her safe.
+          const metal = m.slice();
+          metal[guard.slot] = 'steel';
+          expect(routes(board, metal)[guard.b]).toBeLessThan(reach);
+        }
+    }
+  });
+  it('burns out on a continuous metal detour on 7 and 8, one inlet swap from success', () => {
+    for (const [i, wrong, other] of [
+      [6, 'wsssswwwww', 1],
+      [7, 'wwwwssssww', 4],
+    ] as const) {
+      const board = layout(i);
+      const m = Array.from(wrong, (c) => (c === 's' ? 'steel' : 'wood')) as Material[];
+      expect(outcome(board, m, true).reason).toBe('detour');
+      expect(cause(board, m, true)?.kind).toBe('path');
+      [m[0], m[other]] = [m[other], m[0]];
+      expect(outcome(board, m, true).won).toBe(true);
+    }
+  });
+  it('suggests a useful move from every legal setup without taking over or touching the sealed spoon', () => {
+    for (let level = 0; level < total; level++) {
+      const board = layout(level);
+      for (const released of board.gift === undefined ? [false] : [false, true]) {
+        // Check the distance independently by comparing inventories with
+        // every solved board, not by asking the hand to solve it again.
+        const setups = all(level, released);
+        const goals = setups.filter((m) => {
+          const r = outcome(board, m, released);
+          return r.won || r.reward;
+        });
+        const distance = (m: Material[]) => Math.min(...goals.map((g) => m.filter((v, i) => v !== g[i]).length / 2));
+        for (const m of setups) {
+          const before = m.slice();
+          const move = nudge(board, m, released);
+          expect(m).toEqual(before);
+          if (!move) {
+            expect(distance(m)).toBe(0);
+            continue;
+          }
+          const { from, to } = move;
+          expect(Math.max(from, to)).toBeLessThan(m.length - Number(board.gift !== undefined && !released));
+          [m[from], m[to]] = [m[to], m[from]];
+          expect(distance(m)).toBe(distance(before) - 1);
+        }
+      }
+    }
+  });
+
   it('never disagrees with the on-screen temperature front, including early cutoffs', () => {
     for (let i = 0; i < total; i++) {
       const board = layout(i);

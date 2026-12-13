@@ -2,7 +2,7 @@ import type { Stage } from '../../kit/stage';
 import type { Lesson } from './lessons';
 import { group, hoop } from '../../kit/props/workshop';
 import { point } from '../../kit/props/rig';
-import { advance, clamp, duration, pulse, span, travel, type Material } from '../../sim/ice';
+import { advance, clamp, duration, pulse, reach, span, travel, type Material } from '../../sim/ice';
 import { release, utensil } from '../../kit/props/iceSpoon';
 import { queen, duckling, pedestal, need } from '../../kit/props/iceFriends';
 import { kitchen, stove } from '../../kit/props/iceKitchen';
@@ -24,13 +24,16 @@ interface Pose {
   lift?: number;
 }
 
-export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffects>) {
+export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffects>, resumeOriginal = false) {
   const { set, get, clearShelf } = await kitchen(stage);
   const hob = stove(set, get);
-  const boards = Array.from({ length: total }, (_, i) => {
-    const board = layout(i);
+  function mount(i: number, original = false) {
+    const board = layout(i, original);
     return { ...board, ...rails(set, get, board) };
-  });
+  }
+  const boards = Array.from({ length: total }, (_, i) => mount(i));
+  // Old negatives are only needed by a player returning mid-shoot.
+  const previous = resumeOriginal ? boards.map((b, i) => (i < 5 ? b : mount(i, true))) : boards;
 
   function actor(_: unknown, index: number) {
     const root = group(set);
@@ -65,7 +68,8 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
   let parked: number | null = null,
     refused = -1,
     wobble = 0;
-  let level = 0,
+  let liftSlot = 0,
+    level = 0,
     heat = pulse(board, board.start),
     stop = 0;
   const dial = () => screen(point(hob.knob));
@@ -108,12 +112,17 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
     heat = pulse(board, materials);
     stop = duration(board, materials, heat);
   }
-  function load(n: number, materials: Material[], held: number | null = null) {
+  function load(n: number, materials: Material[], held: number | null = null, original = false) {
     board.root.visible = false;
     level = n;
     clearShelf(level >= 4);
-    board = boards[n];
+    board = (original ? previous : boards)[n];
     board.root.visible = true;
+    // The last spoon on the rescued branch can move without cutting the shared stem.
+    if (board.gift !== undefined) {
+      const plate = board.actors[board.gift].at;
+      liftSlot = board.links.find((e) => e.b === plate)!.slot;
+    }
     slots = board.slots;
     park(held);
     refused = -1;
@@ -273,17 +282,27 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
         const holds = f.baby(time, change, clamp(exposed / 0.27), tap, board.gift === i, settled);
         if (holds) embedded = true;
       } else {
-        let tip = 0;
+        let tip = 0,
+          guard = 0;
         for (const [j, e] of board.links.entries()) {
           if (e.a !== at && e.b !== at) continue;
           const item = e.slot < 0 ? heat.pipes[j] : pieces[e.slot];
-          if (e.slot >= 0 && pieces[e.slot].material === 'wood') continue;
           const progress = (e.a === at ? item.b : item.a) / e.length;
+          // The warm tip (at the opposite end of the last spoon) is
+          // the cue. Nothing about a future hit is known during setup.
+          if (e.slot >= 0 && pieces[e.slot].material === 'wood') {
+            if (level >= 5 && firing) guard = (progress * travel) / reach;
+            continue;
+          }
           tip = Math.max(tip, clamp((progress - 0.64) / 0.36));
         }
         const finished = phase === 'photo' || show?.safe === 1;
         const sheltered = waiting && level === 0 ? pieces.at(-1)!.material === 'steel' : undefined;
-        f.duck(time, reaches ? 1 : tip, change, finished && !reaches, tap, sheltered);
+        f.duck(time, reaches ? 1 : tip, change, finished && !reaches, tap, sheltered, guard);
+        if (guard > 0 && !f.sounded) {
+          f.sounded = true;
+          sounds.chime(462, 372);
+        }
         const melted = f.melted;
         f.focus.y = 4.86 + (melted ? 3.465 : 11.7) * f.deck.scale.x;
         f.focus.radius = (melted ? 11.31 : 17.751) * f.deck.scale.x;
@@ -310,7 +329,8 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
         if (contact) piece.body.position.copy(contact);
       } else {
         const k = waiting ? 1 - Math.exp(-dt * 25) : 1;
-        const lift = (waiting ? 0.54 + 0.32 * Math.sin(time * 3.83 + i * 0.57) : 0) + (i === 0 ? (pose.lift ?? 0) : 0);
+        const lift =
+          (waiting ? 0.54 + 0.32 * Math.sin(time * 3.83 + i * 0.57) : 0) + (i === liftSlot ? (pose.lift ?? 0) : 0);
         piece.body.position.x += (p.x - piece.body.position.x) * k;
         piece.body.position.y += (p.y + lift + (i === marked ? 1.32 : 0) - piece.body.position.y) * k;
         piece.body.position.z += (p.z - piece.body.position.z) * k;
@@ -345,6 +365,9 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
   return {
     set,
     get,
+    get liftSlot() {
+      return liftSlot;
+    },
     badges,
     hasBadge: (i: number) => icon(i).children.length > 0,
     load,

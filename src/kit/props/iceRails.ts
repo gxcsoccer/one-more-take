@@ -101,7 +101,10 @@ export function rails(parent: THREE.Group, get: Get, board: Board, withTray = tr
   const z = board.nodes.some((p) => p.z > 0) ? 36.6 : 23.4;
   const paired = board.gift !== undefined;
   const seat = (x: number): Slot => ({ x: x * scaleAt(z), y: 3.39, z, scale: scaleAt(z), shadowY: 2.1 });
-  const pad = seat(paired ? -41.1 : -27.4),
+  // Allow room for three full instant prints beside the pair of trays.
+  // Keep these same seats from setup through the shutter flash.
+  const offset = board.actors.length === 3 ? 9.5 : 0;
+  const pad = seat((paired ? -41.1 : -27.4) + offset),
     spare = group(root);
   if (withTray) {
     const tray = (parent: THREE.Group, slot: Slot) => {
@@ -110,7 +113,7 @@ export function rails(parent: THREE.Group, get: Get, board: Board, withTray = tr
       contactShadow(prop, 37.3, 23.4, 2.1);
     };
     for (const x of paired ? [-13.7, 13.7] : [0]) {
-      const place = seat(x);
+      const place = seat(x + offset);
       tray(root, place);
       slots.push(place);
     }

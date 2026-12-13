@@ -5,7 +5,8 @@ import type { Stage } from '../../kit/stage';
 import { flake, flame, guidance } from '../../kit/guidance';
 import { total } from './layout';
 import type { Focus, Set05 } from './set';
-import type { Save } from './progress';
+import { cleanPrint, type Save } from './progress';
+import { cameraRoll, goldPrint } from './film';
 
 export function camera(stage: Stage, world: Set05, audible: () => boolean, replay: (level: number) => void) {
   const paper = photoProps(stage, world.get);
@@ -13,6 +14,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   hud.id = 'ice-film';
   hud.innerHTML = `
   <div id="dots"></div>
+  <div id="ice-notes" hidden><span></span><span></span></div>
   <button id="watch"></button>
   <div id="rewind" hidden><svg viewBox="0 0 60 36"><path fill="currentColor" d="M30 2v32L4 18ZM56 2v32L30 18Z"/></svg></div>
   <svg id="crown" viewBox="0 0 140 94" fill="#ffcb30" stroke="#fff5a5" stroke-width="3" stroke-linejoin="round">
@@ -20,6 +22,9 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     <circle cx="70" cy="51" r="9" fill="#f85039"/><circle cx="8" cy="20" r="5"/><circle cx="70" cy="7" r="5"/><circle cx="132" cy="20" r="5"/>
   </svg>
   <div id="prints"></div>
+  <p id="ice-glow"></p>
+  <div id="ice-clean" hidden role="status"></div>
+  <button id="ice-replay" hidden></button>
   <dialog id="ice-preview" aria-labelledby="ice-photo-title">
     <h2 id="ice-photo-title"></h2>
     <div class="ice-enlargement"></div>
@@ -32,6 +37,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   <div id="flash"></div>`;
   $('hud').append(hud);
   const prints = $('prints');
+  const roll = cameraRoll(hud);
   const cues = guidance(hud, audible);
   const reel: HTMLCanvasElement[][] = [];
   const preview = $<HTMLDialogElement>('ice-preview');
@@ -39,7 +45,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   // itself a decision to leave the album.
   preview.onkeydown = (event) => event.stopPropagation();
   $('ice-cancel').onclick = () => preview.close();
-  function enlarge(n: number) {
+  function enlarge(n: number, stamped: boolean) {
     $('ice-photo-title').textContent = t('ice.revisit', { n: n + 1 });
     $('ice-cancel').textContent = t('ice.back');
     $('ice-reshoot').textContent = t('ice.reshoot');
@@ -48,7 +54,9 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       copy.getContext('2d')!.drawImage(frame, 0, 0);
       return copy;
     });
-    preview.querySelector('.ice-enlargement')!.replaceChildren(...copies);
+    const holder = preview.querySelector('.ice-enlargement')!;
+    holder.replaceChildren(...copies);
+    if (stamped) holder.append(goldPrint());
     $('ice-reshoot').onclick = () => {
       preview.close();
       replay(n);
@@ -57,7 +65,14 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   }
 
   function label(demo: boolean, back: boolean) {
+    $('ice-notes').children[0].textContent = t('ice.play.swap');
+    $('ice-notes').children[1].textContent = t('ice.play.pipe');
     $('watch').textContent = t(demo ? 'guide.skip' : 'guide.again');
+    $('ice-glow').textContent = t('ice.glow');
+    $('ice-replay').textContent = t('ice.reshoot');
+    $('ice-clean').textContent = t('ice.clean');
+    roll.camera.setAttribute('aria-label', t('ice.play.film'));
+    hud.querySelectorAll('.ice-gold').forEach((stamp) => stamp.setAttribute('aria-label', t('ice.clean')));
     prints.querySelectorAll('.ice-idea strong').forEach((line, i) => (line.textContent = t('ice.play.idea' + i)));
     $('finish').textContent = t('ice.finish');
     $('next').classList.toggle('to-album', back);
@@ -71,13 +86,17 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       icon.setAttribute('aria-label', t(icon.classList.contains('hot') ? 'guide.warm' : 'guide.cold'));
     });
   }
-  function reset(s: Save) {
+  function reset(s: Save, ignite = false) {
+    roll.load(s, ignite);
+    $('ice-replay').hidden = $('ice-clean').hidden = true;
     preview.close();
     paper.hide();
     hud.classList.remove('ending', 'developed');
     hud.classList.toggle('two-trays', s.level >= 5);
+    hud.classList.toggle('three-prints', world.actors.length === 3);
     hud.classList.toggle('exposed', s.phase === 'photo');
     prints.replaceChildren();
+    $('ice-notes').hidden = true;
     $('dots').innerHTML = Array.from(
       { length: total },
       (_, i) => '<i class="' + (s.wins[i] ? 'on ' : '') + (i === s.level ? 'now' : '') + '"></i>'
@@ -114,7 +133,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     }
     return shots;
   }
-  function photo(s: Save, actors: Focus[], right: boolean[], flash: boolean) {
+  function photo(s: Save, actors: Focus[], right: boolean[], flash: boolean, firstGold: boolean) {
     const won = right.every(Boolean);
     if (flash) $('flash').animate([{ opacity: 1 }, { opacity: 0.71, offset: 0.13 }, { opacity: 0 }], { duration: 410 });
     if (!won) $('retry').hidden = false;
@@ -123,6 +142,10 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       $('next').hidden = false;
       $('redo').hidden = s.wins.length === total;
     }
+    const gold = won && cleanPrint(s) && s.stamped[s.level];
+    $('ice-replay').hidden = !won || s.level !== total - 1;
+    $('ice-replay').onclick = () => replay(s.level);
+    $('ice-clean').hidden = !firstGold;
     const shots = capture(actors);
     for (const [i, frame] of shots.entries()) {
       const card = document.createElement('figure');
@@ -136,10 +159,11 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       badge.classList.toggle('hot', warm);
       card.prepend(frame);
       card.append(badge);
+      if (gold && i === 0) card.append(goldPrint());
       prints.append(card);
       paper.develop(i, frame, right[i], card);
     }
-    if (won) reel[s.level] = shots;
+    if (won && (!s.stamped[s.level] || gold)) reel[s.level] = shots;
   }
   function album(s: Save) {
     reset(s);
@@ -157,7 +181,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     });
     for (const [i, materials] of s.wins.entries()) {
       if (!reel[i]) {
-        world.load(i, materials);
+        world.load(i, materials, null, s.original);
         world.dress(0.56, 0, { phase: 'photo', age: 0, released: world.board.gift !== undefined });
         reel[i] = capture(world.actors);
       }
@@ -167,7 +191,8 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       const number = document.createElement('b');
       number.textContent = String(i + 1);
       pair.append(...reel[i], number);
-      pair.onclick = () => enlarge(i);
+      if (s.stamped[i]) pair.append(goldPrint());
+      pair.onclick = () => enlarge(i, s.stamped[i]);
       pages[i < 3 ? 0 : i < 5 ? 1 : 2].append(pair);
     }
     $('finish').hidden = false;

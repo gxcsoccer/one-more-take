@@ -32,14 +32,14 @@ export function wrapCard(
       continue;
     const level = Number(data.level);
     if (level < 1 || level > s.wins.length) continue;
-    const gift = layout(level - 1).gift !== undefined;
+    const gift = layout(level - 1, s.original).gift !== undefined;
     const row = level + (gift ? (data.step === 1 ? 'a' : 'b') : '');
     const line = data.setup
       .split(',')
       .map((m) => t(m === 'steel' ? 'ice.metal' : 'ice.wood'))
       .join(' · ');
     records.push(`<tr><td>${row}</td><td>${data.attempt}</td><td>${line}${gift && data.step === 1 ? '*' : ''}</td>
-      <td class="${data.right ? 'hit' : 'miss'}">${t(explanation(level - 1, String(data.reason)))}</td></tr>`);
+      <td class="${data.right ? 'hit' : 'miss'}">${t(explanation(level - 1, String(data.reason), s.original))}</td></tr>`);
   }
   const complete = s.stats.asked === rounds.length;
   const score = [

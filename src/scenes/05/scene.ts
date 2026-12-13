@@ -18,6 +18,7 @@ import { hands } from './controls';
 import { demonstration } from './demonstration';
 import { layout, total } from './layout';
 import { guided, lesson } from './lessons';
+import { nudge } from './nudge';
 import { book, develop, exchange, fresh, openLevel, park, retryTake, type Save } from './progress';
 import { questions, rounds } from './questions';
 import { cause, explanation, goal, id, outcome, type Cause } from './rules';
@@ -30,7 +31,7 @@ const run = new Run(waves, 1),
 const prefs = settings(),
   audible = () => prefs.sound && !run.paused;
 const sounds = soundEffects(audible);
-const world = await buildSet(stage, sounds);
+const world = await buildSet(stage, sounds, book.checkpoint?.original);
 const lens = camera(stage, world, audible, (level) => enter(level));
 const { cues } = lens;
 const hud = playHud(waves, total, pause, begin);
@@ -41,6 +42,7 @@ let s = fresh(0),
   last = 0,
   age = 0,
   idle = 0;
+let move: ReturnType<typeof nudge> | undefined;
 let demo: number | null = null,
   changed = false,
   tip: Cause | null = null;
@@ -61,8 +63,16 @@ function reply(key: string, dial = false) {
   pointToDial = dial;
   cues.say(key);
 }
+function dismissNotes() {
+  if (!s.crossingNotes) return;
+  delete s.crossingNotes;
+  $('ice-notes').hidden = true;
+  checkpoint();
+}
 function greet(i: number) {
   if (demo !== null || run.paused) return;
+  dismissNotes();
+  idle = 0;
   world.greet(i);
   cues.ping(world.badge(i));
   if (!world.board.actors[i].thaw) return reply(world.melted(i) ? 'ice.play.melt' : 'ice.play.queen');
@@ -93,6 +103,7 @@ const hand = hands(stage, run, world, {
       pinControls();
     }
     idle = 0;
+    dismissNotes();
     cues.clear();
   },
   park(index) {
@@ -119,6 +130,7 @@ const hand = hands(stage, run, world, {
     world.park(s.parked);
     world.exchange(a, b);
     changed = true;
+    move = undefined;
     tip = null;
     label();
     idle = 0;
@@ -219,7 +231,9 @@ function label() {
   if (s.phase === 'album') return;
   const done = s.phase === 'photo' || s.phase === 'reward';
   const board = world.board;
-  const key = done ? explanation(s.level, outcome(board, s.materials, s.released).reason) : goal(s.level, s.released);
+  const key = done
+    ? explanation(s.level, outcome(board, s.materials, s.released).reason, s.original)
+    : goal(s.level, s.released, s.original);
   cues.say(demo !== null ? lesson(s.level, demo)?.line || key : s.parked !== null ? 'ice.play.fill' : key, done);
   cues.cast(
     board.actors.map((p) => (p.thaw ? flame : flake)),
@@ -231,27 +245,30 @@ function label() {
   if (s.phase === 'arrange')
     $('next').hidden = demo !== null || (s.parked !== null && s.wins.length < total) || !s.wins[s.level];
 }
-function reset(watch: boolean, flash = false) {
+function reset(watch: boolean, shot?: 'ignite' | 'flash' | 'gold') {
   if (s.phase === 'wrap' || s.phase === 'album') return;
   hand.clear();
   age = idle = 0;
+  move = undefined;
+  if (watch && s.level === 2 && s.parked === null) s.crossingNotes = true;
   demo = watch ? 0 : null;
   changed = false;
   lens.hud.hidden = false;
   world.set.visible = true;
-  const board = layout(s.level);
-  world.load(s.level, watch ? board.start : s.materials, watch ? null : s.parked);
+  const board = layout(s.level, s.original);
+  world.load(s.level, watch ? board.start : s.materials, watch ? null : s.parked, s.original);
   tip = s.phase === 'photo' ? cause(board, s.materials, s.released) : null;
   run.open(s.level, 0, watch || s.phase !== 'arrange');
   hud.update(true, false, s.level, s.wins.length, '');
-  lens.reset(s);
+  lens.reset(s, shot === 'ignite');
+  $('ice-notes').hidden = watch || !s.crossingNotes;
   label();
   $('rewind').hidden = true;
   // Establish the new pose before the first render, even if this cut
   // happened inside a frame. A sealed tray must never flash a second spoon.
   world.dress(clock, 0, { phase: s.phase, age: 0, released: s.released });
   if (s.phase === 'photo') {
-    lens.photo(s, world.actors, outcome(board, s.materials, s.released).right, flash);
+    lens.photo(s, world.actors, outcome(board, s.materials, s.released).right, !!shot, shot === 'gold');
   }
   checkpoint();
 }
@@ -272,8 +289,9 @@ function action() {
     sounds.chime(243, 157);
     return;
   }
+  delete s.crossingNotes;
   s.phase = 'burn';
-  reset(false);
+  reset(false, 'ignite');
   sounds.chime(164, 224);
 }
 function retry() {
@@ -292,6 +310,7 @@ function showAlbum() {
   hand.clear();
   cues.clear();
   demo = null;
+  delete s.crossingNotes;
   s.phase = 'album';
   run.open(s.level, 0, true);
   hud.update(true, false, s.level, total, '');
@@ -300,6 +319,11 @@ function showAlbum() {
   lens.album(s);
   checkpoint();
 }
+$('ice-camera').onclick = () => {
+  if (!run.canMove) return;
+  idle = 0;
+  reply('ice.play.film');
+};
 $('next').onclick = advance;
 $('retry').onclick = $('redo').onclick = retry;
 $('finish').onclick = () => {
@@ -341,11 +365,18 @@ function point() {
       const beat = s.misses >= 2 && idleHand(idle - 0.48);
       if (beat) cues.point(p, undefined, 0, beat.alpha);
       cues.mark(p, tip.kind === 'friend');
-    } else if (s.level === 0 && s.phase === 'arrange') {
-      const safe = s.materials[tray] === 'steel';
-      const beat = idleHand(idle - (safe ? 0.95 : 0));
-      if (beat && safe) cues.point(world.dial(), undefined, 0, beat.alpha);
-      else if (beat) cues.point(world.position(tray), world.position(1), beat.progress, beat.alpha);
+    } else if (s.phase === 'arrange') {
+      // Give the player time to plan before offering a single gesture.
+      const first = s.level === 0;
+      const beat = idleHand(idle - (first ? (s.materials[tray] === 'steel' ? 0.95 : 0) : 7));
+      if (beat) {
+        if (move === undefined) {
+          move =
+            first && s.materials[tray] === 'wood' ? { from: tray, to: 1 } : nudge(world.board, s.materials, s.released);
+        }
+        if (move) cues.point(world.position(move.from), world.position(move.to), beat.progress, beat.alpha);
+        else cues.point(world.dial(), undefined, 0, beat.alpha);
+      }
     }
   }
   return show;
@@ -361,6 +392,7 @@ function play(dt: number) {
   } else {
     if (s.phase !== 'photo') s.stats.time += dt;
     if (s.phase === 'burn' && age >= world.stop) {
+      const first = !s.stamped.some(Boolean);
       const entry = develop(s);
       if (entry) {
         book.record(entry);
@@ -368,7 +400,7 @@ function play(dt: number) {
         if (entry.data?.right) sounds.chime(449, 566, 675, 898);
         else sounds.chime(329, 219);
       }
-      return reset(false, true);
+      return reset(false, first && entry?.data?.clean ? 'gold' : 'flash');
     }
     if (s.phase === 'reward' && age >= (s.level === 5 ? 3.84 : 2.17)) {
       s.released = true;
@@ -388,7 +420,7 @@ function play(dt: number) {
     }
     const beat = Math.min(1, (age - 1.46) / 2.12);
     lift = 5.64 * Math.sin(Math.PI * beat) ** 2;
-    const p = world.position(0);
+    const p = world.position(world.liftSlot);
     cues.point(p, { x: p.x, y: p.y - (lift * innerHeight) / 91.5 }, 1);
   }
   world.dress(clock, dt, {
@@ -488,7 +520,7 @@ function frame(now: number) {
 document.body.classList.add(id);
 // Preview the actual checkpoint without starting the clock or writing a take.
 const preview = book.checkpoint ?? s;
-world.load(preview.level, preview.materials, preview.parked);
+world.load(preview.level, preview.materials, preview.parked, preview.original);
 const previewPhase = preview.phase === 'wrap' || preview.phase === 'album' ? 'photo' : preview.phase;
 world.dress(0, 0, { phase: previewPhase, age: 0, released: preview.released });
 lens.hud.hidden = true;

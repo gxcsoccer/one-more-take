@@ -1,8 +1,9 @@
 import { reach, routes, type Board, type Material } from '../../sim/ice';
 
 export const id = 'ice';
-export function goal(level: number, released: boolean) {
-  if (released) return level === 5 ? 'ice.play.nextCold' : 'ice.play.nextTwo';
+export function goal(level: number, released: boolean, original = false) {
+  if (released) return level === 5 && original ? 'ice.play.nextCold' : 'ice.play.nextTwo';
+  if (level === 5 && !original) return 'ice.play.goal7';
   return 'ice.play.goal' + level;
 }
 
@@ -32,7 +33,8 @@ export function outcome(board: Board, materials: Material[], released: boolean) 
 export type Outcome = ReturnType<typeof outcome>;
 
 export type Cause = { kind: 'friend' | 'spoon'; index: number } | { kind: 'path'; index: number; fraction: number };
-export function explanation(level: number, reason: string) {
+export function explanation(level: number, reason: string, original = false) {
+  if (original && level === 7 && reason === 'both') return 'ice.play.pair';
   return 'ice.play.' + (['cold', 'warm', 'both'].includes(reason) ? 'win' + level : reason);
 }
 
