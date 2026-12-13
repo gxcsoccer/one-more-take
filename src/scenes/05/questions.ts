@@ -24,12 +24,13 @@ export function questions(): Experiment[] {
       })),
     };
   }
+  const direction = ['toSpoon', 'toStove', 'stays', 'center'];
   return [
-    question(0, 'hot', 'flow', ['lr', 'rl', 'stays', 'center'], ['T03']),
-    question(0, 'other', 'flow', ['rl', 'lr', 'stays', 'center'], ['T03']),
+    question(0, 'hot', 'flow', direction, ['T03']),
+    question(0, 'other', 'flow', direction, ['T03']),
     question(1, 'fast', 'fast', ['steel', 'wood', 'same', 'neither'], ['T07']),
     question(1, 'test', 'test', ['only', 'longer', 'head', 'bothWood'], ['I01', 'T07']),
-    question(2, 'short', 'path', ['up', 'down', 'same', 'trapped'], ['I04']),
-    question(2, 'wait', 'path', ['down', 'up', 'same', 'trapped'], ['I04']),
+    question(2, 'short', 'path', ['up', 'down', 'together', 'trapped'], ['I04']),
+    question(2, 'wait', 'path', ['down', 'up', 'together', 'trapped'], ['I04']),
   ];
 }

@@ -100,19 +100,12 @@ export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
   };
 }
 
-/** A second miss can still point to the previous take on retry. If the
- * child has since rearranged the spoons, that take no longer describes
- * the board, even when a reload or a demonstration clears the UI. */
-export function repeatHint(s: Save, last?: Pick<Evidence, 'kind' | 'data'>) {
-  return (
-    s.phase === 'arrange' &&
-    s.parked === null &&
-    s.misses >= 2 &&
-    last?.kind === 'take' &&
-    last.data?.level === s.level + 1 &&
-    last.data.step === 1 + Number(s.released) &&
-    last.data.setup === s.materials.join(',')
-  );
+/** The next arrangement starts without a marker. Keep the miss count
+ * so a further failed photo can point to its own cause. */
+export function retryTake(s: Save) {
+  if (s.phase !== 'photo') return false;
+  s.phase = 'arrange';
+  return true;
 }
 
 function validLayout(index: number, pieces: unknown, released: boolean): pieces is Material[] {

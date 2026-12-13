@@ -74,6 +74,15 @@ export async function kitchen(stage: Stage) {
   studioLight(stage, 0.44);
   stage.grade(0x735143, 0.64, 0.95, { strength: 0.069, radius: 0.38, threshold: 1.3 });
   const room = put(stage.scene, get('set'), 0, 0.014, 0);
+  // Extend the walnut behind the cast. Worktop spans z = -55.96 … 53.88.
+  // Its front lip, the actor plates and every touch target stay put.
+  const top = room.getObjectByName('Worktop');
+  if (top) {
+    const extra = 15;
+    room.position.z -= extra;
+    top.scale.z = 1 + extra / (55.96 + 53.88);
+    top.position.z += 55.96 * (top.scale.z - 1);
+  }
   for (const part of meshes(room)) {
     part.castShadow = false;
     if (Array.isArray(part.material)) continue;

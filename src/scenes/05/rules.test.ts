@@ -91,7 +91,7 @@ describe('Spoon puzzles', () => {
     const b = layout(2);
     expect(outcome(b, b.start, false).right).toEqual([false, true]);
   });
-  it('marks the actual hot contact, last lit segment or melted friend on every possible miss', () => {
+  it('marks the actual hot contact, last lit segment or metal branch on every possible miss', () => {
     for (let i = 0; i < total; i++) {
       const board = layout(i);
       for (const released of board.gift === undefined ? [false] : [false, true]) {
@@ -106,9 +106,13 @@ describe('Spoon puzzles', () => {
             pieces = m.map(spoon);
           advance(board, pieces, run, duration(board, m, run));
           if (r.reason === 'melt') {
-            expect(mark?.kind).toBe('friend');
-            expect(board.actors[mark!.index].thaw).toBe(false);
-            expect(r.warm[mark!.index]).toBe(true);
+            expect(mark?.kind).toBe('spoon');
+            const index = mark!.index;
+            expect(m[index]).toBe('steel');
+            expect(Math.min(...pieces[index].surface)).toBeGreaterThan(0);
+            const queen = board.actors.find((p) => !p.thaw)!;
+            const link = board.links.find((edge) => edge.slot === index)!;
+            expect([link.a, link.b]).toContain(queen.at);
           } else if (r.reason === 'blocked') {
             expect(mark?.kind, JSON.stringify([i, m, r, mark])).toBe('spoon');
             expect(m[mark!.index]).toBe('wood');
@@ -126,6 +130,13 @@ describe('Spoon puzzles', () => {
         }
       }
     }
+  });
+  it('picks the Queen’s own branch when the duck and Queen both get warm', () => {
+    const b = layout(4);
+    // The upper branch starts cold. A side pipe diverts heat from the lower rescue.
+    const m: Material[] = ['wood', 'wood', 'steel', 'steel', 'steel', 'steel', 'steel', 'wood'];
+    expect(outcome(b, m, false).warm).toEqual([true, true]);
+    expect(cause(b, m, false)).toEqual({ kind: 'spoon', index: 4 });
   });
   it('points to the wood beside the duckling after the X crossing is hot', () => {
     expect(cause(layout(2), ['steel', 'steel', 'steel', 'wood', 'wood', 'wood'], false)).toEqual({

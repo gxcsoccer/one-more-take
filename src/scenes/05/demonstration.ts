@@ -95,7 +95,7 @@ export function demonstration(stage: Stage, get: Get, bank: Experiment[]) {
     const sign = question.topic === 'other' ? -1 : 1;
     const long = question.round === 'distance' || trial() === 'longer';
     // The two ice blocks need a clear gap even when both ducks stay frozen.
-    const scale = direction ? 0.864 : long ? 0.623 : 0.738;
+    const scale = direction ? 0.864 : long ? 0.623 : 0.67;
     const width = span * (long ? 3 : 1) + 43;
     const { clientWidth: w, clientHeight: h } = stage.renderer.domElement;
     rows.forEach((m, i) => {

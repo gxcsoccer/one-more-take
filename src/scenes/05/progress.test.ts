@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openBook } from '../../kit/save';
 import { layout, total } from './layout';
-import { checkpointOf, develop, exchange, fresh, openLevel, park, repeatHint, type Save } from './progress';
+import { checkpointOf, develop, exchange, fresh, openLevel, park, retryTake, type Save } from './progress';
 
 function burn(s: Save) {
   s.phase = 'burn';
@@ -71,26 +71,20 @@ describe('Ice rescue take book', () => {
     expect(restored.materials).toEqual(['wood', 'steel', 'steel', 'steel']);
     expect(burn(restored)?.data?.reason).toBe('cold');
   });
-  it('keeps the hand on the last failed take only until the player changes the board', () => {
+  it('leaves the failed photo behind on retry, keeping the attempt across reload', () => {
     const s = fresh(121);
-    solve(s, 0);
-    openLevel(s, 1);
-    const first = burn(s)!;
-    s.phase = 'arrange';
-    expect(repeatHint(s, first)).toBe(false);
-    const second = burn(s)!;
-    s.phase = 'arrange';
-    expect(repeatHint(s, second)).toBe(true);
-    // Another wrong arrangement blocks a different spoon. There is no
-    // photograph of this arrangement to explain until it has been lit.
-    expect(exchange(s, 0, 1)).toBe(true);
+    expect(retryTake(s)).toBe(false);
+    expect(burn(s)?.data?.reason).toBe('melt');
+    expect(retryTake(s)).toBe(true);
     const copy = checkpointOf(JSON.parse(JSON.stringify(s)))!;
-    expect(repeatHint(copy, second)).toBe(false);
-    const third = burn(copy)!;
-    copy.phase = 'arrange';
-    expect(repeatHint(copy, third)).toBe(true);
-    expect(park(copy, 0)).toBe(true);
-    expect(repeatHint(copy, third)).toBe(false);
+    expect(copy.phase).toBe('arrange');
+    expect(copy.misses).toBe(1);
+    expect(burn(copy)?.data?.attempt).toBe(2);
+    expect(copy.misses).toBe(2);
+    expect(retryTake(copy)).toBe(true);
+    expect(exchange(copy, 0, 3)).toBe(true);
+    expect(burn(copy)?.data?.right).toBe(true);
+    expect(copy.misses).toBe(0);
   });
   it('replays a pending pulse and logs it once only', () => {
     const s = fresh(91);

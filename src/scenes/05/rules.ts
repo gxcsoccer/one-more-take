@@ -36,15 +36,20 @@ export function explanation(level: number, reason: string) {
   return 'ice.play.' + (['cold', 'warm', 'both'].includes(reason) ? 'win' + level : reason);
 }
 
-/** Trace the child's own shot. A hot queen is the endpoint to protect.
+/** Trace the child's own shot. On a melt, walk back from the Queen to
+ * the metal spoon feeding her branch, even through fixed connectors.
  * For cold ice, walk the short route to its first wooden contact, or the
  * all-metal detour to the very spot reached as the burner went out. */
 export function cause(board: Board, materials: Material[], released: boolean): Cause | null {
   const result = outcome(board, materials, released);
   if (result.won || result.reward) return null;
   const { actors, gift, links } = board;
-  if (result.reason === 'melt') return { kind: 'friend', index: actors.findIndex((p, i) => !p.thaw && result.warm[i]) };
-  const target = gift !== undefined && !released ? gift : actors.findIndex((p, i) => p.thaw && !result.warm[i]);
+  const melt = result.reason === 'melt';
+  const target = melt
+    ? actors.findIndex((p, i) => !p.thaw && result.warm[i])
+    : gift !== undefined && !released
+      ? gift
+      : actors.findIndex((p, i) => p.thaw && !result.warm[i]);
   const wood = result.reason === 'blocked';
   const d = routes(board, materials, wood ? 1 : Infinity);
   const path = routes(board, materials);
@@ -60,6 +65,7 @@ export function cause(board: Board, materials: Material[], released: boolean): C
     if (index < 0) break;
     const { a, b, length, slot } = links[index];
     const prev = a === at ? b : a;
+    if (melt && slot >= 0) return { kind: 'spoon', index: slot };
     // A side branch can just reach the far side of a wooden spoon,
     // without leaving enough time for the next link. Its near side
     // still explains why the short route failed.

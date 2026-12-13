@@ -18,7 +18,7 @@ import { hands } from './controls';
 import { demonstration } from './demonstration';
 import { layout, total } from './layout';
 import { guided, lesson } from './lessons';
-import { book, develop, exchange, fresh, openLevel, park, repeatHint, type Save } from './progress';
+import { book, develop, exchange, fresh, openLevel, park, retryTake, type Save } from './progress';
 import { questions, rounds } from './questions';
 import { cause, explanation, goal, id, outcome, type Cause } from './rules';
 import { buildSet } from './set';
@@ -141,6 +141,8 @@ function pause(on: boolean) {
   hand.clear();
   sounds.mute(on);
   if (on) {
+    // A modal photo would otherwise leave Resume behind an inert page.
+    lens.dismissPreview();
     cues.quiet();
     checkpoint();
   } else {
@@ -151,8 +153,13 @@ function pause(on: boolean) {
   hud.paused(on);
   hud.update(true, on, s.level, s.wins.length, '');
 }
+function help() {
+  return t(keyboard ? 'ice.controls' : 'ice.touch');
+}
 function intro() {
-  opening(id, book.checkpoint, book.checkpoint?.wins.length ?? 0, total, begin);
+  const save = book.checkpoint;
+  const level = save?.phase === 'album' || save?.phase === 'wrap' ? total : (save?.level ?? 0);
+  opening(id, save, level, total, begin, help());
 }
 function begin(saved?: Save) {
   closeCard();
@@ -172,6 +179,17 @@ function enter(n: number) {
 }
 let castSize = '',
   keyboard = false;
+// A mouse alone doesn't tell us whether a keyboard is in use. Keep
+// focus on the Start button if a player tabs into the title card.
+function titleHelp() {
+  const line = document.querySelector('#modal .controls');
+  if (line) line.textContent = help();
+}
+window.addEventListener('keydown', (e) => {
+  if (run.phase !== 'intro' || e.isComposing || e.metaKey || e.altKey || e.ctrlKey || !e.code) return;
+  keyboard = true;
+  titleHelp();
+});
 // A tap on the HUD (including a badge or the next arrow) also returns
 // the board to touch mode, without moving the selected spoon.
 window.addEventListener(
@@ -179,6 +197,7 @@ window.addEventListener(
   () => {
     if (!keyboard) return;
     keyboard = false;
+    if (run.phase === 'intro') titleHelp();
     cues.keys([]);
   },
   { capture: true }
@@ -200,10 +219,7 @@ function label() {
   if (s.phase === 'album') return;
   const done = s.phase === 'photo' || s.phase === 'reward';
   const board = world.board;
-  const key =
-    done || (tip && s.misses >= 2 && s.phase === 'arrange')
-      ? explanation(s.level, outcome(board, s.materials, s.released).reason)
-      : goal(s.level, s.released);
+  const key = done ? explanation(s.level, outcome(board, s.materials, s.released).reason) : goal(s.level, s.released);
   cues.say(demo !== null ? lesson(s.level, demo)?.line || key : s.parked !== null ? 'ice.play.fill' : key, done);
   cues.cast(
     board.actors.map((p) => (p.thaw ? flame : flake)),
@@ -212,7 +228,8 @@ function label() {
   );
   pinControls();
   $('watch').hidden = !guided(s.level) || s.phase !== 'arrange';
-  if (s.phase === 'arrange') $('next').hidden = demo !== null || s.parked !== null || !s.wins[s.level];
+  if (s.phase === 'arrange')
+    $('next').hidden = demo !== null || (s.parked !== null && s.wins.length < total) || !s.wins[s.level];
 }
 function reset(watch: boolean, flash = false) {
   if (s.phase === 'wrap' || s.phase === 'album') return;
@@ -224,10 +241,7 @@ function reset(watch: boolean, flash = false) {
   world.set.visible = true;
   const board = layout(s.level);
   world.load(s.level, watch ? board.start : s.materials, watch ? null : s.parked);
-  tip =
-    !watch && (s.phase === 'photo' || (s.misses >= 2 && repeatHint(s, book.forRun(s.run).at(-1))))
-      ? cause(board, s.materials, s.released)
-      : null;
+  tip = s.phase === 'photo' ? cause(board, s.materials, s.released) : null;
   run.open(s.level, 0, watch || s.phase !== 'arrange');
   hud.update(true, false, s.level, s.wins.length, '');
   lens.reset(s);
@@ -263,14 +277,15 @@ function action() {
   sounds.chime(164, 224);
 }
 function retry() {
-  if (run.paused || s.phase !== 'photo') return;
-  s.phase = 'arrange';
-  reset(false);
+  if (!run.paused && retryTake(s)) reset(false);
 }
 function advance() {
-  if (run.paused || s.parked !== null || !s.wins[s.level] || (s.phase !== 'arrange' && s.phase !== 'photo')) return;
-  if (s.wins.length === total) showAlbum();
-  else enter(s.level + 1);
+  if (run.paused || !s.wins[s.level] || (s.phase !== 'arrange' && s.phase !== 'photo')) return;
+  if (s.wins.length === total) {
+    s.parked = null;
+    world.park(null);
+    showAlbum();
+  } else if (s.parked === null) enter(s.level + 1);
 }
 function showAlbum() {
   closeCard();
@@ -471,8 +486,11 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 document.body.classList.add(id);
-world.load(0, s.materials);
-world.dress(0, 0, { phase: 'arrange', age: 0, released: false });
+// Preview the actual checkpoint without starting the clock or writing a take.
+const preview = book.checkpoint ?? s;
+world.load(preview.level, preview.materials, preview.parked);
+const previewPhase = preview.phase === 'wrap' || preview.phase === 'album' ? 'photo' : preview.phase;
+world.dress(0, 0, { phase: previewPhase, age: 0, released: preview.released });
 lens.hud.hidden = true;
 chrome(prefs, 'ice.name', () => {
   hud.label();
@@ -518,7 +536,7 @@ Object.assign(window, {
       return clock;
     },
     get wave() {
-      return s.level;
+      return run.phase === 'intro' ? preview.level : s.level;
     },
     get demo() {
       return demo;

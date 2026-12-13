@@ -6,12 +6,13 @@ import type { Question } from './quiz';
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function opening<T>(id: string, saved: T | null, done: number, total: number, start: (saved?: T) => void) {
+export function opening<T>(id: string, saved: T | null, done: number, total: number, start: (saved?: T) => void, controls?: string) {
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+  const hint = controls ?? (touch ? '' : t(id + '.controls'));
   const label = !saved ? t('go') : done === total ? t('review.last')
     : t(id + '.continue', { n: done + 1, total });
   const el = card(`<h1>${t(id + '.name')}</h1><p>${rich(id + '.p')}</p>
-    ${touch ? '' : `<p class="controls">${t(id + '.controls')}</p>`}<button class="big" id="go">${label}</button>
+    ${hint ? `<p class="controls">${hint}</p>` : ''}<button class="big" id="go">${label}</button>
     ${saved ? `<button class="big ghost" id="restart">${t('restart')}</button>` : ''}`);
   el.querySelector<HTMLElement>('#go')!.onclick = () => { closeCard(); start(saved ?? undefined); };
   if (saved) el.querySelector<HTMLElement>('#restart')!.onclick = () => { closeCard(); start(); };

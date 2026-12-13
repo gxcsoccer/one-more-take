@@ -14,7 +14,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   page.setDefaultTimeout(120_000); // Software WebGL on a hosted runner.
   await page.goto(server.resolvedUrls.local[0]);
-  await page.click('#btn-lang');
+  await page.waitForSelector('#slate-title:not(:empty)');
+  if (await page.getAttribute('html', 'lang') !== 'zh-CN') await page.click('#btn-lang');
   const readable = await page.locator('html[lang="zh-CN"] #slate-title').evaluate(async title => {
     await document.fonts.ready;
     // Compare the actual ink of each distinct character in the translated title.

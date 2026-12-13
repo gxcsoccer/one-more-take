@@ -64,12 +64,15 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   const retry = async () => {
     await page.tap('#retry');
     await phase('live');
+    assert.equal(await omt('o.cause'), null);
+    assert(!(await page.isVisible('.guide-target.cause')));
   };
   const resume = async () => {
     const before = await omt('[o.log.length,o.saved.run]');
     await page.reload();
     await ready();
     assert.deepEqual(await omt('[o.saved.run]'), before.slice(1));
+    assert(await omt('o.wave===o.saved.level&&o.grips.slots.length===o.saved.materials.length'));
     await page.tap('#go');
     assert.deepEqual(await omt('[o.log.length,o.saved.run]'), before);
   };
@@ -120,7 +123,11 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   ]) {
     assert(await omt("o.art.loaded.includes('model:heat-" + name + "')"), 'Missing heat-' + name);
   }
+  assert(await page.isVisible('#modal .controls'));
+  assert.match(await page.textContent('#modal .controls'), /Drag a spoon/);
   await shot('119-ice-story');
+  await page.keyboard.press('Tab');
+  assert.match(await page.textContent('#modal .controls'), /number keys/);
   await page.tap('#go');
   await wait('o.demo>3.4');
   await shot('120-ice-melt');
@@ -167,7 +174,10 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   await light();
   assert(!(await page.isVisible('#next')));
   await photo('melt');
+  assert.deepEqual(await omt('o.cause'), { kind: 'spoon', index: 2 });
   assert(await page.isVisible('#next'));
+  await retry();
+  assert.match(await page.textContent('.guide-line'), /Keep the Ice Queen cool/);
   await next();
 
   await light();
@@ -175,7 +185,8 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   await retry();
   await light();
   await photo('blocked');
-  await page.waitForSelector('.guide-hand:not([hidden])');
+  await game(() => document.querySelector('.guide-hand:not([hidden])'));
+  assert(await page.isVisible('.guide-hand'));
   assert.deepEqual(await omt('o.cause'), { kind: 'spoon', index: 1 });
   assert(await page.isVisible('.guide-target.cause'));
   await shot('123-ice-hint');
@@ -215,6 +226,7 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   assert.equal(await page.locator('#prints .safe').count(), 2);
   await page.tap('#btn-lang');
   assert.equal(await page.getAttribute('html', 'lang'), 'zh-CN');
+  assert.match(await page.textContent('.guide-line'), /良导体.+不良导体/);
   await shot('124-ice-junction-zh');
   await page.tap('#next');
   await wait('o.demo>3.2');
@@ -293,8 +305,17 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   assert.equal(await page.locator('.ice-print').count(), 8);
   assert.equal(await page.locator('.ice-idea strong').count(), 3);
   await shot('126-ice-album-zh');
+  await page.locator('.ice-print').nth(7).tap();
+  assert.equal(await omt('o.saved.phase'), 'album');
+  assert.equal(await page.locator('#ice-preview[open] canvas').count(), 3);
+  await shot('138-ice-preview-zh');
+  await page.tap('#ice-cancel');
+  assert.equal(await page.locator('.ice-print').count(), 8);
   await page.locator('.ice-print').nth(2).tap();
+  await page.tap('#ice-reshoot');
   await phase('live');
+  assert.equal(await omt('o.wave'), 2);
+  assert.match(await page.textContent('#next'), /相册/);
   await page.tap('#next');
   await page.tap('#finish');
   await phase('wrap');
@@ -305,6 +326,9 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   for (const [i, topic] of ['hot', 'fast', 'short'].entries()) {
     await page.waitForSelector('.opts button');
     const answer = await omt('o.quizAnswer');
+    if (i === 0)
+      assert.match(await page.locator('.opts button').nth(answer).textContent(), /从较热的炉子传向较冷的勺子/);
+    if (i === 2) assert.match(await page.textContent('.opts'), /两只同时/);
     if (i === 1) {
       await page.tap('.opts button[data-i="' + ((answer + 1) % 4) + '"]');
       await game(() => window.__omt.interview?.state === 'retry');
@@ -327,7 +351,15 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
     () => [...document.querySelectorAll('.newspaper img')].filter((p) => p.naturalWidth === 448).length === 3
   );
   assert.equal(await omt('o.stats.right'), 2);
+  assert.doesNotMatch(await page.textContent('.wrap-lead p'), /小记者/);
+  assert.equal(await page.locator('.newspaper .ice-findings span').count(), 3);
   await shot('131-ice-paper-zh');
+  await page.tap('.read-paper');
+  assert(await page.isHidden('.wrap-lead h1'));
+  assert(await page.isVisible('.reading .ice-findings'));
+  await shot('139-ice-findings-zh');
+  await page.tap('.read-paper');
+  assert(await page.isVisible('.wrap-lead h1'));
   const captionsFit = () =>
     page.evaluate(() => {
       const labels = [...document.querySelectorAll('.newspaper .photo-fact')];

@@ -20,8 +20,13 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     <circle cx="70" cy="51" r="9" fill="#f85039"/><circle cx="8" cy="20" r="5"/><circle cx="70" cy="7" r="5"/><circle cx="132" cy="20" r="5"/>
   </svg>
   <div id="prints"></div>
+  <dialog id="ice-preview" aria-labelledby="ice-photo-title">
+    <h2 id="ice-photo-title"></h2>
+    <div class="ice-enlargement"></div>
+    <button id="ice-cancel" autofocus></button><button id="ice-reshoot"></button>
+  </dialog>
   <button id="redo" hidden><svg viewBox="0 0 64 64"><path d="M17 20a21 21 0 1 1-5 15M17 7v14h14"/></svg></button>
-  <button id="next" hidden><svg viewBox="0 0 64 64"><path d="M9 32h44M35 13l19 19-19 19"/></svg></button>
+  <button id="next" hidden><span></span><svg viewBox="0 0 64 64"><path d="M9 32h44M35 13l19 19-19 19"/></svg></button>
   <button id="retry" hidden><svg viewBox="0 0 64 64"><path d="M17 20a21 21 0 1 1-5 15M17 7v14h14"/></svg></button>
   <button id="finish" hidden></button>
   <div id="flash"></div>`;
@@ -29,11 +34,34 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   const prints = $('prints');
   const cues = guidance(hud, audible);
   const reel: HTMLCanvasElement[][] = [];
+  const preview = $<HTMLDialogElement>('ice-preview');
+  // Keep Escape and Enter inside the preview. A photograph is never
+  // itself a decision to leave the album.
+  preview.onkeydown = (event) => event.stopPropagation();
+  $('ice-cancel').onclick = () => preview.close();
+  function enlarge(n: number) {
+    $('ice-photo-title').textContent = t('ice.revisit', { n: n + 1 });
+    $('ice-cancel').textContent = t('ice.back');
+    $('ice-reshoot').textContent = t('ice.reshoot');
+    const copies = reel[n].map((frame) => {
+      const copy = frame.cloneNode(false) as HTMLCanvasElement;
+      copy.getContext('2d')!.drawImage(frame, 0, 0);
+      return copy;
+    });
+    preview.querySelector('.ice-enlargement')!.replaceChildren(...copies);
+    $('ice-reshoot').onclick = () => {
+      preview.close();
+      replay(n);
+    };
+    preview.showModal();
+  }
 
   function label(demo: boolean, back: boolean) {
     $('watch').textContent = t(demo ? 'guide.skip' : 'guide.again');
     prints.querySelectorAll('.ice-idea strong').forEach((line, i) => (line.textContent = t('ice.play.idea' + i)));
     $('finish').textContent = t('ice.finish');
+    $('next').classList.toggle('to-album', back);
+    $('next').querySelector('span')!.textContent = back ? t('ice.back') : '';
     for (const key of ['redo', 'retry', 'next'])
       $(key).setAttribute('aria-label', t(key === 'next' && back ? 'ice.photos' : 'ice.' + key));
     prints
@@ -44,6 +72,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     });
   }
   function reset(s: Save) {
+    preview.close();
     paper.hide();
     hud.classList.remove('ending', 'developed');
     hud.classList.toggle('two-trays', s.level >= 5);
@@ -138,7 +167,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       const number = document.createElement('b');
       number.textContent = String(i + 1);
       pair.append(...reel[i], number);
-      pair.onclick = () => replay(i);
+      pair.onclick = () => enlarge(i);
       pages[i < 3 ? 0 : i < 5 ? 1 : 2].append(pair);
     }
     $('finish').hidden = false;
@@ -147,6 +176,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   return {
     hud,
     fit: paper.fit,
+    dismissPreview: () => preview.close(),
     cues,
     label,
     reset,

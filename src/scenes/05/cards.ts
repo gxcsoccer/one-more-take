@@ -53,9 +53,9 @@ export function wrapCard(
     complete,
     album,
     answers,
-    `<div class="wrap-lead"><h1>${t('ice.summary')}</h1>
-    <p>${t('ice.end')}</p>
-    <button class="ice-album" id="ice-view">${t('ice.album')}</button></div>
+    `<div class="wrap-lead"><div><h1>${t('ice.summary')}</h1>
+    <p>${t('ice.end')}${complete ? '' : ' ' + t('ice.invite')}</p>
+    <button class="ice-album" id="ice-view">${t('ice.album')}</button></div></div>
     <details id="notebook"><summary>${t('ice.book')}</summary>
       <div class="take-score">${score.map(([label, n]) => '<span>' + t('ice.' + label) + '<b>' + n + '</b></span>').join('')}</div>
       ${answerMarks(answers)}
@@ -66,5 +66,17 @@ export function wrapCard(
     press,
     expanded
   );
+  const paper = document.querySelector('#modal .newspaper');
+  if (paper) {
+    const fair = entries.some((e) => e.kind === 'quiz' && e.data?.question === 'ice-spoons-test');
+    const columns = document.createElement('div');
+    columns.className = 'ice-findings';
+    for (const fact of ['flow', fair ? 'test' : 'fast', 'path']) {
+      const text = document.createElement('span');
+      text.textContent = t('ice.paper.' + fact);
+      columns.append(text);
+    }
+    paper.insertBefore(columns, paper.querySelector('.read-paper'));
+  }
   document.getElementById('ice-view')!.onclick = photos;
 }

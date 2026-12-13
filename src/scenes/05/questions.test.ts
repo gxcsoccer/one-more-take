@@ -19,8 +19,15 @@ describe('Ice Duck Rescue interviews', () => {
       }
     }
   });
-  it('reverses predictions with the stove and distinguishes fast heating from long waiting', () => {
-    expect(bank.map((q) => q.options[0].trial)).toEqual(['lr', 'rl', 'steel', 'only', 'up', 'down']);
+  it('asks about temperature with the stove on either side of the picture', () => {
+    expect(bank[0].options).toEqual(bank[1].options);
+    expect(bank[0].options[0].zh).toContain('从较热的炉子传向较冷的勺子');
+    expect(bank[0].options[0].en).toContain('hotter stove to the cooler spoon');
+    expect(bank[2].options[2].zh).toBe('两把同时。');
+    for (const q of bank.slice(4)) expect(q.options[2].zh).toBe('两只同时。');
+  });
+  it('distinguishes fast heating from long waiting', () => {
+    expect(bank.map((q) => q.options[0].trial)).toEqual(['toSpoon', 'toSpoon', 'steel', 'only', 'up', 'down']);
     expect(bank.find((q) => q.topic === 'test')?.objectives).toContain('I01');
   });
 });

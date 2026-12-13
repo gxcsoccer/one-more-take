@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe`, `?scene=bath`, `?scene=stunt`, `?scene=ice` or `?scene=mail` directly.
+Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. A first visit starts in Chinese when the device language is Chinese, and in English otherwise. A saved language choice takes priority. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe`, `?scene=bath`, `?scene=stunt`, `?scene=ice` or `?scene=mail` directly.
 
 - In Shadow Monster, drag either toy with one finger. Cover each glowing window and line up the gold eye with the yellow tape. With the light off, move the toys before tapping the board.
   On desktop, W and S move the lamp, the left and right arrows move the duck and Space taps the board.
@@ -37,7 +37,7 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Ch
 - On the keyboard, choose a handle or a water sample with 1, 2 or 3. Use the left and right arrows to set a reading, Up for one more dose, Space to sign, release or clap, and R to go back to the pans.
 - In Stunt Double Day, lift the loose plug and press JUMP. On the moving belt, watch the double and swipe a mechanism on his chest each time he needs help. Jump when the white stripe reaches his back shoe.
 - With the curtain down, tap a suspect on his chest and a photograph on the table. You can change either until you clap the slate. Use Up to plug in, keys 1–5 across the two rows from top left, A–C for the prints and Space to jump or clap.
-- In Ice Duck Rescue, watch the opening or skip it. A snowflake means keep cool. A flame means thaw the ice. Drag one spoon onto another, or tap two spoons to swap them. Drag a spoon off the path onto the table to set it aside, then tap a spoon to fill the gap. Tap the flame dial to light the stove. On the last three boards, free a spoon from the ice first. You can take as long as you like to rebuild the path. Tap a picture in the album to replay that rescue.
+- In Ice Duck Rescue, watch the opening or skip it. A snowflake means keep cool. A flame means thaw the ice. Drag one spoon onto another, or tap two spoons to swap them. Drag a spoon off the path onto the table to set it aside, then tap a spoon to fill the gap. Tap the flame dial to light the stove. On the last three boards, free a spoon from the ice first. You can take as long as you like to rebuild the path. Tap an album picture to enlarge it, then choose whether to shoot that rescue again.
 - On the keyboard, press two number keys to swap spoons. The first number key shows the available labels. Keys 1–9 and 0 follow the order in the take book, with trays last. Space or Enter lights the stove or continues after a shot. Escape pauses.
 - In Underwater Post Office, red OUT lifts the duck. Blue IN lowers the duck and spends one light on the can. Choose the bell or the can to test first. On the belt match the waterline to the arrow. Under the blind tap the wax to seal each letter, then the clapper. Tap a seal to replan from there.
 - On the keyboard, use Left or I for IN, Right or O for OUT, A and B for the seals, Backspace to undo and Space to clap. Use Tab and Enter for the two disputes.
