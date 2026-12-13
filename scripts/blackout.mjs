@@ -83,9 +83,12 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   console.log('Partition shadow pixels', shadow);
   assert(shadow > 20, `Only ${shadow} pixels darkened behind the partition`);
   await page.click('.shoot-resume');
+  // The first resumed frame puts the switch back over the canvas.
+  await page.waitForSelector('#power');
   await tap('switch');
   await page.waitForFunction(() => !window.__omt.rig.on && window.__omt.measured.byExit);
   const remaining = await omt('o.charge');
+  assert(remaining > 0, 'The switch should turn the lamp off before the battery runs out');
   await tap('duck');
   await found(3);
   assert(await omt('o.charge') >= remaining, 'Green light consumed battery');
