@@ -1,96 +1,81 @@
 import * as THREE from 'three';
+import type { Part } from './iceKitchen';
 import { hook } from './rig';
-import { box, brass, oval, spool, trim } from './workshop';
+import { box, group, hoop, oval, spool } from './workshop';
 
-// Keep handles and evidence at the normal sockets if a single prop fails
-// to download. Other pieces on the same set still use the art room models.
-export function standIn(key: string) {
+/** A missing model must not turn a usable grip, stove or target invisible.
+ * The spoon shader and the DOM photo and need badges have their own fallbacks. */
+export function standIn(key: Part) {
   const g = new THREE.Group();
-  const paint = (name: string, color: number) => new THREE.MeshStandardMaterial({ name, color });
-  const pin = (name: string, x = 0, y = 0, z = 0) => hook(g, name, x, y, z);
-  const pine = 0x074338, red = 0xb00d12, sky = 0x6dd3ef;
-  function bars(o: THREE.Object3D) {
-    box(hook(o, 'One'), trim, 0, 0, 0, .54, 1.63, .17);
-    for (const x of [-.62, .62]) box(hook(o, 'Two'), trim, x, 0, 0, .54, 1.63, .17);
-  }
-  if (key.startsWith('liner-')) {
-    const palette: Record<string, number> = { steel: 0xafb9c4, wood: 0xd37c3a, rubber: 0x3e3332, air: 0x6cc9cb, plastic: 0xae71bf };
-    box(g, palette[key.slice(6)], 0, 1.58, 0, 12.77, 3.16, 12.3, .18);
-    for (const z of [-3.4, 0, 3.4]) box(g, 0x573b27, 0, 3.16, z, 8, .03, .28);
-  } else if (key === 'console') {
-    box(g, pine, 0, 1.35, 0, 24.77, 2.7, 8.08, .23);
-    const rake = pin('Rake', 0, 3.09);
-    rake.rotation.x = -.699;
-    for (const s of [-1, 1]) {
-      const name = s < 0 ? 'L' : 'R';
-      hook(rake, 'Slot' + name, s * 5.786, 0, 1.061);
-      box(pin('Selected' + name, s * 5.8, 1.34, 4.18), trim, 0, 0, 0, 3.4, .8, .29);
+  const navy = 0x123e51,
+    gold = 0xffcd5b;
+  if (key === 'queen' || key === 'duckling') {
+    const queen = key === 'queen',
+      colour = queen ? 0x73d3ef : 0xffcc18;
+    const body = hook(g, queen ? 'IceDuck' : 'Duck'),
+      head = hook(body, 'Head', -0.91, 11.88, 0.51);
+    oval(body, colour, 0, 5.3, 0, 6.3, 5, 5.9);
+    oval(head, colour, 0, 0.08, 0, 5.1, 5.1, 4.64);
+    const face = hook(head, 'Face');
+    for (const [side, sign] of [
+      ['L', -1],
+      ['R', 1],
+    ] as const) {
+      const eye = hook(face, 'Eye' + side, sign * 2.1, 1, 4.05);
+      oval(eye, 0x12131a, 0, 0, 0, 0.77, 1.19, 0.86);
+      oval(eye, 0xffffff, 0.19, 0.38, 0.73, 0.29, 0.33, 0.23);
+      oval(hook(body, 'Wing' + side, sign * 5, 5, 2), colour, 0, 0, 0, 2, 3.4, 1.8);
     }
-    const flag = pin('Tally', 0, 5.89, -3.6);
-    box(flag, pine, 0, 0, -.33, 8, 3.7, .5);
-    bars(flag);
-  } else if (key === 'brake') {
-    spool(g, pine, 0, 1.2, 0, 3.5, 2.4);
-    const lever = pin('Lever', 0, 2.72);
-    spool(lever, brass, 0, 1.7, 0, .55, 4.2);
-    oval(hook(lever, 'StopBall', 0, 3.7), red, 0, 0, 0, 2.24, 2.24, 2.24);
-  } else if (key === 'station') {
-    box(g, paint('StationPaint', red), 0, 10, -14, 16, 20, 5, .4);
-    for (let x = -6; x < 7; x += 2) spool(g, paint('TubeMetal', 0xff8945), x, 6.7, -11, .56, 11);
-    pin('StationReadout', 0, 16.65, -11.32).userData = { width: 12.4, height: 5.34 };
-    bars(pin('Tally', 0, 21.3, -12));
-  } else if (key === 'platform') {
-    box(g, paint('TubeMetal', brass.color.getHex()), 0, 1.003, 0, 20.54, 2.006, 10.85, .14);
-  } else if (key === 'rail') {
-    for (const z of [-7.746, 7.746]) box(g, brass, 0, .438, z, 115, .876, .82);
-  } else if (key === 'carriage') {
-    box(g, pine, 0, 6.34, 0, 28, 2.31, 17.39, .34);
-    for (const x of [-9.42, 9.42]) for (const z of [-7.746, 7.746])
-      spool(g, red, x, 3.04, z, 2.165, 1.25).rotation.x = Math.PI / 2;
-    box(pin('Shutter'), 0x191212, 0, 3.46, 6.39, 13.37, 3.31, .4);
+    oval(hook(face, 'Bill', -1.484, 0.486, 4.025), 0xff873b, 0, 0, 1, 2.4, 0.84, 1.85);
+    oval(hook(g, queen ? 'Puddle' : 'MeltPool'), 0x4dc7e4, 0, 0.1, 0, 4.6, 0.17, 3.5);
+    if (queen) {
+      const crown = hook(g, 'Crown', -1, 15.9, 0);
+      spool(crown, gold, 0, 1.12, 0, 3.7, 1.8);
+      for (let i = 0; i < 7; i++)
+        spool(crown, gold, 3.2 * Math.cos(i * 0.897), 3, 3.2 * Math.sin(i * 0.897), 1.3, 4, 0);
+    }
+  } else if (key === 'ice-block') {
+    const glass = new THREE.MeshStandardMaterial({
+      color: 0x5dc5ff,
+      opacity: 0.28,
+      transparent: true,
+      depthWrite: false,
+    });
+    const shape = box(g, glass, 0, 9.6, 0, 19, 19.2, 14.1, 1.42);
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(shape.geometry, 26),
+      new THREE.LineBasicMaterial({ color: 0xebfbff })
+    );
+    shape.add(edges);
+  } else if (key === 'stove-double' || key === 'stove-single') {
+    box(g, 0xb5251b, 0, 2, 0, 21.52, 4, key === 'stove-single' ? 19.47 : 61.97, 1.2);
+  } else if (key === 'hob') {
+    spool(g, 0x2a262a, 0, 4.34, 0, 9.25, 0.68);
+    const coil = new THREE.MeshStandardMaterial({ color: 0x704f41 });
+    coil.name = 'Coil';
+    for (const r of [1.6, 3.8, 6, 8.2]) hoop(g, coil, 0, 5, 0, r, 0.61).rotation.x = -Math.PI / 2;
+  } else if (key === 'pedestal') {
+    spool(g, navy, 0, 2.2, 0, 10.61, 4.4);
+    spool(g, 0xc3eff9, 0, 4.56, 0, 10.91, 0.6);
   } else if (key === 'tray') {
-    pin('Deck', 0, 2.986);
-    box(g, 0xffe7bb, 0, 2.98, 0, 27.8, 1.05, 18.4, .46);
-    box(g, brass, 0, 1.94, 9.13, 9.07, 3.76, .68);
-    pin('TrayReadout', 0, 1.94, 9.62);
-  } else if (key === 'queen') {
-    const bow = pin('Bow');
-    oval(bow, paint('blau', sky), -1.4, 5.4, 0, 6.8, 4.5, 5.1);
-    oval(bow, sky, 2.6, 12.3, 0, 3.9, 3.9, 3.9);
-    oval(bow, 0x140e23, 4.48, 12.8, 3.2, .6, .84, .42);
-    const bill = hook(bow, 'Bill', 5.72, 11.29);
-    oval(bill, 0x3ab1ed, 1.6, 0, 0, 2.23, .72, 1.94);
-    oval(hook(bill, 'Drop', 3.21, -.5, .82), sky, 0, -1, 0, .21, .58, .21);
-    hook(bow, 'CrownPivot', 2.6, 12.3);
-  } else if (key === 'crown') {
-    spool(g, brass, 0, .75, 0, 3.53, 1.5);
-    for (let i = 0; i < 8; i++) spool(g, trim, Math.sin(i * .7854) * 3.6, 2.29, Math.cos(i * .7854) * 3.6, 1.38, 3.47, 0);
-    oval(g, red, 0, 1.4, 3.64, .93, 1.14, .55);
-  } else if (key === 'veil') {
-    spool(g, pine, 0, 21.3, 0, 15.43, 25.51, .82).scale.z = 10.17;
-  } else if (key === 'puddle') {
-    oval(pin('Runoff'), sky, 0, .08, 0, 9.6, .19, 5.75);
-  } else if (key === 'relay') {
-    box(g, pine, 0, 4.01, 0, 19.8, 8.02, 10.7, .41);
-    pin('Tray', 0, 8.04);
-    const token = pin('Token', 0, 17, -9.85);
-    spool(token, paint('regalia', pine), 0, 0, 0, 4.65, .92).rotation.x = Math.PI / 2;
-    const arrow = hook(token, 'Arrow', 0, 0, .67);
-    box(arrow, trim, 0, -.5, 0, 1.22, 5.3, .26);
-    for (const side of [-1, 1]) {
-      box(arrow, trim, 1.04 * side, 1.75, 0, 1.2, 3.61, .27).rotation.z = .8 * side;
-      box(hook(token, 'Equal'), trim, 0, side, .67, 5.1, .9, .25);
-    }
-  } else if (key === 'latch') {
-    box(g, brass, 0, 8.83, 0, 4, 1, 2.34, .18);
-    oval(pin('Lock', 0, 10.92), red, 0, 0, 0, 1.55, 1.55, 1.55);
-  } else if (key === 'stamp') {
-    spool(g, red, 0, 0, 0, 1.97, .67).rotation.x = Math.PI / 2;
-    bars(pin('Tally', 0, 0, .39));
-  } else if (key === 'signal') {
-    box(g, brass, 0, 0, 0, 10.9, 4.2, 1.97);
-    for (let i = 1; i <= 3; i++) oval(pin('Lamp' + i), red, 3.32 * (i - 2), 0, .97, 1.06, 1.06, .65);
-  } else if (key === 'palace') box(pin('RedCarpet'), red, 0, 0, 22.29, 115, .096, 24);
-  else if (key === 'cloche') oval(g, brass, 0, 26.17, 0, 1.6, 1.6, 1.6);
+    box(g, navy, 0, 1, 0, 27.4, 2, 15.4, 0.8);
+    box(g, 0xdef5e9, 0, 2.03, 0, 25.3, 0.7, 13, 0.3);
+  } else if (key === 'rail') {
+    box(g, navy, 0, 2, 0, 17.5, 4, 7.94, 0.57);
+  } else if (key === 'pipe') {
+    box(g, navy, 0, 0, 0, 17.5, 3.81, 3.8, 0.6);
+    const stripe = new THREE.MeshStandardMaterial({ color: 0x153848 });
+    stripe.name = 'HeatLine';
+    box(g, stripe, 0, 1.88, 0.58, 17.5, 0.15, 1.35, 0.05);
+  } else if (key === 'joint') {
+    spool(g, gold, 0, 3, 0, 2.39, 6);
+    spool(g, navy, 0, 6.26, 0, 1.89, 0.55);
+  } else if (key === 'dial') {
+    spool(g, 0xb9250c, 0, 0, 0, 6.45, 2.3).rotation.x = Math.PI / 2;
+    hoop(g, gold, 0, 0, 1.13, 5.77, 0.52);
+    const face = group(g, 0, 0, 1.34);
+    oval(face, gold, 0, -0.5, 0, 2.61, 2.9, 0.38);
+    spool(face, gold, 0, 1.8, 0, 1.84, 4.49, 0);
+  }
   return g;
 }

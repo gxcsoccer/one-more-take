@@ -1,103 +1,74 @@
-import { deliver, materials, type Arrow, type Leg, type Liner, type Material, type Pair, type Station } from '../../sim/ice';
+import { reach, routes, type Board, type Material } from '../../sim/ice';
 
 export const id = 'ice';
-export const waves = [
-  { targets: [{}, {}] },
-  { targets: [{}, {}, {}] },
-  { targets: [{ blind: true }] },
-];
-export const [short, race, relay, swap, long, final] = [0, 1, 2, 3, 4, 5];
-export const total = final + 1;
-export type Outcome = ReturnType<typeof deliver>['result'] | 'order' | 'arrows' | '';
-export { arrows, type Arrow } from '../../sim/ice';
-export const cycle = 8;
-export const driving = (done: number) => done === short || done === long;
-export const linking = (done: number) => done === relay || done === swap;
-export interface Take {
-  done: number; roll: number; elapsed: number; result: Outcome;
-  liners: Pair<Liner | null>; stops: Pair<boolean>;
-  tips: Pair<Material | null>; arrows: Pair<Arrow | null>;
+export function goal(level: number, released: boolean) {
+  if (released) return level === 5 ? 'ice.play.nextCold' : 'ice.play.nextTwo';
+  return 'ice.play.goal' + level;
 }
 
-export function route(s: Take): Pair<Leg> {
-  const stations: Pair<Station> = s.done === final && !(s.roll % 2) ? [38, 4] : [4, 38];
-  const leg = (i: number): Leg => ({ station: stations[i], liner: s.liners[i] ?? s.liners[0] ?? 'steel', stop: s.stops[i] });
-  return [leg(0), leg(1)];
-}
-export function course(s: Take) {
-  const legs = route(s), brief = s.done === short;
-  const approach = brief ? 0 : 5.8, pass = (leg: Leg) => leg.stop ? 4.9 : 2.9;
-  const leave = brief ? 0 : approach + pass(legs[0]);
-  const arrive = leave + 4.9, carpet = arrive + pass(legs[1]);
-  const gate = carpet + (brief ? 2.92 : 3.68);
-  return { approach, leave, arrive, carpet, gate };
-}
-export function openStation(s: Take) {
-  if (s.result || !driving(s.done)) return -1;
-  const { approach, leave, arrive } = course(s);
-  if (s.elapsed < approach) return 0;
-  return s.elapsed >= leave && s.elapsed < arrive ? 1 : -1;
-}
-
-/** Each station order occurs with all four desk arrangements. */
-export function desks(roll: number): Pair<boolean> {
-  const bits = [1, 0, 2, 3, 0, 1, 3, 2][roll];
-  return [!!(bits & 1), !!(bits & 2)];
-}
-export function lineup(roll: number, attempt: number) {
-  const offset = (roll + 2 * attempt) % materials.length;
-  return [...materials.slice(offset), ...materials.slice(0, offset)];
-}
-export function ready(s: Take) {
-  if (s.result) return false;
-  if (s.done === final) return s.liners.every(Boolean) && s.stops[0] !== s.stops[1];
-  if (s.done === race) return s.tips.every(Boolean) && s.tips[0] !== s.tips[1];
-  if (linking(s.done)) return s.arrows.every(Boolean);
-  return driving(s.done) && s.elapsed === course(s).arrive;
-}
-export function verdict(s: Take): Outcome {
-  if (!ready({ ...s, result: '' })) return '';
-  if (s.done === race) return s.tips[0] === 'steel' && s.tips[1] === 'air' ? 'right' : 'order';
-  if (linking(s.done)) {
-    const hot = s.done === relay ? 0 : 1;
-    return s.arrows[hot] === 'down' && s.arrows[1 - hot] === 'up' ? 'right' : 'arrows';
-  }
-  return deliver(route(s), s.done === short).result;
-}
-
-/** Only locked legs are immutable. Until the clap the two desks are
- * independent and even a repeated material is a legal selection. */
-export type Edit =
-  | { type: 'plate'; material: Liner; index?: number }
-  | { type: 'brake'; side?: number }
-  | { type: 'arrow'; index: number; arrow: Arrow }
-  | { type: 'runner'; material: Material }
-  | { type: 'clear'; index: number };
-export function change(s: Take, input: Edit) {
-  if (s.result) return false;
-  const active = openStation(s);
-  if (input.type === 'plate') {
-    const i = s.done === final ? input.index : active;
-    if (i !== 0 && i !== 1) return false;
-    s.liners[i] = input.material;
-  } else if (input.type === 'brake') {
-    if (s.done === final) {
-      const left = input.side === undefined ? !s.stops[0] : input.side === 0;
-      s.stops = [left, !left];
-    } else if (s.done === long && active !== -1) s.stops[active] = !s.stops[active];
-    else return false;
-  } else if (input.type === 'arrow') {
-    if (!linking(s.done) || (input.index !== 0 && input.index !== 1)) return false;
-    s.arrows[input.index] = input.arrow;
-  } else if (s.done === race) {
-    const i = input.type === 'clear' ? input.index : s.tips.indexOf(input.material);
-    if (i === 0 || i === 1) {
-      s.tips[i] = null;
-      if (!i) s.tips[1] = null;
-    } else if (input.type === 'runner') {
-      if (s.tips[1]) s.tips = [input.material, null];
-      else s.tips[s.tips[0] ? 1 : 0] = input.material;
+/** A plate can change only once in a take. A rescued spoon-bearer stays
+ * free when the player rebuilds a path to the remaining friends. */
+export function outcome(board: Board, materials: Material[], released: boolean) {
+  const { actors, gift } = board;
+  const d = routes(board, materials);
+  const warm = actors.map(({ at }, i) => (released && i === gift) || d[at] <= reach);
+  const right = actors.map(({ thaw }, i) => warm[i] === thaw);
+  const lost = actors.some(({ thaw }, i) => !thaw && warm[i]);
+  const reward = !lost && gift !== undefined && !released && warm[gift];
+  const won = !reward && right.every(Boolean);
+  function reason() {
+    if (lost) return 'melt';
+    if (reward) return 'gift';
+    if (!won) {
+      const metal = routes(board, materials, Infinity);
+      const needed = gift !== undefined && !released ? [actors[gift]] : actors.filter((p, i) => p.thaw && !warm[i]);
+      return needed.some((p) => Number.isFinite(metal[p.at])) ? 'detour' : 'blocked';
     }
-  } else return false;
-  return true;
+    if (!actors.some((p) => p.thaw)) return 'cold';
+    return actors.some((p) => !p.thaw) ? 'both' : 'warm';
+  }
+  return { warm, right, reward, won, reason: reason() };
+}
+export type Outcome = ReturnType<typeof outcome>;
+
+export type Cause = { kind: 'friend' | 'spoon'; index: number } | { kind: 'path'; index: number; fraction: number };
+export function explanation(level: number, reason: string) {
+  return 'ice.play.' + (['cold', 'warm', 'both'].includes(reason) ? 'win' + level : reason);
+}
+
+/** Trace the child's own shot. A hot queen is the endpoint to protect.
+ * For cold ice, walk the short route to its first wooden contact, or the
+ * all-metal detour to the very spot reached as the burner went out. */
+export function cause(board: Board, materials: Material[], released: boolean): Cause | null {
+  const result = outcome(board, materials, released);
+  if (result.won || result.reward) return null;
+  const { actors, gift, links } = board;
+  if (result.reason === 'melt') return { kind: 'friend', index: actors.findIndex((p, i) => !p.thaw && result.warm[i]) };
+  const target = gift !== undefined && !released ? gift : actors.findIndex((p, i) => p.thaw && !result.warm[i]);
+  const wood = result.reason === 'blocked';
+  const d = routes(board, materials, wood ? 1 : Infinity);
+  const path = routes(board, materials);
+  let at = actors[target].at;
+  const terminals = new Set(actors.map((a) => a.at));
+  while (d[at] > 0) {
+    const index = links.findIndex(({ a, b, length, slot }) => {
+      if (a !== at && b !== at) return false;
+      if (!wood && slot >= 0 && materials[slot] === 'wood') return false;
+      const prev = a === at ? b : a;
+      return !terminals.has(prev) && Math.abs(d[prev] + length - d[at]) < 1e-7;
+    });
+    if (index < 0) break;
+    const { a, b, length, slot } = links[index];
+    const prev = a === at ? b : a;
+    // A side branch can just reach the far side of a wooden spoon,
+    // without leaving enough time for the next link. Its near side
+    // still explains why the short route failed.
+    if (wood && slot >= 0 && materials[slot] === 'wood' && path[prev] <= reach) return { kind: 'spoon', index: slot };
+    if (!wood && path[prev] <= reach && path[at] > reach) {
+      const fraction = Math.max(0, Math.min(1, (reach - path[prev]) / length));
+      return { kind: 'path', index, fraction: prev === a ? fraction : 1 - fraction };
+    }
+    at = prev;
+  }
+  return { kind: 'friend', index: target };
 }

@@ -10,7 +10,7 @@
 | 02 [黑灯捉迷藏](../../public/assets/posters/scene-02.webp) | `poster-02` | 灯光师被自己管的灯照醒，帽子先跳起来了。 | 88,932 |
 | 03 [给影子换装](../../public/assets/posters/scene-03.webp) | `poster-03` | 一片月牙给纸熊添了两撇胡子。 | 89,966 |
 | 04 [大明星的洗澡水](../../public/assets/posters/scene-04.webp) | `poster-04` | 大鸭跳出水面，花浴帽还在半空，小鸭抬头等着。 | 87,006 |
-| 05 [冰雕快递](../../public/assets/posters/scene-05.webp) | `poster-05` | 脚下化出一摊水，冰鸭的王冠滑向一只眼睛。 | 87,920 |
+| 05 [冰鸭大救援](../../public/assets/posters/scene-05.webp) | `poster-05` | 脚下化出一摊水，冰鸭的王冠滑向一只眼睛。 | 87,920 |
 | 06 [特效机关师](../../public/assets/posters/scene-06.webp) | `poster-06` | 鸭子留在礼帽上，胡子先飞过了水面。 | 85,014 |
 | 07 [水下邮局](../../public/assets/posters/scene-07.webp) | `poster-07` | 邮差用帽顶盖戳，信角碰了水，蓝墨洇开。 | 89,772 |
 | 08 [搬场装车](../../public/assets/posters/scene-08.webp) | `poster-08` | 车开走了，司机帽却留给了红靴。 | 87,924 |

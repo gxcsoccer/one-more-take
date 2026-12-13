@@ -1,308 +1,566 @@
-/** Scene 05 · A red carpet, a melting queen and a very small bill. */
+/** Scene 05 · Ice Duck Rescue. The demonstration has no take book. */
 import './scene.css';
-import { lang } from '../../i18n';
+import { t } from '../../i18n';
 import { Album } from '../../kit/album';
-import { audioBus } from '../../kit/audio';
 import { opening } from '../../kit/cards';
-import { $, chrome, playHud } from '../../kit/hud';
-import { controls } from '../../kit/input';
+import { flake, flame } from '../../kit/guidance';
+import { $, chrome, closeCard, playHud } from '../../kit/hud';
+import { view } from '../../kit/props/iceKitchen';
 import { reporters } from '../../kit/props/reporters';
 import { pressRound, type interview } from '../../kit/quiz';
-import { Run, cursor } from '../../kit/run';
+import { idleHand } from '../../kit/rehearsal';
+import { Run } from '../../kit/run';
 import { settings } from '../../kit/save';
 import { Stage } from '../../kit/stage';
+import { camera } from './camera';
 import { wrapCard } from './cards';
+import { hands } from './controls';
 import { demonstration } from './demonstration';
+import { layout, total } from './layout';
+import { guided, lesson } from './lessons';
+import { book, develop, exchange, fresh, openLevel, park, repeatHint, type Save } from './progress';
 import { questions, rounds } from './questions';
-import { direct, fastTrip, finished, replay, reveal } from './direction';
-import { cut, reset } from './evidence';
-import { booth, word } from './hud';
-import { book, fresh, type Save } from './progress';
-import { change, course, cycle, driving, final, id, lineup, linking, long, openStation, race, ready,
-  short, total, waves, type Edit } from './rules';
-import { buildSet, view } from './set';
+import { cause, explanation, goal, id, outcome, type Cause } from './rules';
+import { buildSet } from './set';
+import { soundEffects } from './sounds';
 
-const stage = new Stage($('stage'), view), run = new Run(waves, 1);
-const prefs = settings(), audio = audioBus(), hud = playHud(waves, total, pause, begin);
-let set: Awaited<ReturnType<typeof buildSet>>, ui: ReturnType<typeof booth>;
+const waves = Array.from({ length: total }, () => ({ targets: [{}] }));
+const run = new Run(waves, 1),
+  stage = new Stage($('stage'), view);
+const prefs = settings(),
+  audible = () => prefs.sound && !run.paused;
+const sounds = soundEffects(audible);
+const world = await buildSet(stage, sounds);
+const lens = camera(stage, world, audible, (level) => enter(level));
+const { cues } = lens;
+const hud = playHud(waves, total, pause, begin);
 const bank = questions();
-let album: Album, press: ReturnType<typeof reporters> | undefined;
-let show: ReturnType<typeof demonstration> | undefined, quiz: ReturnType<typeof interview> | undefined;
-let s = fresh(0), time = 0, last = 0;
-const done = () => finished(s, run.age);
+let s = fresh(0),
+  album: Album,
+  clock = 0,
+  last = 0,
+  age = 0,
+  idle = 0;
+let demo: number | null = null,
+  changed = false,
+  tip: Cause | null = null;
+let quiz: ReturnType<typeof interview> | undefined;
+let cast: ReturnType<typeof reporters> | undefined;
+let insert: ReturnType<typeof demonstration> | undefined;
 
-function checkpoint() { if (s.run) book.write(s); }
-function edit(input: Edit) {
-  if (!run.canMove || !change(s, input)) return;
-  run.move();
-  void audio.play(input.type === 'brake' ? 'clap' : 'grip', input.type === 'arrow' && input.arrow === 'up' ? 1.4 : 1);
-  checkpoint();
+function checkpoint() {
+  if (s.run) book.write(structuredClone(s));
 }
-function launch() {
-  if (!run.canMove || !ready(s)) return;
-  if (s.done === final && !run.submit()) return;
-  if (s.done === final || s.done === race) set.board.clap();
-  cut(s);
-  run.phase = 'shot';
-  run.age = 0;
-  void audio.play(driving(s.done) ? 'hiss' : 'clap', driving(s.done) ? 1.34 : 1);
-  checkpoint();
+let replyUntil = 0,
+  pointToDial = false,
+  spoken = '';
+function reply(key: string, dial = false) {
+  if (demo !== null || run.paused || s.phase === 'album') return;
+  spoken = key;
+  replyUntil = clock + 2.35;
+  pointToDial = dial;
+  cues.say(key);
 }
-function next() {
-  if (!done() || run.paused) return;
-  reset(s);
-  enter();
+function greet(i: number) {
+  if (demo !== null || run.paused) return;
+  world.greet(i);
+  cues.ping(world.badge(i));
+  if (!world.board.actors[i].thaw) return reply(world.melted(i) ? 'ice.play.melt' : 'ice.play.queen');
+  if (world.board.gift === i) {
+    if (s.released) return reply('ice.play.freed');
+    if (!world.melted(i)) return reply('ice.play.carry');
+  }
+  reply(world.melted(i) ? 'ice.play.outOfIce' : 'ice.play.duck');
 }
-
-function near(x: number, y: number, p: { x: number; y: number }, w: number, h = w) {
-  return Math.abs(x - p.x) <= Math.max(23, innerHeight * w) && Math.abs(y - p.y) <= Math.max(23, innerHeight * h);
-}
-
-const input = controls(stage, run, [], {
-  tap() { return false; },
-  stroke(x, y) {
-    const { bench, samples, lever } = set.grips;
-    if (s.done === race) {
-      const index = bench.markers.findIndex(p => near(x, y, p, .169, .062));
-      const cube = bench.cubes.find(c => Math.abs(x - c.x) < innerHeight * .122 && y > c.y - innerHeight * .12 && y < c.base + innerHeight * .04);
-      if (index >= 0) edit({ type: 'clear', index });
-      else if (cube) edit({ type: 'runner', material: cube.material });
-      return;
-    }
-    if (linking(s.done)) {
-      const tip = bench.arrows.find(p => near(x, y, p, .072));
-      if (tip) edit({ type: 'arrow', index: tip.index, arrow: tip.arrow });
-      else if (near(x, y, bench.latch, .071, .085) && ready(s)) return { move() {}, release: launch };
-      return;
-    }
-    if ((s.done === long || s.done === final) && samples.length && near(x, y, lever, .057, .097)) {
-      let offset = 0;
-      return {
-        move(dx) { offset = dx; },
-        release() { edit({ type: 'brake', side: Math.abs(offset) < 9 ? undefined : offset < 0 ? 0 : 1 }); },
-      };
-    }
-    const sample = samples.find(g => near(x, y, g, s.done === final ? .078 : .11, .068));
-    if (!sample) return;
-    const seat = () => edit({ type: 'plate', material: sample.material, index: sample.index });
-    let seated = false;
-    return {
-      move(_, dy) { if (!seated && dy < -12) { seat(); seated = true; } },
-      release() { if (!seated) seat(); },
-    };
+const hand = hands(stage, run, world, {
+  pause,
+  checkpoint,
+  action,
+  greet,
+  ping: cues.ping,
+  burner() {
+    cues.ping(world.burnerPosition(0));
+    sounds.chime(279, 417);
+    if (s.phase === 'arrange' && s.parked === null) reply('ice.play.burner', true);
+    else if (s.phase === 'burn') reply('ice.play.burning');
+    else if (s.parked !== null) reply('ice.play.fill');
+    else if (s.phase === 'photo') reply('ice.play.cooling');
   },
-  pause, checkpoint, action: launch,
+  released: () => s.released,
+  touch(fromKeyboard = false) {
+    if (fromKeyboard && !keyboard) {
+      keyboard = true;
+      pinControls();
+    }
+    idle = 0;
+    cues.clear();
+  },
+  park(index) {
+    if (index === null) s.parked = null;
+    else if (!park(s, index)) return false;
+    world.park(s.parked);
+    tip = null;
+    label();
+    checkpoint();
+    sounds.chime(415, 519);
+    return true;
+  },
+  refused(i) {
+    world.refuse(i);
+    sounds.chime(243, 157);
+  },
+  tube(i) {
+    cues.ping(world.pipePosition(i));
+    reply('ice.play.pipe');
+    sounds.chime(252, 171);
+  },
+  swap(a, b) {
+    if (!exchange(s, a, b)) return;
+    world.park(s.parked);
+    world.exchange(a, b);
+    changed = true;
+    tip = null;
+    label();
+    idle = 0;
+    sounds.chime(346, 441);
+    checkpoint();
+  },
 });
-window.addEventListener('keydown', e => {
-  if (run.paused || !run.playing || e.repeat || input.dragging || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
-  if (e.code === 'Space' || e.code === 'Enter') {
-    if (e.target instanceof HTMLButtonElement && e.target.offsetWidth) return;
-    e.preventDefault();
-    if (s.result) next();
-    else launch();
-    return;
-  }
-  const side = ['ArrowLeft', 'ArrowRight'].indexOf(e.code);
-  const key = e.code.replace('Key', '');
-  if (s.done === race) {
-    const material = lineup(s.roll, s.attempt)['ABCDE'.indexOf(key)];
-    if (material) edit({ type: 'runner', material });
-  } else if (linking(s.done)) {
-    const tip = set.grips.bench.arrows['ASDJKL'.indexOf(key)];
-    if (tip) edit({ type: 'arrow', index: tip.index, arrow: tip.arrow });
-    if (e.code === 'ArrowUp') launch();
-  } else if (s.done === final && side >= 0) edit({ type: 'brake', side });
-  else if (s.done === long && e.code === 'ArrowDown') edit({ type: 'brake' });
-  else {
-    const sample = set.grips.samples[s.done === final ? 'ADJL'.indexOf(key) : side];
-    if (sample) edit({ type: 'plate', material: sample.material, index: sample.index });
-  }
-});
+stage.renderer.domElement.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (!run.paused && run.playing && (s.phase === 'burn' || s.phase === 'photo')) hand.react(e.clientX, e.clientY);
+  },
+  { capture: true }
+);
+
 function pause(on: boolean) {
+  if (!run.playing) return;
   run.paused = on;
   last = performance.now();
-  audio.mute(on || !prefs.sound);
-  input.clear();
-  if (on) checkpoint();
-  ui.hide();
-  hud.paused(on);
-}
-function intro() { opening(id, book.checkpoint, book.checkpoint?.done ?? 0, total, begin); }
-function begin(saved?: Save) {
-  const record = book.checkpoint;
-  const roll = record ? (record.roll + Number(record.done === final && !!record.result)) % cycle : 0;
-  s = saved ?? fresh(Math.max(Date.now(), (record?.run ?? 0) + 1), roll);
-  album = new Album(id, s.run);
-  enter();
-}
-function enter() {
-  input.clear();
-  ui.hide();
-  checkpoint();
-  const pos = cursor(waves, s.done);
-  if (!pos) return finish();
-  run.open(pos.wave, pos.target, !!s.result);
-  if (s.elapsed || (s.done === final && (s.liners.some(Boolean) || s.stops.some(Boolean)))) run.move();
-  pose(.1);
-  void audio.play('clap');
-}
-function pose(dt: number) {
-  if (s.done === race || linking(s.done)) {
-    set.rehearse(s, time, run.age, dt);
-    return;
-  }
-  const f = direct(s, run.age);
-  set.dress(f, time, dt);
-  return f;
-}
-function step(dt: number) {
-  if (!run.playing || run.paused) return;
-  run.tick(dt);
-  if (done()) return;
-  s.stats.time += dt;
-  if (s.result) {
-    const at = (n: number) => run.age - dt < n && run.age >= n;
-    if (s.done === race) {
-      if (at(1.58) || at(5.64)) void audio.play('quack');
-    } else if (linking(s.done)) {
-      if (at(.46)) void audio.play('hit');
-    } else {
-      const { gate, arrive } = course(s);
-      const end = s.done === final ? reveal : gate - arrive;
-      if (at(end)) void audio.play(s.result === 'right' ? 'hit' : 'miss');
-      if (at(end + .65) || (s.done === final && at(replay + fastTrip + .65))) void audio.play('quack', s.result === 'right' ? 1.2 : .8);
-    }
-    return;
-  }
-  if (!driving(s.done)) return;
-  if (s.done === short && !s.attempt && run.readiness !== 'moved' && run.age < 4) return;
-  const { approach, leave, arrive } = course(s);
-  const before = s.elapsed;
-  const fast = s.done === short && s.liners[1] === 'wood';
-  s.elapsed = Math.min(arrive, before + dt * (fast ? 2.3 : 1));
-  const stamped = (approach + leave) / 2;
-  if (s.stops[0] && before < stamped && s.elapsed >= stamped) void audio.play('clap', 1.24);
-  if (s.elapsed >= arrive) { input.clear(); launch(); }
-  else if (before < approach && s.elapsed >= approach || before < leave && s.elapsed >= leave) {
-    input.clear();
+  hand.clear();
+  sounds.mute(on);
+  if (on) {
+    cues.quiet();
     checkpoint();
-  } else if (Math.floor(before) !== Math.floor(s.elapsed)) checkpoint();
-}
-function frame(now: number) {
-  const dt = run.paused || document.hidden ? 0 : Math.max(0, Math.min(.1, (now - last) / 1000));
-  last = now;
-  time += dt;
-  audio.mute(!prefs.sound || run.paused);
-  step(dt);
-  let caption = '';
-  if (run.phase === 'quiz') {
-    show!.update(dt, time);
-    press!.update(time);
   } else {
-    const f = pose(dt);
-    if (run.playing && !run.paused) caption = ui.render(s, f, run.age, done());
+    sounds.unlock();
+    cues.speaker();
+    label();
   }
-  hud.update(run.playing, run.paused, run.waveIx, s.done, caption);
-  stage.render(dt);
-  requestAnimationFrame(frame);
+  hud.paused(on);
+  hud.update(true, on, s.level, s.wins.length, '');
 }
-
-function finish() {
-  if (run.phase === 'quiz') stage.reframe(view);
-  run.phase = 'wrap';
-  press?.hide();
-  show?.hide();
-  quiz = undefined;
-  ui.hide();
+function intro() {
+  opening(id, book.checkpoint, book.checkpoint?.wins.length ?? 0, total, begin);
+}
+function begin(saved?: Save) {
+  closeCard();
+  keyboard = false;
+  s = saved ?? fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
+  album = new Album(id, s.run);
+  lens.clear();
+  cues.unlock();
+  sounds.unlock();
+  run.paused = false;
+  if (s.phase === 'wrap') return finish();
+  if (s.phase === 'album') return showAlbum();
+  reset(!saved);
+}
+function enter(n: number) {
+  if (!run.paused && openLevel(s, n)) reset(guided(n) && n === s.wins.length);
+}
+let castSize = '',
+  keyboard = false;
+// A tap on the HUD (including a badge or the next arrow) also returns
+// the board to touch mode, without moving the selected spoon.
+window.addEventListener(
+  'pointerdown',
+  () => {
+    if (!keyboard) return;
+    keyboard = false;
+    cues.keys([]);
+  },
+  { capture: true }
+);
+function pinControls() {
+  const canChoose = keyboard && demo === null && s.phase === 'arrange';
+  const count = world.slots.length - Number(!s.released && world.board.gift !== undefined);
+  cues.keys(
+    canChoose ? Array.from({ length: count }, (_, i) => ({ key: String((i + 1) % 10), at: world.position(i) })) : []
+  );
+  world.board.actors.forEach((_, i) => cues.anchor(i, world.badge(i)));
+  castSize = stage.fitted;
+}
+function label() {
+  replyUntil = 0;
+  pointToDial = false;
+  spoken = '';
+  lens.label(demo !== null, s.wins.length === total);
+  if (s.phase === 'album') return;
+  const done = s.phase === 'photo' || s.phase === 'reward';
+  const board = world.board;
+  const key =
+    done || (tip && s.misses >= 2 && s.phase === 'arrange')
+      ? explanation(s.level, outcome(board, s.materials, s.released).reason)
+      : goal(s.level, s.released);
+  cues.say(demo !== null ? lesson(s.level, demo)?.line || key : s.parked !== null ? 'ice.play.fill' : key, done);
+  cues.cast(
+    board.actors.map((p) => (p.thaw ? flame : flake)),
+    demo === null ? greet : undefined,
+    world.hasBadge
+  );
+  pinControls();
+  $('watch').hidden = !guided(s.level) || s.phase !== 'arrange';
+  if (s.phase === 'arrange') $('next').hidden = demo !== null || s.parked !== null || !s.wins[s.level];
+}
+function reset(watch: boolean, flash = false) {
+  if (s.phase === 'wrap' || s.phase === 'album') return;
+  hand.clear();
+  age = idle = 0;
+  demo = watch ? 0 : null;
+  changed = false;
+  lens.hud.hidden = false;
+  world.set.visible = true;
+  const board = layout(s.level);
+  world.load(s.level, watch ? board.start : s.materials, watch ? null : s.parked);
+  tip =
+    !watch && (s.phase === 'photo' || (s.misses >= 2 && repeatHint(s, book.forRun(s.run).at(-1))))
+      ? cause(board, s.materials, s.released)
+      : null;
+  run.open(s.level, 0, watch || s.phase !== 'arrange');
+  hud.update(true, false, s.level, s.wins.length, '');
+  lens.reset(s);
+  label();
+  $('rewind').hidden = true;
+  // Establish the new pose before the first render, even if this cut
+  // happened inside a frame. A sealed tray must never flash a second spoon.
+  world.dress(clock, 0, { phase: s.phase, age: 0, released: s.released });
+  if (s.phase === 'photo') {
+    lens.photo(s, world.actors, outcome(board, s.materials, s.released).right, flash);
+  }
   checkpoint();
-  showWrap();
 }
-function showWrap(expanded = false) {
-  wrapCard(s, album, bank, begin, () => ask(s.stats.asked), expanded);
+function action() {
+  if (!run.playing || run.paused) return;
+  if (demo !== null) return reset(false);
+  if (s.phase === 'photo') {
+    if (!$('retry').hidden) retry();
+    else advance();
+    return;
+  }
+  if (s.phase === 'album') return finish();
+  if (s.phase !== 'arrange') return;
+  if (s.parked !== null) {
+    world.refuse(s.parked);
+    cues.ping(world.gap()!);
+    cues.say('ice.play.fill');
+    sounds.chime(243, 157);
+    return;
+  }
+  s.phase = 'burn';
+  reset(false);
+  sounds.chime(164, 224);
+}
+function retry() {
+  if (run.paused || s.phase !== 'photo') return;
+  s.phase = 'arrange';
+  reset(false);
+}
+function advance() {
+  if (run.paused || s.parked !== null || !s.wins[s.level] || (s.phase !== 'arrange' && s.phase !== 'photo')) return;
+  if (s.wins.length === total) showAlbum();
+  else enter(s.level + 1);
+}
+function showAlbum() {
+  closeCard();
+  hand.clear();
+  cues.clear();
+  demo = null;
+  s.phase = 'album';
+  run.open(s.level, 0, true);
+  hud.update(true, false, s.level, total, '');
+  lens.hud.hidden = false;
+  world.set.visible = true;
+  lens.album(s);
+  checkpoint();
+}
+$('next').onclick = advance;
+$('retry').onclick = $('redo').onclick = retry;
+$('finish').onclick = () => {
+  if (!run.paused) finish();
+};
+$('watch').onclick = () => {
+  if (!run.paused) reset(demo === null);
+};
+
+function point() {
+  const show = demo === null ? null : lesson(s.level, demo);
+  if (show?.drag === 1 && !changed) {
+    world.exchange(show.to, show.from);
+    changed = true;
+  }
+  $('rewind').hidden = !show?.rewinding;
+  cues.clear();
+  const tray = world.slots.length - 1;
+  if (show) {
+    if (show.line && show.line !== spoken) {
+      spoken = show.line;
+      cues.say(show.line);
+    }
+    if (show.hand === 'move') cues.point(world.position(show.from), world.position(show.to), show.drag);
+    if (show.hand === 'pipe') cues.point(world.pipePosition(1));
+    if (show.hand === 'press') cues.point(world.dial());
+  } else if (!hand.active && hand.marked < 0) {
+    if (pointToDial) cues.point(world.dial());
+    else if (s.parked !== null) {
+      const beat = idleHand(idle - 0.32);
+      if (beat) cues.point(world.gap()!, undefined, 0, beat.alpha);
+    } else if (tip) {
+      const p =
+        tip.kind === 'friend'
+          ? world.friendPosition(tip.index)
+          : tip.kind === 'path'
+            ? world.pathPosition(tip.index, tip.fraction)
+            : world.position(tip.index);
+      const beat = s.misses >= 2 && idleHand(idle - 0.48);
+      if (beat) cues.point(p, undefined, 0, beat.alpha);
+      cues.mark(p, tip.kind === 'friend');
+    } else if (s.level === 0 && s.phase === 'arrange') {
+      const safe = s.materials[tray] === 'steel';
+      const beat = idleHand(idle - (safe ? 0.95 : 0));
+      if (beat && safe) cues.point(world.dial(), undefined, 0, beat.alpha);
+      else if (beat) cues.point(world.position(tray), world.position(1), beat.progress, beat.alpha);
+    }
+  }
+  return show;
+}
+function play(dt: number) {
+  if (s.phase === 'album' || s.phase === 'wrap') return;
+  age += dt;
+  if (replyUntil && clock >= replyUntil) label();
+  if (!hand.active) idle += dt;
+  if (demo !== null) {
+    demo += dt;
+    if (!lesson(s.level, demo)) return reset(false);
+  } else {
+    if (s.phase !== 'photo') s.stats.time += dt;
+    if (s.phase === 'burn' && age >= world.stop) {
+      const entry = develop(s);
+      if (entry) {
+        book.record(entry);
+        checkpoint();
+        if (entry.data?.right) sounds.chime(449, 566, 675, 898);
+        else sounds.chime(329, 219);
+      }
+      return reset(false, true);
+    }
+    if (s.phase === 'reward' && age >= (s.level === 5 ? 3.84 : 2.17)) {
+      s.released = true;
+      s.phase = 'arrange';
+      sounds.chime(512, 700, 920);
+      return reset(false);
+    }
+  }
+  const show = point();
+  // The released duck stays safe. Pick up a spoon from the finished
+  // route to show it can be reused, then put it back without a swap.
+  let lift = 0;
+  if (s.phase === 'reward' && s.level === 5 && age >= 1.46) {
+    if (spoken !== 'ice.play.nextCold') {
+      spoken = 'ice.play.nextCold';
+      cues.say(spoken);
+    }
+    const beat = Math.min(1, (age - 1.46) / 2.12);
+    lift = 5.64 * Math.sin(Math.PI * beat) ** 2;
+    const p = world.position(0);
+    cues.point(p, { x: p.x, y: p.y - (lift * innerHeight) / 91.5 }, 1);
+  }
+  world.dress(clock, dt, {
+    phase: s.phase,
+    age,
+    released: s.released,
+    show,
+    changed,
+    lift,
+    marked: hand.marked,
+    active: hand.active,
+  });
+  if (castSize !== stage.fitted) pinControls();
+}
+function finish() {
+  run.phase = 'wrap';
+  s.phase = 'wrap';
+  lens.hud.hidden = true;
+  hud.update(false, false, s.level, total, '');
+  cues.quiet();
+  insert?.hide();
+  cast?.hide();
+  quiz = undefined;
+  world.set.visible = true;
+  checkpoint();
+  wrapUp();
+}
+function wrapUp(expanded = false) {
+  wrapCard(s, album, bank, begin, () => ask(s.stats.asked), showAlbum, expanded);
 }
 function ask(n: number) {
   run.phase = 'quiz';
-  set.clear();
-  const demo = show ??= demonstration(stage, set.stock, bank);
-  const cast = press ??= reporters(stage, 13.4, 27);
+  world.set.visible = false;
+  const demo = (insert ??= demonstration(stage, world.get, bank));
+  const press = (cast ??= reporters(stage, 17, 8));
   quiz = pressRound(id, n, rounds, bank, album, s.run, s.stats, book, {
-    pose: mood => cast.pose(n, mood),
-    begin: demo.begin, play: demo.play, observe: demo.observation, checkpoint,
-    reveal: right => void audio.play(right ? 'clap' : 'miss'),
+    pose: (mood) => press.pose(n, mood),
+    begin: demo.begin,
+    play: demo.play,
+    observe: demo.observation,
+    checkpoint,
+    reveal: (right) => (right ? sounds.chime(523, 659, 784) : sounds.chime(329, 219)),
     photo: demo.photo,
-    next: () => n + 1 < rounds.length ? ask(n + 1) : finish(),
+    next: () => (n + 1 < rounds.length ? ask(n + 1) : finish()),
     leave: finish,
   });
-  if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
-    const read = document.createElement('button');
-    read.className = 'ice-read';
-    read.setAttribute('aria-label', word('listen'));
-    read.textContent = '🔊';
-    read.onclick = () => {
-      const prompt = document.querySelector('#interview h2')?.textContent;
-      if (!prompt) return;
-      const voice = new SpeechSynthesisUtterance(prompt);
-      voice.lang = lang === 'zh' ? 'zh-CN' : 'en-GB';
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(voice);
-    };
-    document.querySelector('#interview .speech')!.append(read);
-  }
+  reader();
 }
-
-function visibleRide() {
-  if (!driving(s.done) && s.done !== final) return;
-  const f = direct(s, run.age);
-  if (!f.covered) return f;
-  // A closed take exposes the visible temperatures and the player's own
-  // settings only. Keep the hidden liner and readings out of the test port.
-  return { covered: true, stations: f.stations, tray: f.hideReading ? null : f.tray, hideReading: f.hideReading,
-    liner: null, stamp: -1, lamps: 0, carpet: f.carpet, distance: f.distance, plan: f.plan };
-}
-function measures() {
-  const mount = set.measure(), f = visibleRide();
-  if (!mount || !f) return null;
-  const open = openStation(s), station = open === -1 ? null : f.stations[open];
-  const contact = 'contact' in f ? f.contact : null;
-  const section = f.covered ? s.result ? 'sealed' : 'plan'
-    : 'replay' in f && f.replay ? 'replay' : f.carpet ? 'carpet' : contact ? 'contact' : 'approach';
-  return { ...mount, section, open, station, contact, distance: f.distance,
-    tray: f.tray === null ? null : Math.round(f.tray), stops: [...s.stops] };
-}
-
-async function loadScene() {
-  document.body.classList.add(id);
-  set = await buildSet(stage, () => word('action'));
-  ui = booth(set, next, launch);
-  stage.art.ready = true;
-  Object.assign(window, {
-    __omt: {
-      id, get ready() { return stage.art.ready; }, get art() { return stage.art; },
-      get phase() { return run.phase; }, get paused() { return run.paused; }, get age() { return run.age; },
-      get seconds() { return time; },
-      get wave() { return run.waveIx; }, get elapsed() { return s.elapsed; },
-      get stats() { return { ...s.stats, done: s.done }; }, get saved() { return book.checkpoint; },
-      get log() { return book.forRun(s.run); }, get pose() { return visibleRide(); },
-      get measures() { return measures(); },
-      get grips() { return set.grips; }, get finished() { return done(); },
-      get audio() { return audio.active; }, get pixelRatio() { return stage.pixelRatio; },
-      get interview() { return quiz && { ...quiz.status, photos: album.prints.filter(Boolean).length, ...show?.result }; },
-      get quizAnswer() { return quiz?.answer ?? -1; },
-    },
-  });
-  chrome(prefs, id + '.name', () => {
-    hud.label();
-    set.label();
-    if (run.phase === 'intro') intro();
-    if (run.phase === 'wrap') showWrap(document.querySelector<HTMLDetailsElement>('#notebook')?.open);
-    if (run.phase === 'quiz') {
-      quiz?.redraw();
-      document.querySelector('.ice-read')?.setAttribute('aria-label', word('listen'));
+function reader() {
+  const speech = document.querySelector('#interview .speech');
+  if (!speech) return;
+  speech.querySelector('.ice-read')?.remove();
+  if (!cues.speaker()) return;
+  const read = document.createElement('button');
+  read.className = 'ice-read';
+  read.setAttribute('aria-label', t('ice.listen'));
+  read.textContent = '🔊';
+  read.onclick = () => {
+    if (!cues.speaker()) {
+      read.remove();
+      return;
     }
-  });
-  hud.label();
-  intro();
-  last = performance.now();
+    cues.read(speech.querySelector('h2')?.textContent ?? '');
+  };
+  speech.append(read);
+}
+
+// Only the set is static on these pages. The speech controls and photo
+// animations are DOM elements, and pressing a button can start play at once.
+let still = '';
+function redraw() {
+  still = '';
+}
+window.addEventListener('resize', redraw);
+document.addEventListener('visibilitychange', redraw);
+stage.renderer.domElement.addEventListener('webglcontextrestored', redraw);
+function frame(now: number) {
+  const dt = document.hidden || run.paused ? 0 : Math.min(0.075, Math.max(0, (now - last) * 0.001));
+  last = now;
+  clock += dt;
+  if (!run.paused) {
+    if (run.playing) play(dt);
+    else if (run.phase === 'quiz') {
+      cast?.update(clock);
+      insert?.draw(clock, dt);
+    }
+    const hold = run.phase === 'intro' || run.phase === 'wrap' || (run.playing && s.phase === 'album');
+    const page = hold ? run.phase + s.phase + stage.fitted + '/' + stage.pixelRatio : '';
+    if (!hold || page !== still) {
+      if (s.phase === 'photo') lens.fit();
+      stage.render(dt);
+      still = page;
+    }
+  }
   requestAnimationFrame(frame);
 }
-void loadScene();
+document.body.classList.add(id);
+world.load(0, s.materials);
+world.dress(0, 0, { phase: 'arrange', age: 0, released: false });
+lens.hud.hidden = true;
+chrome(prefs, 'ice.name', () => {
+  hud.label();
+  if (run.phase === 'intro') intro();
+  else if (run.phase === 'wrap') wrapUp(document.querySelector<HTMLDetailsElement>('#notebook')?.open);
+  else if (run.phase === 'quiz') {
+    quiz?.redraw();
+    reader();
+  } else label();
+});
+$('btn-sound').addEventListener('click', () => {
+  sounds.mute(!audible());
+  if (!prefs.sound) cues.quiet();
+  else sounds.unlock();
+  cues.speaker();
+  reader();
+});
+hud.label();
+intro();
+stage.art.ready = true;
+Object.assign(window, {
+  __omt: {
+    id,
+    get ready() {
+      return stage.art.ready;
+    },
+    get art() {
+      return { ready: stage.art.ready, loaded: [...stage.art.loaded] };
+    },
+    get phase() {
+      return run.phase;
+    },
+    get paused() {
+      return run.paused;
+    },
+    get age() {
+      return age;
+    },
+    get cause() {
+      return tip && { ...tip };
+    },
+    get seconds() {
+      return clock;
+    },
+    get wave() {
+      return s.level;
+    },
+    get demo() {
+      return demo;
+    },
+    get stats() {
+      return { ...s.stats, done: s.wins.length };
+    },
+    get saved() {
+      return structuredClone(book.checkpoint);
+    },
+    get log() {
+      return structuredClone(book.forRun(s.run));
+    },
+    get prize() {
+      return world.prize;
+    },
+    get trayHeat() {
+      return world.trayHeat;
+    },
+    get hits() {
+      return world.hits;
+    },
+    get grips() {
+      return {
+        slots: world.slots.map((_, i) => world.position(i)),
+        knob: world.dial(),
+        gap: world.gap(),
+        friends: world.actors.map((_, i) => world.friendPosition(i)),
+        burner: world.burnerPosition(0),
+        tubes: world.board.tubes.map((_, i) => world.pipePosition(i)),
+      };
+    },
+    get interview() {
+      return quiz && { ...quiz.status, photos: album.prints.filter(Boolean).length, trial: insert?.trial };
+    },
+    get quizAnswer() {
+      return quiz?.answer ?? -1;
+    },
+    get pixelRatio() {
+      return stage.pixelRatio;
+    },
+  },
+});
+last = performance.now();
+requestAnimationFrame(frame);

@@ -1,178 +1,402 @@
 import type { Stage } from '../../kit/stage';
-import { ease } from '../../kit/stage';
-import { Clapper } from '../../kit/props/clapper';
-import { hook, mount, tint } from '../../kit/props/rig';
-import { palace, tally, thermometer, type Stock } from '../../kit/props/palace';
-import { royalCar, type Passenger } from '../../kit/props/queen';
-import { contactShadow } from '../../kit/props/track';
-import { grate } from '../../kit/props/grate';
-import { group, put } from '../../kit/props/workshop';
-import type { Liner, Pair, Station } from '../../sim/ice';
-import type { Save } from './progress';
-import { bench, screen } from './bench';
-import { race, ready } from './rules';
+import type { Lesson } from './lessons';
+import { group, hoop } from '../../kit/props/workshop';
+import { point } from '../../kit/props/rig';
+import { advance, clamp, duration, pulse, span, travel, type Material } from '../../sim/ice';
+import { release, utensil } from '../../kit/props/iceSpoon';
+import { queen, duckling, pedestal, need } from '../../kit/props/iceFriends';
+import { kitchen, stove } from '../../kit/props/iceKitchen';
+import { rails, scaleAt } from '../../kit/props/iceRails';
+import { layout, total } from './layout';
+import type { soundEffects } from './sounds';
 
-export const view = (aspect: number) => ({
-  pos: { x: 5, y: 80, z: 218 }, centreY: 8.11,
-  width: Math.max(83.2, 62.4 * aspect), height: Math.max(62.4, 83.2 / aspect),
-});
-
-const origin = -.119879, gap = 26.16;
-const xOf = (i: number) => origin + (i ? gap : -gap);
-function station(parent: ReturnType<typeof group>, stock: Stock, index: number) {
-  const bank = group(parent, xOf(index), 0, 14.326);
-  const shell = stock('station');
-  bank.add(shell);
-  const pad = mount(hook(shell, 'Siding'), stock('platform'), 'Street');
-  const read = thermometer(shell, 'StationReadout');
-  const paint = tint(shell, 'StationPaint', 0), metal = tint(shell, 'TubeMetal', 0);
-  const dew = hook(shell, 'Dew'), wet = hook(pad, 'PadDew');
-  tally(shell, index);
-  contactShadow(bank, 30, 17, -14);
-  return (temperature: Station, hidden: boolean, carpet: boolean, drift: number) => {
-    bank.visible = !carpet;
-    if (carpet) return;
-    read(temperature);
-    const cold = temperature === 4;
-    paint.color.setHex(hidden ? 0x0e6559 : cold ? 0x116297 : 0xbd1516);
-    metal.color.setHex(hidden ? 0xffb359 : cold ? 0xe2f4ff : 0xff8945);
-    pad.position.x = drift;
-    dew.visible = cold && !hidden;
-    wet.visible = dew.visible && Math.abs(xOf(index) + drift) > 24;
-  };
+export type Focus = { x: number; y: number; z: number; radius: number; thaw: boolean };
+export type Drag = { index: number; x: number; y: number; target: number; moved: boolean };
+export type Point = { x: number; y: number };
+interface Pose {
+  phase: 'arrange' | 'burn' | 'reward' | 'photo';
+  age: number;
+  released: boolean;
+  changed?: boolean;
+  marked?: number;
+  active?: Drag;
+  show?: Lesson;
+  lift?: number;
 }
 
-function panel(stage: Stage, parent: ReturnType<typeof group>, stock: Stock, index?: number) {
-  const single = index === undefined;
-  const desk = put(parent, stock('console'), single ? -2.536922 : index ? 13.180068 : -11.385572, 0, single ? 39.621 : 39.12);
-  hook(desk, 'Tally').visible = !single;
-  if (!single) {
-    desk.scale.x = 17.122 / 24.77;
-    hook(desk, 'Rake').scale.y = .872;
-    tally(desk, index);
-  }
-  contactShadow(desk, 42, 13, 0);
-  const samples = ['L', 'R'].map(side => {
-    const slot = hook(desk, 'Slot' + side, side === 'L' ? -5.786 : 5.786, 3.09, 1.061);
-    const block = group(slot);
-    const check = hook(desk, 'Selected' + side);
-    const steel = stock('liner-steel'), wood = stock('liner-wood');
-    block.add(steel, wood);
-    block.rotation.x = Math.PI / 2;
-    block.scale.set(10.756 / 12.772, 1.822 / 3.159, 5.18 / 12.3);
-    const centre = group(block, 0, 3.159);
-    return (material: Liner, chosen: boolean, cue: boolean, dt: number) => {
-      steel.visible = material === 'steel';
-      wood.visible = !steel.visible;
-      check.visible = !single && chosen;
-      block.position.z = ease(block.position.z, chosen ? .117 : cue ? 1.548 : .383, dt, 15);
-      return { ...screen(stage, centre), material, index };
-    };
+export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffects>) {
+  const { set, get, clearShelf } = await kitchen(stage);
+  const hob = stove(set, get);
+  const boards = Array.from({ length: total }, (_, i) => {
+    const board = layout(i);
+    return { ...board, ...rails(set, get, board) };
   });
-  return (visible: boolean, selected: Liner | null, swap: boolean, cue: boolean, dt: number) => {
-    desk.visible = visible;
-    return visible ? samples.map((sample, i) => {
-      const mat = Boolean(i) !== swap ? 'wood' : 'steel';
-      return sample(mat, mat === selected, cue && mat === 'wood', dt);
-    }) : [];
+
+  function actor(_: unknown, index: number) {
+    const root = group(set);
+    const { deck, base } = pedestal(root, get);
+    const ice = group(deck),
+      frozen = group(deck);
+    const duck = queen(ice, get),
+      baby = duckling(
+        frozen,
+        get,
+        boards.some((b) => b.gift === index)
+      );
+    const hot = need(root, get, true),
+      cold = need(root, get, false);
+    const focus: Focus = { x: 0, y: 0, z: 0, radius: 14, thaw: false };
+    return { root, base, deck, hot, cold, ice, frozen, duck, baby, focus, shake: 0, sounded: false, melted: false };
+  }
+  const friends = Array.from({ length: Math.max(...boards.map((b) => b.actors.length)) }, actor);
+  const cursor = hoop(set, 0xffe492, 0, 0, 0, 5.69, 0.31);
+  cursor.rotation.x = -Math.PI / 2;
+  const reserve = (['steel', 'wood'] as const).flatMap((m) => {
+    const count = Math.max(...boards.map((b) => b.start.filter((v) => v === m).length));
+    return Array.from({ length: count }, () => utensil(set, get, m));
+  });
+  type Piece = (typeof reserve)[number];
+
+  const screen = (p: { x: number; y: number; z: number }) => stage.toClient(p.x, p.y, p.z);
+  let board = boards[0],
+    pieces: Piece[] = [],
+    slots = board.slots;
+  let embedded = false;
+  let parked: number | null = null,
+    refused = -1,
+    wobble = 0;
+  let level = 0,
+    heat = pulse(board, board.start),
+    stop = 0;
+  const dial = () => screen(point(hob.knob));
+  const seat = (i: number) => (parked === i ? board.pad : slots[i]);
+  const position = (i: number) => screen(seat(i));
+  const gap = () => (parked === null ? null : screen(slots[parked]));
+  function pathPosition(index: number, fraction: number) {
+    const link = board.links[index];
+    const p = board.nodes[link.a],
+      q = board.nodes[link.b];
+    const z = p.z + (q.z - p.z) * fraction;
+    return screen({ x: (p.x + (q.x - p.x) * fraction) * scaleAt(z), y: 6, z });
+  }
+  const pipePosition = (i: number) => screen(board.tubes[i].centre);
+  const friendPosition = (i: number) => screen(friends[i].focus);
+  const refuse = (i: number) => {
+    refused = i;
+    wobble = 0.4;
+  };
+  function pipeAt(x: number, y: number) {
+    return board.tubes.findIndex(({ index }) => {
+      const link = board.links[index];
+      const [p, q] = [link.a, link.b].map((i) => {
+        const n = board.nodes[i];
+        return screen({ x: n.x * scaleAt(n.z), z: n.z, y: 4.35 });
+      });
+      const u = q.x - p.x,
+        v = q.y - p.y;
+      const f = clamp(((x - p.x) * u + (y - p.y) * v) / (u * u + v * v));
+      return Math.hypot(x - p.x - f * u, y - p.y - f * v) < Math.max(21, innerHeight * 0.041);
+    });
+  }
+  function park(index: number | null) {
+    parked = index;
+    board.spare.visible = parked !== null;
+  }
+
+  function connect() {
+    const materials = pieces.map((p) => p.material);
+    heat = pulse(board, materials);
+    stop = duration(board, materials, heat);
+  }
+  function load(n: number, materials: Material[], held: number | null = null) {
+    board.root.visible = false;
+    level = n;
+    clearShelf(level >= 4);
+    board = boards[n];
+    board.root.visible = true;
+    slots = board.slots;
+    park(held);
+    refused = -1;
+    wobble = 0;
+    const hobs = board.stoves.map((i) => board.nodes[i]);
+    hob.place(
+      hobs[0].x - 10.35,
+      hobs.map((p) => p.z)
+    );
+    for (const [i, f] of friends.entries()) {
+      const part = board.actors[i];
+      f.root.visible = !!part;
+      if (!part) continue;
+      const { x, z } = board.nodes[part.at];
+      // Leave headroom above the crown during the jump. On the two
+      // stepped boards the speech trails point right, away from the rails.
+      const size = (board.actors.length === 1 ? 0.95 : board.actors.length === 3 ? 0.59 : 0.715) * scaleAt(z);
+      const duckX = x * scaleAt(z) + 10.35 * size;
+      f.shake = 0;
+      f.sounded = false;
+      f.melted = false;
+      f.ice.visible = !part.thaw;
+      f.frozen.visible = part.thaw;
+      f.root.position.set(duckX, 0, z);
+      f.base.scale.set(size, 1, size);
+      f.deck.scale.setScalar(size);
+      f.hot.badge.visible = part.thaw;
+      f.cold.badge.visible = !part.thaw;
+      const badge = part.thaw ? f.hot : f.cold;
+      badge.place(size, board.actors.length === 3);
+      Object.assign(f.focus, {
+        thaw: part.thaw,
+        x: duckX,
+        y: 4.86 + (part.thaw ? 9.234 : 11.7) * size,
+        z,
+        radius: (part.thaw ? 16.21 : 17.751) * size,
+      });
+    }
+
+    const available = reserve.slice();
+    pieces = materials.map(
+      (m) =>
+        available.splice(
+          available.findIndex((p) => p.material === m),
+          1
+        )[0]
+    );
+    for (const p of available) {
+      p.body.visible = false;
+      p.contact();
+    }
+    pieces.forEach((p, i) => {
+      p.body.visible = true;
+      p.body.position.copy(seat(i));
+      p.body.scale.setScalar(seat(i).scale);
+      p.body.rotation.set(0, 0, 0);
+    });
+    connect();
+  }
+  function exchange(i: number, j: number) {
+    [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+    connect();
+  }
+
+  function nearest(x: number, y: number, released: boolean) {
+    let best = 1,
+      index = -1;
+    for (let i = 0; i < slots.length; i++) {
+      const s = seat(i);
+      if (board.gift !== undefined && !released && i === slots.length - 1) continue;
+      const p = screen(s),
+        half = screen({ ...s, x: s.x + (span * s.scale) / 2 }).x - p.x;
+      const score = Math.max(Math.abs(x - p.x) / (1.04 * half), Math.abs(y - p.y) / Math.max(31, half * 0.69));
+      if (score < best) {
+        best = score;
+        index = i;
+      }
+    }
+    return index;
+  }
+
+  function atGap(x: number, y: number) {
+    const p = gap();
+    if (!p) return false;
+    const width = stage.toClient(span / 2, 5, 0).x - stage.toClient(0, 5, 0).x;
+    return Math.abs(x - p.x) < width && Math.abs(y - p.y) < Math.max(32, width * 0.7);
+  }
+  function friendAt(x: number, y: number) {
+    return friends.findIndex((f) => {
+      if (!f.root.visible) return false;
+      const centre = screen(f.focus);
+      const radius = screen({ ...f.focus, x: f.focus.x + f.focus.radius }).x - centre.x;
+      return Math.abs(centre.x - x) < radius * 0.83 && Math.abs(centre.y - y) < radius;
+    });
+  }
+  function greet(index: number) {
+    friends[index].shake = 1.32;
+    sounds.chime(338, 496, 414);
+  }
+  function burnerPosition(index: number) {
+    const p = board.nodes[board.stoves[index]];
+    return screen({ x: p.x - 10.35, z: p.z, y: 5.2 });
+  }
+  function burnerAt(x: number, y: number) {
+    const top = burnerPosition(0),
+      bottom = burnerPosition(board.stoves.length - 1);
+    const r = stage.toClient(10.8, 5, 0).x - stage.toClient(0, 5, 0).x;
+    return Math.abs(x - top.x) < r && y >= top.y - 0.69 * r && y <= bottom.y + 0.82 * r;
+  }
+
+  function dress(time: number, dt: number, pose: Pose) {
+    const { phase, age: reward, released, show, active, changed = false, marked = -1 } = pose;
+    const locked = (i: number) => board.gift !== undefined && !released && i === slots.length - 1;
+    const demoBurn = !!show && (show.elapsed > 0 || show.pressed);
+    const waiting = phase === 'arrange' && !demoBurn,
+      firing = phase === 'burn' || demoBurn;
+    const elapsed = show ? show.elapsed : phase === 'burn' ? Math.min(pose.age, stop) : waiting ? 0 : stop;
+    advance(board, pieces, heat, elapsed);
+    board.show(heat);
+    const power = firing ? Math.min(1, elapsed / 0.088, clamp((travel - elapsed) / 0.26)) : 0;
+    hob.knob.visible = waiting;
+    hob.turn(
+      time,
+      show && show.safe === 1 ? 0 : power,
+      clamp(elapsed / 0.26),
+      waiting,
+      changed,
+      level >= 3 ? (waiting ? 1 : firing ? clamp(1 - elapsed / travel) : 0) : undefined
+    );
+    wobble = Math.max(0, wobble - dt);
+    const shake = 0.26 * Math.sin(wobble * 55) * Math.min(1, wobble * 4);
+    const a = active;
+    const target = a?.moved ? a.target : marked;
+    cursor.visible = target >= 0 && waiting;
+    if (cursor.visible) {
+      const p = target === parked && active && atGap(active.x, active.y) ? slots[target] : seat(target);
+      cursor.position.set(p.x, p.y - 0.14, p.z);
+      cursor.scale.x = 1.6 * p.scale;
+    }
+    embedded = false;
+    for (const [i, { at, thaw }] of board.actors.entries()) {
+      const f = friends[i],
+        saved = released && board.gift === i;
+      f.shake = Math.max(0, f.shake - dt);
+      const tap = f.shake > 0 ? Math.abs(Math.sin((3 * Math.PI * f.shake) / 1.32)) * Math.min(1, f.shake * 1.55) : 0;
+      const reaches = saved || Number.isFinite(heat.hits[i]);
+      const exposed = saved ? 1 : Math.max(0, elapsed - heat.hits[i]);
+      const change = clamp(exposed / 0.78);
+      f.melted = change === 1;
+      if (!saved && change > 0 && !f.sounded && firing && !show?.rewinding) {
+        f.sounded = true;
+        if (thaw) sounds.chime(405, 631, 811);
+        else sounds.hiss();
+      }
+      if (thaw) {
+        const settled = saved || (phase === 'photo' && reward > 1.5) || (phase === 'reward' && reward > 1.4);
+        const holds = f.baby(time, change, clamp(exposed / 0.27), tap, board.gift === i, settled);
+        if (holds) embedded = true;
+      } else {
+        let tip = 0;
+        for (const [j, e] of board.links.entries()) {
+          if (e.a !== at && e.b !== at) continue;
+          const item = e.slot < 0 ? heat.pipes[j] : pieces[e.slot];
+          if (e.slot >= 0 && pieces[e.slot].material === 'wood') continue;
+          const progress = (e.a === at ? item.b : item.a) / e.length;
+          tip = Math.max(tip, clamp((progress - 0.64) / 0.36));
+        }
+        const finished = phase === 'photo' || show?.safe === 1;
+        const sheltered = waiting && level === 0 ? pieces.at(-1)!.material === 'steel' : undefined;
+        f.duck(time, reaches ? 1 : tip, change, finished && !reaches, tap, sheltered);
+        const melted = f.melted;
+        f.focus.y = 4.86 + (melted ? 3.465 : 11.7) * f.deck.scale.x;
+        f.focus.radius = (melted ? 11.31 : 17.751) * f.deck.scale.x;
+      }
+    }
+    for (const [i, piece] of pieces.entries()) {
+      const p = seat(i);
+      piece.body.rotation.set(0, 0, i === refused ? shake : 0);
+      piece.body.visible = !(locked(i) && embedded);
+      if (locked(i)) {
+        const friend = friends[board.gift!];
+        const t = phase === 'reward' ? clamp((reward - 0.24) / 0.89) : 0;
+        release(piece.body, friend.root, friend.deck.scale.x, p, t);
+      } else if (show && i === show.from && show.drag > 0 && show.drag < 1) {
+        const u = show.drag,
+          to = slots[show.to];
+        piece.body.position.set(
+          p.x + (to.x - p.x) * u,
+          p.y + (to.y - p.y) * u + 4 * Math.sin(Math.PI * u),
+          p.z + (to.z - p.z) * u
+        );
+      } else if (a?.moved && a.index === i) {
+        const contact = stage.tablePoint(a.x, a.y, 9.43);
+        if (contact) piece.body.position.copy(contact);
+      } else {
+        const k = waiting ? 1 - Math.exp(-dt * 25) : 1;
+        const lift = (waiting ? 0.54 + 0.32 * Math.sin(time * 3.83 + i * 0.57) : 0) + (i === 0 ? (pose.lift ?? 0) : 0);
+        piece.body.position.x += (p.x - piece.body.position.x) * k;
+        piece.body.position.y += (p.y + lift + (i === marked ? 1.32 : 0) - piece.body.position.y) * k;
+        piece.body.position.z += (p.z - piece.body.position.z) * k;
+        piece.body.scale.setScalar(p.scale);
+      }
+      const position = piece.body.position;
+      const resting =
+        piece.body.visible &&
+        Math.abs(position.x - p.x) < 0.92 &&
+        Math.abs(position.z - p.z) < 0.92 &&
+        Math.abs(position.y - p.y) < 1.24 &&
+        !(a?.moved && a.index === i);
+      piece.contact(resting ? p : undefined);
+      piece.colour(waiting && !locked(i) && !active ? ((time + i * 0.088) % 3.7) * 1.56 - 0.28 : -1);
+    }
+  }
+  function icon(i: number) {
+    const f = friends[i];
+    return (f.focus.thaw ? f.hot : f.cold).badge;
+  }
+  function badge(i: number) {
+    const sign = icon(i),
+      pos = point(sign),
+      p = screen(pos);
+    // Match the edge of the medallion and leave the trail transparent.
+    const edge = stage.toClient(pos.x + 6.27 * sign.scale.x, pos.y, pos.z);
+    return { ...p, diameter: 2 * (edge.x - p.x) };
+  }
+  function badges(on: boolean) {
+    for (const [i] of board.actors.entries()) icon(i).visible = on;
+  }
+  return {
+    set,
+    get,
+    badges,
+    hasBadge: (i: number) => icon(i).children.length > 0,
+    load,
+    exchange,
+    position,
+    greet,
+    friendAt,
+    melted: (i: number) => friends[i].melted,
+    burnerAt,
+    burnerPosition,
+    dial,
+    nearest,
+    dress,
+    badge,
+    park,
+    gap,
+    atGap,
+    pipeAt,
+    pipePosition,
+    friendPosition,
+    pathPosition,
+    refuse,
+    get parked() {
+      return parked;
+    },
+    get slots() {
+      return slots;
+    },
+    get stop() {
+      return stop;
+    },
+    get board() {
+      return board;
+    },
+    get actors() {
+      return friends.filter((f) => f.root.visible).map((f) => f.focus);
+    },
+    get prize() {
+      if (board.gift === undefined) return null;
+      const last = pieces.at(-1)!.body;
+      return {
+        embedded,
+        visible: last.visible,
+        landed: Math.hypot(last.position.x - slots.at(-1)!.x, last.position.z - slots.at(-1)!.z) < 0.01,
+      };
+    },
+    get trayHeat() {
+      return pieces.slice(-1 - Number(board.gift !== undefined)).map((p) => Math.max(...p.surface));
+    },
+    get hits() {
+      return heat.hits.map((n) => Number.isFinite(n));
+    },
   };
 }
-
-function crossing(aspect: number) {
-  return { pos: { x: 1, y: 90, z: 189 }, centreY: 8.11,
-    width: Math.max(72, 54 * aspect), height: Math.max(54, 72 / aspect) };
-}
-
-function close(aspect: number) {
-  return { pos: { x: 47, y: 43, z: 174 }, centreX: -4.4, centreY: 7.83,
-    width: Math.max(43, 32.25 * aspect), height: Math.max(32.25, 43 / aspect) };
-}
-
-export interface Frame extends Passenger {
-  brake: boolean; replay?: boolean;
-  plan?: { liners: Pair<Liner | null>; reverse: Pair<boolean>; ready: boolean };
-  stations: Pair<Station>; carpet: boolean; cue: boolean; lever: number;
-  lamps: number; carX: number;
-}
-
-export async function buildSet(stage: Stage, action: () => string) {
-  const board = new Clapper(stage, { x: -25.1, z: 40.403, turn: .178, rest: .487, ready: .54 }, action);
-  const [{ stock, carpet }] = await Promise.all([palace(stage), board.dress()]);
-  board.paint('');
-  let current = view;
-  const train = group(stage.scene);
-  const table = bench(stage, stock);
-  const track = group(train, 0, 0, 14.326);
-  const rails = [-1, 0, 1].map(i => put(track, stock('rail'), i * 115, 0, 0));
-  const banks = [station(train, stock, 0), station(train, stock, 1)];
-  const signal = mount(group(train, 26.261, 30.061, 14), stock('signal'), 'Centre');
-  const lights = [1, 2, 3].map(n => hook(signal, 'Lamp' + n));
-  const rider = royalCar(track, stock);
-  const heat = grate(track);
-  const solo = panel(stage, train, stock), pair = [panel(stage, train, stock, 0), panel(stage, train, stock, 1)];
-  const brake = put(train, stock('brake'), 15.578864, 0, 38.39);
-  contactShadow(brake, 13, 10, 0);
-  const handle = hook(brake, 'Lever'), ball = hook(brake, 'StopBall');
-  let labelled = false;
-  const grips = { bench: table.grips, board: board.grip, samples: [] as ReturnType<typeof solo>, lever: screen(stage, ball), seat: screen(stage, rider.seat) };
-
-  function slate(dt: number, t: number, show: boolean, upright: boolean, enabled: boolean) {
-    if (labelled !== upright) {
-      labelled = upright;
-      board.paint(labelled ? action() : '');
-    }
-    board.update(dt, t, show, enabled);
-    grips.board = board.lay(upright ? .176 : Math.PI / 2);
-  }
-  function rehearse(s: Save, t: number, age: number, dt: number) {
-    train.visible = carpet.visible = false;
-    table.root.visible = true;
-    if (current !== view) { stage.reframe(view); current = view; }
-    table.dress(s, t, age);
-    board.place(-25.1, 47.3);
-    slate(dt, t, s.done === race, true, ready(s));
-    grips.samples = [];
-  }
-  function dress(f: Frame, t: number, dt: number) {
-    train.visible = true;
-    table.root.visible = false;
-    const insert = !!f.contact && !f.covered;
-    const lens = f.fallen && !f.covered ? close : insert ? crossing : view;
-    if (current !== lens) { stage.reframe(lens); current = lens; }
-    const drift = f.carX - f.distance;
-    const scroll = drift - 115 * Math.round(drift / 115);
-    rails.forEach((rail, i) => { rail.position.x = (i - 1) * 115 + scroll; });
-    const active = f.stations[0] === f.contact ? 0 : 1;
-    banks.forEach((bank, i) => bank(f.stations[i], f.covered, f.carpet || (insert && active !== i), drift));
-    heat(insert ? f.contact : null, f.liner, f.carX + origin, xOf(active) + drift, t);
-    carpet.visible = f.carpet;
-    track.position.y = f.carpet ? .048 : 0;
-    signal.visible = !f.carpet && !insert;
-    lights.forEach((o, i) => { o.visible = !f.covered && i < f.lamps; });
-    rider.car.position.x = origin + f.carX;
-    rider.pose(f, t, dt);
-    grips.seat = screen(stage, rider.seat);
-    const { plan } = f;
-    const hands = !f.carpet && !insert && !f.replay;
-    grips.samples = solo(hands && !plan, f.liner, false, f.cue, dt);
-    pair.forEach((pad, i) => grips.samples.push(...pad(!!plan && hands, plan?.liners[i] ?? null,
-      !!plan?.reverse[i], false, dt)));
-    brake.visible = hands && f.brake;
-    brake.position.set(plan ? .929 : 15.579, 0, plan ? 40.5 : 38.39);
-    handle.rotation.z = ease(handle.rotation.z, f.lever * .333, dt, 17);
-    grips.lever = screen(stage, ball);
-    board.place(-25.1, 40.403);
-    slate(dt, t, brake.visible, !!plan, !!plan?.ready);
-  }
-  function measure() {
-    if (!train.visible) return null;
-    return { ...rider.measure(), x: rider.car.position.x, lever: brake.visible ? handle.rotation.z : null,
-      lamps: signal.visible ? lights.filter(lamp => lamp.visible).length : 0 };
-  }
-  function clear() {
-    train.visible = table.root.visible = carpet.visible = false;
-    board.update(0, 0, false, false);
-    current = view;
-  }
-  return { stock, dress, rehearse, board, grips, clear, measure, label() { board.paint(labelled ? action() : ''); } };
-}
+export type Set05 = Awaited<ReturnType<typeof buildSet>>;

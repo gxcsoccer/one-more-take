@@ -1,154 +1,348 @@
-import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
+import { gameWait } from './game-time.mjs';
 
-// Play the physical samples, flags, latch, lever and board. Only the
-// visible set is inspected during the sealed take.
+// Only real taps, drags and keys change the scene. Waiting on the scene
+// clock keeps the same cues observable on a slower GPU.
 export async function ice({ page, root, shot, phase, omt, drag }) {
   const game = gameWait(page);
-  const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath', 'stunt']
-    .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
-  const wait = expr => game(`(() => { const o = window.__omt; return o && (${expr}); })()`);
-  const touch = p => page.touchscreen.tap(p.x, p.y);
+  const priorBooks = () =>
+    page.evaluate(() =>
+      ['monster', 'blackout', 'wardrobe', 'bath', 'stunt', 'mail'].map((k) =>
+        localStorage.getItem('omt.scene.' + k + '.v1')
+      )
+    );
+  const wait = (expr) => game('(() => {const o=window.__omt;return o && (' + expr + ');})()');
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'ice' && window.__omt.ready);
+  const touch = (p) => page.touchscreen.tap(p.x, p.y);
+  const place = async (a, b) => {
+    const p = await omt('o.grips.slots');
+    await touch(p[a]);
+    await touch(p[b]);
+  };
+  const light = async () => touch(await omt('o.grips.knob'));
+  const expectBadges = async (count) => {
+    const badges = page.locator('.guide button.guide-need');
+    await badges.first().waitFor({ state: 'visible' });
+    const sizes = await badges.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height, left, top, right, bottom } = node.getBoundingClientRect();
+        const centre = document.elementFromPoint(left + width / 2, top + height / 2);
+        const usable =
+          width >= 44 &&
+          height >= 44 &&
+          left >= 0 &&
+          top >= 0 &&
+          right <= innerWidth &&
+          bottom <= innerHeight &&
+          node.contains(centre);
+        return usable || { width, height, left, top, coveredBy: centre?.className };
+      })
+    );
+    assert.deepEqual(sizes, Array(count).fill(true), 'All friends must have a clear, usable target');
+  };
+  const photo = async (reason) => {
+    await wait("o.saved.phase==='photo'");
+    assert.equal(await omt('o.log.at(-1).data.reason'), reason);
+    await wait('o.age>.72');
+    // Photographs must leave both trays readable, especially with three friends.
+    const clear = await page.evaluate(() => {
+      const o = window.__omt,
+        slots = o.grips.slots;
+      const trays = slots.slice(o.wave >= 5 ? -2 : -1);
+      return [...document.querySelectorAll('#prints figure')].every((card) => {
+        const b = card.getBoundingClientRect();
+        return trays.every((t) => b.right < t.x - innerHeight * 0.093 || b.bottom < t.y - innerHeight * 0.05);
+      });
+    });
+    assert(clear, 'A photograph hid the contents of a tray');
+    assert(await omt('o.trayHeat.every(value=>value===0)'), 'A loose spoon retained a previous glow');
+  };
+  const next = async () => {
+    await page.tap('#next');
+    await phase('live');
+  };
+  const retry = async () => {
+    await page.tap('#retry');
+    await phase('live');
+  };
   const resume = async () => {
-    const before = await omt('o.log.length');
+    const before = await omt('[o.log.length,o.saved.run]');
     await page.reload();
     await ready();
-    await page.click('#go');
-    assert.equal(await omt('o.log.length'), before);
+    assert.deepEqual(await omt('[o.saved.run]'), before.slice(1));
+    await page.tap('#go');
+    assert.deepEqual(await omt('[o.log.length,o.saved.run]'), before);
   };
-  const next = async result => {
-    await wait('o.finished');
-    assert.equal(await omt('o.saved.result'), result);
-    await page.tap('#ice-next');
-    await wait("o.phase !== 'shot'");
-  };
-  const press = async (material, index) => {
-    const samples = await omt('o.grips.samples');
-    await touch(samples.find(c => c.index === index && c.material === material));
-  };
-  const lever = async side => {
-    const p = await omt('o.grips.lever');
-    await drag(p, { x: p.x + side * 66, y: p.y }, 4);
+  const gift = async () => {
+    assert.deepEqual(await omt('o.prize'), { embedded: true, visible: false, landed: false });
+    await light();
+    await wait("o.saved.phase==='burn'&&!o.prize.embedded&&o.prize.visible");
+    assert(!(await omt('o.prize.landed')));
+    await wait("o.saved.phase==='reward'&&o.age>.55");
+    assert.equal(await omt('o.log.at(-1).data.freed'), true);
+    await shot('ice-release-' + (await omt('o.wave+1')));
+    if (await omt('o.wave===5')) {
+      await wait('o.age>2.3');
+      assert.match(await page.textContent('.guide-line'), /拆下来/);
+      await shot('134-ice-reuse-zh');
+    }
+    await phase('live');
+    assert(await omt('o.saved.released'));
+    assert.deepEqual(await omt('o.prize'), { embedded: false, visible: true, landed: true });
   };
   await page.goto(root);
-  const prior = await earlier();
+  const prior = await priorBooks();
   await page.waitForSelector('.slate-card.ice');
-  if (await page.getAttribute('html', 'lang') !== 'en') await page.click('#btn-lang');
-  await page.click('.slate-card.ice');
+  if ((await page.getAttribute('html', 'lang')) !== 'en') await page.tap('#btn-lang');
+  await page.tap('.slate-card.ice');
   await ready();
-  assert.equal(await omt("o.art.loaded.filter(k=>k.startsWith('model:ice-')).length"), 22);
   assert.equal(await omt('o.saved'), null);
-  await page.click('#go');
+  for (const name of [
+    'set',
+    'queen',
+    'duckling',
+    'ice-block',
+    'ice-block-spoon',
+    'need-hot',
+    'need-cold',
+    'spoon-steel',
+    'spoon-wood',
+    'stove-single',
+    'stove-double',
+    'dial',
+    'hob',
+    'pipe',
+    'joint',
+    'tray',
+    'rail',
+    'pedestal',
+    'photo',
+  ]) {
+    assert(await omt("o.art.loaded.includes('model:heat-" + name + "')"), 'Missing heat-' + name);
+  }
+  await shot('119-ice-story');
+  await page.tap('#go');
+  await wait('o.demo>3.4');
+  await shot('120-ice-melt');
+  await wait('o.demo>5.55');
+  await shot('121-ice-rewind');
   await phase('live');
-  await wait('o.age >= .35');
-  assert.equal(await omt('o.elapsed'), 0);
-  assert.deepEqual(await omt('[o.measures.plate, o.measures.tray]'), ['steel', 16]);
-  await shot('120-ice-first');
-  const { samples, seat } = await omt('o.grips');
-  await drag({ x: samples[1].x + 19, y: samples[1].y + 19 }, seat, 4);
-  await wait("o.measures.plate === 'wood' && o.measures.contact === 38");
-  assert(Math.abs((await omt('o.measures.sole[1]')) - 2.006) < .001);
-  await next('right');
-
-  for (const material of ['steel', 'air']) {
-    await touch(await omt(`o.grips.bench.cubes.find(c => c.material === '${material}')`));
-  }
-  await page.tap('#ice-clap');
-  await wait("o.phase === 'shot' && o.age > 2.2");
-  await shot('121-ice-race');
-  await next('right');
-  for (const hot of [0, 1]) {
-    assert.deepEqual(await omt('o.saved.arrows'), [null, null]);
-    for (const i of [0, 1]) {
-      const b = await omt(`o.grips.bench.arrows.find(c => c.index === ${i} && c.arrow === '${i === hot ? 'down' : 'up'}')`);
-      await touch({ x: b.x - 19, y: b.y + 19 });
-    }
-    const latch = await omt('o.grips.bench.latch');
-    await drag(latch, { x: latch.x, y: latch.y - 122 }, 4);
-    await wait("o.phase === 'shot' && o.age >= 1.36");
-    if (hot) await shot('122-ice-relay');
-    await next('right');
-  }
-  await touch(await omt('o.grips.lever'));
-  await wait('o.measures.contact === 4');
-  const before = await omt('o.measures');
-  await wait('o.measures.stamped && o.measures.tray <= 10');
-  const after = await omt('o.measures');
-  assert(after.plate === 'steel' && !after.drip && after.tray < before.tray && after.puddle > before.puddle);
-  await shot('123-ice-stamp');
-  await wait('o.measures.open === 1');
-  await press('wood');
-  await next('right');
-
-  await phase('blind');
-  assert.deepEqual(await omt('[o.pose.stations,o.measures.tray,o.measures.covered,o.measures.plate]'), [[38, 4], 20, true, null]);
-  const controls = await omt('[...o.grips.samples,o.grips.lever,o.grips.board]');
-  for (const p of controls) for (const q of controls) if (p !== q) assert(Math.hypot(p.x - q.x, p.y - q.y) > 60);
-  await press('wood', 0);
-  await lever(-1);
-  assert(await page.isDisabled('#ice-clap'));
-  await press('steel', 1);
-  await press('steel', 0);
-  await lever(1);
+  assert.deepEqual(await omt('[o.stats.done,o.stats.shots,o.log.length,o.saved.materials]'), [
+    0,
+    0,
+    0,
+    ['steel', 'steel', 'steel', 'wood'],
+  ]);
+  await page.tap('.shoot-pause');
+  assert(await omt('o.paused'));
+  await page.tap('.shoot-resume');
+  await phase('live');
+  const slots = await omt('o.grips.slots');
+  await expectBadges(1);
+  await page.tap('.guide button.guide-need');
+  assert.match(await page.textContent('.guide-line'), /made of ice/);
+  await touch(await omt('o.grips.burner'));
+  assert.match(await page.textContent('.guide-line'), /Tap the flame/);
+  const blank = { x: slots[0].x, y: slots[0].y - 117 };
+  await drag(slots[0], blank, 5);
+  assert.equal(await omt('o.saved.parked'), 0);
+  await light();
+  assert.equal(await omt('o.stats.shots'), 0);
   await resume();
-  await phase('blind');
-  assert.deepEqual(await omt('[o.saved.liners,o.saved.stops,o.saved.result,o.stats.shots]'), [['steel', 'steel'], [false, true], '', 0]);
-  await wait('o.age > .46');
-  await shot('124-ice-closed');
-  await page.tap('#ice-clap');
-  await wait("o.measures.section === 'sealed' && o.age > .62");
-  assert.deepEqual(await omt('[o.measures.tray,o.measures.plate,o.measures.drip,o.measures.lamps,o.measures.tilt]'), [null, null, false, 0, null]);
-  await wait('o.measures.bill');
-  await shot('125-ice-bill');
-  await wait("o.measures.section === 'replay' && o.measures.contact === 38");
-  assert.equal(await omt('o.measures.plate'), 'steel');
-  await shot('126-ice-replay');
-  await next('slip');
-  assert.deepEqual(await omt('[o.pose.stations,o.saved.liners,o.saved.stops]'), [[4, 38], [null, null], [false, false]]);
-  await press('steel', 0);
-  await press('wood', 1);
-  await lever(-1);
-  await page.tap('#ice-clap');
-  await wait('o.finished');
-  assert(await omt('o.measures.crown && o.measures.tray === 8 && o.measures.stamped'));
-  await shot('127-ice-gate');
-  await next('right');
+  await phase('live');
+  assert.equal(await omt('o.saved.parked'), 0);
+  await shot('135-ice-park');
+  await touch(await omt('o.grips.gap'));
+  assert.equal(await omt('o.saved.parked'), null);
+  await drag({ x: slots[3].x + 15, y: slots[3].y + 8 }, slots[1], 5);
+  assert.equal(await omt('o.saved.materials[1]'), 'wood');
+  await light();
+  await photo('cold');
+  await shot('122-ice-protect');
+  await page.tap('#redo');
+  await phase('live');
+  assert.equal(await omt('o.saved.materials[1]'), 'wood');
+  assert(await page.isVisible('#next'));
+  await place(1, 3);
+  await light();
+  assert(!(await page.isVisible('#next')));
+  await photo('melt');
+  assert(await page.isVisible('#next'));
+  await next();
+
+  await light();
+  await photo('blocked');
+  await retry();
+  await light();
+  await photo('blocked');
+  await page.waitForSelector('.guide-hand:not([hidden])');
+  assert.deepEqual(await omt('o.cause'), { kind: 'spoon', index: 1 });
+  assert(await page.isVisible('.guide-target.cause'));
+  await shot('123-ice-hint');
+  await retry();
+  assert.equal(await page.locator('.guide-key').count(), 0);
+  await page.keyboard.press('Digit2');
+  assert.deepEqual(await page.locator('.guide-key').allTextContents(), ['1', '2', '3', '4']);
+  await page.keyboard.press('Digit4');
+  await page.keyboard.press('Space');
+  await phase('shot');
+  assert.equal(await page.locator('.guide-key').count(), 0);
+  await resume();
+  await photo('warm');
+  assert.equal(await omt('o.stats.shots'), 5);
+  await touch(await omt('o.grips.friends[0]'));
+  assert.match(await page.textContent('.guide-line'), /I’m free/);
+  await page.tap('#next');
+  await wait('o.demo>3.85');
+  await shot('132-ice-fixed-pipe');
+  await phase('live');
+  assert.equal(await omt('o.stats.shots'), 5);
+  await expectBadges(2);
+  const board = await omt('o.saved.materials');
+  await touch(await omt('o.grips.tubes[1]'));
+  assert.match(await page.textContent('.guide-line'), /Pipes/);
+  assert.deepEqual(await omt('o.saved.materials'), board);
+  await touch(await omt('o.grips.friends[0]'));
+  assert.match(await page.textContent('.guide-line'), /Warm my ice/);
+  await place(0, 2);
+  await place(3, 4);
+  await light();
+  await wait('o.age>3');
+  const fixed = await omt('o.saved.materials');
+  await place(3, 4);
+  assert.deepEqual(await omt('o.saved.materials'), fixed);
+  await photo('both');
+  assert.equal(await page.locator('#prints .safe').count(), 2);
+  await page.tap('#btn-lang');
+  assert.equal(await page.getAttribute('html', 'lang'), 'zh-CN');
+  await shot('124-ice-junction-zh');
+  await page.tap('#next');
+  await wait('o.demo>3.2');
+  await shot('133-ice-fuel-zh');
+  await wait('o.demo>4.85');
+  assert.match(await page.textContent('.guide-line'), /火灭了/);
+  await phase('live');
+  assert.equal(await omt('o.stats.shots'), 6);
+  assert.match(await page.textContent('.guide-line'), /走近路/);
+  await light();
+  await photo('detour');
+  assert.match(await page.textContent('.guide-line'), /路太长/);
+  assert.equal(await omt('o.cause.kind'), 'path');
+  await shot('125-ice-long-way-zh');
+  await retry();
+  await place(2, 6);
+  await light();
+  await photo('warm');
+  assert.deepEqual(await omt('o.hits'), [true]);
+  assert.match(await page.textContent('.guide-line'), /走近路，热到得快/);
+  await next();
+  await place(1, 3);
+  await place(4, 6);
+  await light();
+  await photo('both');
+  await next();
+
+  const locked = await omt('o.saved.materials');
+  const sixth = await omt('o.grips.slots');
+  await drag(sixth[5], sixth[0], 4);
+  await drag(sixth[0], sixth[5], 4);
+  assert.equal(await omt('o.saved.parked'), null);
+  assert.deepEqual(await omt('o.saved.materials'), locked);
+  await place(4, 0);
+  await gift();
+  await resume();
+  await phase('live');
+  assert(await omt('o.saved.released'));
+  await place(0, 2);
+  await place(5, 3);
+  await light();
+  await photo('warm');
+  await next();
+  await place(0, 4);
+  await place(1, 3);
+  await gift();
+  await place(0, 3);
+  await place(1, 5);
+  await place(8, 6);
+  await light();
+  await photo('both');
+  await next();
+  await expectBadges(3);
+  await wait('o.age>.6');
+  await shot('137-ice-frozen-zh');
+  await touch(await omt('o.grips.friends[1]'));
+  assert.match(await page.textContent('.guide-line'), /拿到勺子/);
+  await place(1, 2);
+  await place(5, 3);
+  await gift();
+  await place(2, 5);
+  await place(3, 6);
+  await place(9, 7);
+  await light();
+  await photo('both');
+  await wait('o.age>=3');
+  assert.equal(await omt('o.saved.phase'), 'photo');
+  assert.match(await page.textContent('.guide-line'), /两只小鸭都得救了/);
+  await shot('136-ice-final-zh');
+  await page.tap('#next');
+  await wait("o.saved.phase==='album'&&document.querySelectorAll('.ice-print').length===8");
+  assert.deepEqual(await omt('[o.stats.done,o.stats.shots,o.stats.misses]'), [8, 15, 4]);
+  await resume();
+  await page.waitForSelector('.ice-print');
+  await wait("!document.querySelector('#prints').getAnimations({subtree:true}).some(a=>a.playState==='running')");
+  assert.equal(await page.locator('.ice-print').count(), 8);
+  assert.equal(await page.locator('.ice-idea strong').count(), 3);
+  await shot('126-ice-album-zh');
+  await page.locator('.ice-print').nth(2).tap();
+  await phase('live');
+  await page.tap('#next');
+  await page.tap('#finish');
   await phase('wrap');
-  assert.deepEqual(await omt('o.log.filter(e=>e.data.prediction).map(e=>[e.data.result,Math.round(e.data.tray)])'),
-    [['slip', 8], ['right', 8]]);
-  assert.deepEqual(await omt('[o.stats.done,o.stats.misses,o.stats.first,o.stats.shots]'), [6, 1, 0, 2]);
-  await page.click('#btn-lang');
-  await page.click('#notebook summary');
-  await shot('128-ice-log-zh');
-  await page.click('#press');
-  for (const [n, kind] of ['trays', 'compare', 'ride'].entries()) {
+  await page.tap('#notebook summary');
+  assert.equal(await page.locator('#notebook tbody tr').count(), 15);
+  await shot('127-ice-log-zh');
+  await page.tap('#press');
+  for (const [i, topic] of ['hot', 'fast', 'short'].entries()) {
     await page.waitForSelector('.opts button');
     const answer = await omt('o.quizAnswer');
-    if (n === 1) {
+    if (i === 1) {
       await page.tap('.opts button[data-i="' + ((answer + 1) % 4) + '"]');
-      await page.waitForSelector('[data-state="retry"] .observation');
+      await game(() => window.__omt.interview?.state === 'retry');
+      await page.waitForSelector('.observation:not([hidden])');
       assert.equal(await omt('o.interview.photos'), 1);
-      await shot('129-ice-compare-zh');
+      await shot('128-ice-interview-zh');
     }
     await page.tap('.opts button[data-i="' + answer + '"]');
-    await page.waitForSelector('[data-state="photo"]');
-    assert.deepEqual(await omt('[o.interview.trial.kind,o.interview.photos]'), [kind, n + 1]);
-    if (n === 2) {
-      await page.waitForFunction(() => !document.querySelector('#interview').getAnimations({ subtree: true }).some(a => a.playState === 'running'));
-      await shot('130-ice-press-zh');
-    }
+    await game(() => window.__omt.interview?.state === 'photo');
+    assert.deepEqual(await omt('[o.interview.trial.topic,o.interview.photos]'), [topic, i + 1]);
+    await wait("!document.querySelector('#interview').getAnimations({subtree:true}).some(a=>a.playState==='running')");
+    if (i === 0) await shot('129-ice-direction-zh');
+    if (i === 2) await shot('130-ice-distance-zh');
     await page.tap('#interview #go');
   }
   await phase('wrap');
   await resume();
   await phase('wrap');
-  await page.waitForFunction(() => [...document.querySelectorAll('.newspaper img')].filter(i => i.naturalWidth === 448).length === 3);
+  await page.waitForFunction(
+    () => [...document.querySelectorAll('.newspaper img')].filter((p) => p.naturalWidth === 448).length === 3
+  );
   assert.equal(await omt('o.stats.right'), 2);
   await shot('131-ice-paper-zh');
-  assert.deepEqual(await earlier(), prior);
-  await page.click('#again');
+  const captionsFit = () =>
+    page.evaluate(() => {
+      const labels = [...document.querySelectorAll('.newspaper .photo-fact')];
+      return labels.length === 3 && labels.every((label) => label.scrollWidth <= label.clientWidth + 1);
+    });
+  assert(await captionsFit(), 'Chinese photo captions must fit their columns');
+  await page.tap('#btn-lang');
+  assert(await captionsFit(), 'English photo captions must fit their columns');
+  await page.tap('#btn-lang');
+  assert.deepEqual(await priorBooks(), prior);
+  await page.tap('#again');
+  await page.tap('#watch');
   await phase('live');
-  assert(await omt('o.saved.roll === 2 && !o.stats.done && !o.log.length'));
-  console.log('Ice ok, one swap, five cubes, two relays, one stamp, a sealed trip, replay and three interviews');
+  assert.deepEqual(await omt('[o.stats.done,o.log.length,o.stats.shots]'), [0, 0, 0]);
+  console.log(
+    'Ice ok, full demonstration, double miss, eight rescues, three spoon releases, album, reload, press and replay'
+  );
 }
