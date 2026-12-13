@@ -41,14 +41,13 @@ await page.addInitScript(watchWords);
 // Only the software-rendered CI jobs use the stage's render-scale knobs.
 // Keep the tablet viewport, touch geometry, shadows, bloom and game clock.
 if (only && process.env.CI) {
-  await page.addInitScript(() => {
+  await page.addInitScript(id => {
     const url = new URL(location.href);
-    const scene = url.searchParams.get('scene');
-    if (!scene) return;
-    url.searchParams.set('pr', scene === 'stunt' ? '.375' : '.5');
+    if (url.searchParams.get('scene') !== id) return;
+    url.searchParams.set('pr', '.5');
     url.searchParams.set('sm', '512');
     history.replaceState(history.state, '', url);
-  });
+  }, only);
 }
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
@@ -201,12 +200,16 @@ async function monster() {
   await page.click('#btn-sound');
   await page.click('.shoot-resume');
   // One pointer; a cut can arrive before the second drag on an easy window.
+  // A hit starts a 1.05 s cheer. Stop waiting as soon as it starts, even
+  // when a software renderer finishes the move before its settle deadline.
+  const settle = (count, ms) => page.waitForFunction(([n, until]) =>
+    window.__omt.stats.scared !== n || Date.now() >= until, [count, Date.now() + ms * SLOW]);
   const put = async (what, v) => {
     const before = await omt('o.stats.scared');
     for (let i = 0; i < 4; i++) {
       if ((await omt('o.stats.scared')) !== before) return;
       await drag((await omt('o.handles'))[what], await omt(what === 'lamp' ? `o.lampAt(${v})` : `o.duckAt(${v})`));
-      await wait(250 * SLOW);
+      await settle(before, 250);
       if (Math.abs((await omt(what === 'lamp' ? 'o.pair.lampZ' : 'o.pair.duckX')) - v) < 0.4) return;
     }
     fail(`Shadow Monster: could not drag the ${what} to ${v}: ${JSON.stringify(await omt('o.pair'))}`);
@@ -316,7 +319,7 @@ async function monster() {
     }
     if (n < 4) {
       await put('lamp', to.lampZ);
-      await wait(700 * SLOW);
+      await settle(n, 700);
       if (n === 3 && (await omt('o.stats.scared')) !== n) fail('Shadow Monster: the lamp alone scared the top-floor neighbour');
       if ((await omt('o.stats.scared')) === n) await put('duck', to.duckX);
     } else {
