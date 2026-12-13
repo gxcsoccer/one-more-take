@@ -1,6 +1,7 @@
 // Launch from the lot, use the real grips and verify each checkpoint.
 // Usage: npm run smoke   (starts its own dev server)
 import { chromium } from 'playwright-core';
+import { stunt } from './stunt.mjs';
 import { bath } from './bath.mjs';
 import { wardrobe } from './wardrobe.mjs';
 import { blackout } from './blackout.mjs';
@@ -50,7 +51,7 @@ try {
   for (const id of ['01', '02']) {
     await page.goto(`${root}?scene=${id}`);
     await page.waitForSelector('.slate-card[data-scene="monster"]');
-    if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath' ||
+    if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath,stunt' ||
         await page.evaluate(() => !!window.__omt))
       fail('An earlier scene still opens');
   }
@@ -409,6 +410,7 @@ try {
   await blackout({ page, root, shot, phase, omt, drag });
   await wardrobe({ page, root, shot, phase, omt, drag });
   await bath({ page, root, shot, phase, omt, drag });
+  await stunt({ page, root, shot, phase, omt, drag });
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);
   console.log('smoke ok: retired links and saves, lens, wheels, cat, 17 live targets, wake, retakes, resume, three reporters and replay');
 } catch (e) {

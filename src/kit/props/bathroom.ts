@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { hook, mount, stockroom, studioLight, tint } from './rig';
+export { between, hook, mount, point, tint } from './rig';
 import { canvasTexture } from '../assets';
 import type { Stage } from '../stage';
 import { box, brass, group, plaque, put, spool } from './workshop';
@@ -7,46 +8,10 @@ import { box, brass, group, plaque, put, spool } from './workshop';
 const parts = ['tub', 'gauge', 'towel', 'ticket', 'probe', 'stand', 'kettle', 'bucket', 'pitcher', 'cup',
   'trunk', 'cap', 'valet', 'lather', 'patience', 'heater', 'pan'] as const;
 export type Stock = (key: typeof parts[number]) => THREE.Group;
-export const point = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
-export const between = (parent: THREE.Object3D, o: THREE.Object3D) => parent.worldToLocal(point(o));
-export function hook(parent: THREE.Object3D, name: string, x = 0, y = 0, z = 0): THREE.Object3D {
-  const matched = parent.getObjectByName(name);
-  if (matched) return matched;
-  const fallback = group(parent, x, y, z);
-  fallback.name = name;
-  return fallback;
-}
-export function mount(socket: THREE.Object3D, prop: THREE.Group, pin: string, scale = 1) {
-  socket.add(prop);
-  prop.scale.setScalar(scale);
-  prop.position.sub(between(socket, hook(prop, pin)));
-  return prop;
-}
-export function tint(node: THREE.Object3D, name: string, colour: number) {
-  const m = new THREE.MeshStandardMaterial({ color: colour });
-  node.traverse(o => {
-    if (o instanceof THREE.Mesh && o.material.name === name) {
-      m.copy(o.material);
-      m.color.setHex(colour);
-      o.material = m;
-    }
-  });
-  return m;
-}
-
 export async function bathroom(stage: Stage): Promise<Stock> {
-  const world = group(stage.scene), models = new Map<string, THREE.Group>();
-  async function load(key: string) {
-    const m = await stage.art.model(key);
-    if (!m) return;
-    m.traverse(o => {
-      if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
-    });
-    models.set(key, m);
-    stage.art.loaded.push('model:' + key);
-  }
-  await Promise.allSettled([stage.dress(false), load('blackout-stage'), ...parts.map(k => load('bath-' + k))]);
-  const wings = models.get('blackout-stage') ?? group(world);
+  const world = group(stage.scene);
+  const get = await stockroom(stage, ['blackout-stage', ...parts.map(k => 'bath-' + k)]);
+  const wings = get('blackout-stage');
   world.add(wings);
   wings.position.x = 2;
   if (!wings.children.length) {
@@ -54,15 +19,8 @@ export async function bathroom(stage: Stage): Promise<Stock> {
   }
   hook(wings, 'ExitAlcove').visible = false;
   box(wings, new THREE.MeshBasicMaterial({ color: 0x060706 }), 0, 31, -1.29, 315, 130, .85);
-  stage.fill(0);
+  studioLight(stage, .134);
   stage.grade(0xc39a75, .38, 1.046, { strength: .062, radius: .4, threshold: 1.382 });
-  stage.warmth = 1;
-  stage.scene.background = new THREE.Color(0x060706);
-  const room = new RoomEnvironment(), pm = new THREE.PMREMGenerator(stage.renderer);
-  stage.scene.environment = pm.fromScene(room, .04).texture;
-  room.dispose();
-  pm.dispose();
-  stage.scene.environmentIntensity = .134;
   world.add(new THREE.HemisphereLight(0x8cbae0, 0x3a2c24, .263));
   const key = put(world, new THREE.DirectionalLight(0xffdaa2, 1.644), -56, 109, 73);
   put(world, key.target, 0, 14, 18);
@@ -81,7 +39,7 @@ export async function bathroom(stage: Stage): Promise<Stock> {
     put(world, spot.target, a, b, c);
   }
   put(world, new THREE.PointLight(0xffac5d, 45, 28, 1.95), 16, 27, 8);
-  return key => models.get('bath-' + key)?.clone() ?? new THREE.Group();
+  return key => get('bath-' + key);
 }
 
 /** Bind the ink to the actual model anchor. Repaint only when a whole
