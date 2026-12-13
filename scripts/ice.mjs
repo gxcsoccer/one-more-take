@@ -1,13 +1,15 @@
+import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
 
 // Play the physical samples, flags, latch, lever and board. Only the
 // visible set is inspected during the sealed take.
 export async function ice({ page, root, shot, phase, omt, drag }) {
+  const game = gameWait(page);
   const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath', 'stunt']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
-  const wait = expr => page.waitForFunction(`(() => { const o = window.__omt; return o && (${expr}); })()`);
+  const wait = expr => game(`(() => { const o = window.__omt; return o && (${expr}); })()`);
   const touch = p => page.touchscreen.tap(p.x, p.y);
-  const ready = () => wait("o.id === 'ice' && o.ready");
+  const ready = () => page.waitForFunction(() => window.__omt?.id === 'ice' && window.__omt.ready);
   const resume = async () => {
     const before = await omt('o.log.length');
     await page.reload();

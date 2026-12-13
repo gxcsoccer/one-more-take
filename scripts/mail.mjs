@@ -1,12 +1,14 @@
+import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
 
 // Play from the slate with one finger. Only read the public instruments
 // while the blind is down. Compare both physical prints after the clap.
 export async function mail({ page, root, shot, phase, omt }) {
+  const game = gameWait(page);
   const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath', 'stunt', 'ice']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
-  const wait = expr => page.waitForFunction(`(() => { const o = window.__omt; return o && (${expr}); })()`);
-  const ready = () => wait("o.id === 'mail' && o.ready");
+  const wait = expr => game(`(() => { const o = window.__omt; return o && (${expr}); })()`);
+  const ready = () => page.waitForFunction(() => window.__omt?.id === 'mail' && window.__omt.ready);
   const tap = key => page.tap('#mail-' + key);
   const close = (a, b) => assert(Math.abs(a - b) < .001, `${a} should be ${b}`);
   async function resume() {
@@ -57,7 +59,7 @@ export async function mail({ page, root, shot, phase, omt }) {
   assert(await omt('o.stats.free'));
   // Start sampling before the key press. Even a slow frame spans at
   // most .1 s. Measure the front meniscus while the close-up is still.
-  const rise = page.waitForFunction(() => {
+  const rise = game(() => {
     const o = window.__omt;
     if (!o.pose.release || o.pose.focus !== 1 || !o.measures.bubbles.length) return false;
     return o.measures.waterline.y;

@@ -32,11 +32,19 @@ jobs:
   scene:
     name: Play ${{ matrix.scene }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: ${{ matrix.minutes }}
     strategy:
       fail-fast: false
       matrix:
-        scene: [monster, blackout, wardrobe, bath, stunt, ice, mail]
+        # Twice the slowest successful job for each scene, rounded up to whole minutes.
+        include:
+          - { scene: monster, minutes: 16 }
+          - { scene: blackout, minutes: 11 }
+          - { scene: wardrobe, minutes: 18 }
+          - { scene: bath, minutes: 18 }
+          - { scene: stunt, minutes: 35 }
+          - { scene: ice, minutes: 20 }
+          - { scene: mail, minutes: 19 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

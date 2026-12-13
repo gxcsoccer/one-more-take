@@ -1,8 +1,10 @@
 // Work the real trolley, dial, lamp, screen, samples and clapper.
 // The measurements below are from the set, including the two eye crops.
+import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
 
 export async function wardrobe({ page, root, shot, phase, omt, drag }) {
+  const game = gameWait(page);
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'wardrobe' && window.__omt.ready);
   const resume = async () => { await page.reload(); await ready(); await page.click('#go'); };
   const earlier = () => page.evaluate(() => ['monster', 'blackout'].map(id => localStorage.getItem('omt.scene.' + id + '.v1')));
@@ -11,7 +13,7 @@ export async function wardrobe({ page, root, shot, phase, omt, drag }) {
     await page.touchscreen.tap(x, y);
   };
   const aim = async i => {
-    await page.waitForFunction(n => {
+    await game(n => {
       const o = window.__omt;
       return o.stats.done === n && o.readyForTake && o.pose.aligned;
     }, i);
@@ -23,7 +25,7 @@ export async function wardrobe({ page, root, shot, phase, omt, drag }) {
     if (i === 1) {
       assert.equal(await omt('o.measured.reason'), 'turn');
       await touch('dial');
-      await page.waitForFunction(() => window.__omt.readyForTake && window.__omt.rig.turn === Math.PI);
+      await game(() => window.__omt.readyForTake && window.__omt.rig.turn === Math.PI);
     }
     await shot(['71-wardrobe-bear', '72-wardrobe-bull', '73-wardrobe-lamp', '75-wardrobe-screen'][i]);
     const from = move === 'screen' ? { x: x - page.viewportSize().width * .12, y: y - 65 } : { x, y };
@@ -54,7 +56,7 @@ export async function wardrobe({ page, root, shot, phase, omt, drag }) {
   assert.equal(await omt('o.saved'), null);
   await page.click('#go');
   await phase('live');
-  await page.waitForFunction(() => window.__omt.pose.bend === 1);
+  await game(() => window.__omt.pose.bend === 1);
   await touch('slate');
   await page.waitForSelector('#proceed');
   assert(await omt('o.miss && o.measurements.mark.y < o.measurements.pivot.y - 4.9'));
@@ -68,7 +70,7 @@ export async function wardrobe({ page, root, shot, phase, omt, drag }) {
 
   await phase('blind');
   await shot('77-wardrobe-rehearsal');
-  await page.waitForFunction(() => !window.__omt.trial);
+  await game(() => !window.__omt.trial);
   assert.equal(await omt('o.measurements.lampPower'), 0);
   const mask = async m => {
     const button = page.locator('.mask-pick[data-material="' + m + '"]');
@@ -99,7 +101,7 @@ export async function wardrobe({ page, root, shot, phase, omt, drag }) {
   const levels = {};
   for (const m of wrong) {
     const pass = { clear: 1, gauze: .5, card: 0 }[m];
-    const reading = await page.waitForFunction(pass => {
+    const reading = await game(pass => {
       const o = window.__omt, { lampPower, transmission, eyes, casters } = o.measurements;
       if (document.querySelector('#wardrobe-panel').hidden || !lampPower || transmission !== pass) return false;
       // The scene draws in its animation frame. Read it in the same

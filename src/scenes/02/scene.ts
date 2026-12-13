@@ -287,6 +287,7 @@ function ask(n: number) {
 Object.assign(window, {
   __omt: {
     id, get phase() { return shoot.phase; }, get paused() { return shoot.paused; },
+    get seconds() { return time; },
     get stats() { return s.stats; }, get wave() { return shoot.waveIx; },
     get saved() { return book.checkpoint; }, get progress() { return shoot.progress; },
     get measured() { return measure(); }, get resetting() { return reset > 0; },
