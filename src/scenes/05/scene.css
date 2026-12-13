@@ -1,0 +1,35 @@
+@import '../../kit/film.css';
+#dispatch {
+  position: absolute; inset: 0; color: #ffeecb; font-size: clamp(14px, 2 * var(--u), 2.77vh); font-weight: 760;
+}
+#dispatch > * { position: absolute; }
+#dispatch button { min-width: 44px; min-height: 44px; font-weight: 820; border-radius: .72em; }
+#dispatch button:focus-visible { outline: 3px solid #ffdc72; }
+#ice-cue {
+  width: 5.1vh; color: #fffae9; transform: translate(-100%,-158%);
+  filter: drop-shadow(0 .14em .1em #552709); animation: push-plate .83s ease-in-out infinite;
+}
+@keyframes push-plate { 50% { transform: translate(-100%,-171%); } }
+#ice-next {
+  bottom: 5.7vh; right: 3.8vw; font-size: 1.14em; padding: .64em 1.17em; color: #462411;
+  background: linear-gradient(#ffefaf, #f3a844); border: .12em solid #ffe5a4; box-shadow: 0 .23em 0 #aa5923,0 .5em 1em #19090899;
+}
+#dispatch button:active { filter: brightness(1.18); }
+body.ice.shoot-live #caption.long { font-size: min(2.06vw, 3.04vh); }
+@media (prefers-reduced-motion) { #ice-cue { animation: none; } }
+
+#ice-cue.down { rotate: 180deg; transform-origin: 12% -42%; }
+#ice-clap {
+  width: max(64px, 14vh); height: max(65px, 15vh); background: transparent; transform: translate(-50%,-56%);
+}
+#ice-clap:disabled { cursor: default; }
+#dispatch.racing #ice-next { font-size: .98em; right: 2.1vw; padding: .65em .87em; }
+
+body.ice .front-page .take-score { grid-template-columns: repeat(2, 1fr); }
+body.ice #notebook p { font-size: .95em; }
+.ice-read {
+  display: grid; place-items: center; position: absolute; top: 0; right: .36em;
+  width: max(44px, 5.2vh); height: max(44px, 5.2vh); font-size: min(2.5vw, 3.2vh); background: transparent;
+}
+#interview:is([data-state="acting"], [data-state="photo"]) .ice-read { display: none; }
+body.ice .speech b { padding-right: 44px; }
