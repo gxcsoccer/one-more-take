@@ -1,185 +1,213 @@
-import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
+import { gameWait } from './game-time.mjs';
 
-// Follow the same grips and clock with or without GPU acceleration.
-// No timer or answer is written by the driver.
+// Use the public controls, including on retakes and after reloading.
+// Never set the arrangement, the clock or the result through the probe.
 export async function stunt({ page, root, shot, phase, omt, drag }) {
   const game = gameWait(page);
-  const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath']
+  const otherBooks = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath', 'ice', 'mail']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'stunt' && window.__omt.ready);
-  const resume = async () => {
-    const before = await omt('o.log.length');
+  const mode = want => game(name => window.__omt.mode === name, want);
+  const touch = p => page.touchscreen.tap(p.x, p.y);
+  const reload = async () => {
+    const before = await omt('[o.saved.run, o.log.length, o.stats.shots]');
     await page.reload();
     await ready();
-    await page.click('#go');
-    assert.equal(await omt('o.log.length'), before);
+    await page.tap('#go');
+    assert.deepEqual(await omt('[o.saved.run, o.log.length, o.stats.shots]'), before);
   };
-  const tap = async key => {
-    const p = await omt('o.grips.' + key);
-    await page.touchscreen.tap(p.x, p.y);
+  const fit = async (index, site, slide = false) => {
+    const { grips, sites } = await omt('({grips:o.grips,sites:o.sites})');
+    const a = grips[index], b = sites[site];
+    assert(a && !a.fixed && b && a.site !== site, 'movable piece and open socket');
+    if (slide) await drag(a, b, 7);
+    else {
+      await touch(a);
+      assert.equal(await omt('o.selected'), index);
+      await touch(b);
+    }
+    assert.equal(await omt('o.saved.sites[' + index + ']'), site, 'fit ' + site);
   };
-  const next = async () => {
-    await game(() => window.__omt.finished);
-    await page.tap('#stunt-next');
-    await game(() => window.__omt.phase !== 'shot');
+  const result = async reason => {
+    await mode('result');
+    assert.equal(await omt('o.miss'), reason);
+    assert.equal(await omt('o.log.at(-1).kind'), reason ? 'take' : 'got-shot');
+    if (reason) assert.equal(await omt('o.log.at(-1).data.reason'), reason);
+    assert.equal(await page.locator('#replay').isVisible(), true);
   };
-  const swipe = async (key, a, picture) => {
-    await page.mouse.move(a.x, a.y);
-    if (a.age != null) await game(t => window.__omt.age >= t + .47, a.age);
-    await page.mouse.down();
-    await game(() => window.__omt.measures.lit, null, 10);
-    assert.equal(await omt('o.measures.lit'), key);
-    if (picture) await shot(picture);
-    await page.mouse.move(a.x + 38, a.y, { steps: 3 });
-    await page.mouse.up();
-    await game(() => window.__omt.saved.showing || window.__omt.phase === 'shot');
-    assert.equal(await omt('o.saved.actions.at(-1)'), key);
+  const take = async reason => {
+    await page.tap('#action');
+    await result(reason);
+  };
+  const edit = async n => {
+    await page.tap('#action');
+    await mode('edit');
+    assert.equal(await omt('o.saved.level'), n);
+    assert.equal(await page.locator('.stunt-strip i').count(), 8);
+    assert.equal(await page.locator('.beat .stunt-motion').count(), await page.locator('.beat .guide-need').count());
+    assert(await omt("o.grips.every(p=>p.fixed||document.elementFromPoint(p.x,p.y)?.id==='toy')"));
   };
 
   await page.goto(root);
-  const prior = await earlier();
-  await page.waitForSelector('.slate-card.stunt');
-  if (await page.getAttribute('html', 'lang') !== 'en') await page.click('#btn-lang');
-  await page.click('.slate-card.stunt');
+  const previous = await otherBooks();
+  await page.tap('.slate-card.stunt');
   await ready();
-  const loaded = await omt('o.art.loaded');
-  assert.equal(loaded.filter(k => k.startsWith('model:stunt-')).length, 22);
-  assert.equal(loaded.filter(k => k.startsWith('stunt-proof-')).length, 6);
-  assert.equal(await omt('o.saved'), null);
-  await page.click('#go');
+  if (!(await page.evaluate(() => document.documentElement.lang.startsWith('zh')))) await page.tap('#btn-lang');
+  await shot('stunt-00');
+  await page.tap('#go');
+  await mode('demo');
+  await game(() => window.__omt.age > 2);
+  await shot('stunt-01-stockings');
+  await page.tap('#show');
   await phase('live');
-  await shot('100-stunt-plug');
-  await tap('button');
-  await game(() => window.__omt.measures.moustache < .001);
-  await shot('101-stunt-moustache');
-  await next();
-  for (let i = 0; i < 2; i++) {
-    const { plug, hole } = await omt('o.grips');
-    const offset = i ? 19 : -19;
-    await drag({ x: plug.x + offset, y: plug.y + offset }, { x: hole.x + offset, y: hole.y + offset }, 4);
-    await game(() => window.__omt.lock === 1 && window.__omt.saved.connected);
-    await tap('button');
-    await phase('shot');
-    if (!i) {
-      await game(() => window.__omt.measures.tendon);
-      await game(() => window.__omt.age >= 1.15);
-      await shot('102-stunt-pie');
+  await game(() => window.__omt.pulse > 0.7);
+  await shot('stunt-02-idle');
+  await fit(0, 'low', true);
+  await page.tap('.shoot-pause');
+  assert(await omt('o.paused'));
+  await page.tap('.shoot-resume');
+  await page.tap('#action');
+  await mode('roll');
+  await reload();
+  await result('away');
+  await shot('stunt-03-splat');
+  await page.tap('#replay');
+  await mode('roll');
+  await result('away');
+  assert.deepEqual(await omt('[o.stats.shots,o.stats.misses,o.log.length]'), [1, 1, 1]);
+  await edit(1);
+  await take('away');
+  await game(() => !document.querySelector('.guide-hand').hidden);
+  await edit(1);
+  await page.keyboard.press('1');
+  await page.keyboard.press('1');
+  assert.equal(await omt('o.saved.sites[0]'), 'high');
+  await take();
+  assert.equal(await omt('o.saved.stamped[0]'), false);
+
+  await edit(2);
+  await fit(1, 'high2');
+  await page.tap('#action');
+  await game(() => window.__omt.age >= 0.65);
+  await shot('stunt-04-spring');
+  await result('stuckHigh');
+  await edit(2);
+  await fit(1, 'low', true);
+  await take();
+  await edit(3);
+  await fit(1, 'kick');
+  await fit(2, 'high');
+  await take('bone');
+  await shot('stunt-05-no-bone');
+  await edit(3);
+  await fit(3, 'shin', true);
+  await take();
+  await edit(4);
+  await fit(2, 'leg');
+  await take('return');
+  await shot('stunt-06-return');
+  await edit(4);
+  await fit(3, 'legBack');
+  await take();
+  await edit(5);
+  await fit(2, 'low');
+  await fit(4, 'air');
+  await fit(5, 'stomach');
+  await take('stomach');
+  await shot('stunt-07-stomach');
+  await edit(5);
+  await fit(5, 'gut');
+  await take();
+  await edit(6);
+  assert(await omt('o.grips.every(g=>g.site===null)'));
+  await shot('stunt-08-empty');
+  for (const [i, link] of ['kick', 'high', 'low', 'air', 'gut', 'leg'].entries()) await fit(i, link);
+  await take('shareArm');
+  await edit(6);
+  await fit(5, 'fork');
+  await reload();
+  await mode('edit');
+  await take();
+  await shot('stunt-09-shared');
+  await edit(7);
+  await fit(2, 'low');
+  await fit(3, 'back');
+  await fit(4, 'fork');
+  await fit(5, 'legBack');
+  await fit(6, 'armBack');
+  await take();
+  await edit(8);
+  await fit(2, 'high');
+  await fit(3, 'kick');
+  await fit(4, 'shin');
+  await fit(6, 'gut');
+  await fit(7, 'fork');
+  await fit(9, 'armBack');
+  await shot('stunt-10-last');
+  await take();
+  assert.deepEqual(await omt('[o.saved.wins.length, o.stats.shots, o.stats.misses]'), [8, 15, 7]);
+  await page.tap('#action');
+  await mode('album');
+  assert.equal(await page.locator('.stunt-ideas > div').count(), 5);
+  assert.equal(await page.locator('.stunt-print img').count(), 8);
+  await shot('stunt-11-album');
+  await page.tap('.stunt-print[data-level="1"]');
+  await page.tap('#film-back');
+  await page.tap('.stunt-print[data-level="1"]');
+  await page.tap('#reshoot');
+  await mode('edit');
+  await fit(0, 'high');
+  await take();
+  assert.equal(await omt('o.saved.stamped[0]'), true);
+  await page.tap('#action');
+  await page.tap('#to-wrap');
+  const mine = '为什么我跑步时心跳会变快？';
+  await page.fill('#question', mine);
+  await page.tap('#ask-own button');
+  assert.deepEqual(await omt('[o.log.at(-1).objectives, o.log.at(-1).data.question]'), [['H03'], mine]);
+  await reload();
+  assert.equal(await page.inputValue('#question'), mine);
+  await page.tap('#press');
+  await phase('quiz');
+  const option = (i) => page.tap('.opts button[data-i="' + i + '"]');
+  const state = want => game(x => window.__omt.interview?.state === x, want);
+  for (let i = 0; i < 3; i++) {
+    const q = ['double-lower', 'double-sources', 'double-journey'][i];
+    assert.equal(await omt('o.interview.id'), q);
+    if (i === 0) {
+      await option((await omt('o.quizAnswer') + 1) % 4);
+      await state('acting');
+      assert.equal(await page.locator('#why').textContent(), '');
+      await reload();
+      await page.tap('#press');
+      await state('retry');
+      assert.equal(await omt('o.interview.id'), q);
+      assert(await page.isVisible('.observation'));
+      await shot('stunt-12-interview');
     }
-    await game(() => window.__omt.finished);
-    const m = await omt('o.measures');
-    assert(m.soles.every(a => Math.abs(a[1] - m.landing) < .001));
-    assert(m.wheels < 0);
-    if (!i) await shot('103-stunt-bow');
-    await next();
+    const correct = await omt('o.quizAnswer');
+    await page.tap('#btn-lang');
+    assert.equal(await omt('o.quizAnswer'), correct);
+    await option(correct);
+    await state('photo');
+    assert(await page.isVisible('#why'));
+    await page.tap('#go');
   }
-  // Start on the faceplate below the bone, beyond the usual reach.
-  const { frame, air } = await omt('o.grips.units');
-  await swipe('frame', { x: frame.x, y: frame.y + .94 * (frame.y - air.y) });
-  assert.equal(await omt('o.saved.result'), 'wrong');
-  await game(() => window.__omt.cue === 'food' && window.__omt.measures.snack);
-  await shot('103b-stunt-still-hungry');
-  await next();
-  assert.equal(await omt('o.stats.done'), 2);
-  const pairs = [['food', 'pump'], ['air', 'pump'], ['frame', 'reel']];
-  for (const [i, pair] of pairs.entries()) {
-    assert.deepEqual(await omt('o.needs'), pair);
-    for (const key of pair) {
-      assert.equal(await omt('o.cue'), key);
-      if (key === 'frame') await shot('106b-stunt-sag');
-      if (key === 'food') {
-        assert.equal(await omt('o.measures.snack'), true);
-        await shot('104-stunt-snack');
-      }
-      // Let the actor move for half a second after aiming. Try the pump
-      // during the step and the lower edge of the bone during the shuffle.
-      if (i === 1 && key === 'pump') await game(() => window.__omt.elapsed >= 7.38);
-      await game(() => window.__omt.age >= .2);
-      const a = await omt(`({ ...o.grips.units.${key}, age: o.age })`);
-      if (key === 'frame') { a.x -= 15; a.y += 19; }
-      await swipe(key, a, key === 'frame' ? '106c-stunt-grip' : undefined);
-      if (!i && key === 'pump') {
-        await game(() => window.__omt.age >= 1.66);
-        await shot('105-stunt-bead');
-      }
-      await game(() => !window.__omt.saved.showing);
-    }
-    if (i === 1) {
-      await game(() => window.__omt.elapsed >= 9.07);
-      assert(Math.abs(await omt('o.measures.soles[1][1]') - 8.41792) < .001);
-      await shot('106-stunt-step');
-    }
-    const point = await omt('o.grips.button');
-    await game(() => {
-      const o = window.__omt;
-      if (o.elapsed >= 15) throw new Error('Missed the stripe at ' + o.elapsed);
-      return o.measures.stripe;
-    });
-    await page.touchscreen.tap(point.x, point.y);
-    await phase('shot');
-    assert.equal(await omt('o.saved.result'), 'right');
-    await next();
-  }
-  await phase('blind');
-  await page.waitForSelector('#punch.slate');
-  assert(await page.isDisabled('#punch'));
-  await page.tap('#stunt-slow');
-  await game(() => window.__omt.saved.slow);
-  await tap('units.reel');
-  await tap('prints[2]');
-  await resume();
-  assert.deepEqual(await omt('[o.saved.suspect,o.saved.choice,o.saved.slow]'), ['reel', 2, true]);
-  await shot('107-stunt-curtain');
-  await page.tap('#punch');
-  await phase('shot');
-  await resume();
-  await phase('shot');
-  assert.equal(await omt('o.stats.shots'), 1);
-  await game(() => window.__omt.age >= 4.03);
-  const miss = await omt('o.measures');
-  assert(miss.cap[0] === false && miss.cover < .1 && miss.reel > 2 && miss.soles[1][1] < 2.513);
-  await shot('108-stunt-reveal');
-  await game(() => window.__omt.age >= 7.43);
-  assert(await omt('o.measures.cap.every(Boolean) && o.measures.soles[1][1] > 5.8'));
-  await next();
-  await phase('blind');
-  assert.equal(await omt('o.saved.choice'), -1);
-  await tap('units.reel');
-  await tap('prints[0]');
-  await page.tap('#punch');
-  await next();
-  await phase('wrap');
-  const log = await omt('o.log');
-  assert.deepEqual(log.filter(e => e.data.prediction).map(e => [e.data.fault, e.data.choice, e.data.result]),
-    [['frame', 'shoe', 'fault'], ['reel', 'shoe', 'right']]);
-  assert.deepEqual(await omt('[o.stats.done,o.stats.shots,o.stats.first,o.stats.misses]'), [6, 2, 0, 3]);
-  await page.click('#btn-lang');
-  await page.click('#notebook summary');
-  await shot('109-stunt-log-zh');
-  await page.click('#press');
-  for (const [n, part] of ['reel', 'air', 'pump'].entries()) {
-    await page.waitForSelector('.opts button');
-    const answer = await omt('o.quizAnswer');
-    if (n === 0) {
-      await page.tap('.opts button[data-i="' + ((answer + 1) % 4) + '"]');
-      await page.waitForSelector('[data-state="retry"] .observation');
-      assert.equal(await omt('o.interview.photos'), 0);
-    }
-    await page.tap('.opts button[data-i="' + answer + '"]');
-    await page.waitForSelector('[data-state="photo"]');
-    assert.deepEqual(await omt('[o.interview.part,o.interview.photos]'), [part, n + 1]);
-    if (n === 2) await shot('110-stunt-arm-zh');
-    await page.tap('#interview #go');
-  }
-  await phase('wrap');
-  await resume();
   await phase('wrap');
   await page.waitForFunction(() => [...document.querySelectorAll('.newspaper img')].filter(x => x.naturalWidth === 448).length === 3);
-  await shot('111-stunt-paper-zh');
-  assert.equal(await omt('o.stats.right'), 2);
-  assert.deepEqual(await earlier(), prior);
-  await page.click('#again');
-  await phase('live');
-  assert(await omt('o.saved.roll === 2 && !o.stats.done && !o.log.length'));
-  console.log('Stunt ok, two plugs, three runs, a sealed prediction, a fresh fault, three interviews and replay');
+  assert.deepEqual(await omt('[o.stats.asked,o.stats.right]'), [3, 2]);
+  assert.deepEqual(await omt("o.log.filter(e=>e.kind==='quiz').map(e=>e.data.attempt)"), [1, 2, 1, 1]);
+  assert.equal(await omt("o.log.filter(e=>e.kind==='got-shot').length"), 9);
+  await page.tap('.read-paper');
+  await shot('stunt-13-paper');
+  await page.tap('.read-paper');
+  await page.tap('#notebook summary');
+  assert.equal(await page.locator('#notebook tbody tr').count(), 16);
+  await page.tap('#notebook summary');
+  await page.tap('#again');
+  await mode('demo');
+  assert.deepEqual(await omt('[o.stats.shots,o.saved.wins.length,o.log.length]'), [0, 0, 0]);
+  assert.deepEqual(await otherBooks(), previous);
+  console.log('Stunt ok: eight shots, support, pulls, flow, shared supply, reshoot, own question and three interviews');
 }

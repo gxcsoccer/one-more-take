@@ -10,7 +10,7 @@ A tabletop film set for one child on an iPad. Each scene puts a Singapore Primar
 
 **Scene 04 · The Star’s Bath** is playable in both languages. Take the star’s order, measure her mysterious new supply, then pour by feel when she covers the thermometer.
 
-**Scene 11 · Stunt Double Day** is playable in both languages. Keep a wooden double running, jump the cherry pie and find out which of five body systems the director has unplugged on the toy.
+**Scene 11 · Stunt Double Day** is playable in both languages. Make the double catch a flying pie, ring a bell and feed the duck. Eight stunts explore how five body systems work together.
 
 **Scene 05 · Ice Duck Rescue** is playable in both languages. Keep the Ice Queen cool and thaw the ducklings. Make a path for heat with the spoons, light the stove and watch where the glow goes.
 
@@ -35,8 +35,8 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. A 
 - Watch the gauze rehearsal. Tap the samples on the rack in the requested order. Tap a hanging shot to change its mask. The clapper takes all three photographs together.
 - In The Star’s Bath, pull a brass handle up. Lift farther for more water. Let go and tap the clapper. When the labels come off, drag the probe into the water. Turn the brass wheel or tap + and − to tag the reading. In the last take, releasing the handle locks the pour.
 - On the keyboard, choose a handle or a water sample with 1, 2 or 3. Use the left and right arrows to set a reading, Up for one more dose, Space to sign, release or clap, and R to go back to the pans.
-- In Stunt Double Day, lift the loose plug and press JUMP. On the moving belt, watch the double and swipe a mechanism on his chest each time he needs help. Jump when the white stripe reaches his back shoe.
-- With the curtain down, tap a suspect on his chest and a photograph on the table. You can change either until you clap the slate. Use Up to plug in, keys 1–5 across the two rows from top left, A–C for the prints and Space to jump or clap.
+- In Stunt Double Day, drag the gold grips to fit muscles, bones and blood vessels. You can also tap a piece and then its socket. Follow the arrows on the storyboard. Moves in one frame happen together. Tap Action to shoot. Replay to look again or retry with a different arrangement.
+- On the keyboard, press a number to select a piece, then a number for its destination. Space or Enter starts the shot. Escape cancels the selection or pauses. At the end, enlarge any of the eight prints and reshoot to earn a first-try stamp. You can write your own question at wrap.
 - In Ice Duck Rescue, watch the opening or skip it. A snowflake means keep cool. A flame means thaw the ice. Drag one spoon onto another, or tap two spoons to swap them. Drag a spoon off the path onto the table to set it aside, then tap a spoon to fill the gap. Tap the flame dial to light the stove. On the last three boards, free a spoon from the ice first. You can take as long as you like to rebuild the path. Tap an album picture to enlarge it, then choose whether to shoot that rescue again.
 - On the keyboard, press two number keys to swap spoons. The first number key shows the available labels. Keys 1–9 and 0 follow the order in the take book, with trays last. Space or Enter lights the stove or continues after a shot. Escape pauses.
 - In Underwater Post Office, red OUT lifts the duck. Blue IN lowers the duck and spends one light on the can. Choose the bell or the can to test first. On the belt match the waterline to the arrow. Under the blind tap the wax to seal each letter, then the clapper. Tap a seal to replan from there.
@@ -52,13 +52,13 @@ npm run build
 npm run smoke
 ```
 
-The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the running double, the hidden fault, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
+The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s eight stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
 | Path | Responsibility |
 | --- | --- |
-| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing, sensor readings, articulated movement, the jump, heat transfer, melting, water displacement and stamp contact |
+| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing, sensor readings, heat transfer, melting, water displacement and stamp contact |
 | `src/kit/stage.ts` | Table, room light, rendering and camera projection with framing supplied by the scene |
 | `src/kit/props/` | Reusable models, animation and grip positions |
 | `src/kit/run.ts`, `input.ts`, `hud.ts`, `quiz.ts` | Shared timing, prediction and reveal, controls, cards and reporter questions |
@@ -69,4 +69,4 @@ The playthrough uses local Chrome, runs its own Vite server and saves screenshot
 | `src/i18n.ts` | Shared copy and science terms in both languages |
 | `public/assets/manifest.json` | Textures, models and sounds. Missing art retains a stand-in and missing sounds are silent. |
 
-The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Duck Rescue from `omt.scene.ice.v1` and Underwater Post Office from `omt.scene.mail.v1`. The spoon puzzle starts fresh if the Ice Duck Rescue slot still holds a delivery checkpoint. Earlier take records stay in the book.
+The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Duck Rescue from `omt.scene.ice.v1` and Underwater Post Office from `omt.scene.mail.v1`. The spoon puzzle starts fresh if the Ice Duck Rescue slot still holds a delivery checkpoint. The hinged double starts fresh if its slot holds a conveyor-belt checkpoint. Earlier take records stay in each book.

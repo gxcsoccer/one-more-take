@@ -1,42 +1,50 @@
 # 11 · Stunt Double Day
 
-The mechanic has one take to get a wooden double over a cherry pie, land on the red pad and take a bow. On a miss the double sits safely and his moustache finishes the stunt on the duck director’s bill.
+A stunt double has a cherry pie on his face. Can the crew get his hand up in time for the next one? Eight stunts turn a wind-up actor into a working model of five body systems.
 
-![The first shoe clears the cherry as the duck looks on.](stunt/pie.jpg)
+![The double holds a pie above a hungry duck.](stunt/duck.jpg)
 
-[Storyboard](../concept/stunt-double-day/README.md) · [Mounts, poses and lighting](../art-prompts/scene11-stunt-props.md) · [Primary 4 objectives](../curriculum/P4-objectives.csv)
+[Controls](../../README.md#play-locally) · [Primary 4 objectives](../curriculum/P4-objectives.csv) · [Boards and joints](../../src/scenes/11/model.ts) · [Movement and supply](../../src/scenes/11/performance.ts) · [Blood paths](../../src/scenes/11/circulation.ts)
 
-| Wave | Hands and eyes | Evidence |
+## On the set
+
+The boot rehearsal takes ten seconds. A supporting bone slips out. The double folds, the film winds back and a hand hooks a muscle to the knee and starts a kick. The crew gets a different problem on the first board. The demonstration can be skipped or replayed without spending film.
+
+Drag a gold grip, or tap a grip and a socket. A tap on bare space cancels a selection. The number keys first pick a piece and then a free socket. Escape cancels the selection or pauses. The clapper starts all the actions on the strip. Each picture has a matching badge on a limb. The red arrow shows which way that limb should turn. Two pictures in the same frame happen together.
+
+After twelve quiet seconds all movable grips glow and lift together. The destination stays open. On a second miss, a hand points at the failed pull or the stopped flow. The last frame holds while the player reads or listens. Replaying a film keeps the same score. Retry keeps the arrangement, so one change can be tested in isolation.
+
+| Take | Stunt | What can go wrong |
 | --- | --- | --- |
-| Hook and jump | Lift the loose green plug by its handle, let the pin click home and punch JUMP. Repeat with the joint. Only a miss gets slow motion. | Compare a slack line with a tight line that cannot move a disconnected joint. Save each repair and each launch. |
-| Keep rolling | Read the actor’s body. Work two mechanisms in order on the moving set. Hit the last stripe. A wrong choice cuts only this take. | Save the cue, the actions tried, the time of the jump and the cause of each miss. Follow oxygen and absorbed nutrients into the circulation, then follow the blood to the arm. |
-| The secret behind the curtain | See a test bend. Pick one of five mechanisms on the chest and one of three photographs on the table. One clap commits both. | Play the chosen close-up. Lift the curtain, show the fault and missing action in the same frame, then reconnect and compare. Rotate the fault and rearrange the photographs for a retake. |
+| 1 | Catch the pie. | Hook the muscle below the bone and the hand ducks out of the way. |
+| 2 | Lower the pie to the duck. | A second upward pull leaves the hand stuck high. The duck stretches up on a spring and the original pie slides off the glove. |
+| 3 | Ring the bell with a heel, then kick and catch together. | The empty stocking crumples. The muscle pulls but the leg needs a supporting bone. |
+| 4 | Hit the target. | With only the outward link, blood reaches the leg and piles up at the gap on its way back. |
+| 5 | Pat the duck, then catch the pie. | An outlet beside the stomach is tempting. Nutrients leave the digestive tract at the small intestine. |
+| 6 | Kick, catch and feed the duck. | All six parts start loose. After joining the sources, the last tube can serve one limb or feed a junction that serves both. |
+| 7 | Kick and catch together, then ring and feed together. | Direct routes to both limbs use up tubing needed for the return trip. |
+| 8 | Ring, kick and catch, then ring again while feeding the duck. | Restore support, opposing pulls, two supplies and two returns. The second ring must work after the foot has moved forward. |
 
-The biscuit and a rumbling belly call for the grinder. Panting calls for the bellows. A limp arm needs a delivery from the pump. When the frame gives way, both knees buckle, his hands hang and his chin drops to his chest. A slack green line at a straining knee needs the reel.
-
-Touch anywhere on the chest panel. The nearest part lights up and stays selected as the double moves. Swipe to work it. Lift without swiping to let go. The close-up names the system after the child acts. The moving belt stops during each close-up. After a wrong swipe the moustache flies off, then the camera holds on what he still needs for a second before the retake.
-
-Finish for one star. Keep the moustache on through the rehearsals and runs for a second. Diagnose the hidden fault and its effect on the first clap for a third. Three reporters try the chosen answers on the set. A correct answer earns a photo. The notebook keeps the first answers, including mistakes that later earned a photo.
-
-| One loose plug | One flying moustache |
+| A pull without support | Blood needs a way home |
 | --- | --- |
-| ![Drag the loose green plug into the socket on the wooden double.](stunt/plug.jpg) | ![The double sits down. His moustache makes it to the director.](stunt/duck.jpg) |
-| **A rumbling stomach** | **Follow a nutrient** |
-| ![The double holds up a biscuit as his stomach rumbles.](stunt/snack.jpg) | ![The pump sends a gold bead out through the tube along the arm.](stunt/delivery.jpg) |
-| **The double folds** | **The frame takes his weight** |
-| ![Both hands hang and his head drops.](stunt/sag.jpg) | ![He stands tall as the frame straightens.](stunt/upright.jpg) |
-| **Press the bone** | **Press the bellows** |
-| ![A gold ring lights around the bone.](stunt/touch-frame.jpg) | ![The ring follows the finger’s choice, even on a wrong guess.](stunt/touch-air.jpg) |
-| **A wrong swipe** | **Still hungry** |
-| ![The child works the frame on the first run.](stunt/wrong-swipe.jpg) | ![The biscuit is still in his hand.](stunt/still-hungry.jpg) |
-| **Right effect, wrong fault** | **Same shoe, different fault** |
-| ![The joint is unplugged. The line pulls tight but the shoe stays down.](stunt/uncovered.jpg) | ![On the retake the reel is unplugged. This time the green line hangs loose.](stunt/slack.jpg) |
+| ![A floppy stocking cannot ring the bell.](stunt/bone.jpg) | ![Red cells stop at the open return path.](stunt/return.jpg) |
+| **Plan three moves** | **The last stunt** |
+| ![Three muscles and three tubes on a tray beside the double.](stunt/plan.jpg) | ![The heel strikes the bell as the duck gets its pie.](stunt/finale.jpg) |
 
-[See the pull on the knee](stunt/knee.jpg) · [The bow](stunt/bow.jpg) · [Before the clap](stunt/selection.jpg) · [A reporter](stunt/reporter.jpg) · [The front page](stunt/paper.jpg)
+## Reading the model
 
-## Checks
+Faint moving dots show the joined paths while the crew arranges parts. Action shows the full journey. The double breathes and eats. The stomach churns the bite before it moves through the small intestine. A blue ring marks oxygen and a yellow diamond marks nutrients. The two shapes let players track them without relying on colour. Red cells continue past the muscles and back to the heart. The camera follows the same curves that were used to make the tubes.
 
-- H01 and I04. The toy separates actions for the camera. In a person, the systems work together continuously. The plugs and the launch window belong to the stunt.
-- At 1180 × 820 allow a full 40 × 40 px patch at each grip and target. During the runs, also accept touches within 44 points of each mechanism, even outside the panel. Check all five with a half-second delay between aiming and touching. Keep the initial touch offset and allow a single finger for the entire shoot.
-- Each run allows 16 s of belt time. A launch from 13 s up to but excluding 15 s succeeds with the right pair. Under independent uniform guesses that is 1/25 for the ordered parts and 2/16 for the time, or 1/200 per run. Neither end of the belt nor the same part twice can win. Behind the curtain exactly one pair out of fifteen succeeds (6.67%) in each of 30 layouts.
-- Compare shoe, platform, pie and cushion geometry, the two joint failures, a reload before and after the clap, all photo positions, both languages and all reporters. Check the blind sockets with identical poses, including shadows. Track independent curriculum review separately. Check timing with children and play on an iPad in [issue 19](https://github.com/gxcsoccer/one-more-take/issues/19).
+In this toy a working circuit prepares a muscle. The next picture on the film calls for a pull. A well-supplied foot may tap in anticipation, but it cannot catch a pie. The removable tubes, the number of pieces and the timing of a single bite are puzzle rules. Blood vessels in the body stay in place. The album says so.
+
+## Prints and evidence
+
+Each of the eight film frames holds a print. Finish a stunt on the first try for a gold stamp. Retakes are unlimited. The album groups the child's actual winning arrangements by the job each system does. Tap a print to enlarge it. A later attempt can earn a missing stamp. A later miss cannot replace a clean print.
+
+Three reporters ask about opposing pulls, where oxygen and nutrients enter the blood, and how they reach a leg muscle. In a later shoot the first reporter also asks the child to match a system to its job. Every choice plays on the toy before the verdict, even the one where a muscle tries to chew a burger. The newspaper shows the successful demonstrations. The notebook keeps the first answers.
+
+| The five jobs | A reporter tries a prediction |
+| --- | --- |
+| ![Winning shots grouped by body system.](stunt/album.jpg) | ![A reporter watches the crew's proposed answer play out.](stunt/interview.jpg) |
+
+The take book records the sockets, the first failed beat and the visible consequence for H01 and I04. The child can write a question at wrap. Only a submitted question adds H03 evidence. The words stay on the device. A reload during a stunt restores the committed arrangement and finishes the same exposure once. The old conveyor-belt records remain in the book. A new shoot uses the same stable link and starts on the first board.

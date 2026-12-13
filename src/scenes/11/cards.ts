@@ -1,46 +1,145 @@
-import { t } from '../../i18n';
+import { bilingual, t } from '../../i18n';
 import type { Album } from '../../kit/album';
 import { answerMarks, clock, firstAnswers, wrap } from '../../kit/cards';
-import type { Question } from '../../kit/quiz';
-import { parts, pictures } from '../../sim/stunt';
-import { word } from './hud';
-import { book, type Save } from './progress';
-import { rounds } from './questions';
-import { id, rolling } from './rules';
+import { $, card } from '../../kit/hud';
+import { p, type Level } from './model';
+import { intake, plan, span } from './performance';
+import { project, type SetView } from './project';
+import { askOwn, book, id, questionLimit, restore, type Save } from './progress';
+import { bank, rounds } from './questions';
 
-const name = (part: unknown) => pictures.some(p => p === part) ? word('part.' + part) : '–';
-function table(title: string, columns: string[], rows: string[]) {
-  return '<table><caption>' + word(title) + '</caption><tr>' + columns.map(c => '<th>' + word(c) + '</th>').join('') +
-    '</tr>' + rows.join('') + '</table>';
+const words = (key: string) => t('stunt.' + key);
+const ideas: [string, Level[]][] = [
+  ['skeleton', [3]], ['muscle', [1, 2]], ['breath', [6]], ['digestion', [5]], ['bloodFlow', [4, 7, 8]],
+];
+
+export function gold() {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true" class="gold-seal">
+    <path fill="#cf4926" d="M14 33 4 60l14-6 8 8 7-23 9 23 6-9 14 7-14-29Z"/>
+    <circle cx="32" cy="27" r="24" fill="#ffb428" stroke="#fff5b3" stroke-width="4"/>
+    <path fill="#fffad0" stroke="#b15b14" stroke-width="2" d="m32 9 5 12 13 1-10 9 3 13-11-7-11 7 3-13-10-9 13-1Z"/>
+  </svg>`;
 }
-export function wrapCard(s: Save, album: Album, bank: Question[], again: () => void, press: () => void, expanded: boolean) {
-  const v = s.stats, score = 1 + Number(!v.cuts) + v.first;
-  const entries = book.forRun(s.run), answers = firstAnswers(entries, rounds, bank);
-  const takes: string[] = [], guesses: string[] = [];
-  for (const { shot, data: d } of entries) {
-    if (shot !== 'stunt-take' || !d || !Number.isSafeInteger(d.take) || !Number.isSafeInteger(d.attempt)) continue;
-    const order = Number(d.take) + ' · ' + Number(d.attempt);
-    const pick = String(d.result);
-    if (!['right', 'loose', 'wrong', 'early', 'late', 'fault', 'effect'].includes(pick)) continue;
-    const result = '<td class="' + (d.right ? 'hit' : 'miss') + '">' + word('result.' + pick) + '</td>';
-    if (d.prediction) {
-      guesses.push(`<tr><td>${order}</td><td>${name(d.suspect)}</td><td>${name(d.choice)}</td>
-        <td>${name(d.fault)}</td><td>${name(d.missing)}</td><td>${word(d.slow ? 'slow' : 'normal')}</td>${result}</tr>`);
-    } else {
-      const run = rolling(Number(d.take) - 1);
-      const parts = run ? String(d.actions).split(',').map(name).join(' → ') : d.connected ? name(d.plug) : '–';
-      takes.push(`<tr><td>${order}</td><td>${parts}</td><td>${run ? Number(d.at).toFixed(2) + ' s' : '–'}</td>${result}</tr>`);
-    }
+
+/** Save a few socket names per print. The camera can reconstruct the
+ * actual winning setup at any size, with no stored image of the child. */
+export function filmBook(set: SetView) {
+  const prints = new Map<string, string>();
+  function photo(s: Save, n: Level) {
+    const sites = s.wins[n - 1];
+    const key = [n, ...sites].join(',');
+    if (prints.has(key)) return prints.get(key)!;
+    const b = restore(n, sites), run = plan(b);
+    const close = n === 5 || n === 6;
+    const at = close ? -1 : n === 3 ? 1.19 : n === 7 ? span - 0.07 : run.duration;
+    const supply = n < 4 ? 0 : n === 5 ? 3.12 : n === 6 ? 1.47 : intake;
+    project(set, b, run, { at, supply, clock: 0.6, time: Math.max(0, at) + supply });
+    const src = n === 5 ? set.print(false, p(261, 417), 2.9) : n === 6 ? set.print(false, p(288, 243), 2.16)
+      : n === 3 ? set.print(false, p(288, 526), 1.79) : set.print();
+    if (src) prints.set(key, src);
+    return src;
   }
-  const roles = parts.map(part => `<tr><td>${word('name.' + part)}</td><td>${name(part)}</td><td>${word('role.' + part)}</td></tr>`);
-  const html = `<div class="wrap-lead"><div><h1>${t('wrap.h')} ${'★'.repeat(score)}${'☆'.repeat(3 - score)}</h1>
-    <p>${word('summary')}</p><div class="take-score">
-    <span><b>${s.done}</b>${word('counts')}</span><span><b>${v.misses}</b>${word('misses')}</span>
-    <span><b>${v.first}/1</b>${word('blindScore')}</span><span><b>${clock(v.time)}</b>${word('time')}</span></div>
-    ${score < 3 ? '<p class="next-star">' + word('ideal') + '</p>' : ''}</div></div>
-    <details id="notebook"><summary>${word('book')}</summary>${answerMarks(answers)}
-    ${table('guess', ['take', 'suspected', 'pictured', 'real', 'lost', 'speed', 'result'], guesses)}
-    ${table('takes', ['take', 'trial', 'at', 'result'], takes)}
-    ${table('roles', ['body', 'model', 'role'], roles)}</details>`;
-  wrap(id, v.asked === rounds.length, album, answers, html, again, press, expanded);
+  let current: Level | undefined;
+  function enlarge(s: Save, n: Level, again: (level: Level) => void, finish: () => void) {
+    current = n;
+    const idea = ideas.find(([, shots]) => shots.includes(n))![0];
+    const el = card(`<h1>${n} · ${words('goal' + n)}</h1>
+      <figure>${s.stamped[n - 1] ? gold() : ''}</figure><p>${words(idea)}</p>
+      <footer><button class="big ghost" id="film-back">${words('album')}</button>
+      <button class="big" id="reshoot">${words('shootAgain')}</button></footer>`);
+    el.classList.add('stunt-detail');
+    const src = photo(s, n);
+    if (src) {
+      const img = new Image();
+      img.src = src;
+      img.alt = words('goal' + n);
+      el.querySelector('figure')!.append(img);
+    }
+    $('film-back').onclick = () => show(s, again, finish);
+    $('reshoot').onclick = () => again(n);
+  }
+  function show(s: Save, again: (level: Level) => void, finish: () => void) {
+    current = undefined;
+    const el = card(`<header><h1>${words('albumTitle')}</h1><p>${words('albumHint')}</p></header>
+      <div class="stunt-ideas"></div>
+      <footer><p>${words('model')}</p><button class="big" id="to-wrap">${words('wrapNext')}</button></footer>`);
+    el.classList.add('stunt-album');
+    for (const [idea, takes] of ideas) {
+      const row = document.createElement('div');
+      const text = document.createElement('p');
+      text.textContent = words(idea);
+      row.append(text);
+      for (const level of takes) {
+        const src = photo(s, level);
+        const print = document.createElement('button');
+        print.className = 'stunt-print';
+        print.dataset.level = String(level);
+        const star = s.stamped[level - 1];
+        print.setAttribute('aria-label', [level, words('goal' + level), star ? words('clean') : '', words('shootAgain')].join(' '));
+        print.innerHTML = '<b>' + level + '</b>' + (star ? gold() : '');
+        if (src) {
+          const img = new Image();
+          img.src = src;
+          img.alt = words('goal' + level);
+          print.append(img);
+        } else print.append(words('goal' + level));
+        print.onclick = () => enlarge(s, level, again, finish);
+        row.append(print);
+      }
+      el.querySelector('.stunt-ideas')!.append(row);
+    }
+    $('to-wrap').onclick = finish;
+  }
+  function redraw(s: Save, again: (level: Level) => void, finish: () => void) {
+    if (current) enlarge(s, current, again, finish);
+    else show(s, again, finish);
+  }
+  return { show, redraw, clear: () => prints.clear() };
+}
+
+export function wrapCard(s: Save, album: Album, again: () => void, press: () => void,
+  photos: () => void, checkpoint: () => void, expanded: boolean, draft: string) {
+  const entries = book.forRun(s.run);
+  const answers = firstAnswers(entries, rounds, bank);
+  const complete = s.stats.asked === rounds.length;
+  const score = [['shots', s.stats.shots], ['misses', s.stats.misses], ['time', clock(s.stats.time)]];
+  const head = ['take', 'tryNo', 'result'].map(key => '<th>' + words(key) + '</th>').join('');
+  wrap(id, complete, album, answers, `<div class="wrap-lead"><div><h1>${words('wrap')}</h1>
+      <button class="view-film" id="to-album">${words('album')}</button></div></div>
+    <form id="ask-own">
+      <label for="question">${words('own')}</label>
+      <textarea id="question" rows="2" maxlength="${questionLimit}" autocomplete="off"></textarea>
+      <button type="submit">${words('ask')}</button>
+      <small role="status"></small>
+    </form>
+    <details id="notebook"><summary>${words('book')}</summary>
+      <div class="take-score">${score.map(([label, n]) => '<span>' + words(String(label)) + '<b>' + n + '</b></span>').join('')}</div>
+      ${answerMarks(answers)}
+      <table><thead><tr>${head}</tr></thead><tbody></tbody></table>
+    </details>`, again, press, expanded);
+  $('to-album').onclick = photos;
+  const rows = $('notebook').querySelector('tbody')!;
+  for (const { data, kind } of entries) {
+    if (kind === 'quiz' || !data || typeof data.reason !== 'string' || !Number.isInteger(data.level) ||
+        !Number.isInteger(data.attempt) || !bilingual('stunt.' + data.reason).en) continue;
+    const row = rows.insertRow();
+    for (const value of [data.level, data.attempt, words(data.reason)]) row.insertCell().textContent = String(value);
+  }
+  const form = $<HTMLFormElement>('ask-own'), field = $<HTMLTextAreaElement>('question');
+  field.value = draft;
+  const update = () => {
+    const next = field.value.trim(), same = !!next && next === s.question;
+    form.querySelector('small')!.textContent = words(same ? 'kept' : 'local');
+    form.querySelector('button')!.disabled = same || !/\p{L}/u.test(next);
+  };
+  field.oninput = update;
+  form.onsubmit = event => {
+    event.preventDefault();
+    const entry = askOwn(s, field.value);
+    if (!entry) return;
+    book.record(entry);
+    checkpoint();
+    update();
+  };
+  update();
 }

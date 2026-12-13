@@ -1,8 +1,10 @@
 # 11 替身特技日 · 胡子先到
 
+> 这是早期跑道版的设计存档。八关版的场景、操作和实拍画面见[替身特技日](../plan/stunt-double-day.md)。
+
 ![木偶后脚压实白线旁的跑道，前鞋抬起。胸箱右边只剩一个空孔，绿插头垂在它下方。](previews/scene11-stunt-props/01-play.webp)
 
-[玩法定稿](../concept/stunt-double-day/README.md) · [模型边界](stunt-double-day.md) · [清单](../../public/assets/manifest.json) · [课程 H01、H03、I04](../curriculum/P4-objectives.csv)
+[玩法定稿](../concept/stunt-double-day/README.md) · [模型边界](stunt-double-day.md) · [清单](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/manifest.json) · [课程 H01、H03、I04](../curriculum/P4-objectives.csv)
 
 **先看绿绳，再看白杆。** 排练时绿绳一收，两根白杆张开，红鞋蹬地。导演在小幕布后动过一个接头。让木偶再试一次，孩子要指出该查哪个机关，再押一张最先出问题的特写。
 
@@ -82,9 +84,9 @@
 
 | 试拍特写 | 可换的另一组 |
 | --- | --- |
-| [风箱 · stunt-proof-air](../../public/assets/props/stunt-proof-air.webp) | [线轮 · stunt-proof-reel](../../public/assets/props/stunt-proof-reel.webp) |
-| [红泵 · stunt-proof-pump](../../public/assets/props/stunt-proof-pump.webp) | [白杆 · stunt-proof-frame](../../public/assets/props/stunt-proof-frame.webp) |
-| [红鞋 · stunt-proof-shoe](../../public/assets/props/stunt-proof-shoe.webp) | [早餐仓 · stunt-proof-food](../../public/assets/props/stunt-proof-food.webp) |
+| [风箱 · stunt-proof-air](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/props/stunt-proof-air.webp) | [线轮 · stunt-proof-reel](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/props/stunt-proof-reel.webp) |
+| [红泵 · stunt-proof-pump](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/props/stunt-proof-pump.webp) | [白杆 · stunt-proof-frame](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/props/stunt-proof-frame.webp) |
+| [红鞋 · stunt-proof-shoe](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/props/stunt-proof-shoe.webp) | [早餐仓 · stunt-proof-food](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/props/stunt-proof-food.webp) |
 
 ## 复现两张主图
 
@@ -128,28 +130,28 @@
 
 | 道具与清单键 | 宽 × 高 × 深（cm） | 三角面 | 文件（字节） |
 | --- | --- | ---: | ---: |
-| 五孔胸箱 [`stunt-chest`](../../public/assets/models/stunt-chest.glb) | 20.901 × 15.83 × 8.688 | 3,192 | 281,376 |
-| 蓝风箱与喇叭 [`stunt-air`](../../public/assets/models/stunt-air.glb) | 6.932 × 3.704 × 3.704 | 1,504 | 129,300 |
-| 早餐仓 [`stunt-food`](../../public/assets/models/stunt-food.glb) | 3.226 × 5.233 × 3.226 | 1,442 | 66,720 |
-| 红泵与小珠 [`stunt-pump`](../../public/assets/models/stunt-pump.glb) | 7.59 × 4.745 × 2.136 | 1,190 | 107,624 |
-| 白木架 [`stunt-frame`](../../public/assets/models/stunt-frame.glb) | 5.495 × 4.251 × 1.83 | 688 | 83,032 |
-| 绿线轮 [`stunt-reel`](../../public/assets/models/stunt-reel.glb) | 6.651 × 3.061 × 3.077 | 1,576 | 109,904 |
-| 伸缩插头 [`stunt-plug`](../../public/assets/models/stunt-plug.glb) | 2.252 × 4.044 × 2.252 | 654 | 44,348 |
-| 小红幕与问号 [`stunt-curtain`](../../public/assets/models/stunt-curtain.glb) | 21.244 × 4.645 × 1.472 | 2,490 | 133,744 |
-| 木头脸与星盔 [`stunt-head`](../../public/assets/models/stunt-head.glb) | 9.624 × 10.353 × 10.057 | 2,894 | 349,280 |
-| 卷胡子 [`stunt-whiskers`](../../public/assets/models/stunt-whiskers.glb) | 7.008 × 1.706 × 1.633 | 504 | 11,552 |
-| 双尾围巾 [`stunt-scarf`](../../public/assets/models/stunt-scarf.glb) | 22.371 × 5.912 × 5.696 | 1,198 | 94,512 |
-| 手臂与拳头 [`stunt-arm`](../../public/assets/models/stunt-arm.glb) | 3.131 × 14.399 × 3.024 | 892 | 85,244 |
-| 髋、膝、踝 [`stunt-leg`](../../public/assets/models/stunt-leg.glb) | 2.93 × 14.852 × 3.235 | 820 | 81,836 |
-| 红鞋 [`stunt-shoe`](../../public/assets/models/stunt-shoe.glb) | 7.141 × 3.082 × 3.597 | 834 | 188,640 |
-| 跑道与白线 [`stunt-runway`](../../public/assets/models/stunt-runway.glb) | 36.62 × 2.555 × 11.861 | 672 | 162,324 |
-| 樱桃奶油派 [`stunt-pie`](../../public/assets/models/stunt-pie.glb) | 14.267 × 11.674 × 14.328 | 4,710 | 249,148 |
-| 落地软垫 [`stunt-pad`](../../public/assets/models/stunt-pad.glb) | 13.224 × 4.283 × 13.736 | 2,104 | 177,928 |
-| 导演箱与台阶 [`stunt-crate`](../../public/assets/models/stunt-crate.glb) | 11.696 × 7.69 × 9.526 | 618 | 114,104 |
-| 导演帽 [`stunt-cap`](../../public/assets/models/stunt-cap.glb) | 7.134 × 2.716 × 6.499 | 771 | 70,436 |
-| 起跳按钮 [`stunt-button`](../../public/assets/models/stunt-button.glb) | 10.893 × 4.931 × 10.948 | 1,440 | 172,700 |
-| 空白相纸与背撑 [`stunt-photo`](../../public/assets/models/stunt-photo.glb) | 10.337 × 7.113 × 5.231 | 106 | 32,852 |
-| 马戏篷布景 [`stunt-tent`](../../public/assets/models/stunt-tent.glb) | 78.981 × 32.493 × 1.551 | 1,849 | 120,892 |
+| 五孔胸箱 [`stunt-chest`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-chest.glb) | 20.901 × 15.83 × 8.688 | 3,192 | 281,376 |
+| 蓝风箱与喇叭 [`stunt-air`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-air.glb) | 6.932 × 3.704 × 3.704 | 1,504 | 129,300 |
+| 早餐仓 [`stunt-food`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-food.glb) | 3.226 × 5.233 × 3.226 | 1,442 | 66,720 |
+| 红泵与小珠 [`stunt-pump`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-pump.glb) | 7.59 × 4.745 × 2.136 | 1,190 | 107,624 |
+| 白木架 [`stunt-frame`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-frame.glb) | 5.495 × 4.251 × 1.83 | 688 | 83,032 |
+| 绿线轮 [`stunt-reel`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-reel.glb) | 6.651 × 3.061 × 3.077 | 1,576 | 109,904 |
+| 伸缩插头 [`stunt-plug`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-plug.glb) | 2.252 × 4.044 × 2.252 | 654 | 44,348 |
+| 小红幕与问号 [`stunt-curtain`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-curtain.glb) | 21.244 × 4.645 × 1.472 | 2,490 | 133,744 |
+| 木头脸与星盔 [`stunt-head`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-head.glb) | 9.624 × 10.353 × 10.057 | 2,894 | 349,280 |
+| 卷胡子 [`stunt-whiskers`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-whiskers.glb) | 7.008 × 1.706 × 1.633 | 504 | 11,552 |
+| 双尾围巾 [`stunt-scarf`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-scarf.glb) | 22.371 × 5.912 × 5.696 | 1,198 | 94,512 |
+| 手臂与拳头 [`stunt-arm`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-arm.glb) | 3.131 × 14.399 × 3.024 | 892 | 85,244 |
+| 髋、膝、踝 [`stunt-leg`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-leg.glb) | 2.93 × 14.852 × 3.235 | 820 | 81,836 |
+| 红鞋 [`stunt-shoe`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-shoe.glb) | 7.141 × 3.082 × 3.597 | 834 | 188,640 |
+| 跑道与白线 [`stunt-runway`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-runway.glb) | 36.62 × 2.555 × 11.861 | 672 | 162,324 |
+| 樱桃奶油派 [`stunt-pie`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-pie.glb) | 14.267 × 11.674 × 14.328 | 4,710 | 249,148 |
+| 落地软垫 [`stunt-pad`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-pad.glb) | 13.224 × 4.283 × 13.736 | 2,104 | 177,928 |
+| 导演箱与台阶 [`stunt-crate`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-crate.glb) | 11.696 × 7.69 × 9.526 | 618 | 114,104 |
+| 导演帽 [`stunt-cap`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-cap.glb) | 7.134 × 2.716 × 6.499 | 771 | 70,436 |
+| 起跳按钮 [`stunt-button`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-button.glb) | 10.893 × 4.931 × 10.948 | 1,440 | 172,700 |
+| 空白相纸与背撑 [`stunt-photo`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-photo.glb) | 10.337 × 7.113 × 5.231 | 106 | 32,852 |
+| 马戏篷布景 [`stunt-tent`](https://github.com/gxcsoccer/one-more-take/blob/24f88812e48a159c95784446ec7ec5d8a2547843/public/assets/models/stunt-tent.glb) | 78.981 × 32.493 × 1.551 | 1,849 | 120,892 |
 | 合计 22 件 | | 32,148 | 2,867,496 |
 
 模型共 2,867,496 字节，六张特写共 220,940 字节。所有 GLB 都以厘米为单位，贴图内嵌，最长边 256 px。glTF Validator 零错误、零警告。47 张试摆的可见几何最高 48,810 三角面，含复用的套件道具和背景。以上数值来自独立试摆，11 还需接入玩法后再测手势、反应时间和真机帧率。
