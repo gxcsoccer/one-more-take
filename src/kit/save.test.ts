@@ -1,5 +1,23 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { counts, openBook, photoKey, settings, storeSettings, validTake, type SavedTake } from './save';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('starts in the device language and keeps an explicit choice across visits', () => {
+  const store = { getItem: () => null, setItem: () => {} };
+  for (const language of ['zh', 'zh-CN', 'zh-Hans-SG', 'zh-TW', 'ZH-hk']) {
+    vi.stubGlobal('navigator', { language });
+    expect(settings(store).lang).toBe('zh');
+    expect(settings({ ...store, getItem: () => '{"lang":"en"}' }).lang).toBe('en');
+    expect(settings({ ...store, getItem: () => 'malformed' }).lang).toBe('zh');
+    expect(settings({ ...store, getItem() { throw new Error('denied'); } }).lang).toBe('zh');
+  }
+  for (const language of ['en-SG', 'fr-FR', '']) {
+    vi.stubGlobal('navigator', { language });
+    expect(settings(store).lang).toBe('en');
+    expect(settings({ ...store, getItem: () => '{"lang":"zh"}' }).lang).toBe('zh');
+  }
+});
 
 it('reads shared preferences once and never writes progress to a numbered scene', () => {
   const old = JSON.stringify({ lang: 'zh', sound: false, scenes: { '01': { takeNo: 4 } } });
@@ -12,6 +30,7 @@ it('reads shared preferences once and never writes progress to a numbered scene'
 });
 
 it('starts and changes preferences without storage', () => {
+  vi.stubGlobal('navigator', { language: 'en-SG' });
   const blocked = () => { throw new Error('denied'); };
   const store = { getItem: blocked, setItem: blocked };
   expect(settings(store)).toEqual({ lang: 'en', sound: true });

@@ -1,8 +1,10 @@
 # 05 冰雕快递 · 陛下，您的王冠在往下滑
 
+> 旧版美术记录。现在的第 05 场是[冰鸭大救援](../plan/ice-duck-rescue.md)。
+
 ![冰鸭驶离冷站，盘温 16°C。金属板仍在车下，手边的木样板刚抬起。](previews/scene05-ice-props/01-play.webp)
 
-[玩法定稿](../concept/ice-sculpture-delivery/README.md) · [机位和试算](ice-sculpture-delivery.md) · [清单](../../public/assets/manifest.json) · [T03、T07、I01、I04](../curriculum/P4-objectives.csv)
+[玩法定稿](../concept/ice-sculpture-delivery/README.md) · [机位和试算](ice-sculpture-delivery.md) · [清单](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/manifest.json) · [T03、T07、I01、I04](../curriculum/P4-objectives.csv)
 
 **把木样板推上去，赶快经过热站。** 第一趟可以看盘温补救。下一趟把两站对调，车下的衬板、王冠和计时灯都不给提示。给两站各选一块板，把红把手拨向要停下来盖章的那一站。两次可以选同一种板。
 
@@ -126,26 +128,26 @@ stage.reframe(aspect => ({
 
 | 道具与清单键 | 宽 × 高 × 深（cm） | 三角面 | 文件（字节） |
 | --- | --- | ---: | ---: |
-| 冰鸭女王 [`ice-queen`](../../public/assets/models/ice-queen.glb) | 19.082 × 16.232 × 11.539 | 4,754 | 513,860 |
-| 红宝石王冠 [`ice-crown`](../../public/assets/models/ice-crown.glb) | 9.853 × 4.916 × 9.609 | 4,514 | 134,220 |
-| 水窝和残冰 [`ice-puddle`](../../public/assets/models/ice-puddle.glb) | 20.923 × 2.834 × 12.739 | 2,840 | 120,112 |
-| 托盘与温度牌 [`ice-tray`](../../public/assets/models/ice-tray.glb) | 27.836 × 3.889 × 18.605 | 2,374 | 162,272 |
-| 皇家小车 [`ice-carriage`](../../public/assets/models/ice-carriage.glb) | 28.773 × 7.161 × 18.372 | 4,536 | 303,240 |
-| 双轨与枕木 [`ice-rail`](../../public/assets/models/ice-rail.glb) | 115 × 0.876 × 19.881 | 1,164 | 227,640 |
-| 玻璃罩 [`ice-cloche`](../../public/assets/models/ice-cloche.glb) | 27.175 × 28.444 × 17.281 | 2,828 | 89,508 |
-| 绒罩和王徽 [`ice-veil`](../../public/assets/models/ice-veil.glb) | 31.499 × 26.291 × 20.847 | 4,568 | 299,080 |
-| 双用散热器 [`ice-station`](../../public/assets/models/ice-station.glb) | 16.1 × 23.376 × 6.522 | 3,026 | 268,972 |
-| 接触台 [`ice-platform`](../../public/assets/models/ice-platform.glb) | 20.54 × 1.953 × 10.844 | 940 | 185,132 |
-| 门禁倒计时 [`ice-signal`](../../public/assets/models/ice-signal.glb) | 10.941 × 10.477 × 2.112 | 1,635 | 68,804 |
-| 金属板 [`ice-liner-steel`](../../public/assets/models/ice-liner-steel.glb) | 12.772 × 3.159 × 12.3 | 156 | 166,088 |
-| 木板 [`ice-liner-wood`](../../public/assets/models/ice-liner-wood.glb) | 12.772 × 3.159 × 12.3 | 156 | 183,780 |
-| 塑料板 [`ice-liner-plastic`](../../public/assets/models/ice-liner-plastic.glb) | 12.772 × 3.159 × 12.3 | 156 | 158,404 |
-| 密封静止空气板 [`ice-liner-air`](../../public/assets/models/ice-liner-air.glb) | 12.772 × 3.159 × 12.3 | 156 | 135,884 |
-| 橡胶板 [`ice-liner-rubber`](../../public/assets/models/ice-liner-rubber.glb) | 12.772 × 3.159 × 12.3 | 156 | 113,568 |
-| 双样板调度台 [`ice-console`](../../public/assets/models/ice-console.glb) | 24.77 × 7.563 × 8.079 | 1,584 | 188,056 |
-| 停车拨杆 [`ice-brake`](../../public/assets/models/ice-brake.glb) | 6.976 × 8.615 × 6.976 | 1,760 | 267,740 |
-| 通行章 [`ice-stamp`](../../public/assets/models/ice-stamp.glb) | 3.601 × 4.458 × 0.657 | 1,008 | 140,504 |
-| 空车支座和箭头牌 [`ice-relay`](../../public/assets/models/ice-relay.glb) | 19.742 × 22.09 × 16.167 | 1,592 | 207,424 |
-| 托盘接扣 [`ice-latch`](../../public/assets/models/ice-latch.glb) | 4.012 × 4.928 × 2.765 | 766 | 121,632 |
-| 宫灯、侧幕和红毯 [`ice-palace`](../../public/assets/models/ice-palace.glb) | 144.681 × 42.41 × 41.574 | 4,608 | 252,624 |
+| 冰鸭女王 [`ice-queen`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-queen.glb) | 19.082 × 16.232 × 11.539 | 4,754 | 513,860 |
+| 红宝石王冠 [`ice-crown`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-crown.glb) | 9.853 × 4.916 × 9.609 | 4,514 | 134,220 |
+| 水窝和残冰 [`ice-puddle`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-puddle.glb) | 20.923 × 2.834 × 12.739 | 2,840 | 120,112 |
+| 托盘与温度牌 [`ice-tray`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-tray.glb) | 27.836 × 3.889 × 18.605 | 2,374 | 162,272 |
+| 皇家小车 [`ice-carriage`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-carriage.glb) | 28.773 × 7.161 × 18.372 | 4,536 | 303,240 |
+| 双轨与枕木 [`ice-rail`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-rail.glb) | 115 × 0.876 × 19.881 | 1,164 | 227,640 |
+| 玻璃罩 [`ice-cloche`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-cloche.glb) | 27.175 × 28.444 × 17.281 | 2,828 | 89,508 |
+| 绒罩和王徽 [`ice-veil`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-veil.glb) | 31.499 × 26.291 × 20.847 | 4,568 | 299,080 |
+| 双用散热器 [`ice-station`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-station.glb) | 16.1 × 23.376 × 6.522 | 3,026 | 268,972 |
+| 接触台 [`ice-platform`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-platform.glb) | 20.54 × 1.953 × 10.844 | 940 | 185,132 |
+| 门禁倒计时 [`ice-signal`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-signal.glb) | 10.941 × 10.477 × 2.112 | 1,635 | 68,804 |
+| 金属板 [`ice-liner-steel`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-liner-steel.glb) | 12.772 × 3.159 × 12.3 | 156 | 166,088 |
+| 木板 [`ice-liner-wood`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-liner-wood.glb) | 12.772 × 3.159 × 12.3 | 156 | 183,780 |
+| 塑料板 [`ice-liner-plastic`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-liner-plastic.glb) | 12.772 × 3.159 × 12.3 | 156 | 158,404 |
+| 密封静止空气板 [`ice-liner-air`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-liner-air.glb) | 12.772 × 3.159 × 12.3 | 156 | 135,884 |
+| 橡胶板 [`ice-liner-rubber`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-liner-rubber.glb) | 12.772 × 3.159 × 12.3 | 156 | 113,568 |
+| 双样板调度台 [`ice-console`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-console.glb) | 24.77 × 7.563 × 8.079 | 1,584 | 188,056 |
+| 停车拨杆 [`ice-brake`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-brake.glb) | 6.976 × 8.615 × 6.976 | 1,760 | 267,740 |
+| 通行章 [`ice-stamp`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-stamp.glb) | 3.601 × 4.458 × 0.657 | 1,008 | 140,504 |
+| 空车支座和箭头牌 [`ice-relay`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-relay.glb) | 19.742 × 22.09 × 16.167 | 1,592 | 207,424 |
+| 托盘接扣 [`ice-latch`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-latch.glb) | 4.012 × 4.928 × 2.765 | 766 | 121,632 |
+| 宫灯、侧幕和红毯 [`ice-palace`](https://github.com/gxcsoccer/one-more-take/blob/682fba9a64c91a900dcccb9ec744f277f54c8cab/public/assets/models/ice-palace.glb) | 144.681 × 42.41 × 41.574 | 4,608 | 252,624 |
 | 合计 22 件 | | 45,277 | 4,308,544 |

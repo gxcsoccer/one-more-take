@@ -65,10 +65,11 @@ const key = 'omt.settings.v1';
 
 /** On first use read just the shared preferences. Leave the old file intact. */
 export function settings(store: StoragePort = device): Settings {
+  const fallback = /^zh(?:[-_]|$)/i.test(globalThis.navigator?.language ?? '') ? 'zh' : 'en';
   try {
     const raw = JSON.parse(store.getItem(key) ?? store.getItem('omt.save.v1') ?? '{}');
-    return { lang: raw?.lang === 'zh' ? 'zh' : 'en', sound: raw?.sound !== false };
-  } catch { return { lang: 'en', sound: true }; }
+    return { lang: raw?.lang === 'zh' || raw?.lang === 'en' ? raw.lang : fallback, sound: raw?.sound !== false };
+  } catch { return { lang: fallback, sound: true }; }
 }
 
 export function storeSettings(prefs: Settings, store: StoragePort = device) {

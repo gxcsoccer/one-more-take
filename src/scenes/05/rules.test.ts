@@ -1,135 +1,147 @@
 import { describe, expect, it } from 'vitest';
-import { bilingual } from '../../i18n';
-import { cursor } from '../../kit/run';
-import { message } from './hud';
-import { direct, fastTrip, finished, replay, reveal } from './direction';
-import { fresh } from './progress';
-import { arrows, course, cycle, desks, final, long, openStation, ready, relay, route, swap, total, verdict, waves } from './rules';
+import { advance, burn, duration, pulse, spoon, type Material } from '../../sim/ice';
+import { layout, total } from './layout';
+import { cause, outcome } from './rules';
 
-describe('The courier', () => {
-  it('keeps the single prediction for the last wave', () => {
-    const shots = Array.from({ length: total }, (_, i) => cursor(waves, i));
-    expect(shots.map(c => c?.wave)).toEqual([0, 0, 1, 1, 1, 2]);
-    expect(shots.filter(c => c?.blind)).toEqual([cursor(waves, final)]);
-  });
-
-  it('accepts edits between contacts only. Two stops miss the camera', () => {
-    const s = { ...fresh(1), done: long };
-    for (const a of [false, true]) for (const b of [false, true]) {
-      s.stops = [a, b];
-      s.liners = ['steel', 'wood'];
-      const { approach, leave, arrive } = course(s);
-      for (const [t, open] of [[0, 0], [approach, -1], [leave - .01, -1], [leave, 1], [arrive - .01, 1], [arrive, -1]]) {
-        s.elapsed = t;
-        expect(openStation(s)).toBe(open);
-      }
-      expect(verdict(s)).toBe(a ? b ? 'late' : 'right' : b ? 'slip' : 'stamp');
-    }
-  });
-
-  it('needs both arrows on both sides and a single stamped itinerary in the live wave', () => {
-    for (const done of [relay, swap]) {
-      const s = { ...fresh(1), done };
-      let wins = 0;
-      for (const a of arrows) for (const b of arrows) {
-        s.arrows = [a, b];
-        if (verdict(s) === 'right') wins++;
-      }
-      expect(wins).toBe(1);
-    }
-    const s = { ...fresh(1), done: long };
-    const results = [];
-    for (const a of ['steel', 'wood'] as const) for (const b of ['steel', 'wood'] as const) {
-      for (const x of [true, false]) for (const y of [true, false]) {
-        s.liners = [a, b];
-        s.stops = [x, y];
-        s.elapsed = course(s).arrive;
-        results.push(verdict(s));
+function all(i: number, released: boolean) {
+  const board = layout(i),
+    n = board.start.length;
+  const count = board.start.filter((p) => p === 'wood').length;
+  const layouts: Material[][] = [];
+  for (let mask = 0; mask < 2 ** n; mask++) {
+    const m = Array.from({ length: n }, (_, j): Material => (mask & (1 << j) ? 'wood' : 'steel'));
+    if (m.filter((p) => p === 'wood').length !== count) continue;
+    if (board.gift !== undefined && !released && m.at(-1) !== 'steel') continue;
+    layouts.push(m);
+  }
+  return layouts;
+}
+describe('Spoon puzzles', () => {
+  it('gives each board a temptation, a solution and no shortcut past the first rescue', () => {
+    expect(total).toBe(8);
+    for (let i = 0; i < total; i++) {
+      const b = layout(i),
+        start = outcome(b, b.start, false);
+      expect(start.won || start.reward).toBe(false);
+      const first = all(i, false).map((m) => outcome(b, m, false));
+      if (i < 5) expect(first.some((x) => x.won)).toBe(true);
+      else {
+        expect(first.some((x) => x.reward)).toBe(true);
+        expect(first.some((x) => x.won)).toBe(false);
+        // With one silver spoon still in the ice the far rescue is impossible.
+        expect(first.some((x) => x.right.every((ok, j) => j === b.gift || ok))).toBe(false);
+        expect(all(i, true).some((m) => outcome(b, m, true).won)).toBe(true);
       }
     }
-    expect(results).toHaveLength(16);
-    expect(results.filter(r => r === 'right')).toHaveLength(1);
-    expect(results.filter(r => r === 'late')).toHaveLength(4);
-    expect(results.filter(r => r === 'stamp')).toHaveLength(4);
   });
-
-  it('one winner in eight per desk layout, no all-wood or all-metal shortcut', () => {
-    const layouts = new Set<string>();
-    for (let roll = 0; roll < cycle; roll++) {
-      const s = { ...fresh(1, roll), done: final };
-      s.liners = [null, null];
-      expect(ready(s)).toBe(false);
-      layouts.add([route(s)[0].station, ...desks(roll)].join());
-      const wins = [];
-      for (const a of ['steel', 'wood'] as const) for (const b of ['steel', 'wood'] as const) {
-        s.liners = [a, b];
-        s.stops = [false, false];
-        expect(verdict(s)).toBe('');
-        for (const first of [true, false]) {
-          s.stops = [first, !first];
-          expect(ready(s)).toBe(true);
-          if (verdict(s) === 'right') wins.push(route(s).sort((x, y) => x.station - y.station));
+  it('preserves the tempting first mistake and its actual reason on each board', () => {
+    const tempting = ['melt', 'blocked', 'blocked', 'detour', 'melt', 'blocked', 'melt', 'melt'];
+    expect(
+      tempting.map((_, i) => {
+        const board = layout(i);
+        return outcome(board, board.start, false).reason;
+      })
+    ).toEqual(tempting);
+    // Taking only the newly freed spoon still leaves the long path broken.
+    for (const [index, moves] of [
+      [5, [[4, 0]]],
+      [
+        6,
+        [
+          [0, 4],
+          [1, 3],
+        ],
+      ],
+      [
+        7,
+        [
+          [1, 2],
+          [5, 3],
+        ],
+      ],
+    ] as const) {
+      const board = layout(index),
+        m = board.start.slice();
+      for (const [a, b] of moves) [m[a], m[b]] = [m[b], m[a]];
+      expect(outcome(board, m, false).reason).toBe('gift');
+      expect(outcome(board, m, true).reason).toBe('blocked');
+    }
+  });
+  it('never disagrees with the on-screen temperature front, including early cutoffs', () => {
+    for (let i = 0; i < total; i++) {
+      const board = layout(i);
+      for (const released of board.gift === undefined ? [false] : [false, true]) {
+        for (const materials of all(i, released)) {
+          const run = pulse(board, materials),
+            pieces = materials.map(spoon);
+          const stop = duration(board, materials, run);
+          expect(stop).toBeLessThanOrEqual(burn);
+          advance(board, pieces, run, stop);
+          const warm = run.hits.map((t, j) => Number.isFinite(t) || (released && j === board.gift));
+          expect(outcome(board, materials, released).warm).toEqual(warm);
+          for (const t of run.hits) if (Number.isFinite(t)) expect(stop - t).toBeGreaterThanOrEqual(0.78);
         }
       }
-      expect(wins).toEqual([[{ station: 4, liner: 'steel', stop: true }, { station: 38, liner: 'wood', stop: false }]]);
-    }
-    expect(layouts.size).toBe(8);
-  });
-
-  it('ends the replay on the first wrong crossing, in both languages and both orders', () => {
-    const faults = {
-      hotStop: [/stop.*38°C/i, /停.*38°C/],
-      hotMetal: [/38°C.*metal/, /38°C.*金属/],
-      coldPass: [/4°C.*stop|stop.*4°C/i, /4°C.*没停|没停.*4°C/],
-      coldWood: [/4°C.*wood/i, /4°C.*木板/],
-    };
-    // Liner A, liner B, stop at A, ending with hot first, ending with cold first.
-    const plans = [
-      ['steel', 'steel', true,  'hotStop',  'hotMetal'],
-      ['steel', 'steel', false, 'hotMetal', 'coldPass'],
-      ['steel', 'wood',  true,  'hotStop',  'lastWin'],
-      ['steel', 'wood',  false, 'hotMetal', 'coldPass'],
-      ['wood',  'steel', true,  'hotStop',  'coldWood'],
-      ['wood',  'steel', false, 'lastWin',  'coldPass'],
-      ['wood',  'wood',  true,  'hotStop',  'coldWood'],
-      ['wood',  'wood',  false, 'coldWood', 'coldPass'],
-    ] as const;
-    const end = replay + fastTrip + 2;
-    for (const roll of [0, 1]) for (const [a, b, stop, hotFirst, coldFirst] of plans) {
-      const s = { ...fresh(1, roll), done: final };
-      s.liners = [a, b];
-      s.stops = [stop, !stop];
-      s.result = verdict(s);
-      const expected = roll ? coldFirst : hotFirst;
-      expect(s.result).toBe(expected === 'lastWin' ? 'right' : 'slip');
-      const key = message(s, direct(s, end), end, finished(s, end));
-      expect(key).toBe(expected);
-      if (expected === 'lastWin') continue;
-      const line = bilingual('ice.' + key);
-      expect(line.en).toMatch(faults[expected][0]);
-      expect(line.zh).toMatch(faults[expected][1]);
-      expect(message(s, direct(s, replay + 1), replay + 1, false)).toBe('replay');
     }
   });
-
-  it('covers before the first edit, exposes nothing en route, then replays a miss with the cover off', () => {
-    const s = { ...fresh(1), done: final };
-    s.liners = [null, null];
-    expect(direct(s, 200)).toMatchObject({ covered: true, tray: 20, hideReading: false, lamps: 0 });
-    s.liners = ['steel', 'steel'];
-    s.stops = [false, true];
-    s.result = verdict(s);
-    for (let t = 0; t < reveal; t += .07) {
-      expect(direct(s, t)).toMatchObject({ covered: true, hideReading: true, lamps: 0, stamp: -1, contact: null, melt: 0 });
+  it('separates a slow wooden link from a too-long loop and hot metal reaching the queen', () => {
+    expect(outcome(layout(1), layout(1).start, false).reason).toBe('blocked');
+    expect(outcome(layout(3), layout(3).start, false).reason).toBe('detour');
+    expect(outcome(layout(0), layout(0).start, false).reason).toBe('melt');
+    const b = layout(2);
+    expect(outcome(b, b.start, false).right).toEqual([false, true]);
+  });
+  it('marks the actual hot contact, last lit segment or metal branch on every possible miss', () => {
+    for (let i = 0; i < total; i++) {
+      const board = layout(i);
+      for (const released of board.gift === undefined ? [false] : [false, true]) {
+        for (const m of all(i, released)) {
+          const r = outcome(board, m, released),
+            mark = cause(board, m, released);
+          if (r.won || r.reward) {
+            expect(mark).toBeNull();
+            continue;
+          }
+          const run = pulse(board, m),
+            pieces = m.map(spoon);
+          advance(board, pieces, run, duration(board, m, run));
+          if (r.reason === 'melt') {
+            expect(mark?.kind).toBe('spoon');
+            const index = mark!.index;
+            expect(m[index]).toBe('steel');
+            expect(Math.min(...pieces[index].surface)).toBeGreaterThan(0);
+            const queen = board.actors.find((p) => !p.thaw)!;
+            const link = board.links.find((edge) => edge.slot === index)!;
+            expect([link.a, link.b]).toContain(queen.at);
+          } else if (r.reason === 'blocked') {
+            expect(mark?.kind, JSON.stringify([i, m, r, mark])).toBe('spoon');
+            expect(m[mark!.index]).toBe('wood');
+            expect(Math.max(...pieces[mark!.index].surface)).toBeGreaterThan(0);
+          } else {
+            expect(mark?.kind).toBe('path');
+            if (mark?.kind !== 'path') continue;
+            const edge = board.links[mark.index];
+            const front = edge.slot < 0 ? run.pipes[mark.index] : pieces[edge.slot];
+            expect(
+              Math.abs(front.a / edge.length - mark.fraction) < 0.00001 ||
+                Math.abs(1 - front.b / edge.length - mark.fraction) < 0.00001
+            ).toBe(true);
+          }
+        }
+      }
     }
-    expect(direct(s, reveal + 1)).toMatchObject({ covered: false, fallen: true });
-    const contacts = new Set<number>();
-    for (let t = replay; t < replay + fastTrip; t += .04) {
-      const frame = direct(s, t);
-      expect(frame.covered || finished(s, t)).toBe(false);
-      if (frame.contact) contacts.add(frame.contact);
-    }
-    expect([...contacts]).toEqual([38, 4]);
-    expect(finished(s, replay + fastTrip + 2)).toBe(true);
+  });
+  it('picks the Queen’s own branch when the duck and Queen both get warm', () => {
+    const b = layout(4);
+    // The upper branch starts cold. A side pipe diverts heat from the lower rescue.
+    const m: Material[] = ['wood', 'wood', 'steel', 'steel', 'steel', 'steel', 'steel', 'wood'];
+    expect(outcome(b, m, false).warm).toEqual([true, true]);
+    expect(cause(b, m, false)).toEqual({ kind: 'spoon', index: 4 });
+  });
+  it('points to the wood beside the duckling after the X crossing is hot', () => {
+    expect(cause(layout(2), ['steel', 'steel', 'steel', 'wood', 'wood', 'wood'], false)).toEqual({
+      kind: 'spoon',
+      index: 3,
+    });
   });
 });

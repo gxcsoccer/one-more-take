@@ -1,5 +1,7 @@
 # 05 冰雕快递 · 机位和出图记录
 
+> 旧版美术记录。现在的第 05 场是[冰鸭大救援](../plan/ice-duck-rescue.md)。
+
 [看两张玩法图](../concept/ice-sculpture-delivery/README.md)
 
 在本地临时页面用 [片场组件 eedd444](https://github.com/gxcsoccer/one-more-take/tree/eedd444322ac50cbf07407c84176cabc9fa91bdf/src/kit) 的 Stage、Duck 和 Clapper 排机位。冰雕复制了真实鸭子模型，换成冰材质，头上加了王冠。底景用 02 的帷幕。两座站台、车、衬板、玻璃罩、罩衣和红把手是临时模型。右前方用 [#38 的话筒记者](https://github.com/gxcsoccer/one-more-take/blob/3b5d8a7fcec5771f0441da3f22363b23882bcac0/docs/art-prompts/shadow-monster-cast.md) 试站，脚下加接触阴影。记者只在拍完后入场。两张图各自从对应的实景试摆渲染图出发。操作图参考 [04 的材质和光线](https://github.com/gxcsoccer/one-more-take/blob/fddb2fbeb3b54b3e954a59af4157847839213b67/docs/concept/stars-bath-water/01-play.jpg)，预测图沿用首次操作图的材质。操作定稿把 4°C 银管上的霜改成水珠，去掉 38°C 铜管边的蒸汽。
