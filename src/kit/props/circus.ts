@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import { pictures, type Part, type Picture } from '../../sim/stunt';
 import type { Stage } from '../stage';
 import { box, group, put } from './workshop';
@@ -34,18 +35,18 @@ export async function circus(stage: Stage) {
   for (const sign of [-1, 1]) {
     const wing = hook(wings, 'TealCurtains').clone();
     wing.position.set(2 + sign * 88.1, 0, -1.57);
-    wing.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = false; });
+    for (const m of meshes(wing)) m.castShadow = false;
     world.add(wing);
   }
   tent.position.set(.94, 0, .091);
   const fabrics = new Set<THREE.Material>();
-  tent.traverse(o => {
-    if (!(o instanceof THREE.Mesh)) return;
+  for (const o of meshes(tent)) {
     o.castShadow = o.receiveShadow = false;
     const m = o.material;
+    if (Array.isArray(m) || !('color' in m) || !(m.color instanceof THREE.Color)) continue;
     if (!fabrics.has(m) && !m.name.endsWith('Stud')) m.color.multiplyScalar(.522);
     fabrics.add(m);
-  });
+  }
   box(world, new THREE.MeshBasicMaterial({ color: 0x060706 }), 0, 31, -1.29, 315, 130, .85);
   studioLight(stage, .141);
   stage.grade(0xad8462, .331, 1.031, { strength: .101, radius: .4, threshold: 1.077 });

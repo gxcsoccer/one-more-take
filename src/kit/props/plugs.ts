@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import type { Stage } from '../stage';
 import { clamp, lerp, parts, smooth, type Part } from '../../sim/stunt';
 import { colour, title, type Toys } from './circus';
@@ -39,7 +40,7 @@ export function sockets(stage: Stage, stock: Toys, torso: THREE.Group, hoses: Re
       hoop(ring, colour[key], 0, 0, .13, .9, .1);
       spool(cap, colour[key], 0, 0, .17, .87, .52).rotation.x = Math.PI / 2;
     }
-    return { slot, cap, ring };
+    return { slot, cap, ring, casters: [...meshes(cap), ...meshes(ring)] };
   });
   const holder = group(torso), plug = stock('plug');
   if (!plug.children.length) {
@@ -60,10 +61,10 @@ export function sockets(stage: Stage, stock: Toys, torso: THREE.Group, hoses: Re
     drape.visible = cover > 0;
     hem.scale.y = lerp(.094, 1, cover);
     badge.visible = cover >= .985;
-    row.forEach(({ cap, ring }, i) => {
+    row.forEach(({ cap, ring, casters }, i) => {
       cap.visible = missing !== parts[i];
       ring.visible = !cap.visible;
-      for (const o of [cap, ring]) o.traverse(node => { if (node instanceof THREE.Mesh) node.castShadow = !drape.visible; });
+      for (const m of casters) m.castShadow = !drape.visible;
     });
     holder.visible = line.mesh.visible = !!lead && !drape.visible && lead.lock < 1;
     if (!lead || !holder.visible) return;

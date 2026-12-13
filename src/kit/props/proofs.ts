@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import type { Picture } from '../../sim/stunt';
 import type { Toys } from './circus';
 import { hook } from './rig';
@@ -28,12 +29,13 @@ export function prints(world: THREE.Group, stock: Toys, photos: Map<Picture, THR
     world.add(card);
     card.position.set(x, 0, 42.009);
     card.rotation.y = [-.049, .02, .08][i];
-    const plane = hook(card, 'Print', 0, 3.561, .174);
+    const planes = meshes(hook(card, 'Print', 0, 3.561, .174));
     const material = new THREE.MeshBasicMaterial({ toneMapped: false, color: 0xffffff });
-    if (plane instanceof THREE.Mesh) {
+    for (const plane of planes) {
       plane.material = material;
       plane.castShadow = plane.receiveShadow = false;
-    } else if (bare) {
+    }
+    if (bare) {
       box(card, 0xffe9bc, 0, 3.624, 0, 10.06, 7.52, .187, .037);
       plaque(card, 0, 3.561, .184, 9.511, 6.794, new THREE.Texture()).material = material;
     }

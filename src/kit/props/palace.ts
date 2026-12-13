@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Stage } from '../stage';
-import { canvasTexture } from '../assets';
+import { canvasTexture, meshes } from '../assets';
 import { standIn } from './iceStandins';
 import { hook, stockroom, studioLight } from './rig';
 import { box, group, put } from './workshop';
@@ -23,7 +23,7 @@ export async function palace(stage: Stage) {
     const wing = hook(wings, 'TealCurtains').clone();
     wing.position.x += sign * 88.1;
     wing.position.z -= 1.57;
-    wing.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = false; });
+    for (const m of meshes(wing)) m.castShadow = false;
     wings.add(wing);
   }
   box(set, new THREE.MeshBasicMaterial({ color: 0x060706 }), 0, 31, -13.15, 320, 130, .85);
@@ -83,10 +83,10 @@ export function tally(prop: THREE.Object3D, index: number) {
 }
 
 export function glass(prop: THREE.Group, order: number) {
-  prop.traverse(o => {
-    if (!(o instanceof THREE.Mesh) || !o.material.transparent) return;
+  for (const o of meshes(prop)) {
+    if (Array.isArray(o.material) || !o.material.transparent) continue;
     o.material = o.material.clone();
     o.material.depthWrite = o.castShadow = false;
     o.renderOrder = order;
-  });
+  }
 }

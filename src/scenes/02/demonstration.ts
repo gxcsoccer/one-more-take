@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../../kit/assets';
 import { lightBoxes } from '../../kit/props/lightbox';
 import { exitPanel } from '../../kit/props/lanterns';
 import { box, brass, group, put } from '../../kit/props/workshop';
@@ -44,7 +45,7 @@ export function demonstration(stage: Stage) {
       if (!store.has(item)) {
         const node = group(mount);
         store.set(item, { node, animate: sample(node, item) || undefined });
-        node.traverse(o => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
+        for (const m of meshes(node)) m.receiveShadow = true;
       }
       const chosen = store.get(item)!;
       for (const entry of store.values()) entry.node.visible = entry === chosen;

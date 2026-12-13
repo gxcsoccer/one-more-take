@@ -1,4 +1,4 @@
-// Real taps and a drag. The test hook only reads the set and projects points.
+// Play with real taps and a drag. Lift the partition only while paused for the shadow check.
 import assert from 'node:assert/strict';
 
 export async function blackout({ page, root, shot, phase, omt, drag }) {
@@ -48,6 +48,41 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   assert(await omt('o.rig.on && o.doorDuck && o.measured.byExit && o.measured.blocked && o.measured.end.x < o.measured.duck.x'),
     'The green sign lights the duck while the red beam stops on the partition');
   await shot('62-blackout-exit-zh');
+  // Stop the clock and lift only the opaque partition, leaving the aim,
+  // EXIT light and ray calculation untouched. The shadow on the duck
+  // must disappear and come back in the same place.
+  const low = await omt('o.aimAt(21, 4.2)');
+  await page.touchscreen.tap(low.x, low.y);
+  await page.click('.shoot-pause');
+  const shadow = await page.evaluate(async () => {
+    const { partition, duck } = window.__omt;
+    const stage = document.querySelector('#stage canvas');
+    const d = stage.width / innerWidth, r = Math.round(stage.height * .07);
+    const x = Math.round(duck.x * d) - r, y = Math.round(duck.y * d) - r;
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.canvas.width = ctx.canvas.height = 2 * r;
+    const sample = async () => {
+      await new Promise(requestAnimationFrame);
+      ctx.drawImage(stage, -x, -y);
+      return ctx.getImageData(0, 0, 2 * r, 2 * r).data;
+    };
+    const before = await sample();
+    let lit;
+    try {
+      partition.visible = false;
+      lit = await sample();
+    } finally { partition.visible = true; }
+    const after = await sample();
+    let count = 0;
+    // The red lamp reaches the green-lit alcove only in the middle frame.
+    for (let i = 0; i < lit.length; i += 4) {
+      if (lit[i] > before[i] + 6 && lit[i] > after[i] + 6) count++;
+    }
+    return count;
+  });
+  console.log('Partition shadow pixels', shadow);
+  assert(shadow > 20, `Only ${shadow} pixels darkened behind the partition`);
+  await page.click('.shoot-resume');
   await tap('switch');
   await page.waitForFunction(() => !window.__omt.rig.on && window.__omt.measured.byExit);
   const remaining = await omt('o.charge');

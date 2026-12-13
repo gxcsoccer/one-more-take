@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import type { Stage } from '../stage';
 import { slateStripes } from './clapper';
 import { exitPanel, paperStar, silverMoon } from './lanterns';
@@ -29,10 +30,8 @@ export function wings(stage: Stage, parent: THREE.Group) {
     hook.add(card);
     card.position.fromArray(hook.userData.offset);
     hinge = model.getObjectByName('DoorHinge');
-    model.traverse(o => {
-      o.receiveShadow = true;
-      o.castShadow = o.name === 'Partition';
-    });
+    for (const m of meshes(model)) m.receiveShadow = true;
+    for (const m of meshes(model.getObjectByName('Partition')!)) m.castShadow = true;
   });
   const exit = stage.art.mount('exit-sign', sign, oldSign, m => {
     const panel = m.getObjectByName('ExitPanel') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -42,7 +41,7 @@ export function wings(stage: Stage, parent: THREE.Group) {
   });
   const star = stage.art.mount('paper-star', card, oldCard, m => {
     sway = m.getObjectByName('StarSwing')!;
-    m.traverse(o => { o.receiveShadow = true; });
+    for (const part of meshes(m)) part.receiveShadow = true;
   });
   return {
     loads: [frame, exit, star],

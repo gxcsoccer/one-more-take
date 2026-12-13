@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvasTexture } from '../assets';
+import { canvasTexture, meshes } from '../assets';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Stage } from '../stage';
 import { box, brass, group, put, spool } from './workshop';
@@ -29,7 +29,7 @@ export function theatre(world: THREE.Group, background?: THREE.Group, panel?: TH
     }
     group(screen, 0, 13.04).name = 'ScreenFace';
   }
-  screen.traverse(o => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
+  for (const m of meshes(screen)) m.receiveShadow = true;
   contactShadow(screen, 48, 9, 0);
   return screen;
 }
@@ -92,8 +92,8 @@ export function footlights(stage: Stage, world: THREE.Group, screen: THREE.Group
   // A soft brass reflection on the equipment. The paper stage has only
   // the light from the aperture, including in a close-up of the eyes.
   const polished = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-  for (const item of world.children) if (item !== screen) item.traverse(m => {
-    if (!(m instanceof THREE.Mesh) || !(m.material instanceof THREE.MeshStandardMaterial)) return;
+  for (const item of world.children) if (item !== screen) meshes(item).forEach(m => {
+    if (!(m.material instanceof THREE.MeshStandardMaterial)) return;
     if (!m.material.transparent && !m.layers.isEnabled(2)) {
       m.castShadow = true;
       m.receiveShadow = true;

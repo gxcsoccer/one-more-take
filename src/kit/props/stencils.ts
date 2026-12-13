@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import type { Profile } from '../../sim/projection';
 import { group } from './workshop';
 
@@ -38,11 +39,10 @@ export function stencil(source: THREE.Group | undefined, pass?: number): Insert 
 export function fixToPin(parent: THREE.Object3D, item: Insert, cast: boolean, size = 1) {
   const node = item.model.clone();
   node.scale.setScalar(size);
-  node.traverse(m => {
-    if (!(m instanceof THREE.Mesh)) return;
+  for (const m of meshes(node)) {
     m.castShadow = cast && item.lightPass < 1;
     m.receiveShadow = false;
-  });
+  }
   parent.add(node);
   return node;
 }
