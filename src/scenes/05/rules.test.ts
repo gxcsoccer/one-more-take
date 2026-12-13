@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { bilingual } from '../../i18n';
 import { cursor } from '../../kit/run';
+import { message } from './hud';
 import { direct, fastTrip, finished, replay, reveal } from './direction';
 import { fresh } from './progress';
 import { arrows, course, cycle, desks, final, long, openStation, ready, relay, route, swap, total, verdict, waves } from './rules';
@@ -72,6 +74,42 @@ describe('The courier', () => {
       expect(wins).toEqual([[{ station: 4, liner: 'steel', stop: true }, { station: 38, liner: 'wood', stop: false }]]);
     }
     expect(layouts.size).toBe(8);
+  });
+
+  it('ends the replay on the first wrong crossing, in both languages and both orders', () => {
+    const faults = {
+      hotStop: [/stop.*38°C/i, /停.*38°C/],
+      hotMetal: [/38°C.*metal/, /38°C.*金属/],
+      coldPass: [/4°C.*stop|stop.*4°C/i, /4°C.*没停|没停.*4°C/],
+      coldWood: [/4°C.*wood/i, /4°C.*木板/],
+    };
+    // Liner A, liner B, stop at A, ending with hot first, ending with cold first.
+    const plans = [
+      ['steel', 'steel', true,  'hotStop',  'hotMetal'],
+      ['steel', 'steel', false, 'hotMetal', 'coldPass'],
+      ['steel', 'wood',  true,  'hotStop',  'lastWin'],
+      ['steel', 'wood',  false, 'hotMetal', 'coldPass'],
+      ['wood',  'steel', true,  'hotStop',  'coldWood'],
+      ['wood',  'steel', false, 'lastWin',  'coldPass'],
+      ['wood',  'wood',  true,  'hotStop',  'coldWood'],
+      ['wood',  'wood',  false, 'coldWood', 'coldPass'],
+    ] as const;
+    const end = replay + fastTrip + 2;
+    for (const roll of [0, 1]) for (const [a, b, stop, hotFirst, coldFirst] of plans) {
+      const s = { ...fresh(1, roll), done: final };
+      s.liners = [a, b];
+      s.stops = [stop, !stop];
+      s.result = verdict(s);
+      const expected = roll ? coldFirst : hotFirst;
+      expect(s.result).toBe(expected === 'lastWin' ? 'right' : 'slip');
+      const key = message(s, direct(s, end), end, finished(s, end));
+      expect(key).toBe(expected);
+      if (expected === 'lastWin') continue;
+      const line = bilingual('ice.' + key);
+      expect(line.en).toMatch(faults[expected][0]);
+      expect(line.zh).toMatch(faults[expected][1]);
+      expect(message(s, direct(s, replay + 1), replay + 1, false)).toBe('replay');
+    }
   });
 
   it('covers before the first edit, exposes nothing en route, then replays a miss with the cover off', () => {

@@ -2,11 +2,11 @@ import { t } from '../../i18n';
 import { $, setHTML } from '../../kit/hud';
 import { replay, reveal } from './direction';
 import type { Save } from './progress';
-import { final, linking, long, openStation, race, ready, relay, short } from './rules';
+import { final, linking, long, openStation, race, ready, relay, route, short } from './rules';
 import type { Frame, buildSet } from './set';
 
 export const word = (key: string) => t('ice.' + key);
-function message(s: Save, f: Frame | undefined, age: number, finished: boolean) {
+export function message(s: Save, f: Frame | undefined, age: number, finished: boolean) {
   const won = s.result === 'right';
   if (s.done === race) {
     if (!s.result) return !s.tips[0] ? 'pickFirst' : !s.tips[1] ? 'pickLast' : 'raceReady';
@@ -19,7 +19,20 @@ function message(s: Save, f: Frame | undefined, age: number, finished: boolean) 
   if (!f) return '';
   if (s.done === final) {
     if (!s.result) return !s.liners.every(Boolean) ? 'bothDesks' : ready(s) ? 'ready' : 'pickStop';
-    if (finished) return won ? 'lastWin' : 'later';
+    if (finished) {
+      if (won) return 'lastWin';
+      // Replay runs in travel order. A missed stop can spoil the trip
+      // before the child even gets to the other station.
+      for (const { station, liner, stop } of route(s)) {
+        if (station === 38) {
+          if (stop) return 'hotStop';
+          if (liner === 'steel') return 'hotMetal';
+        } else {
+          if (!stop) return 'coldPass';
+          if (liner === 'wood') return 'coldWood';
+        }
+      }
+    }
     if (age < reveal) return 'closed';
     if (age >= replay) return 'replay';
     return f.fallen ? 'bill' : 'camera';
