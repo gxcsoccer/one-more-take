@@ -21,12 +21,12 @@ function burn(s: Save) {
 }
 const actions = [
   [[3, 0]],
-  [[3, 1]],
+  [[4, 1]],
   [
     [0, 2],
     [3, 4],
   ],
-  [[2, 6]],
+  [[2, 5]],
   [
     [1, 3],
     [4, 6],
@@ -47,11 +47,11 @@ const actions = [
     [9, 4],
   ],
   [
-    [4, 2],
+    [5, 2],
     [1, 3],
-    [2, 5],
-    [3, 6],
-    [9, 7],
+    [2, 4],
+    [3, 5],
+    [8, 6],
   ],
 ];
 function solve(s: Save, level: number) {
@@ -213,7 +213,25 @@ describe('Ice rescue take book', () => {
   });
   it('finishes the original boards and reconstructs their prints after the puzzle update', () => {
     const s = fresh(110);
-    for (let i = 0; i < 5; i++) solve(s, i);
+    s.original = true;
+    for (let i = 0; i < 5; i++) {
+      openLevel(s, i);
+      for (const [a, b] of [
+        [[3, 0]],
+        [[3, 1]],
+        [
+          [0, 2],
+          [3, 4],
+        ],
+        [[2, 6]],
+        [
+          [1, 3],
+          [4, 6],
+        ],
+      ][i])
+        expect(exchange(s, a, b)).toBe(true);
+      expect(burn(s)?.data?.right).toBe(true);
+    }
     const old = (m: string) => Array.from(m, (c) => (c === 's' ? ('steel' as const) : ('wood' as const)));
     const prior = { ...s, level: 5, phase: 'burn', materials: old('sswwws'), burns: undefined, stamped: undefined };
     const restored = checkpointOf(prior)!;

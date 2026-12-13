@@ -90,13 +90,13 @@ export function queen(parent: THREE.Group, get: Get) {
   const home = head.position.clone(),
     beakY = bill.position.y;
   rig.add(face);
-  return (t: number, heat: number, damage: number, safe: boolean, tap = 0, sheltered = false, guard = 0) => {
+  return (t: number, heat: number, damage: number, safe: boolean, tap = 0, guard = 0, worry = 0, bow = 0) => {
     const melt = THREE.MathUtils.smoothstep(damage, 0, 1);
     // Fold the wings up as the glow hits the guard, peek out one
     // eye at a time, then spring back up when the far end stays cold.
     const startle = clamp(guard / 0.16) * (1 - clamp((guard - 0.58) / 0.44));
     const cheer = clamp((guard - 0.92) / 0.22);
-    const relief = Math.max(Number(safe || sheltered), cheer);
+    const relief = Math.max(Number(safe), cheer);
     const shock = (1 - relief) * Math.max(clamp(heat * 1.6), tap * 0.83, startle) * (1 - melt);
     const bob =
       (0.095 + 0.73 * relief) * Math.abs(Math.sin(t * 5.86)) * (1 - melt) +
@@ -104,12 +104,12 @@ export function queen(parent: THREE.Group, get: Get) {
       2.7 * Math.sin(Math.PI * clamp((guard - 0.93) / 0.58));
     body.visible = melt < 0.997;
     body.scale.set(1 + 0.17 * melt, 1 - 0.975 * melt, 1 + 0.12 * melt);
-    body.position.y = bob;
+    body.position.y = bob - bow * 1.25;
     head.position.copy(home);
     head.position.x += 0.73 * shock - 0.18 * relief + shock * 0.09 * Math.sin(t * 39);
-    head.position.y += 0.514 * shock + 0.38 * relief - 1.3 * startle;
+    head.position.y += 0.514 * shock + 0.38 * relief - 1.3 * startle - 2.1 * bow - 0.5 * Math.abs(worry);
     head.rotation.set(
-      -0.007 + 0.135 * shock - 0.069 * relief,
+      -0.007 + 0.135 * shock - 0.069 * relief + 0.21 * worry + 0.64 * bow,
       0.06 * shock - 0.11 * relief,
       -0.244 * shock + 0.123 * relief + 0.024 * Math.sin(t * 3)
     );
@@ -126,11 +126,15 @@ export function queen(parent: THREE.Group, get: Get) {
     face.scale.setScalar(1 - 0.072 * melt);
     hat.position.set(
       THREE.MathUtils.lerp(-1.07 + 2.05 * shock - 0.766 * relief, 2.22, melt),
-      THREE.MathUtils.lerp(15.91 + 0.8 * shock + 0.317 * relief - 1.3 * startle, 0.444, melt) + bob,
-      THREE.MathUtils.lerp(-0.165 - 0.601 * shock, -1.74, melt)
+      THREE.MathUtils.lerp(
+        15.91 + 0.8 * shock + 0.317 * relief - 1.3 * startle - 0.5 * Math.abs(worry) - 3.32 * bow,
+        0.444,
+        melt
+      ) + bob,
+      THREE.MathUtils.lerp(-0.165 - 0.601 * shock + 2.65 * bow, -1.74, melt)
     );
     hat.rotation.set(
-      -0.11 * melt,
+      -0.11 * melt + 0.58 * bow,
       0.245 * melt,
       THREE.MathUtils.lerp(0.021 - 0.396 * shock + 0.25 * relief + 0.036 * Math.sin(t * 5), -0.384, melt)
     );
@@ -138,7 +142,7 @@ export function queen(parent: THREE.Group, get: Get) {
     bill.scale.set(1 - 0.294 * shock, 1 + 0.47 * shock, 1 + 0.015 * shock);
     jaw.rotation.x = 0.241 * shock + 0.088 * relief + 0.126 * tap;
     jaw.scale.y = 1 + 0.59 * shock;
-    const smile = safe || cheer > 0.86 || (sheltered && Math.sin(t * 5.2) < -0.35);
+    const smile = safe || cheer > 0.86;
     const blink = !shock && !melt && (t + 1.41) % 3.11 < 0.113;
     for (const { eye, lid, brow, wing, sign, hasLid, browY, lidHome } of sides) {
       eye.visible = !smile || !hasLid;
@@ -156,7 +160,7 @@ export function queen(parent: THREE.Group, get: Get) {
         1 + 0.23 * shock + 0.14 * relief,
         1 + 0.13 * shock + 0.11 * relief
       );
-      brow.rotation.z = sign * (-0.49 * shock + 0.227 * relief + 0.464 * melt);
+      brow.rotation.z = sign * (-0.49 * shock + 0.227 * relief + 0.464 * melt + 0.63 * Math.abs(worry));
       brow.position.y = browY + 0.453 * shock - 0.279 * melt;
       wing.rotation.z =
         sign *
@@ -222,13 +226,13 @@ export function duckling(parent: THREE.Group, get: Get, canCarry = false) {
     right.rotation.z = -0.12 * wave;
     jaw.rotation.x = 0.137 * knock + 0.207 * thaw + 0.158 * wave;
     bill.scale.set(1 - 0.113 * frozen, 1 + 0.125 * frozen, 1);
-    browL.rotation.z = 0.51 * frozen;
-    browR.rotation.z = -0.521 * frozen;
+    browL.rotation.z = -0.23 * frozen;
+    browR.rotation.z = 0.23 * frozen;
     drops.visible = freed && (!settled || tap > 0);
     drops.position.y = 7.31 + 1.33 * wave;
     drops.scale.setScalar(1.18);
     drops.rotation.z = 0.081 * wave;
-    for (const eye of eyes) eye.scale.y = (time + 0.91) % 3.2 < 0.106 ? 0.1 : 1;
+    for (const eye of eyes) eye.scale.y = freed && (time + 0.91) % 3.2 < 0.106 ? 0.1 : 1;
     return chosen === sealed;
   };
 }

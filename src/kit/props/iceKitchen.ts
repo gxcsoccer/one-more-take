@@ -196,10 +196,10 @@ export function stove(root: THREE.Group, get: Get) {
       ring.position.z = rows[i] ?? 0;
     });
   }
-  function turn(t: number, power: number, twist: number, ready: boolean, changed: boolean, remaining?: number) {
+  function turn(t: number, power: number, twist: number, ready: boolean, attention: number, remaining?: number) {
     tick.rotation.z = 1.16 - 2.32 * twist;
     cue.visible = ready;
-    const pulse = ready && changed ? 0.5 + 0.5 * Math.sin(t * 4.7) : 0;
+    const pulse = ready ? attention : 0;
     halo.material.opacity = 0.63 * pulse;
     dial.scale.setScalar(1 + 0.105 * pulse);
     for (const { ring, coils, heat, mist, read } of hobs) {
@@ -215,5 +215,5 @@ export function stove(root: THREE.Group, get: Get) {
       });
     }
   }
-  return { place, knob, turn };
+  return { place, knob, turn, housing };
 }

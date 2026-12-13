@@ -84,10 +84,19 @@ export function layout(n: number, original = false) {
       queen(row(hob(-26.25, mid), 'sss'));
       start.push('wood');
       break;
-    case 1:
-      baby(row(hob(-26.25, mid), 'sws'));
+    case 1: {
+      if (original) baby(row(hob(-26.25, mid), 'sws'));
+      else {
+        // Silver on the upper rail bypasses the first spoon only.
+        // Both paths still meet the wooden link beside the duckling.
+        const source = hob(-26.25, 7);
+        const join = row(source, 's');
+        baby(row(join, 'ws'));
+        connect(row(pipe(source, -26.25, -20), 'w'), join);
+      }
       start.push('steel');
       break;
+    }
     case 2: {
       // Two inlets share a single spoon at the crossing.
       const a = row(hob(-35.5, far), 's');
@@ -102,9 +111,11 @@ export function layout(n: number, original = false) {
     }
     case 3: {
       // The same pulse can traverse the direct bridge, but not the loop.
-      const source = hob(-35, near);
-      const high = row(pipe(source, -35, far), 'ssss');
-      const low = row(source, 'ssws');
+      // The fourth spoon sits above the stove, in full view.
+      const x = original ? -35 : -24.5;
+      const source = hob(x, near);
+      const high = row(pipe(source, original ? x : x - span, far), 'ssss');
+      const low = row(source, original ? 'ssws' : 'sws');
       connect(high, low);
       baby(low);
       start.push('wood');
@@ -147,20 +158,23 @@ export function layout(n: number, original = false) {
       break;
     }
     case 7: {
-      // The lower row looks direct, but its bent feed uses up the flame.
-      // Enter from the middle and switch tracks at the first fork. The
-      // second fork is a separate fitting, clear of both spoon handles.
+      // A hairpin. Heat flows out to the right along the middle row,
+      // then back to the left along the handle of the bottom spoon.
+      // The upper path still reaches the elbow but runs out of fuel.
       board.gift = 1;
-      const source = hob(-37.4, -4.7);
-      const turn = row(source, 's');
-      const fork = pipe(turn, -13.9, -4.7);
-      queen(row(pipe(fork, -17.5, far), 's'));
-      baby(row(fork, 'ww'));
-      const bend = pipe(source, -37.4, 7.8);
-      const elbow = pipe(bend, -46, 12.8);
-      const lower = row(pipe(elbow, -35, front), 's');
-      connect(turn, lower);
-      baby(row(lower, 'www'));
+      const turn = row(hob(-24, -8.5), 's');
+      const guard = node(-24, back);
+      const fork = row(guard, 's');
+      queen(guard);
+      connect(turn, fork);
+      const high = row(fork, 'w');
+      baby(row(high, 'w'));
+      const crossing = row(turn, 'w');
+      connect(high, crossing);
+      const elbow = row(crossing, 's');
+      const home = node(11, 20);
+      connect(elbow, row(home, 'w'));
+      baby(home);
       start.push('wood', 'steel');
       break;
     }

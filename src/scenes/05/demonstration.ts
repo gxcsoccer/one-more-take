@@ -61,7 +61,7 @@ function line(stage: Stage, get: Get, material: Material, length: number) {
       rest.show(heat);
       pieces.forEach((p) => p.colour());
       const on = elapsed > 0 && elapsed < 4.45;
-      hob.turn(time, on ? 1 : 0, 0, false, false);
+      hob.turn(time, on ? 1 : 0, 0, false, 0);
       const contact = elapsed - heat.hits[0];
       baby(time, clamp(contact / 0.78), clamp(contact / 0.27));
     },

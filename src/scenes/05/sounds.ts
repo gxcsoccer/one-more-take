@@ -45,10 +45,53 @@ export function soundEffects(audible: () => boolean) {
       osc.stop(now + 0.23);
     });
   }
+  /** Several hands at different distances. Each clap has two close
+   * transients and a quieter reflection from the back of the set. */
+  function applause() {
+    const ctx = context;
+    if (!ctx || !audible()) return;
+    const rate = ctx.sampleRate;
+    const buffer = ctx.createBuffer(2, Math.ceil(2.85 * rate), rate);
+    const left = buffer.getChannelData(0),
+      right = buffer.getChannelData(1);
+    for (let person = 0; person < 7; person++) {
+      const interval = 0.22 + 0.072 * Math.random();
+      const pan = 0.12 + 0.76 * (person / 6);
+      for (let at = 0.01 + Math.random() * 0.3; at < 2.59; at += interval + Math.random() * 0.094) {
+        const strength = (0.55 + 0.45 * Math.random()) * Math.min(1, (2.6 - at) * 1.9);
+        for (const [delay, volume, tail] of [
+          [0, 0.114, 0.011],
+          [0.012, 0.072, 0.019],
+          [0.047, 0.038, 0.042],
+        ]) {
+          const offset = Math.floor((at + delay) * rate);
+          const decay = Math.exp(-1 / (rate * tail));
+          let previous = 0,
+            gain = volume * strength;
+          for (let j = 0; j < rate * 0.14; j++) {
+            const noise = 2 * Math.random() - 1;
+            const tap = (noise - 0.46 * previous) * gain;
+            gain *= decay;
+            previous = noise;
+            left[offset + j] += tap * (1 - pan);
+            right[offset + j] += tap * pan;
+          }
+        }
+      }
+    }
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = 1580;
+    filter.Q.value = 0.62;
+    source.connect(filter).connect(ctx.destination);
+    source.start();
+  }
   function mute(on: boolean) {
     if (!context) return;
     if (on) void context.suspend();
     else if (audible()) void context.resume();
   }
-  return { unlock, hiss, chime, mute };
+  return { unlock, hiss, chime, mute, applause };
 }

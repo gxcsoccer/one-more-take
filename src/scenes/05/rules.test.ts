@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance, burn, duration, pulse, reach, routes, spoon, type Material } from '../../sim/ice';
-import { nudge } from './nudge';
 import { layout, total } from './layout';
-import { cause, outcome } from './rules';
+import { cause, failures, resultLine, outcome } from './rules';
 
 function all(i: number, released: boolean) {
   const board = layout(i),
@@ -63,7 +62,7 @@ describe('Spoon puzzles', () => {
       [
         7,
         [
-          [4, 2],
+          [5, 2],
           [1, 3],
         ],
       ],
@@ -72,17 +71,25 @@ describe('Spoon puzzles', () => {
         m = board.start.slice();
       const [[a, b], [c, d]] = moves;
       [m[a], m[b]] = [m[b], m[a]];
-      expect(outcome(board, m, false).reason).toBe('melt');
+      const miss = outcome(board, m, false);
+      expect(miss.reason).toBe('melt');
+      const second = board.actors.findIndex((actor, i) => actor.thaw && i !== board.gift);
+      expect(miss.verdicts[second]).toBeUndefined();
+      expect(miss.verdicts.filter((v) => v === false)).toHaveLength(2);
+      expect(failures(board, m, false).some((f) => f.actor === second)).toBe(false);
       [m[c], m[d]] = [m[d], m[c]];
       expect(outcome(board, m, false).reason).toBe('gift');
-      expect(outcome(board, m, true).reason).toBe('blocked');
+      const next = outcome(board, m, true);
+      expect(next.reason).toBe('blocked');
+      expect(next.verdicts[second]).toBe(false);
     }
   });
   it('brings the glow to the last wooden guard on every solution of both stages', () => {
     for (let i = 5; i < total; i++) {
       const board = layout(i);
       const queen = board.actors.find((p) => !p.thaw)!;
-      const guard = board.links.find((e) => e.b === queen.at)!;
+      const guard = board.links.find((e) => e.a === queen.at || e.b === queen.at)!;
+      const inlet = guard.a === queen.at ? guard.b : guard.a;
       for (const released of [false, true])
         for (const m of all(i, released)) {
           const result = outcome(board, m, released);
@@ -91,55 +98,49 @@ describe('Spoon puzzles', () => {
           const run = pulse(board, m),
             pieces = m.map(spoon);
           advance(board, pieces, run, duration(board, m, run));
-          expect(run.contacts[guard.a]).toBe(true);
-          expect(run.contacts[guard.b]).toBe(false);
-          expect(pieces[guard.slot].surface[0]).toBeGreaterThan(0.15);
+          expect(run.contacts[inlet]).toBe(true);
+          expect(run.contacts[queen.at]).toBe(false);
+          expect(pieces[guard.slot].surface.at(guard.a === inlet ? 0 : -1)).toBeGreaterThan(0.15);
           // There is time to melt her. Only the material is keeping her safe.
           const metal = m.slice();
           metal[guard.slot] = 'steel';
-          expect(routes(board, metal)[guard.b]).toBeLessThan(reach);
+          expect(routes(board, metal)[queen.at]).toBeLessThan(reach);
         }
     }
   });
   it('burns out on a continuous metal detour on 7 and 8, one inlet swap from success', () => {
-    for (const [i, wrong, other] of [
-      [6, 'wsssswwwww', 1],
-      [7, 'wwwwssssww', 4],
+    for (const [i, wrong, first, other] of [
+      [6, 'wsssswwwww', 0, 1],
+      [7, 'swswwssww', 2, 4],
     ] as const) {
       const board = layout(i);
       const m = Array.from(wrong, (c) => (c === 's' ? 'steel' : 'wood')) as Material[];
       expect(outcome(board, m, true).reason).toBe('detour');
       expect(cause(board, m, true)?.kind).toBe('path');
-      [m[0], m[other]] = [m[other], m[0]];
+      [m[first], m[other]] = [m[other], m[first]];
       expect(outcome(board, m, true).won).toBe(true);
     }
   });
-  it('suggests a useful move from every legal setup without taking over or touching the sealed spoon', () => {
-    for (let level = 0; level < total; level++) {
-      const board = layout(level);
-      for (const released of board.gift === undefined ? [false] : [false, true]) {
-        // Check the distance independently by comparing inventories with
-        // every solved board, not by asking the hand to solve it again.
-        const setups = all(level, released);
-        const goals = setups.filter((m) => {
-          const r = outcome(board, m, released);
-          return r.won || r.reward;
-        });
-        const distance = (m: Material[]) => Math.min(...goals.map((g) => m.filter((v, i) => v !== g[i]).length / 2));
-        for (const m of setups) {
-          const before = m.slice();
-          const move = nudge(board, m, released);
-          expect(m).toEqual(before);
-          if (!move) {
-            expect(distance(m)).toBe(0);
-            continue;
-          }
-          const { from, to } = move;
-          expect(Math.max(from, to)).toBeLessThan(m.length - Number(board.gift !== undefined && !released));
-          [m[from], m[to]] = [m[to], m[from]];
-          expect(distance(m)).toBe(distance(before) - 1);
-        }
-      }
+  it('offers two wooden slots on 2, a visible extra spoon on 4 and a return path on 8', () => {
+    const pair = layout(1);
+    for (const slot of [1, 3]) {
+      const m = pair.start.slice();
+      [m[slot], m[4]] = [m[4], m[slot]];
+      expect(outcome(pair, m, false).won).toBe(slot === 1);
+    }
+    const detour = layout(3);
+    const rows = detour.links.filter((e) => e.slot >= 0).map((e) => detour.nodes[e.a].z);
+    expect(rows.filter((z) => z < 0)).toHaveLength(4);
+    expect(rows.filter((z) => z > 0)).toHaveLength(3);
+    const last = layout(7);
+    for (const m of all(7, true).filter((m) => outcome(last, m, true).won)) {
+      const path = routes(last, m);
+      const home = last.actors[2].at;
+      const links = last.links.filter((e) => e.slot >= 0 && last.nodes[e.a].z === last.nodes[home].z);
+      expect(links).toHaveLength(1);
+      for (const link of links) expect(path[link.a]).toBeGreaterThan(path[link.b]);
+      expect(path[home]).toBeLessThan(reach);
+      expect(path[home]).toBeGreaterThan(reach - 0.5);
     }
   });
 
@@ -167,6 +168,21 @@ describe('Spoon puzzles', () => {
     const b = layout(2);
     expect(outcome(b, b.start, false).right).toEqual([false, true]);
   });
+  it('explains both failed branches with the nearest friend first', () => {
+    const b = layout(2),
+      m = b.start.slice();
+    [m[0], m[2]] = [m[2], m[0]];
+    const failed = failures(b, m, false);
+    expect(failed.map((f) => f.reason)).toEqual(['melt', 'blocked']);
+    expect(failed.map((f) => f.actor)).toEqual([1, 0]);
+    expect(failed.map((f) => f.mark)).toEqual([
+      { kind: 'spoon', index: 4 },
+      { kind: 'spoon', index: 3 },
+    ]);
+    expect(resultLine(2, 'melt', false, failed)).toBe('ice.play.meltBlocked');
+    expect(resultLine(2, 'melt', false, failed.reverse())).toBe('ice.play.blockedMelt');
+    expect(failures(b, b.start, false)).toHaveLength(1);
+  });
   it('marks the actual hot contact, last lit segment or metal branch on every possible miss', () => {
     for (let i = 0; i < total; i++) {
       const board = layout(i);
@@ -178,6 +194,14 @@ describe('Spoon puzzles', () => {
             expect(mark).toBeNull();
             continue;
           }
+          const issues = failures(board, m, released);
+          const distances = routes(board, m, 1);
+          const due = board.actors
+            .map(({ at }, actor) => ({ actor, distance: distances[at] }))
+            .filter(({ actor }) => r.verdicts[actor] === false)
+            .sort((a, b) => a.distance - b.distance);
+          expect(issues.map((f) => f.actor)).toEqual(due.map((f) => f.actor));
+          expect(new Set(issues.map(({ mark }) => mark.kind + mark.index)).size).toBe(due.length);
           const run = pulse(board, m),
             pieces = m.map(spoon);
           advance(board, pieces, run, duration(board, m, run));

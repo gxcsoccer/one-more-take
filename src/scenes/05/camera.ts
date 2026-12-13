@@ -40,23 +40,24 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   const roll = cameraRoll(hud);
   const cues = guidance(hud, audible);
   const reel: HTMLCanvasElement[][] = [];
+  const shotTimes: number[] = [];
   const preview = $<HTMLDialogElement>('ice-preview');
   // Keep Escape and Enter inside the preview. A photograph is never
   // itself a decision to leave the album.
   preview.onkeydown = (event) => event.stopPropagation();
   $('ice-cancel').onclick = () => preview.close();
-  function enlarge(n: number, stamped: boolean) {
+  function enlarge(n: number, s: Save) {
     $('ice-photo-title').textContent = t('ice.revisit', { n: n + 1 });
     $('ice-cancel').textContent = t('ice.back');
     $('ice-reshoot').textContent = t('ice.reshoot');
-    const copies = reel[n].map((frame) => {
-      const copy = frame.cloneNode(false) as HTMLCanvasElement;
-      copy.getContext('2d')!.drawImage(frame, 0, 0);
-      return copy;
-    });
+    // The small prints are cropped from the full table. For an
+    // enlargement, photograph the same saved poses with a close lens.
+    world.load(n, s.wins[n], null, s.original);
+    world.dress(shotTimes[n] ?? 0.56, 0, { phase: 'photo', age: 0, released: world.board.gift !== undefined });
+    const copies = closeUps();
     const holder = preview.querySelector('.ice-enlargement')!;
     holder.replaceChildren(...copies);
-    if (stamped) holder.append(goldPrint());
+    if (s.stamped[n]) holder.append(goldPrint());
     $('ice-reshoot').onclick = () => {
       preview.close();
       replay(n);
@@ -69,6 +70,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     $('ice-notes').children[1].textContent = t('ice.play.pipe');
     $('watch').textContent = t(demo ? 'guide.skip' : 'guide.again');
     $('ice-glow').textContent = t('ice.glow');
+    roll.invite.textContent = t('ice.inviteStamp');
     $('ice-replay').textContent = t('ice.reshoot');
     $('ice-clean').textContent = t('ice.clean');
     roll.camera.setAttribute('aria-label', t('ice.play.film'));
@@ -91,7 +93,8 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     $('ice-replay').hidden = $('ice-clean').hidden = true;
     preview.close();
     paper.hide();
-    hud.classList.remove('ending', 'developed');
+    hud.classList.remove('ending', 'developed', 'celebrating');
+    hud.querySelector('.ice-confetti')?.remove();
     hud.classList.toggle('two-trays', s.level >= 5);
     hud.classList.toggle('three-prints', world.actors.length === 3);
     hud.classList.toggle('exposed', s.phase === 'photo');
@@ -133,7 +136,60 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     }
     return shots;
   }
-  function photo(s: Save, actors: Focus[], right: boolean[], flash: boolean, firstGold: boolean) {
+  function closeUps() {
+    const lens = stage.camera;
+    const { fullWidth, fullHeight, offsetX, offsetY, width, height } = lens.view!;
+    const targets = world.actors.map(({ x, y, z, radius }) => {
+      const p = stage.toClient(x, y, z);
+      const zoom = (2 * (stage.toClient(x + radius, y, z).x - p.x)) / innerHeight;
+      return { p, zoom };
+    });
+    world.badges(false);
+    try {
+      return targets.map(({ p, zoom }) => {
+        lens.setViewOffset(
+          fullWidth,
+          fullHeight,
+          offsetX + (p.x / innerWidth - zoom / 2) * width,
+          offsetY + (p.y / innerHeight - zoom / 2) * height,
+          width * zoom,
+          height * zoom
+        );
+        const frame = document.createElement('canvas');
+        void stage.nextFrame((canvas) => {
+          const size = Math.min(canvas.width, canvas.height);
+          frame.width = frame.height = Math.min(852, size);
+          const ctx = frame.getContext('2d')!;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(
+            canvas,
+            (canvas.width - size) / 2,
+            (canvas.height - size) / 2,
+            size,
+            size,
+            0,
+            0,
+            frame.width,
+            frame.height
+          );
+        });
+        stage.render(0);
+        return frame;
+      });
+    } finally {
+      lens.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, width, height);
+      world.badges(true);
+      stage.render(0);
+    }
+  }
+  function photo(
+    s: Save,
+    actors: Focus[],
+    right: (boolean | undefined)[],
+    flash: boolean,
+    firstGold: boolean,
+    time: number
+  ) {
     const won = right.every(Boolean);
     if (flash) $('flash').animate([{ opacity: 1 }, { opacity: 0.71, offset: 0.13 }, { opacity: 0 }], { duration: 410 });
     if (!won) $('retry').hidden = false;
@@ -143,17 +199,19 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       $('redo').hidden = s.wins.length === total;
     }
     const gold = won && cleanPrint(s) && s.stamped[s.level];
-    $('ice-replay').hidden = !won || s.level !== total - 1;
+    if (won && s.level === total - 1) $('next').hidden = true;
     $('ice-replay').onclick = () => replay(s.level);
     $('ice-clean').hidden = !firstGold;
     const shots = capture(actors);
+    roll.develop(shots, right);
     for (const [i, frame] of shots.entries()) {
       const card = document.createElement('figure');
-      card.className = right[i] ? 'safe' : 'miss';
-      card.innerHTML =
-        '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="' +
-        (right[i] ? 'M17 32l10 10 20-22' : 'M21 21l22 22M43 21L21 43') +
-        '"/></svg>';
+      card.className = right[i] === undefined ? 'waiting' : right[i] ? 'safe' : 'miss';
+      if (right[i] !== undefined)
+        card.innerHTML =
+          '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="' +
+          (right[i] ? 'M17 32l10 10 20-22' : 'M21 21l22 22M43 21L21 43') +
+          '"/></svg>';
       const warm = actors[i].thaw;
       const badge = cues.badge(warm ? flame : flake);
       badge.classList.toggle('hot', warm);
@@ -163,7 +221,30 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       prints.append(card);
       paper.develop(i, frame, right[i], card);
     }
-    if (won && (!s.stamped[s.level] || gold)) reel[s.level] = shots;
+    if (won && (!s.stamped[s.level] || gold)) {
+      reel[s.level] = shots;
+      shotTimes[s.level] = time;
+    }
+  }
+  function curtainCall() {
+    hud.classList.add('celebrating');
+    cues.cast([]);
+    cues.clear();
+    cues.say('ice.play.finale', true);
+    const confetti = document.createElement('div');
+    confetti.className = 'ice-confetti';
+    confetti.setAttribute('aria-hidden', 'true');
+    const colors = ['#ffd05c', '#ff7062', '#adf6f4', '#fffaab', '#55cfc2'];
+    for (let i = 0; i < 60; i++) {
+      const piece = document.createElement('i');
+      piece.style.left = ((i * 47) % 101) + '%';
+      piece.style.background = colors[i % colors.length];
+      piece.style.setProperty('--sway', ((i * 31) % 25) - 12 + 'vw');
+      piece.style.animationDuration = 2.1 + ((i * 13) % 23) * 0.06 + 's';
+      piece.style.animationDelay = ((i * 17) % 47) * 0.039 + 's';
+      confetti.append(piece);
+    }
+    hud.append(confetti);
   }
   function album(s: Save) {
     reset(s);
@@ -192,7 +273,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       number.textContent = String(i + 1);
       pair.append(...reel[i], number);
       if (s.stamped[i]) pair.append(goldPrint());
-      pair.onclick = () => enlarge(i, s.stamped[i]);
+      pair.onclick = () => enlarge(i, s);
       pages[i < 3 ? 0 : i < 5 ? 1 : 2].append(pair);
     }
     $('finish').hidden = false;
@@ -201,6 +282,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
   return {
     hud,
     fit: paper.fit,
+    curtainCall,
     dismissPreview: () => preview.close(),
     cues,
     label,
@@ -209,6 +291,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     album,
     clear() {
       reel.length = 0;
+      shotTimes.length = 0;
     },
   };
 }

@@ -18,7 +18,7 @@ export interface Save {
   stamped: boolean[];
   /** The child may still be reading when a tab is closed after the crossing demo. */
   crossingNotes?: true;
-  /** Keep the original three endings for shoots already on those boards. */
+  /** Finish a returning shoot on the boards that made its photographs. */
   original?: boolean;
   // Winning arrangements are the negatives. Only these few bytes per
   // level are needed to reshoot the whole album on a different screen.
@@ -152,7 +152,7 @@ export function checkpointOf(raw: unknown): Save | null {
   if (s.burns === undefined && s.stamped === undefined) {
     // The old book had no per-board exposure count. Keep the shot and
     // its actual layout. A new board or a reshoot starts with fresh film.
-    const original = s.level >= 5 || done > 5;
+    const original = s.level >= 1 || done > 1;
     const won = s.phase === 'photo' && !s.misses;
     const earlier = s.released || s.phase === 'reward';
     // Misses were cleared at the spoon release. Never infer a perfect
