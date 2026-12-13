@@ -43,7 +43,7 @@ jobs:
           - { scene: wardrobe, minutes: 18 }
           - { scene: bath, minutes: 18 }
           - { scene: stunt, minutes: 35 }
-          - { scene: ice, minutes: 20 }
+          - { scene: ice, minutes: 32 }
           - { scene: mail, minutes: 19 }
     steps:
       - uses: actions/checkout@v4
