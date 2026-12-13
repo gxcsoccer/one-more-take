@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvasTexture } from '../assets';
+import { canvasTexture, meshes } from '../assets';
 import { ease, type Stage } from '../stage';
 import { brassTrack, contactShadow, glowTexture, railGuide } from './track';
 
@@ -219,9 +219,7 @@ export function fitLamp(model: THREE.Object3D, height: number) {
   // Gather every vertex in the model's own space.
   const pts: THREE.Vector3[] = [];
   let triangles = 0;
-  model.traverse(o => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
+  meshes(model).forEach(m => {
     m.castShadow = false; // the lamp must not block its own light
     // A faint glow of its own colours, so it still reads as the thing to grab when the set is dark.
     const mat = m.material as THREE.MeshStandardMaterial;

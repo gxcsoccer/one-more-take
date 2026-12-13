@@ -296,6 +296,7 @@ Object.assign(window, {
     get rig() { return s.rig; }, get charge() { return s.charge; },
     get handle() { return set.lamp.handle(); }, get switch() { return set.lamp.power(); },
     get lineup() { return s.lineup; }, get picks() { return s.picks; },
+    get partition() { return set.world.getObjectByName('Partition'); },
     get doorDuck() { return set.doorDuck; }, get lastDuck() { return boxes?.duck; },
     get log() { return book.forRun(s.run); },
     get ready() { return stage.art.ready; }, get art() { return stage.art; },

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import { box, group, oval } from './workshop';
 
 /** An articulated paper understudy if a model file is unavailable. */
@@ -47,11 +48,10 @@ export function puppet(source: THREE.Group | undefined, ox: boolean, stock: numb
     return { s: i ? 1 : -1, pupil, eye: pupil.position.x, hip: part('Hip' + side), shoe: part('Shoe' + side),
       arm: part('Shoulder' + side), paw: part('Paw' + side), ear: part('Ear' + side), brow: part('Brow' + side) };
   });
-  root.traverse(m => {
-    if (!(m instanceof THREE.Mesh)) return;
+  for (const m of meshes(root)) {
     m.castShadow = false;
     m.receiveShadow = true;
-  });
+  }
   return {
     root, head, eyes: part('Eyes'), mark: part(ox ? 'Horns' : 'Whiskers'),
     pose(x: number, y: number, z: number, size: number, bend: number, walk: number, react: number, stare: number, mask: boolean) {

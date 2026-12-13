@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { base, manifest } from './manifest';
 
+/** GLTFLoader can turn a named part with several materials into a group.
+ * Shadow flags belong to each mesh, including the part itself if it is a mesh. */
+export function meshes(root: THREE.Object3D) {
+  const parts: THREE.Mesh[] = [];
+  root.traverse(node => { if (node instanceof THREE.Mesh) parts.push(node); });
+  return parts;
+}
+
 /** Finish even if a model is missing. Leave its procedural stand-in in place. */
 export class Art {
   readonly loaded: string[] = [];

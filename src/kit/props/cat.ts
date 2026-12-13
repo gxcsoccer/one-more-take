@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import { CAT, catPoints } from '../../sim/cat';
 import { ease, type Stage } from '../stage';
 import { tabs } from './tabs';
@@ -32,7 +33,7 @@ export class Cat {
     for (let i = 0; i < 7; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.55 - i * 0.03, 10, 8), fur); s.position.set(i * 0.45, i * 0.78, 0); this.catTail.add(s); }
     this.catTail.position.set(1.8, 0.9, -0.6);
     this.cat.add(this.catTail);
-    this.cat.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).receiveShadow = true; });
+    for (const m of meshes(this.cat)) m.receiveShadow = true;
     this.cat.position.set(CAT.seat.x, CAT.seat.y, CAT.seat.z);
     this.cat.scale.setScalar(0.001);
     this.meter.group.position.set(CAT.seat.x, CAT.seat.y - .65, 5.5);
@@ -84,9 +85,7 @@ export class Cat {
     model.updateMatrixWorld(true);
     const pts: THREE.Vector3[] = [], yellow: THREE.Vector3[] = [];
     let triangles = 0;
-    model.traverse(o => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
+    meshes(model).forEach(m => {
       m.castShadow = false;
       m.receiveShadow = true;
       const mat = m.material as THREE.MeshStandardMaterial;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { meshes } from '../assets';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Stage } from '../stage';
 import { group } from './workshop';
@@ -35,9 +36,7 @@ export async function stockroom(stage: Stage, keys: readonly string[]) {
   async function load(key: string) {
     const m = await stage.art.model(key);
     if (!m) return;
-    m.traverse(o => {
-      if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true;
-    });
+    for (const part of meshes(m)) part.castShadow = part.receiveShadow = true;
     models.set(key, m);
     stage.art.loaded.push('model:' + key);
   }

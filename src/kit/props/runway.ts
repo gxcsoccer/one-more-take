@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { boxHeight, clamp, flight, windup, progress, ground, lane, origin, padX, pieX, smooth } from '../../sim/stunt';
 import { belt, climb, inTime, mark, stride, stripe } from '../../sim/stride';
-import { canvasTexture } from '../assets';
+import { canvasTexture, meshes } from '../assets';
 import type { Toys } from './circus';
 import { windUpDuck } from './duck';
 import { hook, mount, point } from './rig';
@@ -64,11 +64,12 @@ export function runway(stock: Toys, world: THREE.Group, label: () => string) {
   }
   button.position.set(-3.18659, 0, 40.32);
   const press = hook(button, 'Press', 0, 1.298), touch = hook(button, 'Touch', 0, 3.634);
-  const map = canvasTexture(512, 160, () => {}), legend = hook(button, 'Legend');
-  if (legend instanceof THREE.Mesh) {
+  const map = canvasTexture(512, 160, () => {}), legends = meshes(hook(button, 'Legend'));
+  for (const legend of legends) {
     legend.material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
     legend.castShadow = legend.receiveShadow = false;
-  } else {
+  }
+  if (!legends.length) {
     spool(button, brass, 0, .53, 0, 5.42, 1.06);
     spool(press, 0xc51428, 0, 1.62, 0, 4.51, 3.75);
     plaque(press, 0, 1.92, 4.53, 7, 2.2, map);
