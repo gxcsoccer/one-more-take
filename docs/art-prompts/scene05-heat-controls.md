@@ -67,7 +67,11 @@ function thermalMaterial(src: THREE.MeshStandardMaterial, wood: boolean, cells =
 
 ## 固定管道
 
-只替换 `HeatLine` 材质。用 `run.pipes[index].a`、`b` 和传导图的 `link.length` 更新两侧进度。管壁、铜箍、螺栓一直是冷色或黄铜色。
+![从左到右为点火后 1.47、2.12、2.62、2.96 秒。亮线沿上管前进，到接头后沿下管折返。](previews/scene05-heat-bridge/09-heat.webp)
+
+导管 `heat-pipe` 中间的灯带宽 0.981 厘米。只替换它的 `HeatLine` 材质，管壁、铜箍和螺栓保持原色。螺丝固定的勺座 `heat-rail` 始终保持冷色。
+
+导管与勺子共用本次点火的传导数据。`run.pipes[index].a` 和 `b` 分别是热量从两端走过的距离，传入 `update` 时用传导图里的 `link.length` 作为分母。拉伸后的模型长度只用于摆放。
 
 ```ts
 function pipeMaterial(src: THREE.MeshStandardMaterial) {
@@ -76,15 +80,18 @@ function pipeMaterial(src: THREE.MeshStandardMaterial) {
   material.customProgramCacheKey = () => 'heat-pipe'
   material.onBeforeCompile = shader => {
     shader.uniforms.heatAB = { value: ab }
-    shader.vertexShader = 'varying float along;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'varying float along, lateral;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
-      '#include <project_vertex>\n along = .5 + transformed.x / 17.5;'
+      '#include <project_vertex>\n along = .5 + transformed.x / 17.5; lateral = transformed.z;'
     )
-    shader.fragmentShader = 'uniform vec2 heatAB; varying float along;\n' +
+    shader.fragmentShader = 'uniform vec2 heatAB; varying float along, lateral;\n' +
       shader.fragmentShader.replace('#include <opaque_fragment>', `
-        float openGate = max(heatAB.x - along, heatAB.y - 1.0 + along);
-        outgoingLight = mix(outgoingLight, vec3(1.64, .255, .009),
-          smoothstep(-.007, .005, openGate));
+        float depth = max(heatAB.x - along, heatAB.y - 1. + along);
+        float tail = smoothstep(-.009, .012, depth);
+        float tip = 1. - smoothstep(.0, .079, abs(depth - .025));
+        float core = 1. - smoothstep(.27, .493, abs(lateral));
+        vec3 ember = mix(vec3(2.1, .102, .004), vec3(2.96, .52, .022), core);
+        outgoingLight = mix(outgoingLight, ember + vec3(1.41, 1.394, .425) * tip, tail);
         #include <opaque_fragment>`)
   }
   return {
@@ -174,7 +181,7 @@ function queenPose(root: THREE.Object3D, pose: 'watch' | 'alarm' | 'relief' | 'm
 
 ## 小鸭
 
-`duck` 和 `ice` 分别为 `heat-duckling`、`heat-ice-block`。敲击峰值显示 `Knock`，退回时收起。解冻过渡可逐渐压低 `Glass` 与 `IceMarks`，不要缩放鸭子。切到 `shake` 时甩出水珠，落稳后收起 `Drops`。
+`duck` 和 `ice` 分别为 `heat-duckling` 和对应版本的冰块。敲击峰值显示 `Knock`，退回时收起。解冻过渡可逐渐压低 `Glass` 与 `IceMarks`，不要缩放鸭子。切到 `shake` 时甩出水珠，落稳后收起 `Drops`。
 
 ```ts
 function duckPose(duck: THREE.Object3D, ice: THREE.Object3D,
@@ -210,3 +217,33 @@ function duckPose(duck: THREE.Object3D, ice: THREE.Object3D,
   }
 }
 ```
+
+## 钢勺落盘
+
+[带勺冰块和普通冰块](scene05-heat-bridge.md#冰里的钢勺)共用小鸭的姿态。`body` 取可玩钢勺的根节点，和桥面勺子共用同一个父节点。`stand` 是台心的世界坐标和演员比例，Y 取 4.86。`tray` 是右盘勺心和该处的透视比例，Y 取 3.39。两者的 `s` 都已计入 Z 校正。
+
+1. 破冰前只画冰块里的 `FrozenSpoon`。开始收缩冰壳时，隐藏 `FrozenSpoon` 和 `PrizeGlints`，把可玩勺显示在进度 0 的位置，避免跟着冰壳压扁。
+2. 进入 `reward` 后取 `progress = (reward - .24) / .89`。勺子略向左偏，在空中倾斜，然后落平。若沿用原型的 `slots`，把 `p.scale` 传给 `tray.s`。
+3. 到达进度 1 后，右盘恢复正常选取、交换和投影。重新开局时复原冰里勺子的可见性，清掉托盘上的重复实例。
+
+```ts
+function poseGift(
+  body: THREE.Object3D,
+  stand: { x: number, y: number, z: number, s: number },
+  tray: { x: number, y: number, z: number, s: number },
+  progress: number,
+) {
+  const t = THREE.MathUtils.clamp(progress, 0, 1)
+  const w = t * t * (3 - 2 * t)
+  const mix = THREE.MathUtils.lerp
+  body.position.set(
+    mix(stand.x, tray.x, w) - 8.6 * Math.sin(Math.PI * t),
+    mix(stand.y + 18.438 * stand.s, tray.y, t) + 44 * t * (1 - t),
+    mix(stand.z - 2.016 * stand.s, tray.z, w),
+  )
+  body.rotation.set(.332 * (1 - w), 0, .38 * Math.sin(Math.PI * t))
+  body.scale.setScalar(mix(.899 * stand.s, tray.s, w))
+}
+```
+
+试摆在三关分别取从 0 到 1 的 121 个等间隔位置，检查起点、终点、勺子和周围物件的交叠，以及勺子与顶部文字区的距离。共 363 个采样位置，未发现穿插或侵入文字区。此处只给出奖励动作的摆法，能否发放仍由游戏判定。

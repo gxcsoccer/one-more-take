@@ -304,6 +304,7 @@
     "heat-queen": "models/heat-queen.glb",
     "heat-duckling": "models/heat-duckling.glb",
     "heat-ice-block": "models/heat-ice-block.glb",
+    "heat-ice-block-spoon": "models/heat-ice-block-spoon.glb",
     "heat-need-hot": "models/heat-need-hot.glb",
     "heat-need-cold": "models/heat-need-cold.glb",
     "heat-photo": "models/heat-photo.glb",
