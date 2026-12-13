@@ -59,7 +59,6 @@ page.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url
 const fail = msg => { throw new Error(msg); };
 const omt = expr => page.evaluate(`(() => { const o = window.__omt; return ${expr}; })()`);
 const shot = name => page.screenshot({ path: `${out}/${name}.png` });
-const wait = ms => page.waitForTimeout(ms);
 const game = gameWait(page);
 const phase = p => game(want => window.__omt.phase === want, p);
 
@@ -68,7 +67,8 @@ async function drag(from, to, steps = 12) {
   await page.mouse.down();
   for (let i = 1; i <= steps; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
   await page.mouse.up();
-  await wait(80);
+  // Let the released piece settle even when a single frame takes longer than 80 ms.
+  await game(start => window.__omt.seconds - start >= .08, await omt('o.seconds'));
 }
 
 async function monster() {
