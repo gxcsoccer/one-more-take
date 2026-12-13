@@ -38,16 +38,22 @@ export function cameraRoll(hud: HTMLElement) {
   const seal = camera.querySelector('.ice-seal')!;
   const invite = document.createElement('span');
   invite.id = 'ice-invite';
+  invite.append(goldPrint().firstElementChild!, document.createElement('span'));
   hud.append(camera, invite);
   function load(s: Save, ignite: boolean) {
     camera.hidden = s.phase === 'album' || s.phase === 'wrap';
     camera.disabled = s.phase !== 'arrange';
     camera.classList.toggle('rolling', ignite);
-    invite.hidden = s.level !== 0 || s.phase !== 'arrange' || !film(s) || s.wins.length > 0;
+    const first = s.level === 0 && s.phase === 'arrange' && film(s) && !s.wins.length && !s.stats.shots;
+    const missed = s.phase === 'photo' && s.misses > 0 && s.stats.misses === 1;
+    invite.classList.toggle('missed', missed);
+    invite.hidden = !first && !missed;
     strip.replaceChildren();
     seal.replaceChildren();
     if (camera.hidden) return;
-    const board = layout(s.level, s.original);
+    const board = layout(s.level);
+    // A low burner occupies the space above the prints.
+    invite.classList.toggle('by-camera', missed && board.stoves.some((n) => board.nodes[n].z > 0));
     for (const [i, friend] of board.actors.entries()) {
       const frame = document.createElement('i');
       const bearer = i === board.gift;

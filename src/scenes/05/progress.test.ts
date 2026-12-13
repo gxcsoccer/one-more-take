@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { openBook } from '../../kit/save';
 import { layout, total } from './layout';
 import {
   cleanPrint,
@@ -145,22 +144,6 @@ describe('Ice rescue take book', () => {
     s.wins[0] = layout(0).start;
     expect(checkpointOf(s)).toBeNull();
   });
-  it('leaves earlier takes intact when a new shoot replaces an incompatible checkpoint', () => {
-    const earlier = { level: 'ice', kind: 'take', run: 12, shot: 'previous', at: '2026-01-01', objectives: ['T07'] };
-    const saved = new Map([
-      ['omt.scene.ice.v1', JSON.stringify({ v: 1, entries: [earlier], checkpoint: { run: 12, done: 1 } })],
-    ]);
-    const book = openBook('ice', checkpointOf, {
-      getItem: (k) => saved.get(k) ?? null,
-      setItem: (k, v) => {
-        saved.set(k, v);
-      },
-    });
-    expect(book.checkpoint).toBeNull();
-    book.write(fresh(13));
-    expect(JSON.parse(saved.get('omt.scene.ice.v1')!).entries).toEqual([earlier]);
-    expect(book.forRun(13)).toEqual([]);
-  });
   it('feeds film once at ignition, even if a take reloads or a rescue is interrupted', () => {
     const s = fresh(108);
     expect(film(s)).toBe(1);
@@ -211,47 +194,47 @@ describe('Ice rescue take book', () => {
     expect(again.stamped[5]).toBe(true);
     expect(again.burns).toBe(2);
   });
-  it('finishes the original boards and reconstructs their prints after the puzzle update', () => {
-    const s = fresh(110);
-    s.original = true;
-    for (let i = 0; i < 5; i++) {
-      openLevel(s, i);
-      for (const [a, b] of [
-        [[3, 0]],
-        [[3, 1]],
-        [
-          [0, 2],
-          [3, 4],
-        ],
-        [[2, 6]],
-        [
-          [1, 3],
-          [4, 6],
-        ],
-      ][i])
-        expect(exchange(s, a, b)).toBe(true);
-      expect(burn(s)?.data?.right).toBe(true);
+  it('keeps earned prints and stamps, restarting changed boards and interrupted burns just once', () => {
+    const row = (m: string) => Array.from(m, (c) => (c === 's' ? 'steel' : 'wood'));
+    const prints = ['wsss', 'sssw', 'wsssww', 'sswsssssw', 'swsswssw', 'wsssww', 'wwsswssww', 'swwwwsssww'].map(row);
+    const prior = (level: number, done = level) => ({
+      ...fresh(110),
+      level,
+      wins: prints.slice(0, done),
+      stamped: prints.slice(0, done).map((_, i) => i % 2 === 0),
+      stats: { ...fresh(110).stats, shots: 13, misses: 1 },
+      burns: undefined,
+      materials: prints[level],
+      parked: 0,
+      misses: 1,
+    });
+    for (const level of [1, 3, 5, 6, 7, 2]) {
+      const saved = prior(level);
+      const next = checkpointOf(
+        level === 2 ? { ...saved, phase: 'burn', parked: null } : { ...saved, released: level >= 5 }
+      )!;
+      expect(next).toMatchObject({
+        level,
+        phase: 'arrange',
+        materials: layout(level).start,
+        released: false,
+        parked: null,
+        burns: 0,
+        misses: 0,
+        stamped: saved.stamped,
+        stats: saved.stats,
+      });
+      expect(next.wins).toHaveLength(level);
+      expect(checkpointOf(structuredClone(next))).toEqual(next);
     }
-    const old = (m: string) => Array.from(m, (c) => (c === 's' ? ('steel' as const) : ('wood' as const)));
-    const prior = { ...s, level: 5, phase: 'burn', materials: old('sswwws'), burns: undefined, stamped: undefined };
-    const restored = checkpointOf(prior)!;
-    expect(restored.original).toBe(true);
-    expect(restored.stamped.some(Boolean)).toBe(false);
-    expect(develop(restored)?.data?.freed).toBe(true);
-    restored.released = true;
-    restored.phase = 'arrange';
-    exchange(restored, 0, 2);
-    exchange(restored, 5, 3);
-    expect(burn(restored)?.data?.right).toBe(true);
-    expect(openLevel(restored, 6)).toBe(true);
-    expect(restored.materials).toEqual(layout(6, true).start);
-    restored.wins.push(old('wwsswssww'), old('swwwwsssww'));
-    restored.stats.shots += 4;
-    const album = checkpointOf({ ...restored, phase: 'album', stamped: undefined, burns: undefined });
-    expect(album?.wins).toHaveLength(8);
-    expect(album?.stamped).toEqual(Array(8).fill(false));
-    expect(checkpointOf({ ...s, burns: -1 })).toBeNull();
-    expect(checkpointOf({ ...s, stamped: [true] })).toBeNull();
+    const old = prior(7, 8);
+    const album = checkpointOf({ ...old, phase: 'album', released: true, parked: null })!;
+    expect(album.stamped).toEqual(old.stamped);
+    expect(album.wins).toHaveLength(8);
+    expect(checkpointOf(structuredClone(album))).toEqual(album);
+    const same = checkpointOf({ ...prior(2), stamped: undefined })!;
+    expect(same.parked).toBe(0);
+    expect(same.stamped).toEqual([false, false]);
   });
 
   it('keeps the crossing notes on a suspended board only until play resumes', () => {
@@ -275,6 +258,8 @@ describe('Ice rescue take book', () => {
       { ...s, phase: 'reward' },
       { ...s, stats: { ...s.stats, asked: 1 } },
       { ...s, level: 2 },
+      { ...s, burns: -1 },
+      { ...s, stamped: [true] },
       { ...s, released: true },
       { ...s, misses: 1 },
       { ...s, materials: ['steel', 'steel', 'steel', 'steel'] },

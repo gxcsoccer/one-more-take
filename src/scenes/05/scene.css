@@ -73,15 +73,33 @@ body.ice.shoot-live #btn-sound { display:none; }
 #ice-film #prints .guide-need {pointer-events:none;}
 body.ice #modal .sheet:has(#go) {width:min(1060px,92vw);}
 body.ice #modal .sheet:has(#go) p:not(.controls) {white-space:pre-line;}
-body.ice #modal .sheet:has(#go) p.controls { display:block; }
+body.ice #modal .sheet:has(#go) p.controls { display:block; font-size:min(2vw,2.73vh); color:#b5f9e1; font-weight:800; }
+body.ice:lang(zh) :is(#hud, #modal, button, #ice-preview) { word-break:keep-all; }
+body.ice:has(#interview) #slate { background:#0c2530ef; border-radius:.78em; padding:.38em .78em; top:1vh; }
+body.ice:has(#interview) #slate b, body.ice #interview :is(.speech b,.press-back) {
+  font-size:clamp(16px,1.6vw,24px);
+}
+body.ice #interview .speech { bottom:55.5%; }
+body.ice #interview .speech:has(.ice-read) { padding-right:max(54px,6.5vh); }
+body.ice #interview { --reading:16px; }
+body.ice #interview:not([data-state="photo"]) .speech h2 { font-size:max(var(--reading),min(2.05vw,3vh)); text-wrap:balance; }
+body.ice #interview .speech .observation, body.ice #interview .opts button { font-size:max(var(--reading),min(1.76vw,2.45vh)); }
+body.ice #interview #why { font-size:max(var(--reading),min(2vw,2.76vh)); }
+@media (max-height:540px) {
+  body.ice #interview { --reading:13px; }
+  body.ice #interview .speech { padding-block:1.22vh; width:43vw; right:2.25vw; }
+  body.ice #interview .opts button { padding-block:.16em; }
+}
+body.ice #interview .press-back { background:#0e2b36f2; }
+body.ice #notebook :is(p,table,th) {font-size:1em;}
+body.ice #notebook .take-score {font-size:max(16px,1em);}
 body.ice #notebook td:nth-child(-n+2), body.ice #notebook th:nth-child(-n+2) { white-space:nowrap; }
 #ice-film:has(.guide-line.silent) .guide-line { -webkit-text-fill-color:#193d48; }
 body.ice .ice-album {display:inline-flex; align-items:center; justify-content:center; min-height:44px;
   padding:.42em 1.05em; border-radius:2em; border:2px solid #17675e; font-weight:800; color:#155a51; background:#e5f4dc;}
 body.ice .ice-album:active {transform:translateY(2px);}
-body.ice #notebook p {font-size:.95em;}
-body.ice #notebook td {vertical-align:top;}
-.ice-read {position:absolute;top:.22em;right:.36em;width:max(44px,5vh);height:max(44px,5vh);font-size:min(2.5vw,3.2vh);background:none;}
+body.ice #notebook td { vertical-align:top; text-wrap:balance; }
+.ice-read {position:absolute;top:.22em;right:.65vh;width:max(44px,5vh);height:max(44px,5vh);font-size:min(2.5vw,3.2vh);background:none;}
 #interview:is([data-state="acting"],[data-state="photo"]) .ice-read {display:none;}
 @media(max-width:800px) {
  #ice-film #watch { font-size:12px; padding:.4em .6em; }
@@ -128,18 +146,36 @@ body.ice #notebook td {vertical-align:top;}
   #ice-film.exposed .guide-line.explain { top:.72vh; padding-block:.22em; font-size:clamp(11px,3.14vh,14px); }
 }
 body.ice .front-page .wrap-lead h1 { text-wrap:balance; }
-body.ice:lang(zh) .wrap-lead h1 { word-break:keep-all; }
+body.ice .front-page .wrap-lead { grid-template-columns:minmax(454px,58%) 1fr; }
+body.ice .front-page:not(:has(.reading)) .wrap-lead > div { min-width:0; }
+body.ice .newspaper .photo-fact {
+  top:66.8%; height:7.4%; width:29.1667%; margin-left:-5.46875%;
+  font:800 clamp(16px,2.55cqw,26px)/1.14 system-ui;
+  background:#f5e7c9; color:#382616;
+}
+body.ice .newspaper:not(.reading) .read-paper { right:-.48em; bottom:-.44em; }
+@media (max-height:540px) {
+  body.ice #modal:has(.front-page):not(:has(.reading)) { padding-top:10vh; }
+  body.ice .sheet.front-page:not(:has(.reading)) { max-height:88vh; padding-block:1vh; }
+  body.ice .newspaper:not(.reading) .read-paper { right:-.57em; bottom:.38em; }
+  body.ice .front-page:has(.reading) { width:min(93vw,120vh); }
+}
+@media (max-width:760px) {
+  body.ice .front-page:not(:has(.reading)) .wrap-lead { grid-template-columns:minmax(0, 1fr); gap:2em; }
+  body.ice .front-page:not(:has(.reading)) .newspaper { width:100%; max-width:534px; justify-self:center; }
+}
 body.ice .front-page .wrap-lead .ice-album { font-size:clamp(15px,min(2vw,2.6vh),25px); }
 body.ice .newspaper figcaption { display:none; }
 .ice-findings {
-  position:absolute; top:75.1%; bottom:11%; left:4.15%; right:4.15%;
+  position:absolute; top:74.2%; bottom:7.5%; left:4.15%; right:4.15%;
   display:grid; grid-template-columns:repeat(3,1fr); align-items:center;
   background:linear-gradient(#f5e7c9,#f5e7c9 80%,#f4e6c8); text-align:left;
-  font:600 1.89cqw/1.18 Georgia, 'Songti SC',serif; color:#392616;
+  font:600 clamp(16px,2.23cqw,23px)/1.16 Georgia, 'Songti SC',serif; color:#392616;
 }
-.ice-findings span { padding:0 1.14cqw; text-wrap:balance; }
+.newspaper.reading .ice-findings { bottom:9.5%; }
+.ice-findings span { padding:0 .88cqw; white-space:pre-line; text-wrap:balance; }
 .ice-findings span+span { border-left:.13cqw solid #937f63; }
-:lang(zh) .ice-findings { font-size:2.06cqw; }
+:lang(zh) .ice-findings {text-align:center;}
 
 /* At the crossing the child can finish reading before touching a prop. */
 #ice-notes {
@@ -185,6 +221,10 @@ body.ice .newspaper figcaption { display:none; }
 #ice-invite { position:absolute; left:2.1vw; bottom:6vh; width:max-content; max-width:32vw; padding:.55em .8em;
   border:.16em solid #fff0b0; border-radius:1.1em; background:#153644ed; color:#ffdb78;
   font:800 clamp(14px,min(2.6vh,2.02vw),26px)/1.2 system-ui; text-wrap:balance; text-align:center; }
+#ice-invite:not([hidden]) { display:flex; align-items:center; gap:.46em; }
+#ice-invite svg { flex:none; width:2em; }
+#ice-invite.missed { left:1.5vw; bottom:23.5vh; padding:.35em .6em; max-width:31vw; font-size:clamp(13px,min(2.18vh,1.72vw),22px); }
+#ice-invite.by-camera { bottom:auto; top:max(9.6vh,50px); padding:.23em .57em; }
 #ice-film:not(.ending) .guide-line { left:54.2%; max-width:52vw; text-wrap:balance; padding-inline:.75em; gap:.48em; }
 #ice-film:not(.ending) .guide-line:not(.explain) { top:1.7vh; padding-block:.34em; }
 #ice-film.exposed:lang(en) .guide-line.explain {font-size:clamp(12px,min(2.31vh,1.79vw),26px);}
@@ -214,16 +254,20 @@ body.ice .newspaper figcaption { display:none; }
   #ice-film.three-prints:not(.developed) #next.to-album { left:2vw; translate:0; }
   #ice-film:not(.ending):not(.exposed) #dots { top:10.4vh; }
 }
-#ice-film:not(.ending).three-prints #prints { left:1.79vw; gap:.87vw; }
+#ice-film.exposed:has(#ice-invite.by-camera) #next.to-album {
+  left:34vw; translate:0; top:11vh; bottom:auto; right:auto; width:max-content;
+}
+#ice-film.exposed:has(#ice-invite.by-camera):has(#next.to-album) #dots { left:67%; }
+#ice-film:not(.ending).three-prints #prints { left:1.51vw; gap:.76vw; }
 #ice-film:not(.ending).three-prints #prints figure canvas { width:min(15.1vh,10vw); }
 #ice-film:not(.ending).three-prints #prints figure .guide-need { width:min(4.78vh,3.65vw); }
 #ice-film:not(.ending).three-prints #prints figure > svg { width:min(5.15vh,3.89vw); }
 
-/* A stamp belongs to a photograph, never to an empty place in the album. */
+/* One gold band binds the whole take, including in the album and its close-up. */
 .ice-gold { position:absolute; bottom:-.8vh; left:-.75vh; width:min(6.8vh,5.25vw); transform:rotate(-14deg);
   filter:drop-shadow(.1vh .34vh .24vh #2c110da8); pointer-events:none; }
 .ice-gold svg { width:100%; display:block; }
-#prints figure .ice-gold { animation:ice-stamp .42s .48s cubic-bezier(.18,.84,.38,1) both; }
+#prints > .ice-gold { animation:ice-stamp .42s .48s cubic-bezier(.18,.84,.38,1) both; }
 @keyframes ice-stamp {
   from { opacity:0;scale:2.9;rotate:-31deg; }
   47% { opacity:1;scale:.81;rotate:3deg; }
@@ -245,6 +289,19 @@ body.ice .newspaper figcaption { display:none; }
 #prints .ice-print:has(canvas:nth-child(3)) canvas { width:min(11.9vh,7.25vw); }
 .ice-enlargement { position:relative; }
 .ice-enlargement .ice-gold { left:-1.2vw; bottom:-1.5vh; width:min(12.5vh,10vw); }
+#prints:has(> figure:nth-child(2)) > .ice-gold, #prints .ice-print:has(canvas:nth-child(2)) .ice-gold,
+.ice-enlargement:has(canvas:nth-child(2)) .ice-gold { left:50%; right:auto; translate:-50% 0; z-index:2; }
+#prints:has(> figure:nth-child(2)) > .ice-gold { bottom:-2.3vh; }
+#prints:has(> figure:nth-child(2)):has(> .ice-gold)::after,
+.ice-print:has(canvas:nth-child(2)):has(> .ice-gold)::after,
+.ice-enlargement:has(canvas:nth-child(2)):has(> .ice-gold)::after {
+  content:""; position:absolute; left:3%; right:3%; bottom:-.83vh; height:1.04vh; border-radius:1em;
+  background:linear-gradient(#fff3a7,#f6b934 54%,#cf771c); box-shadow:0 .18vh .29vh #592616ab; pointer-events:none;
+}
+#prints:has(> .ice-gold)::after {animation:ice-show .29s .3s both;}
+#prints .ice-print:has(> .ice-gold)::after { top:.33vh; height:.75vh; }
+.ice-enlargement:has(canvas:nth-child(2)) .ice-gold { bottom:-2.1vh; }
+.ice-enlargement:has(> .ice-gold)::after { bottom:1vh; }
 .ice-enlargement canvas:only-of-type { width:min(58vw,50vh,390px); }
 @media(max-height:540px) {
   #ice-film #ice-camera { --frame:6.7vh; top:.35vh; }

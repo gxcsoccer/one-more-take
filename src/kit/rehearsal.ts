@@ -22,8 +22,10 @@ export function rehearsal(age: number) {
  * at an already marked cause, with the fingertip resting there. */
 export function idleCue(seconds: number, misses: number, reviewing: boolean) {
   const beat = (seconds - 12) % 6;
+  // Hold each lift for a moment, so a glance between beats still catches it.
+  const t = beat % 1.5;
   return {
-    pulse: reviewing || seconds < 12 || beat >= 2 ? 0 : Math.sin(beat * Math.PI) ** 2,
+    pulse: reviewing || seconds < 12 || beat >= 3 ? 0 : moveCue(t, 0, 0.44) * (1 - moveCue(t, 1.06, 0.44)),
     point: reviewing && misses >= 2 && seconds >= 0.48,
   };
 }

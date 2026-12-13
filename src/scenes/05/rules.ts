@@ -1,10 +1,10 @@
 import { reach, routes, type Board, type Material } from '../../sim/ice';
 
 export const id = 'ice';
-export function goal(level: number, released: boolean, original = false) {
-  if (released && level === 7 && !original) return 'ice.play.return';
-  if (released) return level === 5 && original ? 'ice.play.nextCold' : 'ice.play.nextTwo';
-  if (level === 5 && !original) return 'ice.play.goal7';
+export function goal(level: number, released: boolean) {
+  if (released && level === 7) return 'ice.play.return';
+  if (released) return 'ice.play.nextTwo';
+  if (level === 5) return 'ice.play.goal7';
   return 'ice.play.goal' + level;
 }
 
@@ -39,8 +39,7 @@ export function outcome(board: Board, materials: Material[], released: boolean) 
 export type Outcome = ReturnType<typeof outcome>;
 
 export type Cause = { kind: 'friend' | 'spoon'; index: number } | { kind: 'path'; index: number; fraction: number };
-export function explanation(level: number, reason: string, original = false) {
-  if (original && level === 7 && reason === 'both') return 'ice.play.pair';
+export function explanation(level: number, reason: string) {
   return 'ice.play.' + (['cold', 'warm', 'both'].includes(reason) ? 'win' + level : reason);
 }
 
@@ -66,8 +65,8 @@ export function failures(board: Board, materials: Material[], released: boolean)
   }
   return problems.sort((a, b) => length[board.actors[a.actor].at] - length[board.actors[b.actor].at]);
 }
-export function resultLine(level: number, reason: string, original = false, issues: Failure[] = []) {
-  if (issues.length < 2) return explanation(level, reason, original);
+export function resultLine(level: number, reason: string, issues: Failure[] = []) {
+  if (issues.length < 2) return explanation(level, reason);
   const [first, second] = issues;
   if (first.reason === 'melt') return second.reason === 'blocked' ? 'ice.play.meltBlocked' : 'ice.play.meltDetour';
   return first.reason === 'blocked' ? 'ice.play.blockedMelt' : 'ice.play.detourMelt';

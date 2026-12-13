@@ -18,8 +18,6 @@ export interface Save {
   stamped: boolean[];
   /** The child may still be reading when a tab is closed after the crossing demo. */
   crossingNotes?: true;
-  /** Finish a returning shoot on the boards that made its photographs. */
-  original?: boolean;
   // Winning arrangements are the negatives. Only these few bytes per
   // level are needed to reshoot the whole album on a different screen.
   wins: Material[][];
@@ -45,7 +43,7 @@ export function openLevel(s: Save, level: number) {
   if (!count(level) || level >= total || level > s.wins.length) return false;
   s.level = level;
   delete s.crossingNotes;
-  s.materials = layout(level, s.original).start;
+  s.materials = layout(level).start;
   s.burns = 0;
   s.phase = 'arrange';
   s.released = false;
@@ -68,11 +66,11 @@ export function cleanPrint(s: Save) {
 export function locked(s: Save, slot: number) {
   return slot === s.materials.length - 1 && layout(s.level).gift !== undefined && !s.released;
 }
-export function onChain(level: number, i: number, original = false) {
-  return count(i) && layout(level, original).links.some((link) => link.slot === i);
+export function onChain(level: number, i: number) {
+  return count(i) && layout(level).links.some((link) => link.slot === i);
 }
 export function park(s: Save, i: number) {
-  if (s.phase !== 'arrange' || s.parked !== null || !onChain(s.level, i, s.original)) return false;
+  if (s.phase !== 'arrange' || s.parked !== null || !onChain(s.level, i)) return false;
   s.parked = i;
   return true;
 }
@@ -89,7 +87,7 @@ export function exchange(s: Save, a: number, b: number) {
 // Committing the result and its observation is a single book write.
 export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
   if (s.phase !== 'burn' || s.parked !== null) return null;
-  const board = layout(s.level, s.original);
+  const board = layout(s.level);
   const result = outcome(board, s.materials, s.released);
   const step = Number(s.released) + 1;
   const attempt = s.misses + 1;
@@ -136,40 +134,49 @@ export function retryTake(s: Save) {
   return true;
 }
 
-function validLayout(index: number, pieces: unknown, released: boolean, original = false): pieces is Material[] {
-  const { start, gift } = layout(index, original);
+function validLayout(index: number, pieces: unknown, released: boolean): pieces is Material[] {
+  const { start, gift } = layout(index);
   if (!Array.isArray(pieces) || pieces.length !== start.length || (released && gift === undefined)) return false;
   if (!released && gift !== undefined && pieces.at(-1) !== 'steel') return false;
   return (['wood', 'steel'] as const).every(
     (m) => pieces.filter((x) => x === m).length === start.filter((x) => x === m).length
   );
 }
+
+// The previous release stored a print as the positions of the spoons,
+// not a bitmap. Recreate each earned print on the current set. The take
+// book retains the player's actual choices, including failed attempts.
+const reprints: Partial<Record<number, string>> = {
+  1: 'sssww',
+  3: 'sswssssw',
+  5: 'swwwsssww',
+  6: 'swssswwwww',
+  7: 'swwwsssww',
+};
+function migrate(s: Save): Save {
+  const wins = s.wins.map((row, i) => {
+    const print = reprints[i];
+    return print ? Array.from(print, (m): Material => (m === 's' ? 'steel' : 'wood')) : row;
+  });
+  const next = { ...s, wins, stamped: s.stamped ?? wins.map(() => false), burns: s.misses };
+  if (s.phase === 'album' || s.phase === 'wrap' || (s.phase === 'photo' && !s.misses)) {
+    next.materials = wins[s.level]?.slice();
+    next.released = layout(s.level).gift !== undefined;
+    next.burns = frames(s.level);
+    next.misses = 0;
+  } else if (s.phase === 'burn' || reprints[s.level]) {
+    // An interrupted shot must not score or spend film on a different set.
+    openLevel(next, s.level);
+  }
+  return next;
+}
+
 export function checkpointOf(raw: unknown): Save | null {
   let s = raw as Save;
   if (!s?.stats || !Array.isArray(s.wins) || s.wins.length > total || typeof s.released !== 'boolean') return null;
   const v = s.stats,
     done = s.wins.length;
-  if (s.burns === undefined && s.stamped === undefined) {
-    // The old book had no per-board exposure count. Keep the shot and
-    // its actual layout. A new board or a reshoot starts with fresh film.
-    const original = s.level >= 1 || done > 1;
-    const won = s.phase === 'photo' && !s.misses;
-    const earlier = s.released || s.phase === 'reward';
-    // Misses were cleared at the spoon release. Never infer a perfect
-    // first half when an old take might have needed another burn.
-    const used = s.misses + Number(won) + Number(earlier);
-    const burns = used + Number(earlier && v.misses > s.misses);
-    s = { ...s, original, burns, stamped: s.wins.map(() => false) };
-  }
   if (
-    (s.original !== undefined && typeof s.original !== 'boolean') ||
-    (s.crossingNotes !== undefined && (s.crossingNotes !== true || s.level !== 2 || s.phase !== 'arrange')) ||
-    !count(s.burns) ||
-    s.burns > v.shots ||
-    s.burns < s.misses ||
-    !Array.isArray(s.stamped) ||
-    s.stamped.length !== done ||
-    !s.stamped.every((x) => typeof x === 'boolean') ||
     ![s.run, s.level, s.misses, v.shots, v.misses, v.asked, v.right, v.first].every(count) ||
     !s.run ||
     s.level >= total ||
@@ -179,23 +186,39 @@ export function checkpointOf(raw: unknown): Save | null {
     !inside(v.time, 0, 1e8) ||
     v.right > v.asked ||
     v.asked > 3 ||
-    (done < total && v.asked) ||
-    !validLayout(s.level, s.materials, s.released, s.original)
+    (done < total && v.asked)
   )
     return null;
   if (!['arrange', 'burn', 'reward', 'photo', 'album', 'wrap'].includes(s.phase)) return null;
   if ((s.phase === 'album' || s.phase === 'wrap') && done !== total) return null;
-  if (s.parked !== null && (s.phase !== 'arrange' || !onChain(s.level, s.parked, s.original))) return null;
+  if (s.burns === undefined) {
+    const spoons = (row: unknown) =>
+      Array.isArray(row) && row.length > 0 && row.every((m) => m === 'wood' || m === 'steel');
+    if (!spoons(s.materials) || !s.wins.every(spoons)) return null;
+    s = migrate(s);
+  }
+  if (
+    (s.crossingNotes !== undefined && (s.crossingNotes !== true || s.level !== 2 || s.phase !== 'arrange')) ||
+    !count(s.burns) ||
+    s.burns > v.shots ||
+    s.burns < s.misses ||
+    !Array.isArray(s.stamped) ||
+    s.stamped.length !== done ||
+    !s.stamped.every((x) => typeof x === 'boolean') ||
+    !validLayout(s.level, s.materials, s.released)
+  )
+    return null;
+  if (s.parked !== null && (s.phase !== 'arrange' || !onChain(s.level, s.parked))) return null;
   let minimum = done;
   for (let i = 0; i < done; i++) {
-    const board = layout(i, s.original),
+    const board = layout(i),
       earned = board.gift !== undefined;
-    if (!validLayout(i, s.wins[i], earned, s.original) || !outcome(board, s.wins[i], earned).won) return null;
+    if (!validLayout(i, s.wins[i], earned) || !outcome(board, s.wins[i], earned).won) return null;
     if (earned) minimum++;
   }
   if (s.level === done && (s.released || s.phase === 'reward')) minimum++;
   if (v.shots < minimum + v.misses || s.burns < s.misses + Number(s.released || s.phase === 'reward')) return null;
-  const result = outcome(layout(s.level, s.original), s.materials, s.released);
+  const result = outcome(layout(s.level), s.materials, s.released);
   if (s.phase === 'reward' && (!result.reward || s.misses)) return null;
   if (s.phase === 'photo') {
     if (result.reward || result.won !== !s.misses || (result.won && s.burns < frames(s.level))) return null;

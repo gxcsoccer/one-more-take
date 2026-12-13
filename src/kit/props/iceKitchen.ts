@@ -159,7 +159,7 @@ export function stove(root: THREE.Group, get: Get) {
   knob.add(dial);
   const tick = hook(dial, 'Rotor'),
     cue = hook(dial, 'TurnCue');
-  const halo = glow(knob, 0xffb63a, 0, 0, -0.7, 21);
+  const halo = glow(knob, 0x51ffef, 0, 0, -0.7, 28);
   const shimmer = canvasTexture(80, 168, (c) => {
     const fade = c.createLinearGradient(0, 0, 0, 168);
     fade.addColorStop(0, '#ffe9a300');
@@ -200,8 +200,8 @@ export function stove(root: THREE.Group, get: Get) {
     tick.rotation.z = 1.16 - 2.32 * twist;
     cue.visible = ready;
     const pulse = ready ? attention : 0;
-    halo.material.opacity = 0.63 * pulse;
-    dial.scale.setScalar(1 + 0.105 * pulse);
+    halo.material.opacity = 0.94 * pulse;
+    dial.scale.setScalar(1 + 0.16 * pulse);
     for (const { ring, coils, heat, mist, read } of hobs) {
       if (!ring.visible) continue;
       read(remaining);

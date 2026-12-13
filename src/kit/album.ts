@@ -7,7 +7,7 @@ import { photoKey } from './save';
 export class Album {
   readonly prints = ['', '', ''];
   private key: string;
-  constructor(level: string, private run: number) {
+  constructor(level: string, private run: number, readonly backLabel = 'press.back') {
     this.key = photoKey(level);
     try {
       const saved = JSON.parse(localStorage.getItem(this.key) ?? 'null');
@@ -48,12 +48,12 @@ export class Album {
     line.textContent = t('press.edition');
     const zoom = document.createElement('button');
     zoom.className = 'read-paper';
-    function enlarge(on: boolean) {
+    const enlarge = (on: boolean) => {
       page.classList.toggle('reading', on);
       zoom.setAttribute('aria-expanded', String(on));
-      zoom.setAttribute('aria-label', t(on ? 'press.back' : 'press.read'));
+      zoom.setAttribute('aria-label', t(on ? this.backLabel : 'press.read'));
       zoom.textContent = on ? '×' : '↗';
-    }
+    };
     zoom.onclick = () => enlarge(!page.classList.contains('reading'));
     enlarge(reading);
     page.append(line, zoom);

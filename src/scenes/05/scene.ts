@@ -30,7 +30,7 @@ const run = new Run(waves, 1),
 const prefs = settings(),
   audible = () => prefs.sound && !run.paused;
 const sounds = soundEffects(audible);
-const world = await buildSet(stage, sounds, book.checkpoint?.original);
+const world = await buildSet(stage, sounds);
 const lens = camera(stage, world, audible, (level) => enter(level));
 const { cues } = lens;
 const hud = playHud(waves, total, pause, begin);
@@ -175,7 +175,7 @@ function begin(saved?: Save) {
   closeCard();
   keyboard = false;
   s = saved ?? fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
-  album = new Album(id, s.run);
+  album = new Album(id, s.run, 'ice.press.back');
   lens.clear();
   cues.unlock();
   sounds.unlock();
@@ -234,8 +234,8 @@ function label() {
   const done = s.phase === 'photo' || s.phase === 'reward';
   const board = world.board;
   const key = done
-    ? resultLine(s.level, outcome(board, s.materials, s.released).reason, s.original, issues)
-    : goal(s.level, s.released, s.original);
+    ? resultLine(s.level, outcome(board, s.materials, s.released).reason, issues)
+    : goal(s.level, s.released);
   cues.say(demo !== null ? lesson(s.level, demo)?.line || key : s.parked !== null ? 'ice.play.fill' : key, done);
   cues.cast(
     board.actors.map((p) => (p.thaw ? flame : flake)),
@@ -258,8 +258,8 @@ function reset(watch: boolean, shot?: 'ignite' | 'flash' | 'gold') {
   changed = false;
   lens.hud.hidden = false;
   world.set.visible = true;
-  const board = layout(s.level, s.original);
-  world.load(s.level, watch ? board.start : s.materials, watch ? null : s.parked, s.original);
+  const board = layout(s.level);
+  world.load(s.level, watch ? board.start : s.materials, watch ? null : s.parked);
   issues = s.phase === 'photo' ? failures(board, s.materials, s.released) : [];
   run.open(s.level, 0, watch || s.phase !== 'arrange');
   hud.update(true, false, s.level, s.wins.length, '');
@@ -412,10 +412,7 @@ function play(dt: number) {
     return;
   }
   const show = point();
-  const idlePulse =
-    demo === null && s.phase === 'arrange' && !hand.active && hand.marked < 0
-      ? idleCue(idle, s.misses, false).pulse
-      : 0;
+  const idlePulse = demo === null && s.phase === 'arrange' && !hand.active ? idleCue(idle, s.misses, false).pulse : 0;
   world.dress(clock, dt, {
     phase: s.phase,
     age,
@@ -447,7 +444,7 @@ function ask(n: number) {
   run.phase = 'quiz';
   world.set.visible = false;
   const demo = (insert ??= demonstration(stage, world.get, bank));
-  const press = (cast ??= reporters(stage, 17, 8));
+  const press = (cast ??= reporters(stage, 20.5, 8));
   quiz = pressRound(id, n, rounds, bank, album, s.run, s.stats, book, {
     pose: (mood) => press.pose(n, mood),
     begin: demo.begin,
@@ -512,9 +509,9 @@ function frame(now: number) {
 document.body.classList.add(id);
 // Preview the actual checkpoint without starting the clock or writing a take.
 const preview = book.checkpoint ?? s;
-world.load(preview.level, preview.materials, preview.parked, preview.original);
+world.load(preview.level, preview.materials, preview.parked);
 const previewPhase = preview.phase === 'wrap' || preview.phase === 'album' ? 'photo' : preview.phase;
-world.dress(0, 0, { phase: previewPhase, age: 0, released: preview.released });
+world.dress(0, 0, { phase: previewPhase, age: 0, released: preview.released, preview: true });
 lens.hud.hidden = true;
 chrome(prefs, 'ice.name', () => {
   hud.label();

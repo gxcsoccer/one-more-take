@@ -52,7 +52,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     $('ice-reshoot').textContent = t('ice.reshoot');
     // The small prints are cropped from the full table. For an
     // enlargement, photograph the same saved poses with a close lens.
-    world.load(n, s.wins[n], null, s.original);
+    world.load(n, s.wins[n]);
     world.dress(shotTimes[n] ?? 0.56, 0, { phase: 'photo', age: 0, released: world.board.gift !== undefined });
     const copies = closeUps();
     const holder = preview.querySelector('.ice-enlargement')!;
@@ -70,7 +70,9 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     $('ice-notes').children[1].textContent = t('ice.play.pipe');
     $('watch').textContent = t(demo ? 'guide.skip' : 'guide.again');
     $('ice-glow').textContent = t('ice.glow');
-    roll.invite.textContent = t('ice.inviteStamp');
+    roll.invite.querySelector('span')!.textContent = t(
+      roll.invite.classList.contains('missed') ? 'ice.missedStamp' : 'ice.inviteStamp'
+    );
     $('ice-replay').textContent = t('ice.reshoot');
     $('ice-clean').textContent = t('ice.clean');
     roll.camera.setAttribute('aria-label', t('ice.play.film'));
@@ -141,46 +143,29 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     const { fullWidth, fullHeight, offsetX, offsetY, width, height } = lens.view!;
     const targets = world.actors.map(({ x, y, z, radius }) => {
       const p = stage.toClient(x, y, z);
-      const zoom = (2 * (stage.toClient(x + radius, y, z).x - p.x)) / innerHeight;
-      return { p, zoom };
+      const span = (2 * (stage.toClient(x + radius, y, z).x - p.x) * width) / innerWidth;
+      return {
+        left: offsetX + (p.x * width) / innerWidth - span / 2,
+        top: offsetY + (p.y * height) / innerHeight - span / 2,
+        span,
+      };
     });
-    world.badges(false);
-    try {
-      return targets.map(({ p, zoom }) => {
-        lens.setViewOffset(
-          fullWidth,
-          fullHeight,
-          offsetX + (p.x / innerWidth - zoom / 2) * width,
-          offsetY + (p.y / innerHeight - zoom / 2) * height,
-          width * zoom,
-          height * zoom
-        );
-        const frame = document.createElement('canvas');
-        void stage.nextFrame((canvas) => {
-          const size = Math.min(canvas.width, canvas.height);
-          frame.width = frame.height = Math.min(852, size);
-          const ctx = frame.getContext('2d')!;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(
-            canvas,
-            (canvas.width - size) / 2,
-            (canvas.height - size) / 2,
-            size,
-            size,
-            0,
-            0,
-            frame.width,
-            frame.height
-          );
+    return stage.squareStills(852, (expose) => {
+      world.badges(false);
+      try {
+        return targets.map(({ left, top, span }) => {
+          lens.setViewOffset(fullWidth, fullHeight, left, top, span, span);
+          const canvas = expose();
+          const frame = document.createElement('canvas');
+          frame.width = frame.height = canvas.width;
+          frame.getContext('2d')!.drawImage(canvas, 0, 0);
+          return frame;
         });
-        stage.render(0);
-        return frame;
-      });
-    } finally {
-      lens.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, width, height);
-      world.badges(true);
-      stage.render(0);
-    }
+      } finally {
+        lens.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, width, height);
+        world.badges(true);
+      }
+    });
   }
   function photo(
     s: Save,
@@ -217,10 +202,10 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
       badge.classList.toggle('hot', warm);
       card.prepend(frame);
       card.append(badge);
-      if (gold && i === 0) card.append(goldPrint());
       prints.append(card);
       paper.develop(i, frame, right[i], card);
     }
+    if (gold) prints.append(goldPrint());
     if (won && (!s.stamped[s.level] || gold)) {
       reel[s.level] = shots;
       shotTimes[s.level] = time;
@@ -262,7 +247,7 @@ export function camera(stage: Stage, world: Set05, audible: () => boolean, repla
     });
     for (const [i, materials] of s.wins.entries()) {
       if (!reel[i]) {
-        world.load(i, materials, null, s.original);
+        world.load(i, materials);
         world.dress(0.56, 0, { phase: 'photo', age: 0, released: world.board.gift !== undefined });
         reel[i] = capture(world.actors);
       }

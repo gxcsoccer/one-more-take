@@ -20,6 +20,7 @@ describe('A ten-second rehearsal', () => {
         expect(idleCue(age, misses, false)).toEqual({ pulse: 0, point: false });
       expect(idleCue(12.5, misses, false)).toEqual({ pulse: 1, point: false });
       expect(idleCue(18.5, misses, false)).toEqual(idleCue(12.5, misses, false));
+      for (const age of [13, 14, 19, 25, 31]) expect(idleCue(age, misses, false)).toEqual({ pulse: 1, point: false });
       expect(idleCue(15, misses, false)).toEqual({ pulse: 0, point: false });
     }
   });

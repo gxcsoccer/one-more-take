@@ -142,6 +142,16 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   }
   assert(await page.isVisible('#modal .controls'));
   assert.match(await page.textContent('#modal .controls'), /Drag a spoon/);
+  assert(
+    await page.evaluate(() => {
+      const task = document.querySelector('#modal .sheet p');
+      return (
+        task.innerText.trim().split('\n').length === 3 &&
+        getComputedStyle(task).fontSize === getComputedStyle(document.querySelector('#modal .controls')).fontSize
+      );
+    }),
+    'Show the goal and full-size controls on the title card'
+  );
   await shot('119-ice-story');
   await page.keyboard.press('Tab');
   assert.match(await page.textContent('#modal .controls'), /number keys/);
@@ -161,7 +171,7 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   ]);
   await frames(1);
   assert.equal(await omt('o.saved.burns'), 0);
-  assert(await page.isVisible('#ice-invite'));
+  assert(await page.isVisible('#ice-invite svg'));
   await shot('121b-ice-stamp-rule');
   await page.tap('.shoot-pause');
   assert(await omt('o.paused'));
@@ -212,6 +222,8 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   await photo('melt');
   assert(await page.isVisible('#ice-camera .ice-seal:not(.earned)'));
   assert.equal(await page.locator('#prints .ice-gold').count(), 0);
+  assert(await page.isVisible('#ice-invite.missed svg'));
+  assert.match(await page.textContent('#ice-invite'), /No gold this time/);
   assert.equal(await omt('o.saved.stamped[0]'), true);
   assert.deepEqual(await omt('o.cause'), { kind: 'spoon', index: 2 });
   assert(await page.isVisible('#next'));
@@ -229,6 +241,7 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   assert(await page.isVisible('.guide-hand'));
   assert.deepEqual(await omt('o.cause'), { kind: 'spoon', index: 1 });
   assert(await page.isVisible('.guide-target.cause'));
+  assert(!(await page.isVisible('#ice-invite')));
   await shot('123-ice-hint');
   await retry();
   assert.equal(await page.locator('.guide-key').count(), 0);
@@ -356,7 +369,7 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   await place(3, 5);
   await place(8, 6);
   await light();
-  await wait('o.age>2.57');
+  await wait('o.age>2.98');
   await shot('132b-ice-near-miss-zh');
   await wait("o.age>5.2 && o.saved.phase==='burn'");
   await shot('132c-ice-hairpin-zh');
@@ -369,6 +382,7 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   await wait('o.age>=3.2');
   await shot('136-ice-final-zh');
   assert(await omt('o.saved.stamped[7]'));
+  assert.equal(await page.locator('#prints > .ice-gold').count(), 1);
   assert(await page.isVisible('#ice-replay'));
   await page.tap('#ice-replay');
   await phase('live');
@@ -389,12 +403,23 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   assert.match(await page.textContent('#ice-glow'), /不会这样发光/);
   assert.equal(await page.locator('.ice-print .ice-gold').count(), 5);
   await shot('126-ice-album-zh');
+  const playBuffer = () =>
+    page.evaluate(() => {
+      const { width, height } = document.querySelector('#stage canvas');
+      return [width, height, window.__omt.pixelRatio];
+    });
+  const beforeEnlargement = await playBuffer();
   await page.locator('.ice-print').nth(7).tap();
   assert.equal(await omt('o.saved.phase'), 'album');
   assert.equal(await page.locator('#ice-preview[open] canvas').count(), 3);
+  const sizes = await page
+    .locator('#ice-preview[open] canvas')
+    .evaluateAll((cards) => cards.map(({ width, height }) => [width, height]));
   assert(
-    await page.locator('#ice-preview[open] canvas').evaluateAll((cards) => cards.every((card) => card.width >= 640))
+    sizes.every(([w, h]) => w === h && w >= 640),
+    'Close-ups need sharp square prints, got ' + JSON.stringify(sizes)
   );
+  assert.deepEqual(await playBuffer(), beforeEnlargement, 'The camera must restore the game resolution');
   assert(await page.isVisible('#ice-preview .ice-gold'));
   await shot('138-ice-preview-zh');
   await page.tap('#ice-cancel');
@@ -422,6 +447,15 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
       await game(() => window.__omt.interview?.state === 'retry');
       await page.waitForSelector('.observation:not([hidden])');
       assert.equal(await omt('o.interview.photos'), 1);
+      assert.equal(await page.textContent('.press-back'), '回到片场');
+      assert(
+        await page
+          .locator('.speech b, .press-back')
+          .evaluateAll(
+            (labels) =>
+              labels.length === 2 && labels.every((label) => parseFloat(getComputedStyle(label).fontSize) >= 16)
+          )
+      );
       await shot('128-ice-interview-zh');
     }
     await page.tap('.opts button[data-i="' + answer + '"]');
@@ -451,7 +485,14 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   const captionsFit = () =>
     page.evaluate(() => {
       const labels = [...document.querySelectorAll('.newspaper .photo-fact')];
-      return labels.length === 3 && labels.every((label) => label.scrollWidth <= label.clientWidth + 1);
+      const facts = [...document.querySelectorAll('.ice-findings span')];
+      return (
+        labels.length === 3 &&
+        facts.length === 3 &&
+        [...labels, ...facts].every(
+          (label) => label.scrollWidth <= label.clientWidth + 1 && parseFloat(getComputedStyle(label).fontSize) >= 16
+        )
+      );
     });
   assert(await captionsFit(), 'Chinese photo captions must fit their columns');
   await page.tap('#btn-lang');

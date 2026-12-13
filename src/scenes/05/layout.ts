@@ -8,7 +8,7 @@ const far = -29.5,
   front = 18;
 export const total = 8;
 
-export function layout(n: number, original = false) {
+export function layout(n: number) {
   const board: Board = { nodes: [], links: [], stoves: [], actors: [], start: [] };
   const { nodes, links, stoves, actors, start } = board;
   const node = (x: number, z: number) => nodes.push({ x, z }) - 1;
@@ -37,63 +37,18 @@ export function layout(n: number, original = false) {
   }
   const queen = (at: number) => actors.push({ at, thaw: false });
   const baby = (at: number) => actors.push({ at, thaw: true });
-  // Finish an existing shoot on its own boards, including earned
-  // negatives and a burn interrupted before the update.
-  if (original && n >= 5) {
-    switch (n) {
-      case 5: {
-        // A metal spoon sealed in the upper ice comes out with the duckling.
-        board.gift = 0;
-        baby(row(hob(-26.25, far), 'w'));
-        baby(row(hob(-26.25, near), 'sww'));
-        start.push('steel', 'steel');
-        break;
-      }
-      case 6: {
-        // Two burners. The long bridge cannot be completed before the first
-        // rescue. When it is completed the side branch will be hot too.
-        board.gift = 0;
-        baby(row(hob(-35, far), 'ww'));
-        const split = row(hob(-35, 20.4), 'ss');
-        queen(row(pipe(split, 0, -4.7), 's'));
-        baby(row(split, 'ww'));
-        start.push('wood', 'steel');
-        break;
-      }
-      case 7: {
-        // Either inlet can heat the central bridge. The queen is exposed
-        // at the join. The longer outlet needs the spoon from the middle ice.
-        board.gift = 1;
-        const source = hob(-35, -4.7);
-        const neck = row(source, 's');
-        queen(row(pipe(neck, -17.5, far), 's'));
-        baby(row(neck, 'ww'));
-        const low = row(pipe(source, -35, 20.4), 'w');
-        connect(neck, low);
-        baby(row(low, 'sww'));
-        start.push('wood', 'steel');
-        break;
-      }
-      default:
-        throw new Error('Missing original layout');
-    }
-    return board;
-  }
   switch (n) {
     case 0:
       queen(row(hob(-26.25, mid), 'sss'));
       start.push('wood');
       break;
     case 1: {
-      if (original) baby(row(hob(-26.25, mid), 'sws'));
-      else {
-        // Silver on the upper rail bypasses the first spoon only.
-        // Both paths still meet the wooden link beside the duckling.
-        const source = hob(-26.25, 7);
-        const join = row(source, 's');
-        baby(row(join, 'ws'));
-        connect(row(pipe(source, -26.25, -20), 'w'), join);
-      }
+      // The upper rail bypasses the first spoon only. Both paths still
+      // meet the wooden link beside the duckling.
+      const source = hob(-26.25, 7);
+      const join = row(source, 's');
+      baby(row(join, 'ws'));
+      connect(row(pipe(source, -26.25, -20), 'w'), join);
       start.push('steel');
       break;
     }
@@ -112,10 +67,10 @@ export function layout(n: number, original = false) {
     case 3: {
       // The same pulse can traverse the direct bridge, but not the loop.
       // The fourth spoon sits above the stove, in full view.
-      const x = original ? -35 : -24.5;
+      const x = -24.5;
       const source = hob(x, near);
-      const high = row(pipe(source, original ? x : x - span, far), 'ssss');
-      const low = row(source, original ? 'ssws' : 'sws');
+      const high = row(pipe(source, x - span, far), 'ssss');
+      const low = row(source, 'sws');
       connect(high, low);
       baby(low);
       start.push('wood');

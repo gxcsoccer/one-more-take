@@ -220,6 +220,29 @@ export class Stage {
     this.camera.updateMatrixWorld();
   }
 
+  /** Shoot square stills at their own resolution. A print is independent of
+   * the display size and game clock. Leave CSS and the camera to the caller. */
+  squareStills<T>(pixels: number, shoot: (expose: () => HTMLCanvasElement) => T) {
+    const r = this.renderer, before = r.getSize(new THREE.Vector2());
+    const side = Math.ceil(pixels / r.getPixelRatio());
+    const fit = (w: number, h: number) => {
+      r.setSize(w, h, false);
+      this.composer.setSize(w, h);
+    };
+    try {
+      fit(side, side);
+      return shoot(() => {
+        this.composer.render(0);
+        return r.domElement;
+      });
+    } finally {
+      fit(before.x, before.y);
+      // Redraw the table without counting the photo as a frame of play
+      // or draining the readers waiting for the next game frame.
+      this.composer.render(0);
+    }
+  }
+
   /** Read the finished frame before WebGL discards its drawing buffer. */
   private readers: ((canvas: HTMLCanvasElement) => void)[] = [];
   nextFrame<T>(read: (canvas: HTMLCanvasElement) => T) {

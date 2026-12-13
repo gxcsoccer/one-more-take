@@ -179,8 +179,8 @@ describe('Spoon puzzles', () => {
       { kind: 'spoon', index: 4 },
       { kind: 'spoon', index: 3 },
     ]);
-    expect(resultLine(2, 'melt', false, failed)).toBe('ice.play.meltBlocked');
-    expect(resultLine(2, 'melt', false, failed.reverse())).toBe('ice.play.blockedMelt');
+    expect(resultLine(2, 'melt', failed)).toBe('ice.play.meltBlocked');
+    expect(resultLine(2, 'melt', failed.reverse())).toBe('ice.play.blockedMelt');
     expect(failures(b, b.start, false)).toHaveLength(1);
   });
   it('marks the actual hot contact, last lit segment or metal branch on every possible miss', () => {
