@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [monster, blackout, wardrobe, bath, stunt]
+        scene: [monster, blackout, wardrobe, bath, stunt, ice]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
