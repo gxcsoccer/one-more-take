@@ -14,7 +14,9 @@ A tabletop film set for one child on an iPad. Each scene puts a Singapore Primar
 
 **Scene 05 · Ice Queen Express** is playable in both languages. Deliver an ice duck to the palace with her crown intact. Race five ice cubes, join two empty trays and plan the royal tour under cover.
 
-[Ice Queen Express plan and pictures](docs/plan/ice-sculpture-delivery.md) · [Stunt Double Day plan and pictures](docs/plan/stunt-double-day.md) · [The Star’s Bath plan and pictures](docs/plan/stars-bath-water.md) · [Shadow Wardrobe plan and pictures](docs/plan/shadow-wardrobe.md) · [Blackout Hide-and-Seek plan and pictures](docs/plan/blackout-hide-and-seek.md) · [Shadow Monster plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
+**Scene 07 · Underwater Post Office** is playable in both languages. Help the duck stamp dry letters before the last boat. Test two claims about air, then plan the final pair behind a blind.
+
+[Underwater Post Office plan and pictures](docs/plan/underwater-post-office.md) · [Ice Queen Express plan and pictures](docs/plan/ice-sculpture-delivery.md) · [Stunt Double Day plan and pictures](docs/plan/stunt-double-day.md) · [The Star’s Bath plan and pictures](docs/plan/stars-bath-water.md) · [Shadow Wardrobe plan and pictures](docs/plan/shadow-wardrobe.md) · [Blackout Hide-and-Seek plan and pictures](docs/plan/blackout-hide-and-seek.md) · [Shadow Monster plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
 
 ## Play locally
 
@@ -23,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe`, `?scene=bath`, `?scene=stunt` or `?scene=ice` directly.
+Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe`, `?scene=bath`, `?scene=stunt`, `?scene=ice` or `?scene=mail` directly.
 
 - In Shadow Monster, drag either toy with one finger. Cover each glowing window and line up the gold eye with the yellow tape. With the light off, move the toys before tapping the board.
   On desktop, W and S move the lamp, the left and right arrows move the duck and Space taps the board.
@@ -37,6 +39,8 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. Ch
 - With the curtain down, tap a suspect on his chest and a photograph on the table. You can change either until you clap the slate. Use Up to plug in, keys 1–5 across the two rows from top left, A–C for the prints and Space to jump or clap.
 - In Ice Queen Express, push a sample up under the cart or tap it. The first cart waits up to four seconds for you. Pick the first and last cubes to melt and clap. Give each empty tray an arrow and slide the red latch up. On the full trip, pull the red lever to stop once. Under cover, choose a plate at each desk and slide the lever towards the stop. Clap when ready.
 - On the keyboard, use Left and Right to fit a plate and Down to toggle a stop. Pick cubes with A–E from the left. Choose ↓, = or ↑ with A, S, D for the left tray and J, K, L for the right. Up joins the trays. Under cover, use A or D for the first plate, J or L for the second, and Left or Right for the stop. Space claps or continues.
+- In Underwater Post Office, red OUT lifts the duck. Blue IN lowers the duck and spends one light on the can. Choose the bell or the can to test first. On the belt match the waterline to the arrow. Under the blind tap the wax to seal each letter, then the clapper. Tap a seal to replan from there.
+- On the keyboard, use Left or I for IN, Right or O for OUT, A and B for the seals, Backspace to undo and Space to clap. Use Tab and Enter for the two disputes.
 - Pause to mute or return to the lot. Continue from the last target on the same device. At wrap, open the take book to compare predictions and see the results. The reporters have three optional questions.
 
 ## Check the game
@@ -48,20 +52,20 @@ npm run build
 npm run smoke
 ```
 
-The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all six scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the running double, the hidden fault, the melt race, both tray arrangements, the stamped delivery, a trip under cover, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
+The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the running double, the hidden fault, the melt race, both tray arrangements, the stamped delivery, a trip under cover, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
 | Path | Responsibility |
 | --- | --- |
-| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing, sensor readings, articulated movement, the jump, heat transfer and melting |
+| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing, sensor readings, articulated movement, the jump, heat transfer, melting, water displacement and stamp contact |
 | `src/kit/stage.ts` | Table, room light, rendering and camera projection with framing supplied by the scene |
 | `src/kit/props/` | Reusable models, animation and grip positions |
 | `src/kit/run.ts`, `input.ts`, `hud.ts`, `quiz.ts` | Shared timing, prediction and reveal, controls, cards and reporter questions |
 | `src/kit/save.ts`, `evidence.ts` | Device preferences and an atomic per-scene checkpoint with its evidence |
 | `src/scenes/index.ts` | Slate order, stable links and dynamic imports |
-| `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/`, `src/scenes/04/`, `src/scenes/11/`, `src/scenes/05/` | Scene assembly, data, verdicts, hints and tests |
+| `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/`, `src/scenes/04/`, `src/scenes/11/`, `src/scenes/05/`, `src/scenes/07/` | Scene assembly, data, verdicts, hints and tests |
 | `src/i18n.ts` | Shared copy and science terms in both languages |
 | `public/assets/manifest.json` | Textures, models and sounds. Missing art retains a stand-in and missing sounds are silent. |
 
-The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1` and Ice Queen Express from `omt.scene.ice.v1`.
+The number printed on a slate is independent of the storage key. Older `?scene=01` and `?scene=02` links return to the lot. Their saved takes and evidence stay on the device unchanged. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Queen Express from `omt.scene.ice.v1` and Underwater Post Office from `omt.scene.mail.v1`.

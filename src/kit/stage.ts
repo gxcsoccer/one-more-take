@@ -251,6 +251,8 @@ export class Stage {
     }
   }
 
+  /** A deep set can hang its own curtains behind the painted flats. */
+  get backdrop() { return this.skins.sky; }
   /** Pixel ratio the game is currently rendering at. */
   get pixelRatio() { return this.renderer.getPixelRatio(); }
 }

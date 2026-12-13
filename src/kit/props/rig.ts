@@ -41,7 +41,7 @@ export async function stockroom(stage: Stage, keys: readonly string[]) {
     stage.art.loaded.push('model:' + key);
   }
   await Promise.allSettled([stage.dress(false), ...keys.map(load)]);
-  return (key: string) => models.get(key)?.clone() ?? new THREE.Group();
+  return Object.assign((key: string) => models.get(key)?.clone() ?? new THREE.Group(), { load });
 }
 
 export function studioLight(stage: Stage, intensity: number) {
