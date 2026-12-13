@@ -279,6 +279,7 @@ async function loadScene() {
     __omt: {
       id, get ready() { return stage.art.ready; }, get art() { return stage.art; },
       get phase() { return run.phase; }, get paused() { return run.paused; }, get age() { return run.age; },
+      get seconds() { return time; },
       get wave() { return run.waveIx; }, get elapsed() { return s.elapsed; },
       get stats() { return { ...s.stats, done: s.done }; }, get saved() { return book.checkpoint; },
       get log() { return book.forRun(s.run); }, get pose() { return visibleRide(); },

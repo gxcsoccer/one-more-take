@@ -273,6 +273,7 @@ async function open() {
   Object.assign(window, {
     __omt: {
       id, get phase() { return shoot.phase; }, get paused() { return shoot.paused; },
+      get seconds() { return time; },
       get stats() { return { ...s.stats, done: s.done }; }, get wave() { return shoot.waveIx; },
       get saved() { return book.checkpoint; }, get grips() { return set.grips; },
       get goal() { return order(s); }, get water() { return water(s); }, get mode() { return pose().mode; },

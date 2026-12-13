@@ -238,6 +238,7 @@ async function loadScene() {
   Object.assign(window, { __omt: {
     id, get ready() { return stage.art.ready; }, get art() { return stage.art; },
     get phase() { return run.phase; }, get paused() { return run.paused; }, get age() { return run.age; },
+    get seconds() { return time; },
     get stats() { return { ...s.stats, done: s.done }; }, get canPress() { return canPress(); },
     get pose() { return direct(s, run.age); }, get grips() { return set.grips; },
     get saved() { return book.checkpoint; }, get log() { return book.forRun(s.run); },

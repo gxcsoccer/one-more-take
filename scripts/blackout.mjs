@@ -1,12 +1,14 @@
 // Play with real taps and a drag. Lift the partition only while paused for the shadow check.
+import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
 
 export async function blackout({ page, root, shot, phase, omt, drag }) {
+  const game = gameWait(page);
   const tap = async key => {
     const p = await omt('o.' + key);
     await page.touchscreen.tap(p.x, p.y);
   };
-  const found = n => page.waitForFunction(n => {
+  const found = n => game(n => {
     const o = window.__omt;
     return o.stats.found === n && o.phase !== 'cheer';
   }, n);
@@ -27,9 +29,9 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   await phase('live');
   assert(await omt('o.doorDuck && o.rig.on'), 'The duck should already be standing under the EXIT sign');
   await tap('face');
-  await page.waitForFunction(() => window.__omt.stats.woke === 1);
+  await game(() => window.__omt.stats.woke === 1);
   await shot('60-blackout-awake');
-  await page.waitForFunction(() => !window.__omt.resetting);
+  await game(() => !window.__omt.resetting);
   assert(!await omt('o.rig.on || o.stats.found'));
   await tap('switch');
   const [handle, aim, duck] = await omt('[o.handle, o.aim, o.duck]');
@@ -86,7 +88,7 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   // The first resumed frame puts the switch back over the canvas.
   await page.waitForSelector('#power');
   await tap('switch');
-  await page.waitForFunction(() => !window.__omt.rig.on && window.__omt.measured.byExit);
+  await game(() => !window.__omt.rig.on && window.__omt.measured.byExit);
   const remaining = await omt('o.charge');
   assert(remaining > 0, 'The switch should turn the lamp off before the battery runs out');
   await tap('duck');
@@ -98,7 +100,7 @@ export async function blackout({ page, root, shot, phase, omt, drag }) {
   await tap('mirror');
   assert(await omt('o.measured.bounce && !o.measured.clean && o.measured.catLit'));
   await page.click('#rotate');
-  await page.waitForFunction(() => window.__omt.progress > 0 || window.__omt.phase === 'cheer');
+  await game(() => window.__omt.progress > 0 || window.__omt.phase === 'cheer');
   await shot('63-blackout-mirror-zh');
   await found(4);
   await phase('blind');

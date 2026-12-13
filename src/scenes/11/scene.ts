@@ -282,6 +282,7 @@ async function loadScene() {
     __omt: {
       id, get ready() { return stage.art.ready; }, get art() { return stage.art; },
       get phase() { return run.phase; }, get paused() { return run.paused; }, get age() { return run.age; },
+      get seconds() { return time; },
       get wave() { return run.waveIx; }, get elapsed() { return s.elapsed; },
       get cue() { return pose().cue ?? null; },
       get needs() { return rolling(s.done) ? [...need(s.done)] : []; },

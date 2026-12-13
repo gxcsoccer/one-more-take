@@ -321,6 +321,7 @@ Object.assign(window, {
   __omt: {
     get activeSounds() { return sound.active; },
     get phase() { return shoot.phase; },
+    get seconds() { return seconds; },
     get wave() { return wave().id; },
     get target() { return target(); },
     get catX() { return cat.x; },

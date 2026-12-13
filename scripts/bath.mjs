@@ -1,8 +1,10 @@
 // Work the actual handles, probe, dial and clapper. Check the positions
 // of the model pins as well as the readings entered in the notebook.
+import { gameWait } from './game-time.mjs';
 import assert from 'node:assert/strict';
 
 export async function bath({ page, root, shot, phase, omt, drag }) {
+  const game = gameWait(page);
   const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'bath' && window.__omt.ready);
@@ -22,13 +24,13 @@ export async function bath({ page, root, shot, phase, omt, drag }) {
     await page.mouse.down();
     await page.mouse.move(a.x, y, { steps: 3 });
     if (pause) {
-      await page.waitForFunction(() => {
+      await game(() => {
         const o = window.__omt;
         return o.motion && o.measures.valves.some(v => v.vessel === 'kettle' && !v.upright)
           && o.measures.celsius > 34.1;
       });
       await shot('83-bath-pour');
-      await page.waitForFunction(() => {
+      await game(() => {
         const o = window.__omt;
         return o.measures.parts > 14.99 && o.measures.valves.every(v => v.upright);
       });
@@ -36,7 +38,7 @@ export async function bath({ page, root, shot, phase, omt, drag }) {
       await shot('84-bath-too-hot');
     }
     await page.mouse.up();
-    await page.waitForFunction(() => window.__omt.readyForTake);
+    await game(() => window.__omt.readyForTake);
     const [p, w, m] = await omt('[o.saved.pours.at(-1),o.water,o.measures]');
     assert.equal(p.vessel, key);
     assert.equal(p.starts.length, n);
@@ -44,16 +46,16 @@ export async function bath({ page, root, shot, phase, omt, drag }) {
   };
   const clap = async () => {
     await press('tap-board');
-    await page.waitForFunction(() => window.__omt.developed);
+    await game(() => window.__omt.developed);
   };
   const next = async () => {
     await press('carry-on');
-    await page.waitForFunction(() => window.__omt.phase !== 'shot');
+    await game(() => window.__omt.phase !== 'shot');
   };
   const dip = async i => {
     const grips = await omt('o.grips');
     await drag(grips.probe, grips.targets[i], 4);
-    await page.waitForFunction(n => window.__omt.probe.dip === n && window.__omt.probe.seconds >= 2.43, i);
+    await game(n => window.__omt.probe.dip === n && window.__omt.probe.seconds >= 2.43, i);
   };
 
   await page.goto(root);
@@ -129,7 +131,7 @@ export async function bath({ page, root, shot, phase, omt, drag }) {
   assert(await omt('o.saved.result === "cold" && !o.measures.towel && o.saved.lamps === 1'));
   await shot('89-bath-shiver');
   await reload();
-  await page.waitForFunction(() => window.__omt.developed);
+  await game(() => window.__omt.developed);
   assert.equal(await omt('o.stats.shots'), 1);
   await next();
   await page.click('.shoot-pause');
@@ -159,7 +161,7 @@ export async function bath({ page, root, shot, phase, omt, drag }) {
     const answer = await omt('o.quizAnswer');
     if (!n) {
       await choose((answer + 1) % 4);
-      await page.waitForFunction(() => window.__omt.interview.pair.every(p => p.spout));
+      await game(() => window.__omt.interview.pair.every(p => p.spout));
       assert.equal(await omt('o.interview.state'), 'acting');
       await shot('93-bath-pair-zh');
       await page.waitForSelector('[data-state="retry"] .observation');

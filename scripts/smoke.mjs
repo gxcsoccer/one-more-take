@@ -1,5 +1,6 @@
 // Launch from the lot, use the real grips and verify each checkpoint.
 // npm run smoke plays the whole lot. Pass one stable scene id to start with a fresh save.
+import { gameWait } from './game-time.mjs';
 import { chromium } from 'playwright-core';
 import { mail } from './mail.mjs';
 import { ice } from './ice.mjs';
@@ -59,7 +60,8 @@ const fail = msg => { throw new Error(msg); };
 const omt = expr => page.evaluate(`(() => { const o = window.__omt; return ${expr}; })()`);
 const shot = name => page.screenshot({ path: `${out}/${name}.png` });
 const wait = ms => page.waitForTimeout(ms);
-const phase = (p, timeout = 20000) => page.waitForFunction(want => window.__omt.phase === want, p, { timeout: timeout * SLOW });
+const game = gameWait(page);
+const phase = p => game(want => window.__omt.phase === want, p);
 
 async function drag(from, to, steps = 12) {
   await page.mouse.move(from.x, from.y);
@@ -143,7 +145,7 @@ async function monster() {
   await lame.close();
   const missing = all.filter(n => !some.includes(n));
   if (missing.join() !== 'floor,target-4-spooked') fail('Unexpected missing art: ' + missing.join());
-  const acted = state => page.waitForFunction(s => window.__omt.interview?.state === s, state);
+  const acted = state => game(s => window.__omt.interview?.state === s, state);
   const answer = async (translate = false) => {
     await phase('quiz');
     const index = await omt('o.quizAnswer'), n = await omt('o.stats.asked');
@@ -204,8 +206,8 @@ async function monster() {
   // One pointer; a cut can arrive before the second drag on an easy window.
   // A hit starts a 1.05 s cheer. Stop waiting as soon as it starts, even
   // when a software renderer finishes the move before its settle deadline.
-  const settle = (count, ms) => page.waitForFunction(([n, until]) =>
-    window.__omt.stats.scared !== n || Date.now() >= until, [count, Date.now() + ms * SLOW]);
+  const settle = async (count, ms) => game(([n, until]) =>
+    window.__omt.stats.scared !== n || window.__omt.seconds >= until, [count, await omt('o.seconds') + ms / 1000]);
   const put = async (what, v) => {
     const before = await omt('o.stats.scared');
     for (let i = 0; i < 4; i++) {
@@ -238,7 +240,7 @@ async function monster() {
   const missed = async direction => {
     await clap();
     if (direction === 'left') await reloadTake();
-    await page.waitForFunction(d => window.__omt.advice === d, direction, { timeout: 10000 * SLOW });
+    await game(d => window.__omt.advice === d, direction, 10);
     if (!(await omt('o.lampOn')) || (await omt('o.reading.clean'))) fail('Shadow Monster: a miss should reveal the wrong pose');
     await board('ACTION!');
     await shot('44-monster-' + direction);
@@ -257,10 +259,10 @@ async function monster() {
   if (cast.size !== 18) fail('Expected six full sets of three reactions');
   const seen = new Set(), reactions = new Set();
   for (let n = 0; n < 17; n++) {
-    await page.waitForFunction(k => {
+    await game(k => {
       const o = window.__omt;
       return o.stats.scared === k && o.phase === (k < 13 ? 'live' : 'blind');
-    }, n, { timeout: 20000 * SLOW });
+    }, n);
     const homes = await omt('o.targetHomes');
     if (homes.length !== (n >= 8 && n < 12 ? 2 : 1)) fail('Shadow Monster: wrong number of glowing windows');
     for (const home of homes) {
@@ -278,14 +280,14 @@ async function monster() {
     });
     checkFaces(homes, false);
     if (n === 4 || n === 12) {
-      await page.waitForFunction(() => document.getElementById('burst').hidden && document.getElementById('caption').textContent, null, { timeout: 20000 * SLOW });
+      await game(() => document.getElementById('burst').hidden && document.getElementById('caption').textContent);
       if (!(await omt('o.lampOn && !!o.target.band && !o.target.sleepers.length'))) fail('Shadow Monster: teach height in the light, without sleepers');
       if (!['Make the monster this tall!', '让金眼睛和黄条一样高！'].includes(await page.textContent('#caption'))) fail('Shadow Monster: missing height caption');
     }
     if (n === 1 || n === 5) {
       // Even a pose already covering the next window cannot win or wake anyone.
-      const before = await omt('o.stats.time');
-      await page.waitForFunction(t => window.__omt.stats.time > t + 1.25, before, { timeout: 20000 * SLOW });
+      const before = await omt('[o.stats.time, o.seconds]');
+      await game(([t, s]) => window.__omt.stats.time > t + 1.25 && window.__omt.seconds > s + 1.25, before);
       if ((await omt('o.stats.scared')) !== n || (await omt('o.stats.woke')) || (await omt('o.scare'))) fail('Shadow Monster: the pose carried across the cut scored or woke someone');
       if (n === 1 && !(await omt('o.reading.clean'))) fail('Shadow Monster: no longer testing overlapping windows');
     }
@@ -294,10 +296,10 @@ async function monster() {
       // At this known wrong pose the window and height are correct, but a single sleeper is covered.
       await put('duck', 1);
       await put('lamp', 58);
-      await page.waitForFunction(() => window.__omt.stats.woke >= 1 && window.__omt.advice, null, { timeout: 20000 * SLOW });
+      await game(() => window.__omt.stats.woke >= 1 && window.__omt.advice);
       await shot('41-monster-woke');
-      const before = await omt('o.stats.time');
-      await page.waitForFunction(t => window.__omt.stats.time > t + 4, before, { timeout: 30000 * SLOW });
+      const before = await omt('[o.stats.time, o.seconds]');
+      await game(([t, s]) => window.__omt.stats.time > t + 4 && window.__omt.seconds > s + 4, before, 30);
       if (!(await omt('o.stats.woke === 1 && o.stats.scared === 5'))) fail('Shadow Monster: one resting pose counted more than once');
       await page.click('.shoot-pause');
       await reloadTake('.shoot-scenes');
@@ -336,8 +338,8 @@ async function monster() {
       if ((await omt('o.lampOn'))) fail('Shadow Monster: the prediction was lit before ACTION');
       await clap();
     }
-    await page.waitForFunction(k => window.__omt.stats.scared === k + 1, n, { timeout: 20000 * SLOW });
-    await page.waitForFunction(() => window.__omt.phase !== 'cheer' || window.__omt.targetHomes.every(h => h.spot.scale >= 2));
+    await game(k => window.__omt.stats.scared === k + 1, n);
+    await game(() => window.__omt.phase !== 'cheer' || window.__omt.targetHomes.every(h => h.spot.scale >= 2));
     const popped = await omt('o.targetHomes');
     checkFaces(popped, true);
     if (popped.length === 2) {
@@ -453,7 +455,7 @@ try {
   console.log('smoke ok:', only || ids.join(', '));
 } catch (e) {
   await shot('zz-failure').catch(() => {});
-  console.error(String(e.message || e));
+  console.error(e.stack || String(e));
   if (errors.length) console.error(errors.join('\n'));
   process.exitCode = 1;
 } finally {
