@@ -35,6 +35,7 @@ export function guidance(parent: HTMLElement, audible: () => boolean) {
   parent.appendChild(root);
   const [line, ring, hand] = [...root.children] as HTMLElement[];
   const badges: HTMLElement[] = [];
+  const targets = [ring];
   let key = '',
     unlocked = false;
   let current: SpeechSynthesisUtterance | undefined;
@@ -116,7 +117,8 @@ export function guidance(parent: HTMLElement, audible: () => boolean) {
     node.style.top = p.y + 'px';
   };
   function clear() {
-    ring.hidden = hand.hidden = true;
+    for (const target of targets) target.hidden = true;
+    hand.hidden = true;
   }
   function ping(p: Point) {
     const wave = document.createElement('i');
@@ -126,15 +128,20 @@ export function guidance(parent: HTMLElement, audible: () => boolean) {
     wave.addEventListener('animationend', () => wave.remove(), { once: true });
     setTimeout(() => wave.remove(), 620);
   }
-  function mark(p: Point, friend = false) {
-    ring.hidden = false;
-    ring.classList.add('cause');
-    ring.classList.toggle('friend', friend);
-    ring.style.opacity = '1';
-    at(ring, p);
+  function mark(p: Point, shape: 'spoon' | 'pipe' | 'friend', index = 0) {
+    if (!targets[index]) {
+      const extra = document.createElement('div');
+      targets[index] = extra;
+      root.insertBefore(extra, hand);
+    }
+    const target = targets[index];
+    target.hidden = false;
+    target.className = 'guide-target cause ' + shape;
+    target.style.opacity = '1';
+    at(target, p);
   }
   function point(from: Point, to = from, fraction = 0, alpha = 1) {
-    ring.classList.remove('cause', 'friend');
+    ring.className = 'guide-target';
     ring.hidden = hand.hidden = false;
     hand.style.opacity = ring.style.opacity = String(alpha);
     at(ring, from);

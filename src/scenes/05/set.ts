@@ -2,7 +2,7 @@ import type { Stage } from '../../kit/stage';
 import type { Lesson } from './lessons';
 import { group, hoop } from '../../kit/props/workshop';
 import { point } from '../../kit/props/rig';
-import { advance, clamp, duration, pulse, span, travel, type Material } from '../../sim/ice';
+import { advance, clamp, duration, pulse, reach, span, travel, type Material } from '../../sim/ice';
 import { release, utensil } from '../../kit/props/iceSpoon';
 import { queen, duckling, pedestal, need } from '../../kit/props/iceFriends';
 import { kitchen, stove } from '../../kit/props/iceKitchen';
@@ -17,11 +17,11 @@ interface Pose {
   phase: 'arrange' | 'burn' | 'reward' | 'photo';
   age: number;
   released: boolean;
-  changed?: boolean;
+  idlePulse?: number;
   marked?: number;
   active?: Drag;
   show?: Lesson;
-  lift?: number;
+  preview?: boolean;
 }
 
 export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffects>) {
@@ -67,7 +67,8 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
     wobble = 0;
   let level = 0,
     heat = pulse(board, board.start),
-    stop = 0;
+    stop = 0,
+    guardAt = Infinity;
   const dial = () => screen(point(hob.knob));
   const seat = (i: number) => (parked === i ? board.pad : slots[i]);
   const position = (i: number) => screen(seat(i));
@@ -107,6 +108,17 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
     const materials = pieces.map((p) => p.material);
     heat = pulse(board, materials);
     stop = duration(board, materials, heat);
+    // The reaction begins at the hot end of the last wooden spoon.
+    // Allow it to finish even if this was the last moving front.
+    guardAt = Infinity;
+    const queen = board.actors.find((friend) => !friend.thaw);
+    if (queen)
+      for (const { a, b, slot } of board.links) {
+        if (materials[slot] !== 'wood' || (a !== queen.at && b !== queen.at)) continue;
+        const d = heat.path[a === queen.at ? b : a];
+        if (d <= reach) guardAt = Math.min(guardAt, (d * travel) / reach);
+      }
+    if (Number.isFinite(guardAt)) stop = Math.max(stop, guardAt + 2.46);
   }
   function load(n: number, materials: Material[], held: number | null = null) {
     board.root.visible = false;
@@ -114,6 +126,7 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
     clearShelf(level >= 4);
     board = boards[n];
     board.root.visible = true;
+    hob.housing.visible = true;
     slots = board.slots;
     park(held);
     refused = -1;
@@ -131,7 +144,11 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
       // Leave headroom above the crown during the jump. On the two
       // stepped boards the speech trails point right, away from the rails.
       const size = (board.actors.length === 1 ? 0.95 : board.actors.length === 3 ? 0.59 : 0.715) * scaleAt(z);
-      const duckX = x * scaleAt(z) + 10.35 * size;
+      const reverse = board.links.some((e) => e.a === part.at);
+      const duckX = x * scaleAt(z) + (reverse ? -10.35 : 10.35) * size;
+      f.ice.scale.x = f.frozen.scale.x = reverse ? -1 : 1;
+      f.ice.rotation.set(0, 0, 0);
+      f.frozen.rotation.set(0, 0, 0);
       f.shake = 0;
       f.sounded = false;
       f.melted = false;
@@ -143,7 +160,7 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
       f.hot.badge.visible = part.thaw;
       f.cold.badge.visible = !part.thaw;
       const badge = part.thaw ? f.hot : f.cold;
-      badge.place(size, board.actors.length === 3);
+      badge.place(size, board.actors.length === 3 && !reverse);
       Object.assign(f.focus, {
         thaw: part.thaw,
         x: duckX,
@@ -225,7 +242,7 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
   }
 
   function dress(time: number, dt: number, pose: Pose) {
-    const { phase, age: reward, released, show, active, changed = false, marked = -1 } = pose;
+    const { phase, age: reward, released, show, active, idlePulse = 0, marked = -1 } = pose;
     const locked = (i: number) => board.gift !== undefined && !released && i === slots.length - 1;
     const demoBurn = !!show && (show.elapsed > 0 || show.pressed);
     const waiting = phase === 'arrange' && !demoBurn,
@@ -234,13 +251,13 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
     advance(board, pieces, heat, elapsed);
     board.show(heat);
     const power = firing ? Math.min(1, elapsed / 0.088, clamp((travel - elapsed) / 0.26)) : 0;
-    hob.knob.visible = waiting;
+    hob.knob.visible = waiting && !pose.preview;
     hob.turn(
       time,
       show && show.safe === 1 ? 0 : power,
       clamp(elapsed / 0.26),
       waiting,
-      changed,
+      idlePulse,
       level >= 3 ? (waiting ? 1 : firing ? clamp(1 - elapsed / travel) : 0) : undefined
     );
     wobble = Math.max(0, wobble - dt);
@@ -253,6 +270,12 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
       cursor.position.set(p.x, p.y - 0.14, p.z);
       cursor.scale.x = 1.6 * p.scale;
     }
+    const coldFriend =
+      phase === 'photo'
+        ? board.actors.findIndex(
+            ({ thaw }, j) => thaw && !(released && board.gift === j) && !Number.isFinite(heat.hits[j])
+          )
+        : -1;
     embedded = false;
     for (const [i, { at, thaw }] of board.actors.entries()) {
       const f = friends[i],
@@ -268,22 +291,41 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
         if (thaw) sounds.chime(405, 631, 811);
         else sounds.hiss();
       }
+      // Lean only when the glow actually moves along the last link,
+      // including the return path where it arrives from the right.
+      let approach = 0;
+      for (const [j, e] of board.links.entries()) {
+        if (e.a !== at && e.b !== at) continue;
+        if (e.slot >= 0 && pieces[e.slot].material === 'wood') continue;
+        const item = e.slot < 0 ? heat.pipes[j] : pieces[e.slot];
+        approach = Math.max(approach, (e.a === at ? item.b : item.a) / e.length);
+      }
       if (thaw) {
         const settled = saved || (phase === 'photo' && reward > 1.5) || (phase === 'reward' && reward > 1.4);
-        const holds = f.baby(time, change, clamp(exposed / 0.27), tap, board.gift === i, settled);
+        const holds = f.baby(time, change, clamp(approach * 1.6), tap, board.gift === i, settled);
         if (holds) embedded = true;
       } else {
-        let tip = 0;
-        for (const [j, e] of board.links.entries()) {
-          if (e.a !== at && e.b !== at) continue;
-          const item = e.slot < 0 ? heat.pipes[j] : pieces[e.slot];
-          if (e.slot >= 0 && pieces[e.slot].material === 'wood') continue;
-          const progress = (e.a === at ? item.b : item.a) / e.length;
-          tip = Math.max(tip, clamp((progress - 0.64) / 0.36));
-        }
+        const guard = phase === 'burn' ? Math.max(0, elapsed - guardAt) : 0;
+        const tip = clamp((approach - 0.41) / 0.59);
         const finished = phase === 'photo' || show?.safe === 1;
-        const sheltered = waiting && level === 0 ? pieces.at(-1)!.material === 'steel' : undefined;
-        f.duck(time, reaches ? 1 : tip, change, finished && !reaches, tap, sheltered);
+        // Her escape can be a relief during the burn. At the shutter
+        // she checks on the duckling who is still in the ice.
+        const lost = !reaches && coldFriend >= 0 ? friends[coldFriend].root.position : undefined;
+        const pos = f.root.position;
+        f.ice.rotation.y = lost ? Math.atan2(lost.x - pos.x, Math.abs(lost.z - pos.z) * 0.56 + 0.1) * 0.52 : 0;
+        f.duck(
+          time,
+          reaches ? 1 : tip,
+          change,
+          finished && !reaches && !lost,
+          tap,
+          guard,
+          lost ? (lost.z > pos.z ? 1 : -1) : 0
+        );
+        if (guard > 0 && !f.sounded) {
+          f.sounded = true;
+          sounds.chime(462, 372);
+        }
         const melted = f.melted;
         f.focus.y = 4.86 + (melted ? 3.465 : 11.7) * f.deck.scale.x;
         f.focus.radius = (melted ? 11.31 : 17.751) * f.deck.scale.x;
@@ -310,11 +352,11 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
         if (contact) piece.body.position.copy(contact);
       } else {
         const k = waiting ? 1 - Math.exp(-dt * 25) : 1;
-        const lift = (waiting ? 0.54 + 0.32 * Math.sin(time * 3.83 + i * 0.57) : 0) + (i === 0 ? (pose.lift ?? 0) : 0);
+        const lift = waiting ? 0.54 + idlePulse * 3.46 : 0;
         piece.body.position.x += (p.x - piece.body.position.x) * k;
         piece.body.position.y += (p.y + lift + (i === marked ? 1.32 : 0) - piece.body.position.y) * k;
         piece.body.position.z += (p.z - piece.body.position.z) * k;
-        piece.body.scale.setScalar(p.scale);
+        piece.body.scale.setScalar(p.scale * (1 + 0.081 * idlePulse));
       }
       const position = piece.body.position;
       const resting =
@@ -324,7 +366,39 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
         Math.abs(position.y - p.y) < 1.24 &&
         !(a?.moved && a.index === i);
       piece.contact(resting ? p : undefined);
-      piece.colour(waiting && !locked(i) && !active ? ((time + i * 0.088) % 3.7) * 1.56 - 0.28 : -1);
+      piece.colour(idlePulse > 0 && !locked(i) ? idlePulse : -1);
+    }
+  }
+  // A separate shot after the last print. Keep the real cast on
+  // their pedestals, with the Queen in the middle for her bow.
+  function bow(time: number, age: number) {
+    board.root.visible = false;
+    hob.housing.visible = hob.knob.visible = cursor.visible = false;
+    for (const p of pieces) {
+      p.body.visible = false;
+      p.contact();
+    }
+    badges(false);
+    const nod = Math.sin(Math.PI * clamp((age - 0.22) / 1.46)) ** 2;
+    const pop = clamp(age / 0.38);
+    let side = -1;
+    for (const [i, actor] of board.actors.entries()) {
+      const f = friends[i];
+      const x = actor.thaw ? side * 28 : 0;
+      if (actor.thaw) side = 1;
+      const size = actor.thaw ? 1.12 : 1.36;
+      const hop = actor.thaw ? Math.max(0, Math.sin((age + (x > 0 ? 0.24 : 0)) * 6.2)) * Math.max(0, 1 - age / 3.4) : 0;
+      f.root.position.set(x, -2 * (1 - pop), actor.thaw ? 6 : 13);
+      f.base.scale.set(size, 1, size);
+      f.deck.scale.setScalar(size);
+      f.ice.scale.x = f.frozen.scale.x = 1;
+      if (actor.thaw) {
+        f.frozen.rotation.y = -x * 0.014;
+        f.baby(time, 1, 0, hop, true, true);
+      } else {
+        f.ice.rotation.y = 0.11;
+        f.duck(time, 0, 0, true, 0, 0, 0, nod);
+      }
     }
   }
   function icon(i: number) {
@@ -345,6 +419,7 @@ export async function buildSet(stage: Stage, sounds: ReturnType<typeof soundEffe
   return {
     set,
     get,
+    bow,
     badges,
     hasBadge: (i: number) => icon(i).children.length > 0,
     load,

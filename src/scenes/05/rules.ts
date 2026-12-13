@@ -2,7 +2,9 @@ import { reach, routes, type Board, type Material } from '../../sim/ice';
 
 export const id = 'ice';
 export function goal(level: number, released: boolean) {
-  if (released) return level === 5 ? 'ice.play.nextCold' : 'ice.play.nextTwo';
+  if (released && level === 7) return 'ice.play.return';
+  if (released) return 'ice.play.nextTwo';
+  if (level === 5) return 'ice.play.goal7';
   return 'ice.play.goal' + level;
 }
 
@@ -13,6 +15,11 @@ export function outcome(board: Board, materials: Material[], released: boolean) 
   const d = routes(board, materials);
   const warm = actors.map(({ at }, i) => (released && i === gift) || d[at] <= reach);
   const right = actors.map(({ thaw }, i) => warm[i] === thaw);
+  // A friend who is due in the second shot gets neither a cross nor
+  // a tick on the first one. Keep the actual heat readings for the log.
+  const verdicts = right.map((ok, i) =>
+    gift !== undefined && !released && actors[i].thaw && i !== gift ? undefined : ok
+  );
   const lost = actors.some(({ thaw }, i) => !thaw && warm[i]);
   const reward = !lost && gift !== undefined && !released && warm[gift];
   const won = !reward && right.every(Boolean);
@@ -27,7 +34,7 @@ export function outcome(board: Board, materials: Material[], released: boolean) 
     if (!actors.some((p) => p.thaw)) return 'cold';
     return actors.some((p) => !p.thaw) ? 'both' : 'warm';
   }
-  return { warm, right, reward, won, reason: reason() };
+  return { warm, right, verdicts, reward, won, reason: reason() };
 }
 export type Outcome = ReturnType<typeof outcome>;
 
@@ -36,21 +43,45 @@ export function explanation(level: number, reason: string) {
   return 'ice.play.' + (['cold', 'warm', 'both'].includes(reason) ? 'win' + level : reason);
 }
 
-/** Trace the child's own shot. On a melt, walk back from the Queen to
- * the metal spoon feeding her branch, even through fixed connectors.
- * For cold ice, walk the short route to its first wooden contact, or the
- * all-metal detour to the very spot reached as the burner went out. */
-export function cause(board: Board, materials: Material[], released: boolean): Cause | null {
+export interface Failure {
+  actor: number;
+  reason: 'blocked' | 'detour' | 'melt';
+  mark: Cause;
+}
+
+/** A split can heat the Queen and strand a duckling in a single shot.
+ * Order those friends by their distance along the rails, irrespective
+ * of which spoon is wood. The second duck is only due after release. */
+export function failures(board: Board, materials: Material[], released: boolean): Failure[] {
   const result = outcome(board, materials, released);
-  if (result.won || result.reward) return null;
-  const { actors, gift, links } = board;
-  const melt = result.reason === 'melt';
-  const target = melt
-    ? actors.findIndex((p, i) => !p.thaw && result.warm[i])
-    : gift !== undefined && !released
-      ? gift
-      : actors.findIndex((p, i) => p.thaw && !result.warm[i]);
-  const wood = result.reason === 'blocked';
+  if (result.won || result.reward) return [];
+  const length = routes(board, materials, 1),
+    steel = routes(board, materials, Infinity);
+  const problems: Failure[] = [];
+  for (const [i, { at, thaw }] of board.actors.entries()) {
+    if (result.verdicts[i] !== false) continue;
+    const reason = !thaw ? 'melt' : Number.isFinite(steel[at]) ? 'detour' : 'blocked';
+    problems.push({ actor: i, reason, mark: trace(board, materials, i, reason) });
+  }
+  return problems.sort((a, b) => length[board.actors[a.actor].at] - length[board.actors[b.actor].at]);
+}
+export function resultLine(level: number, reason: string, issues: Failure[] = []) {
+  if (issues.length < 2) return explanation(level, reason);
+  const [first, second] = issues;
+  if (first.reason === 'melt') return second.reason === 'blocked' ? 'ice.play.meltBlocked' : 'ice.play.meltDetour';
+  return first.reason === 'blocked' ? 'ice.play.blockedMelt' : 'ice.play.detourMelt';
+}
+export function cause(board: Board, materials: Material[], released: boolean): Cause | null {
+  const issues = failures(board, materials, released);
+  return (issues.find((f) => f.reason === 'melt') ?? issues[0])?.mark ?? null;
+}
+
+// On a melt, walk back to the metal spoon feeding the Queen. For
+// cold ice, find the first insulating contact or the end of the glow.
+function trace(board: Board, materials: Material[], target: number, reason: Failure['reason']): Cause {
+  const { actors, links } = board;
+  const melt = reason === 'melt';
+  const wood = reason === 'blocked';
   const d = routes(board, materials, wood ? 1 : Infinity);
   const path = routes(board, materials);
   let at = actors[target].at;

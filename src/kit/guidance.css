@@ -37,3 +37,5 @@
 .guide-key { position:absolute; translate:-50% -185%; padding:.08em .39em;
   font:800 clamp(12px,2.12vh,22px)/1.16 system-ui; color:#ffefc3; background:#133342;
   border:.1em solid #ffdf98; border-radius:.38em; box-shadow:0 .13em 0 #452c20; }
+
+.guide-target.cause.pipe { width:min(9vh,6vw);height:min(9vh,6vw); }

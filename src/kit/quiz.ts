@@ -82,7 +82,7 @@ export function interview(q: Question, index: number, attempts: number, album: A
     el.querySelector<HTMLElement>('.press-result')!.hidden = !photo;
     el.querySelector('#why')!.textContent = photo ? q.why[lang] : '';
     next.textContent = t(index === 2 ? 'press.paper' : 'next');
-    back.textContent = t('press.back');
+    back.textContent = t(album.backLabel);
     back.hidden = busy || photo;
     film.hidden = !album.prints.some(Boolean);
     album.prints.forEach((src, i) => {

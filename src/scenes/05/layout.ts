@@ -2,7 +2,10 @@ import { span, type Board } from '../../sim/ice';
 
 const far = -29.5,
   near = 13,
-  mid = -8;
+  mid = -8,
+  back = -35.5,
+  centre = -2,
+  front = 18;
 export const total = 8;
 
 export function layout(n: number) {
@@ -39,10 +42,16 @@ export function layout(n: number) {
       queen(row(hob(-26.25, mid), 'sss'));
       start.push('wood');
       break;
-    case 1:
-      baby(row(hob(-26.25, mid), 'sws'));
+    case 1: {
+      // The upper rail bypasses the first spoon only. Both paths still
+      // meet the wooden link beside the duckling.
+      const source = hob(-26.25, 7);
+      const join = row(source, 's');
+      baby(row(join, 'ws'));
+      connect(row(pipe(source, -26.25, -20), 'w'), join);
       start.push('steel');
       break;
+    }
     case 2: {
       // Two inlets share a single spoon at the crossing.
       const a = row(hob(-35.5, far), 's');
@@ -57,9 +66,11 @@ export function layout(n: number) {
     }
     case 3: {
       // The same pulse can traverse the direct bridge, but not the loop.
-      const source = hob(-35, near);
-      const high = row(pipe(source, -35, far), 'ssss');
-      const low = row(source, 'ssws');
+      // The fourth spoon sits above the stove, in full view.
+      const x = -24.5;
+      const source = hob(x, near);
+      const high = row(pipe(source, x - span, far), 'ssss');
+      const low = row(source, 'sws');
       connect(high, low);
       baby(low);
       start.push('wood');
@@ -77,35 +88,48 @@ export function layout(n: number) {
       break;
     }
     case 5: {
-      // A metal spoon sealed in the upper ice comes out with the duckling.
+      // One hot stem feeds all three plates. Blocking the stem saves
+      // the Queen but strands both ducklings. The guard goes on her arm.
       board.gift = 0;
-      baby(row(hob(-26.25, far), 'w'));
-      baby(row(hob(-26.25, near), 'sww'));
-      start.push('steel', 'steel');
+      const fork = row(hob(-35, centre), 's');
+      baby(row(pipe(fork, -12.5, back), 'ww'));
+      queen(row(pipe(fork, -11.75, centre), 's'));
+      baby(row(pipe(fork, -17.5, front), 'sww'));
+      start.push('wood', 'steel');
       break;
     }
     case 6: {
-      // Two burners. The long bridge cannot be completed before the first
-      // rescue. When it is completed the side branch will be hot too.
-      board.gift = 0;
-      baby(row(hob(-35, far), 'ww'));
-      const split = row(hob(-35, 20.4), 'ss');
-      queen(row(pipe(split, 0, -4.7), 's'));
-      baby(row(split, 'ww'));
+      // Two stoves share a side arm. Either inlet can rescue the lower
+      // duck, but the trip up the whole crossbar takes too long for the top.
+      board.gift = 2;
+      const high = row(hob(-35, back), 's');
+      const low = row(hob(-35, front), 's');
+      const crossing = pipe(high, -17.5, centre);
+      connect(low, crossing);
+      baby(row(high, 'www'));
+      queen(row(crossing, 's'));
+      baby(row(low, 'ww'));
       start.push('wood', 'steel');
       break;
     }
     case 7: {
-      // Either inlet can heat the central bridge. The queen is exposed
-      // at the join. The longer outlet needs the spoon from the middle ice.
+      // A hairpin. Heat flows out to the right along the middle row,
+      // then back to the left along the handle of the bottom spoon.
+      // The upper path still reaches the elbow but runs out of fuel.
       board.gift = 1;
-      const source = hob(-35, -4.7);
-      const neck = row(source, 's');
-      queen(row(pipe(neck, -17.5, far), 's'));
-      baby(row(neck, 'ww'));
-      const low = row(pipe(source, -35, 20.4), 'w');
-      connect(neck, low);
-      baby(row(low, 'sww'));
+      const turn = row(hob(-24, -8.5), 's');
+      const guard = node(-24, back);
+      const fork = row(guard, 's');
+      queen(guard);
+      connect(turn, fork);
+      const high = row(fork, 'w');
+      baby(row(high, 'w'));
+      const crossing = row(turn, 'w');
+      connect(high, crossing);
+      const elbow = row(crossing, 's');
+      const home = node(11, 20);
+      connect(elbow, row(home, 'w'));
+      baby(home);
       start.push('wood', 'steel');
       break;
     }

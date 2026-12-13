@@ -26,7 +26,7 @@ export function prints(stage: Stage, get: Get) {
       card.print.map = null;
     }
   }
-  function develop(i: number, canvas: HTMLCanvasElement, right: boolean, element: HTMLElement) {
+  function develop(i: number, canvas: HTMLCanvasElement, right: boolean | undefined, element: HTMLElement) {
     const card = (cards[i] ??= make());
     if (!card.paper || !card.seal) return;
     card.element = element;
@@ -34,6 +34,7 @@ export function prints(stage: Stage, get: Get) {
     card.print.map.colorSpace = THREE.SRGBColorSpace;
     card.print.needsUpdate = true;
     card.frame.rotation.z = i === 1 ? -0.07 : 0.07;
+    card.seal.visible = right !== undefined;
     card.seal.rotation.y = right ? 0 : Math.PI;
     element.classList.add('modelled');
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { advance, burn, duration, pulse, spoon, type Material } from '../../sim/ice';
+import { advance, burn, duration, pulse, reach, routes, spoon, type Material } from '../../sim/ice';
 import { layout, total } from './layout';
-import { cause, outcome } from './rules';
+import { cause, failures, resultLine, outcome } from './rules';
 
 function all(i: number, released: boolean) {
   const board = layout(i),
@@ -35,38 +35,115 @@ describe('Spoon puzzles', () => {
     }
   });
   it('preserves the tempting first mistake and its actual reason on each board', () => {
-    const tempting = ['melt', 'blocked', 'blocked', 'detour', 'melt', 'blocked', 'melt', 'melt'];
+    const tempting = ['melt', 'blocked', 'blocked', 'detour', 'melt', 'melt', 'melt', 'melt'];
     expect(
       tempting.map((_, i) => {
         const board = layout(i);
         return outcome(board, board.start, false).reason;
       })
     ).toEqual(tempting);
-    // Taking only the newly freed spoon still leaves the long path broken.
+    // Borrowing the obvious silver spoon still lets a second branch
+    // reach the Queen. The wood must guard her own plate.
     for (const [index, moves] of [
-      [5, [[4, 0]]],
+      [
+        5,
+        [
+          [4, 2],
+          [3, 1],
+        ],
+      ],
       [
         6,
         [
-          [0, 4],
-          [1, 3],
+          [0, 6],
+          [5, 7],
         ],
       ],
       [
         7,
         [
-          [1, 2],
-          [5, 3],
+          [5, 2],
+          [1, 3],
         ],
       ],
     ] as const) {
       const board = layout(index),
         m = board.start.slice();
-      for (const [a, b] of moves) [m[a], m[b]] = [m[b], m[a]];
+      const [[a, b], [c, d]] = moves;
+      [m[a], m[b]] = [m[b], m[a]];
+      const miss = outcome(board, m, false);
+      expect(miss.reason).toBe('melt');
+      const second = board.actors.findIndex((actor, i) => actor.thaw && i !== board.gift);
+      expect(miss.verdicts[second]).toBeUndefined();
+      expect(miss.verdicts.filter((v) => v === false)).toHaveLength(2);
+      expect(failures(board, m, false).some((f) => f.actor === second)).toBe(false);
+      [m[c], m[d]] = [m[d], m[c]];
       expect(outcome(board, m, false).reason).toBe('gift');
-      expect(outcome(board, m, true).reason).toBe('blocked');
+      const next = outcome(board, m, true);
+      expect(next.reason).toBe('blocked');
+      expect(next.verdicts[second]).toBe(false);
     }
   });
+  it('brings the glow to the last wooden guard on every solution of both stages', () => {
+    for (let i = 5; i < total; i++) {
+      const board = layout(i);
+      const queen = board.actors.find((p) => !p.thaw)!;
+      const guard = board.links.find((e) => e.a === queen.at || e.b === queen.at)!;
+      const inlet = guard.a === queen.at ? guard.b : guard.a;
+      for (const released of [false, true])
+        for (const m of all(i, released)) {
+          const result = outcome(board, m, released);
+          if (!result.won && !result.reward) continue;
+          expect(m[guard.slot]).toBe('wood');
+          const run = pulse(board, m),
+            pieces = m.map(spoon);
+          advance(board, pieces, run, duration(board, m, run));
+          expect(run.contacts[inlet]).toBe(true);
+          expect(run.contacts[queen.at]).toBe(false);
+          expect(pieces[guard.slot].surface.at(guard.a === inlet ? 0 : -1)).toBeGreaterThan(0.15);
+          // There is time to melt her. Only the material is keeping her safe.
+          const metal = m.slice();
+          metal[guard.slot] = 'steel';
+          expect(routes(board, metal)[queen.at]).toBeLessThan(reach);
+        }
+    }
+  });
+  it('burns out on a continuous metal detour on 7 and 8, one inlet swap from success', () => {
+    for (const [i, wrong, first, other] of [
+      [6, 'wsssswwwww', 0, 1],
+      [7, 'swswwssww', 2, 4],
+    ] as const) {
+      const board = layout(i);
+      const m = Array.from(wrong, (c) => (c === 's' ? 'steel' : 'wood')) as Material[];
+      expect(outcome(board, m, true).reason).toBe('detour');
+      expect(cause(board, m, true)?.kind).toBe('path');
+      [m[first], m[other]] = [m[other], m[first]];
+      expect(outcome(board, m, true).won).toBe(true);
+    }
+  });
+  it('offers two wooden slots on 2, a visible extra spoon on 4 and a return path on 8', () => {
+    const pair = layout(1);
+    for (const slot of [1, 3]) {
+      const m = pair.start.slice();
+      [m[slot], m[4]] = [m[4], m[slot]];
+      expect(outcome(pair, m, false).won).toBe(slot === 1);
+    }
+    const detour = layout(3);
+    const rows = detour.links.filter((e) => e.slot >= 0).map((e) => detour.nodes[e.a].z);
+    expect(rows.filter((z) => z < 0)).toHaveLength(4);
+    expect(rows.filter((z) => z > 0)).toHaveLength(3);
+    const last = layout(7);
+    for (const m of all(7, true).filter((m) => outcome(last, m, true).won)) {
+      const path = routes(last, m);
+      const home = last.actors[2].at;
+      const links = last.links.filter((e) => e.slot >= 0 && last.nodes[e.a].z === last.nodes[home].z);
+      expect(links).toHaveLength(1);
+      for (const link of links) expect(path[link.a]).toBeGreaterThan(path[link.b]);
+      expect(path[home]).toBeLessThan(reach);
+      expect(path[home]).toBeGreaterThan(reach - 0.5);
+    }
+  });
+
   it('never disagrees with the on-screen temperature front, including early cutoffs', () => {
     for (let i = 0; i < total; i++) {
       const board = layout(i);
@@ -91,6 +168,21 @@ describe('Spoon puzzles', () => {
     const b = layout(2);
     expect(outcome(b, b.start, false).right).toEqual([false, true]);
   });
+  it('explains both failed branches with the nearest friend first', () => {
+    const b = layout(2),
+      m = b.start.slice();
+    [m[0], m[2]] = [m[2], m[0]];
+    const failed = failures(b, m, false);
+    expect(failed.map((f) => f.reason)).toEqual(['melt', 'blocked']);
+    expect(failed.map((f) => f.actor)).toEqual([1, 0]);
+    expect(failed.map((f) => f.mark)).toEqual([
+      { kind: 'spoon', index: 4 },
+      { kind: 'spoon', index: 3 },
+    ]);
+    expect(resultLine(2, 'melt', failed)).toBe('ice.play.meltBlocked');
+    expect(resultLine(2, 'melt', failed.reverse())).toBe('ice.play.blockedMelt');
+    expect(failures(b, b.start, false)).toHaveLength(1);
+  });
   it('marks the actual hot contact, last lit segment or metal branch on every possible miss', () => {
     for (let i = 0; i < total; i++) {
       const board = layout(i);
@@ -102,6 +194,14 @@ describe('Spoon puzzles', () => {
             expect(mark).toBeNull();
             continue;
           }
+          const issues = failures(board, m, released);
+          const distances = routes(board, m, 1);
+          const due = board.actors
+            .map(({ at }, actor) => ({ actor, distance: distances[at] }))
+            .filter(({ actor }) => r.verdicts[actor] === false)
+            .sort((a, b) => a.distance - b.distance);
+          expect(issues.map((f) => f.actor)).toEqual(due.map((f) => f.actor));
+          expect(new Set(issues.map(({ mark }) => mark.kind + mark.index)).size).toBe(due.length);
           const run = pulse(board, m),
             pieces = m.map(spoon);
           advance(board, pieces, run, duration(board, m, run));

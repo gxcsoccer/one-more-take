@@ -146,7 +146,8 @@ export function utensil(root: THREE.Group, get: Get, material: Material) {
             outgoingLight=mix(outgoingLight,fire,smoothstep(.045,.235,q));
           }
           vec3 sparkle = wooden ? vec3(.46,.26,.087) : vec3(.52,.69,.82);
-          outgoingLight += sparkle * (1.0 - smoothstep(.0,.088,abs(along - gleam)));
+          outgoingLight += vec3(.06,.19,.15)*max(0.,gleam);
+          outgoingLight += sparkle * (1.0 - smoothstep(.0,.13,abs(along - gleam)));
           #include <opaque_fragment>
         `
           );
@@ -156,7 +157,12 @@ export function utensil(root: THREE.Group, get: Get, material: Material) {
     part.material = Array.isArray(part.material) ? part.material.map(paint) : paint(part.material);
   }
   const halos = Array.from({ length: metal ? 4 : 0 }, (_, i) => glow(model, 0xff6908, (i - 1.5) * 4.42, 1, 3, 10.8));
+  const cue = glow(body, 0x51ffef, 0, -0.68, -0.6, 25);
+  cue.scale.set(25, 14, 1);
+  cue.visible = false;
   function colour(shine = -1) {
+    cue.visible = shine > 0;
+    cue.material.opacity = Math.max(0, shine) * 0.53;
     gleam.value = shine;
     let dirty = false;
     state.surface.forEach((v, i) => {

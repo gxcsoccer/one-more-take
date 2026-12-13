@@ -13,6 +13,11 @@ export interface Save {
   /** A spoon set aside temporarily. Its home is the only gap in the chain. */
   parked: number | null;
   misses: number;
+  /** Burns since entering this board, including misses before a spoon was released. */
+  burns: number;
+  stamped: boolean[];
+  /** The child may still be reading when a tab is closed after the crossing demo. */
+  crossingNotes?: true;
   // Winning arrangements are the negatives. Only these few bytes per
   // level are needed to reshoot the whole album on a different screen.
   wins: Material[][];
@@ -28,6 +33,8 @@ export function fresh(run: number): Save {
     released: false,
     parked: null,
     misses: 0,
+    burns: 0,
+    stamped: [],
     wins: [],
     stats: { ...counts(), misses: 0 },
   };
@@ -35,12 +42,25 @@ export function fresh(run: number): Save {
 export function openLevel(s: Save, level: number) {
   if (!count(level) || level >= total || level > s.wins.length) return false;
   s.level = level;
+  delete s.crossingNotes;
   s.materials = layout(level).start;
+  s.burns = 0;
   s.phase = 'arrange';
   s.released = false;
   s.parked = null;
   s.misses = 0;
   return true;
+}
+
+/** Only a player's completed burns use film. A pending exposure is
+ * displayed as already fed into the camera, even after a reload. */
+export const frames = (level: number) => 1 + Number(layout(level).gift !== undefined);
+export function film(s: Save) {
+  const used = s.burns + Number(s.phase === 'burn');
+  return Math.max(0, frames(s.level) - used);
+}
+export function cleanPrint(s: Save) {
+  return s.phase === 'photo' && !s.misses && s.burns === frames(s.level);
 }
 
 export function locked(s: Save, slot: number) {
@@ -72,10 +92,15 @@ export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
   const step = Number(s.released) + 1;
   const attempt = s.misses + 1;
   s.stats.shots++;
+  s.burns++;
   s.phase = result.reward ? 'reward' : 'photo';
   if (result.won) {
-    s.wins[s.level] = s.materials.slice();
     s.misses = 0;
+    // A later, messy win cannot borrow the gold stamp or replace its picture.
+    if (!s.stamped[s.level] || cleanPrint(s)) {
+      s.wins[s.level] = s.materials.slice();
+      s.stamped[s.level] = cleanPrint(s);
+    }
   } else if (result.reward) s.misses = 0;
   else {
     s.misses++;
@@ -96,6 +121,7 @@ export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
       reason: result.reason,
       right: result.won || result.reward,
       freed: result.reward,
+      clean: result.won && cleanPrint(s),
     },
   };
 }
@@ -116,8 +142,37 @@ function validLayout(index: number, pieces: unknown, released: boolean): pieces 
     (m) => pieces.filter((x) => x === m).length === start.filter((x) => x === m).length
   );
 }
+
+// The previous release stored a print as the positions of the spoons,
+// not a bitmap. Recreate each earned print on the current set. The take
+// book retains the player's actual choices, including failed attempts.
+const reprints: Partial<Record<number, string>> = {
+  1: 'sssww',
+  3: 'sswssssw',
+  5: 'swwwsssww',
+  6: 'swssswwwww',
+  7: 'swwwsssww',
+};
+function migrate(s: Save): Save {
+  const wins = s.wins.map((row, i) => {
+    const print = reprints[i];
+    return print ? Array.from(print, (m): Material => (m === 's' ? 'steel' : 'wood')) : row;
+  });
+  const next = { ...s, wins, stamped: s.stamped ?? wins.map(() => false), burns: s.misses };
+  if (s.phase === 'album' || s.phase === 'wrap' || (s.phase === 'photo' && !s.misses)) {
+    next.materials = wins[s.level]?.slice();
+    next.released = layout(s.level).gift !== undefined;
+    next.burns = frames(s.level);
+    next.misses = 0;
+  } else if (s.phase === 'burn' || reprints[s.level]) {
+    // An interrupted shot must not score or spend film on a different set.
+    openLevel(next, s.level);
+  }
+  return next;
+}
+
 export function checkpointOf(raw: unknown): Save | null {
-  const s = raw as Save;
+  let s = raw as Save;
   if (!s?.stats || !Array.isArray(s.wins) || s.wins.length > total || typeof s.released !== 'boolean') return null;
   const v = s.stats,
     done = s.wins.length;
@@ -131,12 +186,28 @@ export function checkpointOf(raw: unknown): Save | null {
     !inside(v.time, 0, 1e8) ||
     v.right > v.asked ||
     v.asked > 3 ||
-    (done < total && v.asked) ||
-    !validLayout(s.level, s.materials, s.released)
+    (done < total && v.asked)
   )
     return null;
   if (!['arrange', 'burn', 'reward', 'photo', 'album', 'wrap'].includes(s.phase)) return null;
   if ((s.phase === 'album' || s.phase === 'wrap') && done !== total) return null;
+  if (s.burns === undefined) {
+    const spoons = (row: unknown) =>
+      Array.isArray(row) && row.length > 0 && row.every((m) => m === 'wood' || m === 'steel');
+    if (!spoons(s.materials) || !s.wins.every(spoons)) return null;
+    s = migrate(s);
+  }
+  if (
+    (s.crossingNotes !== undefined && (s.crossingNotes !== true || s.level !== 2 || s.phase !== 'arrange')) ||
+    !count(s.burns) ||
+    s.burns > v.shots ||
+    s.burns < s.misses ||
+    !Array.isArray(s.stamped) ||
+    s.stamped.length !== done ||
+    !s.stamped.every((x) => typeof x === 'boolean') ||
+    !validLayout(s.level, s.materials, s.released)
+  )
+    return null;
   if (s.parked !== null && (s.phase !== 'arrange' || !onChain(s.level, s.parked))) return null;
   let minimum = done;
   for (let i = 0; i < done; i++) {
@@ -146,12 +217,13 @@ export function checkpointOf(raw: unknown): Save | null {
     if (earned) minimum++;
   }
   if (s.level === done && (s.released || s.phase === 'reward')) minimum++;
-  if (v.shots < minimum + v.misses) return null;
+  if (v.shots < minimum + v.misses || s.burns < s.misses + Number(s.released || s.phase === 'reward')) return null;
   const result = outcome(layout(s.level), s.materials, s.released);
   if (s.phase === 'reward' && (!result.reward || s.misses)) return null;
   if (s.phase === 'photo') {
-    if (result.reward || result.won !== !s.misses) return null;
-    if (result.won && s.wins[s.level]?.join() !== s.materials.join()) return null;
+    if (result.reward || result.won !== !s.misses || (result.won && s.burns < frames(s.level))) return null;
+    if (result.won && !(s.stamped[s.level] && !cleanPrint(s)) && s.wins[s.level]?.join() !== s.materials.join())
+      return null;
   }
   return s;
 }

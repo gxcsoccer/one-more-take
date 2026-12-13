@@ -42,6 +42,7 @@ export function hands(
     const i = world.friendAt(x, y);
     if (i >= 0) return on.greet(i);
     if (world.burnerAt(x, y)) return on.burner();
+    marked = -1;
     on.ping({ x, y });
   }
   const locked = (i: number) => world.board.gift !== undefined && !on.released() && i === world.slots.length - 1;

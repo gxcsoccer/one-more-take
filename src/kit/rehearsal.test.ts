@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idleHand, rehearsal } from './rehearsal';
+import { idleCue, rehearsal } from './rehearsal';
 
 describe('A ten-second rehearsal', () => {
   it('winds the first outcome back before moving anything, then points at the switch', () => {
@@ -14,10 +14,20 @@ describe('A ten-second rehearsal', () => {
     expect(rehearsal(9.5)?.safe).toBe(1);
     expect(rehearsal(10)).toBeNull();
   });
-  it('gives a quiet interval and repeats every five idle seconds', () => {
-    expect(idleHand(0.5)).toEqual(idleHand(5.5));
-    expect(idleHand(0.5)).toEqual(idleHand(15.5));
-    expect(idleHand(3.5)).toBeNull();
-    expect(idleHand(-0.1)).toBeNull();
+  it('waits twelve seconds and pulses every movable prop together without a destination', () => {
+    for (const misses of [0, 1, 2, 9]) {
+      for (const age of [-0.1, 0, 5, 7, 10, 11.99])
+        expect(idleCue(age, misses, false)).toEqual({ pulse: 0, point: false });
+      expect(idleCue(12.5, misses, false)).toEqual({ pulse: 1, point: false });
+      expect(idleCue(18.5, misses, false)).toEqual(idleCue(12.5, misses, false));
+      for (const age of [13, 14, 19, 25, 31]) expect(idleCue(age, misses, false)).toEqual({ pulse: 1, point: false });
+      expect(idleCue(15, misses, false)).toEqual({ pulse: 0, point: false });
+    }
+  });
+  it('rests only on the marked cause of a repeated miss', () => {
+    expect(idleCue(20, 1, true)).toEqual({ pulse: 0, point: false });
+    expect(idleCue(0.1, 2, true).point).toBe(false);
+    expect(idleCue(0.6, 2, true)).toEqual({ pulse: 0, point: true });
+    expect(idleCue(24.5, 3, true)).toEqual({ pulse: 0, point: true });
   });
 });

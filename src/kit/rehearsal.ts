@@ -17,8 +17,15 @@ export function rehearsal(age: number) {
   };
 }
 
-export function idleHand(age: number) {
-  if (age < 0 || age % 5 >= 2.5) return null;
-  const t = age % 5;
-  return { progress: moveCue(t, 0.57, 1.14), alpha: Math.min(1, t * 7, (2.5 - t) * 2.5) };
+/** Idle time can call attention to the tools, never supply a move.
+ * Only a demonstration has a destination. A second miss can point
+ * at an already marked cause, with the fingertip resting there. */
+export function idleCue(seconds: number, misses: number, reviewing: boolean) {
+  const beat = (seconds - 12) % 6;
+  // Hold each lift for a moment, so a glance between beats still catches it.
+  const t = beat % 1.5;
+  return {
+    pulse: reviewing || seconds < 12 || beat >= 3 ? 0 : moveCue(t, 0, 0.44) * (1 - moveCue(t, 1.06, 0.44)),
+    point: reviewing && misses >= 2 && seconds >= 0.48,
+  };
 }
