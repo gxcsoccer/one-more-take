@@ -1,0 +1,134 @@
+.storm #stage canvas { display: block; touch-action: none; }
+.storm #hud { color: #fff3d6; }
+.storm #slate { top: 1.26vh; left: 1.7vw; }
+.storm #slate b { font-size: max(10px, min(1.7vw,2.12vh)); }
+.storm #slate span { font-size: max(13px,min(2.31vw,3.12vh)); }
+.storm #top-right { top: 1.14vh; right: 1.54vw; }
+.storm #top-right .chip {
+  height: max(29px, min(4.8vw,6.22vh)); padding: 0 min(1.24vw,1.6vh); min-width: max(29px, min(4.8vw,6.22vh));
+  background: #0d242de6; border: .23vh solid #80b4ab99; font-size: max(12px,min(1.78vw,2.26vh)); font-weight: 820;
+}
+.storm #nursery {
+  position: absolute; top: 50%; left: 50%; width: 1024px; height: 768px;
+  transform: translate(-50%,-50%) scale(var(--fit, 1)); text-align: center;
+  font: 800 22px/1.16 ui-rounded, 'SF Pro Rounded', system-ui, 'PingFang SC', sans-serif;
+  pointer-events: none;
+}
+.storm #nursery [hidden] { display: none; }
+#storm-title {
+  position: absolute; display: flex; gap: 16px; align-items: center; left: 50%; top: 7px; transform: translateX(-50%);
+  background: linear-gradient(#204b4a, #0d282e); box-shadow: 0 4px 0 #070f14, inset 0 0 0 2px #213733;
+  border: 2px solid #dfa85d; padding: 7px 15px; border-radius: 13px; line-height: 1.12; font-size: 26px; white-space: nowrap;
+}
+#storm-title b { font-weight: 900; }
+#storm-title span, #storm-title i { font-style: normal; font-size: 21px; font-weight: 880; padding: 5px 12px; }
+#storm-title span { border-radius: 8px; background: #ffdd96; color: #39230e; }
+#storm-title i { color: #ffe39e; border: 2px dashed #e5c882a6; border-radius: 20px; }
+.storm #tests {
+  position: absolute; left: 30px; top: 97px; display: flex; align-items: center; gap: 5px;
+  box-shadow: 0 4px 0 #061722b3; background: #0a1f27ed; border: 2px solid #986137; border-radius: 16px;
+  padding: 6px; color: #fff4d6; font-size: 19px;
+}
+#tests b { padding: 6px 9px; border-radius: 9px; min-width: 74px; }
+#tests .now { background: #ffe2a1; color: #533417; }
+#tests .ok { color: #c3ffde; background: #096a54; }
+#tests .bad { color: #fff; background: #bb4228; }
+#diva {
+  position: absolute; top: 92px; left: 834px; transform: translateX(-50%); max-width: 236px;
+  padding: 10px 17px; border-radius: 18px; border: 2px solid #c78735; color: #3b2c15; background: #fff5ce;
+  white-space: pre-line; box-shadow: 0 5px #58351b9c; width: max-content;
+}
+#diva::after { content: ''; position: absolute; bottom: -12px; left: 43%; border: 8px solid transparent; border-top: 12px solid #fff5ce; border-bottom: 0; }
+.eng #diva { font-size: 20px; }
+#iris-label { position: absolute; top: 394px; left: 182px; transform: translateX(-50%); padding: 5px 14px; color: #412915;
+  background: #ffe0a1; box-shadow: 0 4px #653d20; border: 2px solid #b98544; border-radius: 20px; font-size: 19px; white-space: nowrap; }
+#sockets > div {
+  position: absolute; width: 123px; height: 82px; transform: translate(-50%,-50%);
+  display: grid; place-content: center; place-items: center; color: #b9ffed;
+  border: 4px dashed #bcffec; border-radius: 29px; background: #0b373eda;
+  box-shadow: 0 0 0 3px #042d32c9, inset 0 0 25px #74d9cd62; text-shadow: 0 2px 3px #07121a;
+}
+#sockets #gap-trunk { width: 94px; height: 103px; }
+#sockets #gap-crown { width: 168px; }
+#sockets i { font-size: 41px; line-height: .84; font-style: normal; }
+#sockets b { font-size: 19px; margin-top: 4px; }
+#sockets .lit { border-color: #fff6b1; background: #675127d6; color: white; }
+#sockets .pulse { animation: gap-pulse .47s ease-in-out 3; }
+@keyframes gap-pulse { 50% { scale: 1.11; box-shadow: 0 0 25px #ffee88; } }
+.storm #shelf > div {
+  position: absolute; top: 531px; height: 120px; width: 225px; transform: translateX(-50%); border: 3px solid transparent; border-radius: 12px;
+  display: flex; justify-content: center; align-items: flex-end;
+}
+#shelf b {
+  background: #103136; border: 2px solid #c69454; border-radius: 10px;
+  padding: 4px 15px; color: #fff1ce; font-size: 21px; font-weight: 850; white-space: nowrap;
+  text-shadow: 0 1px 1px #000; box-shadow: 0 3px #0d171d;
+}
+.storm #shelf .used b { color: #bcdfd8; border-color: #476968; box-shadow: none; }
+.storm #shelf .picked { border-color: #ffda6e; box-shadow: inset 0 0 21px #ffd47248,0 0 12px #f0953088; }
+.storm .tiny-parts #shelf >div { width: 102px; }
+.storm .tiny-parts #shelf b { font-size: 18px; padding-inline: 8px; }
+.storm .tiny-parts.eng #shelf b { font-size: 16px; padding-inline: 5px; }
+.storm #call {
+  position: absolute; inset: 674px 25px 18px; display: flex; align-items: stretch; gap: 18px; justify-content: flex-end;
+}
+.storm #call button, .storm #skip { border: 3px solid #edb95e; border-radius: 16px; box-shadow: 0 6px 0 #482b1c;
+  outline-offset: 4px; transition: translate .06s; }
+.storm #call button:active, .storm #skip:active { translate: 0 3px; }
+.storm #line { flex: 1; background: #fff4d6; padding: 4px 16px; color: #1c353a; text-wrap: balance; }
+.storm .eng #line { font-size: 21px; }
+.storm #line.good { background: #dcffde; border-color: #65ca89; }
+.storm #line.learn { background:#fff3da; border-color:#f8c57c; }
+.storm #action {
+  position: relative; width: 193px; overflow: hidden; font-size: 31px; letter-spacing: .04em;
+  color: #fff5da; font-weight: 960; background: #b63523; padding: 14px 4px 2px;
+}
+.storm #action i { position: absolute; height: 14px; inset: 0 0 auto; background: repeating-linear-gradient(120deg,#16262e 0 21px,#ffe49a 21px 42px); }
+.storm #action.dim { background: #433731; color: #e8c794; }
+.storm #action.advance, .storm #skip, .storm #replay { background: #10615c; }
+.storm #action.advance { padding-top: 4px; }
+.storm #action.advance i { display: none; }
+.storm #replay { width: 103px; font-size: 18px; }
+.storm #replay b { display: block; font-size: 31px; line-height: 1; margin: 0 0 3px; }
+.storm #skip { position: absolute; left: 26px; bottom: 22px; width: 75px; height: 68px; }
+.storm .guide { z-index: 14; }
+.storm .guide .guide-target { width: min(6vh, 4.5vw); }
+.storm .guide .guide-hand { width: min(9.6vh,7.2vw); }
+.storm .guide.on-part .guide-hand { transform-origin:27% 11%; transform:translate(-27%,-11%) rotate(111deg); }
+.storm .guide.on-part .guide-target { width:min(4.4vh,3.3vw); }
+.storm #modal { z-index: 10; background: #08161995; }
+.storm .sheet.storm-card {
+  width: min(91vw, 109vh); background: #fff3d5; border: 4px solid #bd884c; text-align: center;
+  border-radius: 2.9vh; padding: 2.7vh 3.6vw; font-size: max(15px, min(2.1vw, 2.78vh));
+}
+.storm .storm-card h1 { font-size: 1.45em; }
+.storm .storm-card p { font-size: .91em; font-weight: 740; margin: .6em 0; }
+.storm .storm-card button {
+  background: #125951; padding: .43em 1.18em; border-radius: .7em; box-shadow: 0 .22em #18312e;
+  font-weight: 840; color: #fff4d5; margin: .25em .38em; min-height: 36px;
+}
+.storm .sheet.storm-card:has(.proofs) {
+  display:flex; flex-direction:column; align-items:stretch;
+}
+.storm .storm-card :is(h1,p,footer) { flex: none; }
+.storm .proofs { min-height:0; overflow-y:auto; touch-action:pan-y; overscroll-behavior:contain; display: grid; grid-template-columns: repeat(2,1fr); gap: 1.2vh 2vw; }
+.storm .proofs button { position: relative; text-align: left; margin: 0; padding: .45em; background: #f7deb0; box-shadow: none; color: #4e3018; }
+.storm .proofs img { width: 100%; height: min(23vh,24vw); object-fit: contain; display: block; }
+.storm .proofs b { position: absolute; top: .38em; right: .42em; background: #fffad0; color: #943117; padding: .06em .36em; border-radius: 10px; }
+.storm .proofs span { display: block; font-size: .8em; text-align: center; padding-top: .39em; }
+@media (max-height: 500px) {
+  .storm .sheet.storm-card:has(.proofs) { width:min(92vw,161vh); padding:2vh 3vw; }
+  .storm .storm-card h1 { margin:0; }
+  .storm .storm-card p { font-size: .86em; margin:.46em 0; }
+  .storm .proofs { gap:1vh 2vw; }
+  .storm .proofs button { display:flex; align-items:center; justify-content:flex-start; gap:.82em; padding:.18em .32em; }
+  .storm .proofs b { left:.72em; right:auto; top:.4em; }
+  .storm .proofs span { font-size:.9em; text-align:left; }
+  .storm .proofs img { height:min(22.2vh,16.65vw); }
+  .storm .tiny-parts #shelf b { font-size: 20px; }
+  .storm .tiny-parts.eng #shelf b { font-size: 17px; }
+  .storm #storm-title { font-size: 24px; }
+  .storm #action { font-size: 32px; }
+  .storm #top-right .chip { min-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { #sockets .pulse { animation:none; border-color:yellow; } }

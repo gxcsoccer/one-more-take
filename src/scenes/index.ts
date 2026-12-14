@@ -37,4 +37,9 @@ export const scenes: Scene[] = [
     progress: async () => (await import('./07/progress')).status,
     open: () => import('./07/scene'),
   },
+  {
+    id: 'plant', number: '09',
+    progress: async () => () => null,
+    open: () => import('./09/scene'),
+  },
 ];
