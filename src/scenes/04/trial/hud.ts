@@ -247,8 +247,9 @@ export function mount() {
       badge.className = 'tag reading';
       const now = value + (warmed(b, g.prop) - value) * (f?.heat ?? 0);
       setHTML(badge, b.level === 6 && g.prop === 'gold' ? '? °C' : digit(now) + (b.partial[g.prop] != null ? '…' : ''));
-      if (!site) put(badge, g.foot, 0, 32);
-      else if (g.prop === 'cup') put(badge, twins ? g.at : g.top, 0, twins ? 6 : -40);
+      if (!site || twins && result) put(badge, g.foot, 0, 32);
+      else if (g.prop === 'cup' && twins) put(badge, g.at, 78, 6);
+      else if (g.prop === 'cup') put(badge, g.top, 0, -40);
       else if (f?.phase === 'warm' && (site === 'fire' || site === 'stove')) put(badge, g.top, 0, 38);
       else put(badge, g.at, 0, 14);
     }

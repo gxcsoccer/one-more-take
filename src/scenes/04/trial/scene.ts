@@ -237,7 +237,8 @@ async function startTrial() {
   function help() {
     cues.clear();
     const hint = idleCue(idle, tries, !!movie);
-    cues.root.classList.toggle('point-above', b.level === 7 || b.level === 6 && !!movie?.evidence.early);
+    cues.root.classList.toggle('point-above', b.level === 6 && !!movie?.evidence.early);
+    cues.root.classList.toggle('point-at-jug', b.level === 7);
     ui.frame.style.setProperty('--hint', String(paused || input.selected() ? 0 : hint.pulse));
     if (paused || !movie || !finished || !hint.point || movie.passed) return;
     if (movie.evidence.recorded && movie.evidence.early) {
@@ -251,7 +252,7 @@ async function startTrial() {
       : drawn.grips.find(p => p.prop === spot.item);
     if (prop) {
       if (b.level === 7 && 'prop' in prop) {
-        cues.point(onScreen({ x: prop.at.x - 33, y: prop.top.y + 12 }));
+        cues.point(onScreen({ x: prop.at.x + (prop.prop === 'cup' ? 21 : 34), y: prop.at.y }));
       } else cues.point(onScreen({ x: prop.at.x - 22, y: prop.at.y + ('prop' in prop ? 34 : -23) }));
     }
   }

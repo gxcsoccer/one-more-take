@@ -243,7 +243,10 @@
 .bath-trial .point-above .guide-hand {
   transform-origin: 27% 11%; transform: translate(-27%, -11%) rotate(174deg);
 }
-.bath-trial .point-above .guide-target { width: 6.2vh; }
+.bath-trial .point-at-jug .guide-hand {
+  transform-origin: 27% 11%; transform: translate(-27%, -11%) rotate(-57deg);
+}
+.bath-trial :is(.point-above, .point-at-jug) .guide-target { width: 6.2vh; }
 #frame #ownership div {
   position: absolute; transform: translate(-50%, -50%); width: max-content; font-size: 18px;
   padding: 3px 12px 4px; background: #993625; color: #fff5c8; border: 2px solid #ffcc70;
