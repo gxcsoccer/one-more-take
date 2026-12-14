@@ -1,84 +1,123 @@
 import { describe, expect, it } from 'vitest';
 import { settle } from '../../../sim/heat';
-import { board, dip, heatSpots, initial, inside, parts, place, sample, spots, start, take, tray, type Level } from './model';
+import { board, cause, dip, full, heatSpots, initial, inside, isSource, parts, place, sample,
+  seat, sockets, start, take, tray, type Board, type Item, type Source } from './model';
 
-describe('The Star’s Bath · a whole vessel', () => {
-  it('never treats a guess, preset ticket or interrupted dip as a measurement', () => {
-    const b = board(1);
-    expect(take(b)).toBeUndefined();
-    dip(b, 'red');
-    expect(sample(b, settle / 2)).toBe(false);
-    expect(b.reads).toEqual({});
-    dip(b, 'plain');
-    expect(b.probe!.from).toBe(b.column);
-    expect(sample(b, settle - .01)).toBe(false);
-    place(b, 'plain', 'cradle');
-    expect(sample(b, 100)).toBe(false);
-    const t = take(b)!;
-    expect(t.mood).toBe('right');
-    expect(t.evidence.readings).toEqual({});
-    dip(b, 'red');
-    expect(sample(b, settle)).toBe(true);
-    expect(sample(b, 100)).toBe(false);
-    dip(b, 'plain');
-    expect(sample(b, 100)).toBe(true);
-    expect(take(b)!.evidence.readings).toEqual({ red: 20, plain: 52 });
-    expect(t.evidence.readings).toEqual({});
-    place(b, 'red', 'cradle');
-    expect(take(b)!.mood).toBe('cold');
-    place(b, 'red', 'home');
-    expect(take(b)).toBeUndefined();
-  });
-  it('accepts all three active sources and never heats the water on an inactive prop', () => {
-    const b = board(2);
-    place(b, 'plain', 'cradle');
-    expect(take(b)).toBeUndefined();
-    for (const site of heatSpots) {
-      place(b, 'plain', site);
-      const t = take(b)!;
-      expect(t.frame(0).source).toBe(24);
-      expect(t.frame(t.liftAt).source).toBe(t.evidence.supply);
-      expect(t.frame(t.flowAt).water.celsius).toBe(start[2]);
-      const inactive = site === 'lamp' || site === 'blanket';
-      expect(t.mood).toBe(inactive ? 'cold' : 'right');
-      expect(t.frame(t.liftAt).source > 24).toBe(!inactive);
+function check(b: Board) {
+  const t = take(b)!;
+  const e = t.evidence;
+  const final = t.frame(t.end);
+  expect(final.phase).toBe('result');
+  expect(final.water.parts).toBeLessThanOrEqual(18);
+  expect(final.water.celsius * final.water.parts).toBeCloseTo(
+    8 * start[e.level] + e.pours.reduce((q, p) => q + p.supply * parts(p.item), 0));
+  expect(final.reading).toBeCloseTo(e.after);
+  expect(t.frame(t.reactAt).reading).toBeCloseTo(e.after);
+  expect(inside(final.reading)).toBe(t.mood === 'right');
+  for (let at = 0; at < t.reactAt; at += .31) {
+    const f = t.frame(at);
+    expect(f.mood).toBe('');
+    expect(f.front).toBeGreaterThanOrEqual(f.tail);
+    expect(f.reach).toBeGreaterThanOrEqual(f.clear);
+    expect(Math.abs(f.reading - e.before)).toBeLessThanOrEqual(Math.abs(f.water.celsius - e.before) + 1e-6);
+  }
+  return t;
+}
+describe('The Star’s Bath · the monster’s contract', () => {
+  it('redraws which identical jug is hot and never transfers evidence between attempts', () => {
+    for (const draw of [0, .499, .5, .98]) {
+      const b = board(1, draw);
+      expect(take(b)).toBeUndefined();
+      expect(initial(b, 'red')).toBe(draw < .5 ? 20 : 52);
+      expect(initial(b, 'plain')).not.toBe(initial(b, 'red'));
+      expect(b.reads).toEqual({});
+      dip(b, 'red');
+      expect(sample(b, settle / 2)).toBe(false);
+      dip(b, 'plain');
+      expect(b.probe?.from).toBe(b.column);
+      place(b, b.hot, 'right');
+      expect(sample(b, 100)).toBe(false);
+      const t = check(b);
+      expect(t.mood).toBe('right');
+      expect(t.evidence.guessed).toBe(true);
+      dip(b, b.hot);
+      expect(sample(b, settle)).toBe(true);
+      expect(sample(b, 100)).toBe(false);
+      expect(take(b)!.evidence.guessed).toBe(false);
+      expect(t.evidence.readings).toEqual({});
+      place(b, b.hot === 'red' ? 'plain' : 'red', 'right');
+      expect(check(b).mood).toBe('cold');
     }
   });
-  it('holds the starting bath and supply temperatures fixed on the two amount takes', () => {
-    const b = board(3);
-    const rise = tray[3].map(item => {
-      expect(initial(3, item)).toBe(60);
-      place(b, item, 'cradle');
-      const t = take(b)!;
-      expect(t.evidence.readings).toEqual({});
-      expect(t.mood).toBe(item === 'cup' ? 'cold' : 'right');
-      return t.evidence.after - start[3];
-    });
-    expect(rise[0]).toBeGreaterThan(4 * rise[1]);
-  });
-  it('checks the continuous column, not a rounded reading', () => {
-    expect([35.99, 36, 39, 39.01].map(inside)).toEqual([false, true, true, false]);
-  });
-  it.each<Level>([1, 2, 3])('conserves water and waits for a steady bulb in level %i', level => {
-    const b = board(level);
-    for (const site of spots(level)) for (const item of tray[level]) {
-      place(b, item, site);
-      const t = take(b)!;
-      const end = t.frame(t.end);
-      expect(end.phase).toBe('result');
-      expect(end.water.parts).toBe(12 + parts(item));
-      expect(end.water.celsius * end.water.parts).toBeCloseTo(12 * start[level] + t.evidence.supply * parts(item));
-      expect(end.reading).toBeCloseTo(end.water.celsius);
-      expect(t.frame(t.jumpAt).reading).toBeCloseTo(end.reading);
-      expect(t.frame(t.jumpAt).jump).toBe(0);
-      expect(t.frame(t.landAt).jump).toBe(1);
-      for (let at = 0; at < t.jumpAt; at += .065) {
-        const f = t.frame(at);
-        expect(f.mood).toBe('');
-        expect(f.front).toBeGreaterThanOrEqual(f.tail);
-        expect(f.jump).toBe(0);
-        expect(Math.abs(f.reading - start[level])).toBeLessThanOrEqual(Math.abs(f.water.celsius - start[level]) + 1e-6);
+  it('the cup at 80 barely moves the bulb and the big 45 brings it into the band', () => {
+    const b = board(2);
+    for (const id of tray[2]) {
+      place(b, id, 'right');
+      const { mood, evidence } = check(b);
+      expect(evidence.pours).toHaveLength(1);
+      expect(mood).toBe(id === 'plain' ? 'right' : 'cold');
+      if (id === 'cup') {
+        expect(initial(b, id)).toBe(80);
+        expect(evidence.after - evidence.before).toBeGreaterThan(1);
+        expect(evidence.after - evidence.before).toBeLessThan(1.5);
       }
     }
+  });
+  it('requires two different vessels on take three and tests all twelve orders', () => {
+    const counts = { hot: 0, cold: 0, right: 0 };
+    for (const a of tray[3]) for (const c of tray[3]) {
+      if (a === c) continue;
+      const b = board(3);
+      place(b, a, 'middle');
+      expect(take(b)).toBeUndefined();
+      place(b, c, 'right');
+      const t = check(b);
+      counts[t.mood]++;
+      const pair = [a, c].sort().join();
+      if (pair === 'gold,plain') expect(t.mood).toBe('hot');
+      if (pair === 'gold,sea') expect(t.mood).toBe('right');
+      place(b, a, 'right');
+      expect(b.at[c]).toBe('middle');
+      expect(take(b)!.evidence.after).toBeCloseTo(t.evidence.after);
+      place(b, c, 'home');
+      expect(full(b)).toBe(false);
+    }
+    expect(counts).toEqual({ hot: 6, cold: 4, right: 2 });
+  });
+  it('uses a single fixed-time exposure per spot and checks every legal assignment on take four', () => {
+    const counts = { hot: 0, cold: 0, right: 0 };
+    const options: (Source | undefined)[] = [...heatSpots, undefined];
+    for (const a of options) for (const c of options) for (const d of options) {
+      const assignment = [a, c, d], sites = assignment.filter(isSource);
+      if (new Set(sites).size !== sites.length) continue;
+      const b = board(4);
+      assignment.forEach((s, i) => { if (s) place(b, tray[4][i], s); });
+      const t = check(b);
+      counts[t.mood]++;
+      expect(t.evidence.pours).toHaveLength(3);
+      expect(t.frame(t.liftAt).water.celsius).toBe(start[4]);
+      for (const p of t.evidence.pours) {
+        expect(p.source).toBe(24);
+        if (p.site === 'sun') {
+          expect(p.supply).toBeGreaterThan(p.source);
+          expect(p.supply).toBeLessThan(36);
+        } else if (p.site !== 'fire' && p.site !== 'stove') expect(p.supply).toBe(24);
+      }
+      if (!(sites.includes('fire') && sites.includes('stove'))) expect(t.mood).toBe('cold');
+      else if (c === 'fire' || c === 'stove') expect(t.mood).toBe('right');
+      else expect(t.mood).toBe('hot');
+      if (t.mood === 'right') expect(cause(t)).toBeUndefined();
+    }
+    expect(counts).toEqual({ cold: 112, right: 16, hot: 8 });
+  });
+  it('swaps an occupied spot without losing a jug or its assigned return seat', () => {
+    const b = board(4);
+    for (const item of tray[4] as Item[]) place(b, item, 'stove');
+    expect(b.at).toEqual({ gold: 'left', short: 'middle', plain: 'stove' });
+    place(b, 'short', 'fire');
+    place(b, 'plain', 'fire');
+    expect(b.at.short).toBe('stove');
+    expect(b.at.plain).toBe('fire');
+    expect(tray[4].map(id => seat(b, id))).toEqual(sockets);
   });
 });

@@ -1,9 +1,11 @@
 import { lang } from '../../../i18n';
 import { $, setHTML } from '../../../kit/hud';
+import { flake, flame } from '../../../kit/guidance';
 import { settle } from '../../../sim/heat';
-import { challenge, direction, name, say } from './copy';
+import { challenge, demand, direction, siteName, say } from './copy';
 import { scale } from './frame';
-import { heatSpots, initial, type Board, type Frame, type Point, type Prop, type Take } from './model';
+import { band, full, heatSpots, initial, isSource, seat, sockets, warmed,
+  type Board, type Frame, type Point, type Prop, type Take } from './model';
 import type { Drawn } from './set';
 
 function put(node: HTMLElement, p: Point, dx = 0, dy = 0) {
@@ -11,27 +13,40 @@ function put(node: HTMLElement, p: Point, dx = 0, dy = 0) {
   node.style.top = p.y + dy + 'px';
 }
 const digit = (n: number) => Math.round(n) + '°C';
-const probeIcon = '<svg viewBox="0 0 36 52" aria-hidden="true"><rect x="1" y="14" width="34" height="12" rx="2" fill="#3ab57c"/><path d="M14 36V7a4 4 0 0 1 8 0v29a7 7 0 1 1-8 0" fill="#fff4d6" stroke="#25454b" stroke-width="2"/><path d="M18 21v21" stroke="#cf241c" stroke-width="4"/><circle cx="18" cy="42" r="4" fill="#cf241c"/></svg>';
-const arrow = '<svg viewBox="0 0 80 68" aria-hidden="true"><path d="M27 6h26v24h20L40 61 7 30h20Z" fill="#ffe779" stroke="#71431d" stroke-width="4" stroke-linejoin="round"/></svg>';
+const meter = `<div class="scale" aria-hidden="true">
+  <svg viewBox="0 0 64 64" style="background:${flake.colour}">${flake.icon}</svg>
+  <i><b style="left:${(band.low - 20) * 4}%;width:${(band.high - band.low) * 4}%"></b></i>
+  <svg viewBox="0 0 64 64" style="background:${flame.colour}">${flame.icon}</svg>
+</div>`;
 const speaker = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M4 18h8l13-10v32L12 30H4Z"/><path d="M31 17q7 7 0 14M36 11q13 13 0 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" stroke="currentColor" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const clap = '<svg viewBox="0 0 56 30"><path d="M3 6h50v18H3Z" fill="#f7e4bd"/><path stroke="#203340" stroke-width="8" d="m16 5-7 20M34 5l-7 20M52 5l-7 20"/></svg>';
 
+export interface Show {
+  tries: number; selected?: Prop; hover?: string; missed: boolean;
+  take?: Take; f?: Frame; paused: boolean; stamped: boolean; ghost?: number;
+  demo?: number; rewind?: boolean; pulse: boolean;
+}
 export function mount() {
   document.body.classList.add('bath-trial');
   $('hud').insertAdjacentHTML('beforeend', `
-    <div id="frame">
-      <div id="lineup"><b id="level"></b><span id="challenge"></span></div>
-      <div id="target" class="where">${arrow}<span></span></div>
-      <div id="docks">${heatSpots.map(site => '<div id="spot-' + site + '" class="spot"><i></i><span></span></div>').join('')}</div>
-      <div id="tags">${['plain', 'red', 'cup', 'probe'].map(id => '<div class="tag" id="tag-'+id+'"></div>').join('')}</div>
+    <div id="frame" hidden>
+      <div id="lineup"><b id="level"></b><span id="challenge"></span><span id="stars"></span></div>
+      <div id="slots">${sockets.map(site => '<div class="rest" id="rest-'+site+'"><i>+</i><b></b></div>').join('')}</div>
+      <div id="docks">${heatSpots.map(site => '<div id="spot-' + site + '" class="spot"><span></span></div>').join('')}</div>
+      <div id="tags">${['plain','red','cup','probe','gold','sea','short'].map(id => '<div class="tag" id="tag-'+id+'"></div>').join('')}</div>
       <div id="aim"></div>
-      <div id="order"><b>${probeIcon}</b><span></span></div>
-      <div id="lapse"><b></b><span></span></div>
+      <div id="order"><span></span>${meter}</div>
+      <div id="lapse"><i></i><span></span></div>
       <div id="reaction"></div>
       <div id="evidence"></div>
+      <div id="previous"></div>
+      <button id="skip">▶▏</button>
+      <div id="rewind">◀◀</div>
       <div id="directions"><button id="line" aria-live="polite">${speaker}<span></span></button>
         <button id="replay" hidden><i>↻</i><span></span></button>
-        <button id="action" disabled><i></i><span></span></button>
+        <button id="again" hidden></button>
+        <button id="action"><i></i><span></span></button>
       </div>
     </div>`);
   $('top-right').insertAdjacentHTML('beforeend','<button id="pause" class="chip">Ⅱ</button>');
@@ -40,54 +55,73 @@ export function mount() {
   resize();
   window.addEventListener('resize', resize);
   const action = $<HTMLButtonElement>('action'), replay = $('replay'), line = $<HTMLButtonElement>('line');
-  const goal = $('order'), aim = $('aim'), shot = $('reaction');
-  const target = $('target'), docks = $('docks'), clock = $('lapse'), evidence = $('evidence');
+  const order = $('order'), aim = $('aim'), shot = $('reaction'), skip = $('skip');
+  const docks = $('docks'), clock = $('lapse'), evidence = $('evidence'), previous = $('previous');
   const badges = Array.from(document.querySelectorAll<HTMLElement>('#tags div'));
-  let previous = '';
-  function show(b: Board, d: Drawn, read: (s: string) => void, selected?: Prop, hover?: string,
-    missed = false, t?: Take, f?: Frame, paused = false) {
-    const result = f?.phase === 'result', playing = !!f && !result;
-    const win = t?.mood === 'right', station = b.level === 2;
-    frame.dataset.phase = f?.phase ?? 'edit';
-    const text = direction(b, selected, missed, t, f);
-    if (previous !== text) {
+  const seats = Array.from(document.querySelectorAll<HTMLElement>('#slots .rest'));
+  let lastWords = '';
+  function show(b: Board, d: Drawn, read: (s: string) => void, o: Show, stamps: number[]) {
+    frame.hidden = false;
+    const { tries, selected, hover, take: t, f, paused, ghost } = o;
+    const intro = o.demo != null;
+    const result = !intro && f?.phase === 'result', rolling = !intro && !!f && !result;
+    const win = t?.mood === 'right', kitchen = b.level === 4;
+    const ready = full(b) && !(b.probe && b.probe.age < settle);
+    document.body.classList.toggle('bath-intro', intro);
+    frame.dataset.phase = intro ? 'demo' : f?.phase ?? 'edit';
+    frame.classList.toggle('en', lang === 'en');
+    skip.hidden = !intro;
+    skip.setAttribute('aria-label', say('跳过开场', 'Skip opening'));
+    $('rewind').hidden = !o.rewind;
+    const text = intro ? '' : direction(b, tries, o.missed, t, f);
+    if (lastWords !== text) {
       setHTML(line.querySelector('span')!, text);
-      if (!paused) read(text);
-      previous = text;
+      if (!paused && text) read(text);
+      lastWords = text;
     }
+    line.hidden = !text;
     $('pause').setAttribute('aria-label', say('暂停', 'Pause'));
-    setHTML($('level'), b.level + '<em> / 3</em>');
+    setHTML($('level'), b.level + '<em> / 4</em>');
+    setHTML($('stars'), '★'.repeat(stamps.length));
     setHTML($('challenge'), challenge(b));
     replay.hidden = !result;
     setHTML(replay.querySelector('span')!, say('回放', 'Replay'));
-    action.disabled = playing || (!result && (!b.picked || !!selected || (!!b.probe && b.probe.age < settle)));
+    $('again').hidden = !result || !t?.evidence.guessed || !win;
+    setHTML($('again'), say('再量一次', 'Measure'));
+    action.hidden = intro && (o.demo! < 1.7 || o.demo! > 3.57);
+    action.classList.toggle('pale', !intro && !ready && !result);
     action.classList.toggle('next', result);
-    const word = result ? !win ? say('再拍一次', 'Try again') : b.level < 3 ? say('下一关', 'Next')
-      : say('再玩一遍', 'Play again') : playing ? say('拍摄中', 'Rolling') : say('开拍', 'Action!');
+    action.classList.toggle('rolling', rolling);
+    action.classList.toggle('demo-press', intro && o.demo! > 3.06);
+    const word = intro ? clap : result ? !win ? say('重拍', 'Try again') : b.level < 4 ? say('下一关', 'Next')
+      : say('再玩一遍', 'Play again') : rolling ? say('跳过 ▶', 'Skip ▶') : say('开拍', 'Action!');
     setHTML(action.querySelector('span')!, word);
-    const held = selected === 'probe';
-    target.hidden = station || !!t || (!!b.picked && !selected) || held || !!b.probe;
-    if (!target.hidden) {
-      put(target, d.stand, 0, -19);
-      target.classList.toggle('chosen', hover === 'cradle');
-      setHTML(target.querySelector('span')!, name('cradle'));
+
+    for (const badge of seats) badge.hidden = true;
+    const busy = selected === 'probe' || !!b.probe;
+    for (const { at, site, foot } of d.slots) {
+      const rest = $('rest-' + site);
+      const filled = d.grips.some(g => g.prop !== 'probe' && seat(b, g.prop) === site && !isSource(b.at[g.prop]));
+      rest.hidden = intro || kitchen || !!t || busy;
+      if (rest.hidden) continue;
+      put(rest, foot, 0, 24);
+      rest.classList.toggle('lit', hover === site);
+      rest.classList.toggle('pulse', o.pulse && !filled);
+      rest.style.setProperty('--rise', at.y - foot.y + 39 + 'px');
+      rest.querySelector('i')!.hidden = filled;
+      setHTML(rest.querySelector('b')!, say('倒水架', 'Rack') + (b.level === 3 ? site === 'middle' ? ' Ⅰ' : ' Ⅱ' : ''));
     }
-    docks.hidden = !station;
-    if (station) {
-      for (const { at, site } of d.targets) {
-        const mark = $('spot-' + site);
-        const chosen = site === hover || (!selected && b.picked?.site === site);
-        mark.classList.toggle('lit', chosen);
-        mark.classList.toggle('possible', !!selected);
-        put(mark, { x: at.x, y: 629 });
-        mark.style.setProperty('--height', 629 - at.y + 'px');
-        setHTML(mark.querySelector('span')!, name(site));
-      }
+    docks.hidden = !kitchen;
+    for (const { at, site } of d.spots) {
+      const mark = $('spot-' + site);
+      mark.classList.toggle('lit', hover === site);
+      put(mark, { x: at.x, y: 630 });
+      setHTML(mark.querySelector('span')!, siteName(site));
     }
     for (const badge of badges) badge.hidden = true;
     aim.hidden = true;
-    for (const g of d.grips) {
-      const badge = $('tag-' + g.prop), loaded = b.picked?.item === g.prop;
+    if (!intro) for (const g of d.grips) {
+      const badge = $('tag-' + g.prop);
       if (selected === g.prop && !f) {
         aim.hidden = false;
         put(aim, g.at);
@@ -96,70 +130,69 @@ export function mount() {
         continue;
       }
       if (g.prop === 'probe') {
-        if (f || station) continue;
+        if (f) continue;
         badge.hidden = false;
         badge.className = 'tag instrument';
         const p = b.probe;
         if (!p) {
-          put(badge, { x: 83, y: 633 });
-          setHTML(badge, name('probe'));
+          put(badge, { x: 82, y: 633 });
+          setHTML(badge, say('温度计', 'Thermometer'));
         } else {
-          put(badge, g.at, 88, -12);
+          put(badge, g.at, 83, 6);
           const still = p.age >= settle;
           setHTML(badge, digit(b.column) + (still ? check : '…'));
           badge.classList.toggle('steady', still);
         }
         continue;
       }
-      if (held) {
+      if (selected === 'probe' && hover === g.prop) {
         badge.hidden = false;
         put(badge, g.top);
-        badge.className = 'tag dip' + (hover === g.prop ? ' lit' : '');
+        badge.className = 'tag dip lit';
         setHTML(badge, '');
         continue;
       }
-      if (loaded && (playing || result)) continue;
-      const val = b.level === 1 ? b.reads[g.prop] : initial(b.level, g.prop);
-      if (val == null) continue;
+      const site = b.at[g.prop];
+      if (site && f && !result && f.phase !== 'warm') continue;
+      const value = b.level === 1 ? b.reads[g.prop] : initial(b, g.prop);
+      if (value == null) continue;
       badge.hidden = false;
       badge.className = 'tag reading';
-      setHTML(badge, digit(val));
-      if (loaded && station) put(badge, g.top, b.picked?.site === 'sun' ? 90 : 0, -42);
-      else if (loaded && b.probe?.item !== g.prop) put(badge, d.deck, 0, 43);
-      else put(badge, g.foot, 0, station ? 12 : 29);
+      const now = value + (warmed(b, g.prop) - value) * (f?.heat ?? 0);
+      setHTML(badge, digit(now));
+      if (!site || b.probe?.item === g.prop) put(badge, g.foot, 0, 32);
+      else if (g.prop === 'cup') put(badge, g.top, 0, -40);
+      else if (f?.phase === 'warm' && (site === 'fire' || site === 'stove')) put(badge, g.top, 0, 38);
+      else put(badge, g.at, 0, 14);
     }
-    goal.hidden = station && !!f && f.phase === 'warm';
-    put(goal, station ? { x: 544, y: 109 } : { x: 765, y: 586 });
-    goal.classList.toggle('small', station);
-    goal.classList.toggle('green', !!f?.mood && win);
-    goal.classList.toggle('blue', !!f?.mood && !win);
-    setHTML(goal.querySelector('span')!, f?.mood ? win ? say('刚好在绿格里！', 'In the green band!') :
-      say('还在绿格下面', 'Below the band') : say('让红柱停在绿格里', 'Aim for the green band'));
-    clock.hidden = !f || f.phase !== 'warm';
+
+    order.hidden = !!f || !!selected;
+    if (!order.hidden) {
+      put(order, { x: 594, y: 159 });
+      setHTML(order.querySelector('span')!, intro ? '' : demand(b, tries));
+    }
+    clock.hidden = f?.phase !== 'warm';
     if (f && !clock.hidden) {
-      setHTML(clock.querySelector('b')!, digit(f.source));
-      setHTML(clock.querySelector('span')!, f.minutes + say(' 分钟', ' min'));
-      clock.style.setProperty('--angle', (f.warmed * 720) + 'deg');
+      setHTML(clock.querySelector('span')!, Math.floor(8 * f.heat) + say(' 分钟', ' min'));
+      clock.style.setProperty('--angle', f.heat * 720 + 'deg');
     }
-    shot.hidden = !f?.mood;
+    shot.hidden = intro || !f?.mood || f.reaction < .84;
     if (!shot.hidden) {
-      put(shot, d.bath.star, -128, -50);
-      setHTML(shot, win ? say('呼……', 'Ahhh…') : say('啊嚏！', 'Brrr!'));
-      shot.classList.toggle('cold', !win);
+      put(shot, { x: 566, y: 134 });
+      setHTML(shot, win ? say('呼噜噜…', 'Bliss…') : t?.mood === 'hot' ? say('烫烫烫！', 'YOW!') : say('阿、阿嚏！', 'Brrrr!'));
+      shot.dataset.mood = t?.mood;
     }
-    evidence.hidden = !result;
-    if (result && t) {
-      const ev = t.evidence;
-      const source = station ? name(ev.site) : name(ev.item);
-      const desc = [say('壶中水温', 'Water in jug'), say('放置前后', 'On the spot'), say('同样的水温', 'Same reading')][b.level - 1];
-      const reading = station ? digit(ev.source) + ' → ' + digit(ev.supply)
-        : b.level === 1 && ev.readings[ev.item] == null ? say('未测', 'Not measured') : digit(ev.source);
-      const note = b.level === 1 ? ev.readings[ev.item] != null ? say('读数已稳定', 'Steady reading')
-        : Object.keys(ev.readings).length ? say('只量过另一壶', 'Other jug tested') : say('没有用温度计', 'Probe unused')
-        : b.level === 2 ? f.minutes + say(' 分钟', ' min') : say('大壶和小杯', 'Jug and cup');
-      setHTML(evidence, '<small>' + desc + '</small><b>' + source + '</b><strong>' + reading + '</strong><i>' + note + '</i>');
+    previous.hidden = ghost == null || intro || (!!f && f.phase === 'warm');
+    if (!previous.hidden) {
+      put(previous, d.bath.before, -65, 0);
+      setHTML(previous, say('上次', 'Last'));
     }
-    frame.classList.toggle('en', lang === 'en');
+    evidence.hidden = !result || !win;
+    if (!evidence.hidden) {
+      put(evidence, { x: 719, y: 459 });
+      setHTML(evidence, o.stamped ? say('★ 一条过', '★ First take') : t?.evidence.guessed ? say('未测量', 'No probe') : say('好镜头！', 'Print it!'));
+      evidence.classList.toggle('earned', o.stamped);
+    }
   }
-  return { show, frame, line, action, replay };
+  return { show, frame, line, action, replay, skip };
 }

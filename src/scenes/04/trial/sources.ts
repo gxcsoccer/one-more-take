@@ -3,9 +3,9 @@ import { hook, point, tint, type Stock } from '../../../kit/props/bathroom';
 import { indicator } from '../../../kit/props/iceRails';
 import { stations } from '../../../kit/props/thermometer';
 import { contactShadow } from '../../../kit/props/track';
-import { box, brass, glow, group, hoop, oval, put, spool } from '../../../kit/props/workshop';
+import { box, brass, glow, group, hoop, oval, spool } from '../../../kit/props/workshop';
 import { floor, project } from './frame';
-import { heatSpots, type Frame, type Place } from './model';
+import { heatSpots, warmed, type Board, type Frame, type Item } from './model';
 
 function quilt(p: THREE.Group) {
   for (let i = 0; i < 3; i++) {
@@ -97,25 +97,19 @@ export function sources(stock: Stock, world: THREE.Group) {
     const halo = glow(base, 0xff6b16, 0, 4.5, 3.7, 15);
     halo.visible = site === 'stove' || site === 'fire';
     const at = project(point(seat));
-    return { site, at, position: point(seat), start, end, halo };
+    return { site, at, position: point(seat), start, end, halo, line: heatLine(root) };
   });
-  const heat = heatLine(root);
-  const bulb = put(root, new THREE.PointLight(0xff9c50, 0, 18, 1.6), 0, 0, 0);
-  function show(site: Place | undefined, f: Frame | undefined, time: number) {
+  function show(b: Board, f: Frame | undefined, time: number) {
     root.visible = true;
     flame.scale.y = 1.11 + .12 * Math.sin(15 * time);
-    let on = false;
     for (const spot of places) {
       spot.halo.material.opacity = .3 + .06 * Math.cos(13 * time);
-      if (site !== spot.site || f?.phase !== 'warm' || f.source <= 24 || f.warmed >= 1) continue;
-      const progress = f.warmed * 2 % 1;
-      const p = point(spot.start), q = point(spot.end);
-      heat(progress, p, q);
-      bulb.position.copy(p).lerp(q, progress);
-      bulb.intensity = 37 + 11 * Math.sin(time * 13);
-      on = true;
+      const item = (Object.keys(b.at) as Item[]).find(id => b.at[id] === spot.site);
+      const active = item && f?.phase === 'warm' && warmed(b, item) > 24 && f.heat > 0 && f.heat < 1;
+      const from = point(spot.start), to = point(spot.end);
+      if (item === 'short') to.y -= 2.61;
+      spot.line(active && f ? (spot.site === 'sun' ? f.heat : f.heat * 2 % 1) : 0, from, to);
     }
-    if (!on) { heat(0, bulb.position, bulb.position); bulb.intensity = 0; }
   }
   return { root, places, show };
 }

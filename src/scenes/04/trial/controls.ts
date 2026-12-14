@@ -1,5 +1,5 @@
 import { onBoard } from './frame';
-import type { Board, Item, Place, Point, Prop } from './model';
+import { seat, type Board, type Item, type Place, type Point, type Prop } from './model';
 import type { Drag, Drawn, Grip } from './set';
 
 type Dest = Place | Item | 'home';
@@ -20,10 +20,15 @@ export function destination(prop: Prop, p: Point, frame: Drawn): Dest | undefine
     const hit = closest(p, vessels) ?? closest({ x: p.x, y: p.y + 170 }, vessels);
     return hit?.prop as Item | undefined;
   }
-  const heat = frame.targets.length > 1;
-  const target = frame.targets.filter(({ at }) =>
-    Math.abs(at.x - p.x) <= (heat ? 101 : 122) &&
-    p.y >= at.y - (heat ? 158 : 133) && p.y <= at.y + (heat ? 136 : 131)
+  // Only a finger that actually reaches a place can commit a move.
+  // The overlap between adjacent drop areas goes to the closest centre.
+  const near = frame.spots.filter(({ at }) =>
+    Math.abs(at.x - p.x) <= 104 && p.y >= at.y - 142 && p.y <= at.y + 146
+  ).sort((a, b) => Math.abs(a.at.x - p.x) - Math.abs(b.at.x - p.x))[0];
+  if (near) return near.site;
+  const target = frame.slots.filter(({ at }) =>
+    Math.abs(at.x - p.x) <= (frame.slots.length === 1 ? 124 : 98)
+    && p.y >= at.y - 129 && p.y <= at.y + 142
   ).sort((a, b) => Math.abs(a.at.x - p.x) - Math.abs(b.at.x - p.x))[0];
   if (target) return target.site;
   const home = frame.homes[prop];
@@ -103,7 +108,13 @@ export function controls(
   function options() {
     if (!selected) return frame().grips.map(g => ({ key: g.prop, at: g.at }));
     if (selected === 'probe') return frame().grips.filter(g => g.prop !== 'probe').map(g => ({ key: g.prop, at: g.at }));
-    return frame().targets.map(g => ({ key: g.site, at: g.at }));
+    const b = editing();
+    if (!b) return [];
+    const targets: { key: Dest; at: Point }[] = frame().spots.map(g => ({ key: g.site, at: g.at }));
+    for (const g of frame().slots) {
+      if (b.level !== 4 || g.site === seat(b, selected)) targets.push({ key: g.site, at: g.at });
+    }
+    return targets;
   }
   window.addEventListener('keydown', e => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || held) return;

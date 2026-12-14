@@ -1,61 +1,76 @@
 import { lang } from '../../../i18n';
 import { settle } from '../../../sim/heat';
-import type { Board, Frame, Place, Prop, Take } from './model';
+import { full, isSource, rack, type Board, type Frame, type Source, type Take } from './model';
 
 export const say = (zh: string, en: string) => lang === 'zh' ? zh : en;
 export const challenge = (b: Board) => [
-  say('哪一壶水是热的？', 'Which jug holds hot water?'),
-  say('哪里能把水变热？', 'What can heat the water?'),
-  say('一小杯够吗？', 'Will one cup do?'),
+  say('哪一壶水是热的？', 'Which jug is hot?'),
+  say('最烫的就够吗？', 'Is the hottest enough?'),
+  say('两壶一起倒！', 'Two at once!'),
+  say('片场热水告急！', 'Out of hot water!'),
 ][b.level - 1];
-export function name(id: Place | Prop) {
-  return ({
-    cradle: say('倒水架', 'Pouring stand'), sun: say('阳光下', 'Sunny sill'),
-    stove: say('开着的电炉', 'Stove on'), fire: say('火焰上', 'Fire'),
-    blanket: say('厚毯子', 'Thick blanket'), lamp: say('没开的灯', 'Lamp off'),
-    plain: say('白壶', 'Plain jug'), red: say('红壶', 'Red jug'), cup: say('小杯', 'Cup'),
-    probe: say('温度计', 'Thermometer'),
-  })[id];
+export function demand(b: Board, tries: number) {
+  const encore = tries % 3;
+  if (encore === 1) return say('重拍！我的鳞片很贵！', 'Again! These scales cost a fortune!');
+  if (encore === 2) return say('再来！只许泡绿格！', 'One more take! Green only!');
+  return [
+    say('大明星只泡绿格！', 'Green band only, darling!'),
+    say('我的爪子可挑剔了！', 'My claws are very picky!'),
+    say('这次可别烫着我！', 'Don’t cook the star!'),
+    say('我还赶着去演海啸呢！', 'My tsunami scene is next!'),
+  ][b.level - 1];
 }
+export const siteName = (id: Source) => ({
+  sun: say('阳光下', 'Sunny sill'), stove: say('开着的电炉', 'Stove on'),
+  fire: say('火焰上', 'Fire'), blanket: say('厚毯子', 'Thick blanket'), lamp: say('没开的灯', 'Lamp off'),
+})[id];
 function discovery(t: Take) {
-  const { level, item, site, readings } = t.evidence;
+  const { level, pours, mood, guessed } = t.evidence;
   if (level === 1) {
-    if (item === 'red') return readings.red != null
-      ? say('你量到红壶里只有 20°C。红色的壶不一定热。', 'You measured 20°C in the red jug. Red paint can fool you.')
-      : say('红壶没让水变暖。再来一次，用温度计量一量。', 'The red jug did not warm the bath. Try the thermometer on the next take.');
-    if (!Object.keys(readings).length) return say('猜对啦！红色的壶不一定热。用温度计才能量出水温。', 'A lucky pick! Red paint can fool you. A thermometer tells you how hot the water is.');
-    return say('红色的壶不一定热。用温度计量一量，才能知道水温。', 'Red paint can fool you. Measure the water with a thermometer to find out.');
+    if (mood === 'cold') return say('这壶水太凉了！重拍会给两只壶重新装水。', 'That jug was cold! Both jugs get a fresh refill on each take.');
+    if (guessed) return say('猜中了！猜的不算一条过。', 'A lucky guess! No first-take stamp without a measurement.');
+    return say('壶的颜色会骗人。等温度计的红柱停稳，才能读出水温。', 'Paint can fool you. Wait for the thermometer to settle to read the water temperature.');
   }
-  if (site === 'blanket') return say('毯子自己不发热。它能让热水凉得慢一些。', 'A blanket can slow the cooling of hot water. It makes no heat of its own.');
-  if (site === 'lamp') return say('这盏灯没开，也是凉的。亮闪闪的外壳不会给水加热。', 'The lamp is off and cool. A shiny shade alone cannot heat the water.');
-  if (site === 'sun') return say('阳光照在壶上，水慢慢变热了。太阳是热源。', 'Sunshine slowly warmed the water. The Sun is a source of heat.');
-  if (site === 'fire') return say('火焰把热传给了壶里的水。火焰是热源。', 'Heat passed from the fire to the water through the jug.');
-  if (site === 'stove') return say('热从开着的电炉传到壶里，水就变热了。', 'Heat passed from the hot stove through the jug to the water.');
-  return say('温度一样高，可是大壶的水多，带来的热也多。', 'Both held equally hot water. The big jug held more water, so it transferred more heat.');
+  if (level === 2) {
+    if (pours[0].item === 'cup') return say('这一小杯很烫，可是水太少，浴缸几乎没变。', 'That cup was very hot. It held so little water that the bath barely warmed up.');
+    if (mood === 'cold') return say('这壶水比浴缸里的还凉。红柱反而往下走了。', 'That water was cooler than the bath. The red column fell.');
+    return say('这壶水没有小杯烫，但水量大，能给浴缸带来更多热。', 'The jug was less hot than the cup, but all that water brought more heat to the bath.');
+  }
+  if (level === 3) {
+    if (mood === 'hot') return say('两份水一起倒，红柱冲过了绿格。特技费要加倍！', 'Together they sent the column above the band. My stunt fee just went up!');
+    if (mood === 'cold') return say('这两份水混进去，浴缸比刚才还凉。', 'That pair cooled the bath even more.');
+    return say('热水让浴缸升温，凉水又把温度拉低了一些。', 'The hot water raised the bath temperature. The cooler water held it down a little.');
+  }
+  if (mood === 'hot') return say('两大壶都变热了。它们带来的热太多，红柱越过了绿格。', 'Both big jugs got hot. They brought too much heat to the bath.');
+  const used = (spot: Source) => pours.some(p => p.site === spot);
+  if (mood === 'right') return used('sun')
+    ? say('阳光慢慢加热了一壶。炉子和火焰在同样的时间里加热得更快。', 'Sunlight warmed one jug a little. The stove and fire heated water faster in the same time.')
+    : say('火焰和开着的电炉都给了水热量。还有一壶保持了室温。', 'The fire and the lit stove heated two jugs. The other stayed at room temperature.');
+  if (used('blanket')) return say('毯子里的水还是室温。毯子自己不发热，能让热水凉得慢一些。', 'The water stayed at room temperature. A blanket makes no heat. It slows cooling.');
+  if (used('lamp')) return say('这盏灯没开，灯罩也是凉的。壶里的水温没有变。', 'The lamp was off and cool. That jug stayed at room temperature.');
+  if (used('sun')) return say('阳光确实让水暖了一点。这么短的时间，浴缸还是太凉。', 'The Sun did warm the water a little. In this short time the bath stayed too cool.');
+  if (pours.every(p => !isSource(p.site))) return say('三壶水和浴缸一样凉，倒进去红柱没动。', 'All three jugs were as cool as the bath. The column stayed put.');
+  return say('只加热了一壶，混在一起还是太凉。', 'One jug got hot. When they mixed, the bath was still too cool.');
 }
-export function direction(b: Board, selected?: Prop, missed?: boolean, t?: Take, f?: Frame) {
+
+export function direction(b: Board, tries: number, missed: boolean, t?: Take, f?: Frame) {
   if (f && t) {
-    switch (f.phase) {
-      case 'result': return discovery(t);
-      case 'warm': return say('时间快进……看壶里的水温变了吗？', 'Time passes… Watch the temperature in the jug.');
-      case 'lift': return say('水壶就位，准备倒水！', 'Here comes the jug!');
-      case 'pour': case 'settle': return say('看浴缸上的红柱。它会停在绿格里吗？', 'Watch the red column. Will it stop in the green band?');
-      case 'jump': return say('水温停稳了。大明星，请入浴！', 'Steady now. In you go, superstar!');
-    }
+    if (f.phase === 'result') return discovery(t);
+    if (f.phase === 'warm') return say('同样长的时间，哪几壶变热了？', 'Same time for all three. Which jugs got warmer?');
+    if (f.phase === 'react') return '';
+    return say('红柱会停在绿格里吗？', 'Will the red column stop inside the green band?');
   }
-  if (selected === 'probe') return say('把温度计放进想量的那壶水里。', 'Dip the thermometer into either jug.');
-  if (selected || missed) {
-    if (b.level === 2) return say('把水壶拖到下面五个地方中的一个。', 'Put the jug on one of the five spots below.');
-    return say('把选好的壶或杯子拖到倒水架上。', 'Drag your choice onto the pouring stand.');
-  }
-  if (b.probe && b.probe.age < settle) return say('等红柱停稳，再读温度。', 'Wait for the red column to settle before reading it.');
-  if (b.picked) return b.level === 2
-    ? say('点「开拍」，快进看看水温，再整壶倒进浴缸。', 'Tap Action to fast-forward, then pour the whole jug.')
-    : say('点「开拍」，倒进去！也可以先换一个。', 'Tap Action to pour it all in, or swap your choice.');
-  if (b.level === 2) return say('壶里的水和房间一样凉。把壶拖到能加热的地方。', 'The water starts at room temperature. Drag the jug where it will warm up.');
-  if (b.level === 3) return say('两边都是 60°C。选一杯或一壶，拖上倒水架。', 'Both read 60°C. Drag the cup or the big jug onto the stand.');
-  const n = Object.keys(b.reads).length;
-  if (n === 1) return say('可以再量另一壶，也可以把选好的壶拖上倒水架。', 'Measure the other jug, or drag your choice onto the stand.');
-  if (n === 2) return say('两壶都量好了。把热水壶拖上倒水架。', 'Both readings are in. Drag the hotter jug onto the stand.');
-  return say('把温度计拖进壶里，量一量水温。', 'Drag the thermometer into a jug to check its temperature.');
+  if (b.probe && b.probe.age < settle) return say('等红柱停稳，再读温度。', 'Wait for the red column to settle before reading.');
+  if (b.level === 4) return Object.values(b.at).some(isSource)
+    ? say('还能换位置。点「开拍」，时间快进，再把三壶水全倒进去。', 'Rearrange as you like. Tap Action to wait, then pour all three jugs.')
+    : say('三壶都是室温。拖到下面选地方加热，开拍时三壶全倒。', 'Drag jugs down to choose where to warm them. All three will pour on Action.');
+  if (full(b)) return say('点「开拍」就会倒水，也可以先换一换。', 'Tap Action to pour, or rearrange first.');
+  if (missed) return say('倒水架还没放满。', 'The pouring rack still has an empty space.');
+  if (b.level === 3) return Object.keys(b.at).length < rack(3).length - 1
+    ? say('把两份水放上倒水架，一起倒进浴缸。', 'Load two vessels on the rack. Both will pour at once.')
+    : say('还差一份水。', 'One more to load.');
+  if (b.level === 2) return say('只能倒一次。把选好的壶或杯子拖上倒水架。', 'One pour only. Drag a jug or the cup onto the rack.');
+  if (Object.keys(b.reads).length) return say('可以再量另一壶，或者把选好的壶拖上倒水架。', 'Check the other jug, or drag your choice onto the rack.');
+  return tries ? say('两只壶都重新装了水。把温度计拖进壶里量一量。', 'Both jugs have fresh water. Drag the thermometer into a jug.')
+    : say('拖温度计量水温。选一壶放上倒水架。', 'Drag the thermometer to measure. Put one jug on the rack.');
 }
