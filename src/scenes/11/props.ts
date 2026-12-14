@@ -28,7 +28,8 @@ function duckling(parent: T.Group) {
   ball(beak, orange, 0, 7, 1, 14, 3, 3);
   const crumbs = group(head, 0, 14, 26);
   for (let i = -2; i <= 2; i++) ball(crumbs, cream, 8 * i, 6 - i * i * 2, 0, 6, i === 1 ? 10 : 6, 4);
-  ball(crumbs, red, 20, -36, -11, 9);
+  const cherry = ball(crumbs, red, 20, -36, -11, 9);
+  const bubbles = [0, 1, 2].map(() => ring(stand, cream, 0, 0, 81, 11, 2.5));
   // The duck has a spring for a neck. When dinner stays out of reach,
   // it uncoils, fails to catch the pie and recoils into the stand.
   const spring = group(duck, -13, -39, 15);
@@ -41,15 +42,23 @@ function duckling(parent: T.Group) {
     const reach = finale ? ease(frame.t, 0.6, 0.42) * (1 - ease(frame.t, 1.16, 0.57)) : 0;
     const squish = frame.duckHit ? Math.sin(Math.PI * ease(frame.t, 0.6, 0.37)) : 0;
     const hop = frame.duckHit ? Math.sin(Math.PI * ease(frame.t, 0.97, 0.59)) : 0;
+    // A hiccup pops the cherry off the duck's beak. It lands back on top.
+    cherry.position.y = 36 + 73 * Math.sin(Math.PI * ease(frame.curtain, 0.22, 0.74));
+    for (const [i, bubble] of bubbles.entries()) {
+      const u = ease(frame.curtain, 0.24 + i * 0.08, 0.69);
+      bubble.visible = u > 0 && u < 1;
+      bubble.position.set(-13 + u * (60 + i * 21), 74 + (65 + i * 52) * u, 81);
+      bubble.scale.setScalar((1 + i * 0.24) * Math.sin(Math.PI * u));
+    }
     const stretch = frame.serving && frame.pieMiss ? ease(frame.t, 0.13, 0.54) * (1 - ease(frame.t, 0.78, 0.48)) :
-      reach * 0.5;
+      reach * 0.5 + frame.burp * 0.34;
     spring.visible = stretch > 0.05;
     spring.scale.y = stretch;
     head.position.y = 52 + stretch * 216;
     const ask = frame.low && frame.active && !frame.duckHit ? 0.17 * Math.sin(clock * 10) : 0;
     head.rotation.z = 0.08 * Math.sin(clock * 2.5) + ask;
-    wing.rotation.z = 0.29 + hop * 0.84;
-    beak.scale.y = 1 + stretch * 1.5 + 1.32 * squish + 0.44 * hop;
+    wing.rotation.z = 0.29 + hop * 0.84 + frame.burp;
+    beak.scale.y = 1 + frame.burp + stretch * 1.5 + 1.32 * squish + 0.44 * hop;
     duck.scale.set(1 + squish * 0.12, 1 - 0.16 * squish, 1);
     duck.position.y = 5 + 19 * hop;
     crumbs.visible = frame.served && frame.t >= (finale ? 1.04 : 0.91);

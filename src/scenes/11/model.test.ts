@@ -91,26 +91,26 @@ describe('Supply prepares, a cue pulls', () => {
     expect(pose(run, 0.76)).toMatchObject({ arm: 0, leg: angle.kick, bootHit: true });
   });
   it('the eager foot cannot kick for the hand', () => {
-    const run = plan(arrange(5, 'low', 'air', 'gut'));
+    const run = plan(arrange(5, 'air', 'gut'));
     expect(run.flow.leg.ready).toBe(true);
     expect(run.miss?.reason).toBe('noBloodArm');
     expect(pose(run, run.duration)).toMatchObject({ kick: false, leg: 0, arm: 0, duckHit: false });
   });
   it('oxygen and nutrients each have one source, the stomach shortcut cannot substitute', () => {
-    expect(result(5, 'low', 'arm', 'stomach').beat.miss?.reason).toBe('both');
-    expect(result(5, 'low', 'gut', 'arm').beat.miss?.at).toEqual(ends('air')[0]);
-    expect(result(5, 'low', 'air', 'arm').beat.miss?.reason).toBe('noFood');
-    expect(result(5, 'low', 'air', 'arm', 'stomach').beat.miss).toMatchObject({
+    expect(result(5, 'arm', 'stomach').beat.miss?.reason).toBe('both');
+    expect(result(5, 'gut', 'arm').beat.miss?.at).toEqual(ends('air')[0]);
+    expect(result(5, 'air', 'arm').beat.miss?.reason).toBe('noFood');
+    expect(result(5, 'air', 'arm', 'stomach').beat.miss).toMatchObject({
       reason: 'stomach', at: ends('gut')[0],
     });
-    expect(result(5, 'low', 'air', 'gut', 'arm').caught).toBe(true);
+    expect(result(5, 'air', 'gut', 'arm').caught).toBe(true);
   });
   it('starts six empty and can only reach both limbs via the common branch', () => {
-    expect(board(6).parts.every(p => p.site === null)).toBe(true);
-    const wrong = result(6, 'kick', 'high', 'low');
+    const wrong = result(6, 'high', 'low', 'legBack');
     expect(wrong.beat.miss).toMatchObject({ reason: 'fork', at: ends('fork')[0] });
-    expect(result(6, 'kick', 'high', 'high2', 'fork').hit).toBe(true);
-    const run = plan(arrange(6, 'kick', 'high2', 'low', 'fork'));
+    expect(result(6, 'high', 'low', 'fork').beat.miss).toMatchObject({ reason: 'return', at: ends('legBack')[0] });
+    expect(result(6, 'high', 'high2', 'fork', 'legBack').hit).toBe(true);
+    const run = plan(arrange(6, 'high2', 'low', 'fork', 'legBack'));
     expect(pose(run, 1).bootHit).toBe(true);
     expect(pose(run, 1 + span).caught).toBe(true);
     expect(pose(run, 1 + span * 2).served).toBe(true);
@@ -129,6 +129,14 @@ describe('Supply prepares, a cue pulls', () => {
     expect(pose(run, span + 1).bootHit).toBe(true);
     expect(pose(run, run.duration)).toMatchObject({ served: true, bellHit: true });
   });
+  it('gives the winning finale a hiccup and a bow before showing the album', () => {
+    const run = plan(arrange(7, 'low', 'kick', 'armBack', 'legBack'));
+    const end = 3 * span;
+    expect(pose(run, end + 0.39).burp).toBeGreaterThan(0.99);
+    expect(pose(run, end + 1.38).bow).toBe(1);
+    expect(pose(run, run.duration).bow).toBe(0);
+    expect(plan(arrange(7, 'high2', 'kick', 'armBack', 'legBack')).duration).toBe(end);
+  });
   it('never allows an idle arm or leg, either source or a return to be disconnected', () => {
     for (const gap of ['arm', 'leg', 'legBack', 'armBack', 'air', 'gut'] as const) {
       const b = arrange(4, 'leg', 'legBack');
@@ -140,7 +148,7 @@ describe('Supply prepares, a cue pulls', () => {
     }
   });
   it('only a new supply idea gets a full introduction', () => {
-    expect(takes.map(n => supplyTime(board(n), false))).toEqual([0, 0, 0, 4.95, 4.95, 1.85, 1.85]);
+    expect(takes.map(n => supplyTime(board(n), false))).toEqual([0, 0, 0, 4.95, 10.4, 1.85, 1.85]);
     for (const n of takes) expect(supplyTime(board(n), true)).toBeLessThanOrEqual(2);
   });
 });
@@ -169,6 +177,7 @@ function arrangements(b: Board) {
 describe('All boards', () => {
   it.each(takes)('take %i never accepts a partial solution or sends the hand to an empty slot', level => {
     const layout = board(level);
+    expect(layout.parts.every(p => p.fixed || p.site === null)).toBe(true);
     expect(layout.parts.filter(p => !p.fixed).length).toBeLessThanOrEqual(4);
     expect(layout.parts.filter(p => p.kind === 'tube')).toHaveLength(layout.gaps.filter(g => g !== 'stomach').length);
     let wins = 0, complete = 0;
@@ -180,7 +189,7 @@ describe('All boards', () => {
       const viable = [
         false, up, up && down, up && has('back') && has('kick') && has('shin'), has('leg') && has('legBack'),
         down && has('air') && has('gut') && has('arm'),
-        up && down && has('kick') && has('fork'),
+        up && down && has('kick') && has('fork') && has('legBack'),
         up && down && has('kick') && has('back') && has('armBack') && has('legBack'),
       ];
       expect(!miss).toBe(viable[level]);
@@ -200,11 +209,15 @@ describe('All boards', () => {
       expect(en.length).toBeGreaterThan(12);
       expect(zh.length).toBeGreaterThan(5);
     }
-    expect(complete).toBe([0, 2, 3, 10, 1, 12, 20, 6][level]);
-    expect(wins).toBe([0, 1, 2, 2, 1, 2, 4, 2][level]);
+    expect(complete).toBe([0, 2, 3, 10, 1, 4, 6, 6][level]);
+    expect(wins).toBe([0, 1, 2, 2, 1, 1, 4, 2][level]);
   });
   it('a bad release never removes or replaces a piece', () => {
-    const b = board(5), before = structuredClone(b);
+    const b = board(5);
+    expect(b.parts.filter(q => !q.fixed).every(q => q.kind === 'tube')).toBe(true);
+    expect(attach(b, 4, 'gut')).toBe(true);
+    const before = structuredClone(b);
+    expect(attach(b, 3, 'gut')).toBe(false);
     expect(attach(b, 0, 'low')).toBe(false);
     expect(attach(b, 2, 'kick')).toBe(false);
     expect(attach(b, 2, 'air')).toBe(false);

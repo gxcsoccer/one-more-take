@@ -12,7 +12,7 @@ import { demonstration } from './demonstration';
 import { foley } from './foley';
 import { label, mount, poster, prompt, words, type Phase } from './hud';
 import { atRest, attach, board, choices, ease, grip, levels, mix, p, socket, type Level } from './model';
-import { intake, plan, span, supplyTime } from './performance';
+import { closeUp, intake, plan, span, supplyTime } from './performance';
 import { book, develop, fresh, id, layout, openLevel, restore, total, type Save } from './progress';
 import { project } from './project';
 import { bank, rounds } from './questions';
@@ -247,16 +247,18 @@ function draw() {
   const supply = done && b.take >= 4 ? intake : roll && intro ? Math.min(intake, seconds * intake / intro) : 0;
   const drag = demo?.hand === 'move' && demo.drag < 1 ?
     { index: 0, at: mix(demoPart.rack, socket('kick'), demo.drag), target: null } : input.dragged();
+  const close = roll && intro === closeUp && elapsed < intro;
   const { frame, positions } = project(set, rig, take, {
-    at, supply, time: seconds, clock: done || !run.playing ? 0.74 : clock,
+    at, supply, close, time: seconds, clock: done || !run.playing ? 0.74 : clock,
     removed: demo ? ease(demo.danger, 0.13, 0.27) : 0,
     flop: demo ? ease(demo.danger, 0.4, 0.28) : 0,
     hideBall: !!demo && elapsed < 4.68, edit: edit || (!!demo && elapsed >= 4.68 && !demo.pressed),
     selected: input.selected(), drag, pulse,
   });
   story.show(rig, frame, (roll && frame.active) || done, done);
-  $('story').hidden = !!demo && elapsed < 4.68;
-  cues.root.classList.toggle('slump', !!demo && elapsed < 4.68);
+  const cut = (!!demo && elapsed < 4.68) || close || (roll && frame.curtain > 0);
+  $('story').hidden = cut;
+  cues.root.classList.toggle('slump', cut);
   cues.clear();
   if (demo) {
     action.classList.toggle('press', elapsed >= 7.4 && elapsed <= 7.72);

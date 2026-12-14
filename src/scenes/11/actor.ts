@@ -128,11 +128,12 @@ export function stunt(parent: T.Group, stage: T.Group) {
     sweat.visible = !!strain;
     sweat.position.y = -9 + 27 * (1 - ease(t, 0.65, 0.91));
     sweat.scale.setScalar(strain);
+    head.rotation.x = 0.39 * frame.bow;
     head.rotation.z = -0.03 + 0.02 * Math.sin(2 * clock) + 0.13 * joy + (hit ? 0.19 * shock : 0) - 0.44 * flop
       + 0.07 * effort * Math.sin(23 * t) - 0.1 * strain;
     for (const [i, { eye, iris }] of eyes.entries()) {
       const blink = frame.active || flop ? 1 : Math.max(0.06, 1 - Math.pow((Math.cos(clock * 1.62) + 1) / 2, 121));
-      eye.scale.y = hit ? (i ? 1 - 0.9 * shock : 0.08) : caught && !i ? 0.12 : blink - effort * 0.68;
+      eye.scale.y = hit ? (i ? 1 - 0.9 * shock : 0.08) : caught && !i ? 0.12 : blink - effort * 0.68 - 0.91 * frame.bow;
       const look = showPie ? pos : frame.back ? p(143, 560) : frame.kick ? p(512, 567) : p(830, 570);
       iris.position.set(hit ? -4 : (look.x - 276) * 0.011 - gulp * 11,
         hit ? 6 : Math.max(-7, (151 - look.y) * 0.052) - gulp * 4, 6);
@@ -153,7 +154,7 @@ export function stunt(parent: T.Group, stage: T.Group) {
     const burstAt = hit ? hitAt : caught ? caughtAt : finale ? 1.01 : bellHit ? 0.6 : duckHit ? 0.89 : 1.41;
     const q = ease(t, burstAt, hit ? 0.36 : 0.59);
     sparks.forEach(({ bright, drop }, i) => {
-      bright.visible = cheer && !hit && q > 0;
+      bright.visible = cheer && !hit && q > 0 && frame.curtain < 0.27;
       drop.visible = hit && q > 0;
       if (!bright.visible && !drop.visible) return;
       const node = hit ? drop : bright;

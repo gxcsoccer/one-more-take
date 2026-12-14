@@ -83,6 +83,7 @@ html:lang(en) #hud .guide-line { font-size:clamp(15px,.91rem,30px); line-height:
   box-shadow:0 0 0 .14em #123452; }
 #goal,.legend { line-height:1.4; padding-block:.08em; }
 .legend { translate:0 -50%; }
+#story[hidden] ~ .legend span { background:#10283ce6; border-radius:.26em; padding-inline:.14em; }
 #oxygen { top:35.2%; }
 #blood { top:45.7%; }
 #blood i { background:#f44b58; box-shadow:inset 0 0 0 .15em #cc163f,0 0 0 .14em #123452; height:.87em; }
@@ -100,8 +101,8 @@ html:lang(en) #hud .guide-line { font-size:clamp(15px,.91rem,30px); line-height:
 #action[data-icon=arrow] { color:#093644; background:linear-gradient(#c9ffd4,#6fe9b6); border-color:#ecffdc; box-shadow:0 .24em #16746c,0 .33em #123948; }
 #action svg { display:none; }
 #action[data-icon=slate] .slate,#action[data-icon=arrow] .arrow,#action[data-icon=again] .again { display:block; }
-#action[data-icon=again] { animation:stunt-retry 2.5s ease-in-out 8s infinite; }
-.shoot-paused #action[data-icon=again] { animation-play-state:paused; }
+#action[data-icon=again],.stunt:has(#story.finale) #action[data-icon=arrow] { animation:stunt-retry 2.5s ease-in-out 8s infinite; }
+.stunt.shoot-paused #hud #action { animation-play-state:paused; }
 @keyframes stunt-retry {
   16%,42% { outline:.26em solid #fff5bb; outline-offset:.18em; }
   0%,29%,58%,100% { outline:0 solid transparent; outline-offset:0; }
@@ -137,7 +138,14 @@ html:lang(en) #hud .guide-line { font-size:clamp(15px,.91rem,30px); line-height:
 .beat.current { box-shadow:0 0 .85rem #ffbc32,inset 0 0 .3rem #fff3af; }
 .beat.current .stunt-motion { transform:scale(1.15); }
 #story:has(.beat:nth-child(3)),#story:has(.beat:nth-child(2) span:nth-of-type(2)):has(.beat:nth-child(1) span:nth-of-type(2)) { left:59%; }
-#story:has(.beat:nth-child(3) span:nth-of-type(2)) { left:60.1%; scale:.84; transform-origin:50% 0; }
+/* Give the five finale cues a full icon and direction each. */
+#story.finale { padding-block:.36rem; gap:.22rem; }
+#story.finale .beat { padding:.04rem .15rem; }
+#story.finale .beat > span { display:flex; flex-direction:column-reverse; gap:.05rem; padding:0 .08rem; }
+#story.finale .beat strong { display:none; }
+#story.finale .stunt-motion svg { width:1.88rem; }
+#story.finale .guide-need { width:2.23rem; }
+html[data-double=roll] #story.finale { left:55.9%; }
 html[data-double=result] #story.holding:has(.beat:nth-child(2) span:nth-of-type(2)) { left:54.6%; scale:.72; transform-origin:50% 0; }
 .beat .guide-need,#poster .guide-need { position:static; display:block; translate:none; width:2rem;
   border:.1rem solid white; box-shadow:0 .13rem #a47a44; }
@@ -220,12 +228,14 @@ html[data-double=title] #modal { background:transparent; backdrop-filter:none; -
 }
 
 /* Album, interview and the child's own question */
-.stunt .stunt-album { width:min(96vw,1180px); padding:2vh 2.2vw; color:#12394a; background:#fff3d1; }
+#modal:has(.stunt-album) { padding-top:max(50px,8vh); }
+.stunt .stunt-album { max-height:calc(98vh - max(50px,8vh)); width:min(96vw,1180px); padding:2vh 2.2vw; color:#12394a; background:#fff3d1; }
 .stunt-album :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:2vw; }
 .stunt-album header { margin-bottom:1.6vh; }
 .stunt-album h1 { font-size:clamp(20px,min(3.2vw,4.5vh),35px); margin:0; flex:none; }
 .stunt-album header p { max-width:65%; color:#664829; text-wrap:balance; line-height:1.2; }
-.stunt-album .stunt-own { margin:1.1vh 0 0; font-size:clamp(15px,min(1.8vw,2.5vh),23px); }
+.stunt-album:has(.stunt-own:not([hidden])) .stunt-print { max-width:13.65vh; }
+.stunt-album .stunt-own { margin:1.4vh 0 0; font-size:clamp(15px,min(1.8vw,2.5vh),23px); }
 .stunt-album p { margin:0; font-size:clamp(13px,min(1.88vw,2.65vh),26px); font-weight:710; }
 .stunt-album footer { margin:1.7vh 0 1vh; }
 .stunt-album footer p { font-size:clamp(12px,min(1.63vw,2.18vh),23px); color:#694922; }
@@ -278,6 +288,11 @@ html[data-double=title] #modal { background:transparent; backdrop-filter:none; -
   .stunt-album header { display:block; }
   .stunt-album header p { max-width:none; margin-top:.5em; font-size:15px; }
 }
+@media (max-width:420px) {
+  .stunt-ideas > div[data-system=bloodFlow] { flex-wrap:wrap; justify-content:center; }
+  .stunt-ideas > div[data-system=bloodFlow] p { max-width:none; flex-basis:100%; }
+  .stunt-album footer .big { padding:0 .8em; flex:none; white-space:nowrap; }
+}
 @container (max-width:410px) {
   .stunt-findings { display:block; }
   .stunt-findings > div + div { border:0; border-top:1px solid #cab388; }
@@ -295,7 +310,7 @@ html[data-double=title] #modal { background:transparent; backdrop-filter:none; -
   .stunt .opts i { width:1.5em; height:1.5em; }
   .stunt .stunt-album { padding:2.6vw 1.5vw; }
   .stunt-ideas p { max-width:65%; }
-  .stunt-print { width:13vw; }
+  .stunt-print { width:13vw; min-width:59px; }
   #ask-own button,.stunt .big,.stunt .view-film { font-size:max(13px,2.2vw); min-height:44px; }
 }
 

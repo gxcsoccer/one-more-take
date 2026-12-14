@@ -42,7 +42,7 @@ export const pipes: Tube[] = ['air', 'gut', 'stomach', 'arm', 'leg', 'armBack', 
 const muscle = (pin: Pin | null, rack: Point, fixed = false): Part =>
   ({ kind: 'muscle', site: pin, rack, fixed });
 const sewn = (pin: Pin) => muscle(pin, p(0, 0), true);
-const tube = (site: Tube | null, x = 686, y = 577): Part => ({ kind: 'tube', site, rack: p(x, y), fixed: false });
+const tube = (x: number, y = 577): Part => ({ kind: 'tube', site: null, rack: p(x, y), fixed: false });
 const bone = (x: number, y: number): Part => ({ kind: 'bone', site: null, rack: p(x, y), fixed: false });
 export const armMove = (m: Move) => m === 'high' || m === 'low';
 export const side = (site: Pin): Move => site === 'high2' ? 'high' : site === 'low2' ? 'low' : site;
@@ -61,21 +61,21 @@ export function board(take: Take): Board {
     case 3: return { take, beats: [['back'], ['kick', 'high']], pins: [...armPins, 'kick'], gaps: [],
       parts: [sewn('back'), muscle(null, p(609, 567)), muscle(null, p(772, 567)), bone(899, 567)] };
     case 4: return { take, beats: [['kick']], pins: [], gaps: ['leg', 'legBack'],
-      parts: [sewn('high'), sewn('kick'), tube(null, 598), tube(null, 759)] };
-    // Two opposing pulls need both supplies. The stomach is a tempting
-    // socket, but the yellow food molecules enter at the small intestine.
-    case 5: return { take, beats: [['low'], ['high']], pins: ['high2', 'low', 'low2'],
-      gaps: ['air', 'gut', 'stomach', 'arm'], parts: [sewn('high'), sewn('kick'), muscle('high2', p(567, 556)),
-        tube('arm'), tube(null, 571), tube(null, 725)] };
-    // Start from scratch. One common stem, then three different pulls.
-    case 6: return { take, beats: [['kick'], ['high'], ['low']], pins, split: true, gaps: ['fork'],
-      parts: [muscle(null, p(607, 583)), muscle(null, p(770, 583)), muscle(null, p(933, 583)),
-        tube(null, 565, 477)] };
+      parts: [sewn('high'), sewn('kick'), tube(598), tube(759)] };
+    // The pulls are already in place. Where do the two supplies enter?
+    case 5: return { take, beats: [['low'], ['high']], pins: [],
+      gaps: ['air', 'gut', 'stomach', 'arm'], parts: [sewn('high'), sewn('kick'), sewn('low'),
+        tube(567, 465), tube(567), tube(723)] };
+    // The kick is sewn in. Fit the opposing pulls, the shared stem
+    // and the return from the leg before starting the three beats.
+    case 6: return { take, beats: [['kick'], ['high'], ['low']], pins: armPins, split: true,
+      gaps: ['fork', 'legBack'], parts: [sewn('kick'), muscle(null, p(607, 582)), muscle(null, p(765, 582)),
+        tube(555, 468), tube(899, 582)] };
     // Hold the pie through the kick. A second heel strike releases
     // the spring just as the other arm muscle lowers the pie.
     case 7: return { take, beats: [['back', 'high'], ['kick'], ['back', 'low']], pins: ['high2', 'low', 'low2', 'kick'],
       split: true, gaps: ['armBack', 'legBack'], parts: [sewn('high'), sewn('back'),
-        muscle('high2', p(583, 567)), muscle(null, p(606, 567)), tube(null, 725), tube(null, 883)] };
+        muscle(null, p(561, 574)), muscle(null, p(717, 574)), tube(838, 574), tube(838, 469)] };
   }
 }
 

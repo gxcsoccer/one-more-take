@@ -5,7 +5,7 @@ import { askOwn, checkpointOf, develop, fresh, openLevel, type Save } from './pr
 
 const solutions: Site[][] = [
   ['high'], ['high', 'low'], ['back', 'kick', 'high', 'shin'], ['high', 'kick', 'leg', 'legBack'],
-  ['high', 'kick', 'low', 'arm', 'air', 'gut'], ['kick', 'high', 'low', 'fork'],
+  ['high', 'kick', 'low', 'arm', 'air', 'gut'], ['kick', 'high', 'low', 'fork', 'legBack'],
   ['high', 'back', 'low', 'kick', 'armBack', 'legBack'],
 ];
 const reopen = (s: Save) => checkpointOf(JSON.parse(JSON.stringify(s)));

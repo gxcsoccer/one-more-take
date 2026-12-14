@@ -3,7 +3,7 @@ import { Art } from '../../kit/assets';
 import { AdaptiveResolution } from '../../kit/quality';
 import { photograph } from '../../kit/album';
 import { reporters } from '../../kit/props/reporters';
-import { height, p, width, type Point } from './model';
+import { ease, height, knee, p, width, type Point } from './model';
 import { body } from './body';
 import { stunt } from './actor';
 import { joints } from './joints';
@@ -27,8 +27,11 @@ export function theatre(canvas: HTMLCanvasElement) {
   const edge = new T.DirectionalLight(0x8bfffb, 1.9);
   edge.position.set(500, 290, -170);
   stage.add(key, edge);
-  const rig = new T.Group();
-  set.add(rig);
+  const pivot = new T.Group(), rig = new T.Group();
+  set.add(pivot);
+  pivot.position.set(knee.x, -knee.y, 0);
+  pivot.add(rig);
+  rig.position.set(-knee.x, knee.y, 0);
   const playBody = body(rig);
   const playLimbs = limbs(rig);
   const playStunt = stunt(rig, set);
@@ -48,6 +51,19 @@ export function theatre(canvas: HTMLCanvasElement) {
     set.scale.setScalar(active ? 0.61 : 1);
     set.position.set(active ? -48 : 0, active ? -102 : 0, 0);
     if (!active) press.hide();
+  }
+
+  function stageActor(flop: number, bow: number, close: number) {
+    rig.position.y = knee.y - 65 * flop;
+    pivot.rotation.set(0.57 * bow, 0, -0.12 * bow);
+    // Start at the nose, follow the mouthful, then pull back to the arm.
+    const dolly = ease(close, 0, 0.32) * (1 - ease(close, 3.58, 0.83));
+    if (!dolly && camera.zoom === 1) return;
+    const down = ease(close, 1.1, 0.83);
+    const x = 296 - 50 * down, y = 191 + 180 * down + 32 * ease(close, 2.46, 0.57);
+    camera.zoom = 1 + (1.53 + 0.7 * down) * dolly;
+    camera.position.set((x - width / 2) * dolly, (height / 2 - y) * dolly, 720);
+    camera.updateProjectionMatrix();
   }
 
   /** Keep photos independent of the HUD and the current interview zoom.
@@ -71,7 +87,7 @@ export function theatre(canvas: HTMLCanvasElement) {
   return {
     canvas, set, resize, art, press, print, interview, reporterFeet, quality,
     adapt(dt: number) { if (quality.step(dt) !== null) resize(); },
-    slump: (fraction: number) => { rig.position.y = -65 * fraction; },
+    stageActor,
     body: playBody, limbs: playLimbs, stunt: playStunt, joints: playJoints,
     screen: (a: Point) => p(left + a.x * scale, top + a.y * scale),
     model: (a: Point) => p((a.x - left) / scale, (a.y - top) / scale),

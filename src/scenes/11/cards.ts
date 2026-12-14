@@ -10,7 +10,7 @@ import { bank, rounds } from './questions';
 
 const words = (key: string) => t('stunt.' + key);
 const ideas: [string, Level[]][] = [
-  ['skeleton', [3]], ['muscle', [1, 2]], ['breath', [6]], ['digestion', [5]], ['bloodFlow', [4, 7]],
+  ['skeleton', [3]], ['muscle', [1, 2]], ['breath', [5]], ['digestion', [5]], ['bloodFlow', [4, 6, 7]],
 ];
 
 /** A child's words stay text, including when they look like markup. */
@@ -18,7 +18,7 @@ function questionBox(parent: Element, s: Save) {
   const box = document.createElement('aside'), label = document.createElement('strong');
   box.className = 'stunt-own';
   label.textContent = words('ownTitle');
-  parent.append(box);
+  parent.insertBefore(box, parent.querySelector('footer'));
   function show() {
     box.hidden = !s.question;
     box.replaceChildren(label, s.question);
@@ -39,30 +39,30 @@ export function gold() {
  * actual winning setup at any size, with no stored image of the child. */
 export function filmBook(set: SetView) {
   const prints = new Map<string, string>();
-  function photo(s: Save, n: Level) {
+  function photo(s: Save, n: Level, idea: string) {
     const sites = s.wins[n - 1];
-    const key = [n, ...sites].join(',');
+    const key = [idea, n, ...sites].join(',');
     if (prints.has(key)) return prints.get(key)!;
     const b = restore(n, sites), run = plan(b);
-    const close = n === 5 || n === 6;
+    const close = n === 5 || n === 6, breathing = idea === 'breath';
     const at = close ? -1 : n === 3 ? 1.19 : n === 7 ? 2 * span + 1.33 : run.duration;
-    const supply = n < 4 ? 0 : n === 5 ? 3.49 : n === 6 ? 0.87 : intake;
+    const supply = n < 4 ? 0 : breathing ? 0.87 : n === 5 ? 3.49 : n === 6 ? 4.2 : intake;
     project(set, b, run, { at, supply, clock: 0.6, time: Math.max(0, at) + supply });
-    const src = n === 5 ? set.print(false, p(261, 417), 2.9) : n === 6 ? set.print(false, p(288, 243), 2.16)
+    const src = breathing ? set.print(false, p(288, 213), 2.3) : n === 5 ? set.print(false, p(261, 417), 2.9)
+      : n === 6 ? set.print(false, p(428, 382), 1.97)
       : n === 3 ? set.print(false, p(288, 526), 1.79) : set.print();
     if (src) prints.set(key, src);
     return src;
   }
-  let current: Level | undefined;
-  function enlarge(s: Save, n: Level, again: (level: Level) => void, finish: () => void) {
-    current = n;
-    const idea = ideas.find(([, shots]) => shots.includes(n))![0];
+  let current: { n: Level; idea: string } | undefined;
+  function enlarge(s: Save, n: Level, idea: string, again: (level: Level) => void, finish: () => void) {
+    current = { n, idea };
     const el = card(`<h1>${n} · ${words('goal' + n)}</h1>
       <figure>${s.stamped[n - 1] ? gold() : ''}</figure><p>${words(idea)}</p>
       <footer><button class="big ghost" id="film-back">${words('album')}</button>
       <button class="big" id="reshoot">${words('shootAgain')}</button></footer>`);
     el.classList.add('stunt-detail');
-    const src = photo(s, n);
+    const src = photo(s, n, idea);
     if (src) {
       const img = new Image();
       img.src = src;
@@ -84,12 +84,12 @@ export function filmBook(set: SetView) {
       text.textContent = words(idea);
       row.append(text);
       for (const level of takes) {
-        const src = photo(s, level);
+        const src = photo(s, level, idea);
         const print = document.createElement('button');
         print.className = 'stunt-print';
         print.dataset.level = String(level);
         const star = s.stamped[level - 1];
-        print.setAttribute('aria-label', [level, words('goal' + level), star ? words('clean') : '', words('shootAgain')].join(' '));
+        print.setAttribute('aria-label', [level, words('goal' + level), words(idea), star ? words('clean') : '', words('shootAgain')].join(' '));
         print.innerHTML = '<b>' + level + '</b>' + (star ? gold() : '');
         if (src) {
           const img = new Image();
@@ -97,16 +97,17 @@ export function filmBook(set: SetView) {
           img.alt = words('goal' + level);
           print.append(img);
         } else print.append(words('goal' + level));
-        print.onclick = () => enlarge(s, level, again, finish);
+        print.onclick = () => enlarge(s, level, idea, again, finish);
         row.append(print);
       }
+      row.dataset.system = idea;
       el.querySelector('.stunt-ideas')!.append(row);
     }
     questionBox(el, s);
     $('to-wrap').onclick = finish;
   }
   function redraw(s: Save, again: (level: Level) => void, finish: () => void) {
-    if (current) enlarge(s, current, again, finish);
+    if (current) enlarge(s, current.n, current.idea, again, finish);
     else show(s, again, finish);
   }
   return { show, redraw, clear: () => prints.clear() };

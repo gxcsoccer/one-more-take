@@ -89,12 +89,13 @@ export function plan(b: Board) {
     beats.push({ moves, arm, leg, miss });
     if (miss) break;
   }
-  return { flow, start, beats, miss: beats.at(-1)!.miss, duration: span * beats.length };
+  const miss = beats.at(-1)!.miss, curtain = b.take === 7 && !miss;
+  return { flow, start, beats, miss, curtain, duration: span * beats.length + (curtain ? 2.45 : 0) };
 }
 export type Script = ReturnType<typeof plan>;
-export const intake = 4.95;
+export const intake = 4.95, closeUp = 10.4;
 export const supplyTime = (b: Board, seen: boolean) =>
-  b.take < 4 ? 0 : b.take >= 6 || seen ? 1.85 : intake;
+  b.take < 4 ? 0 : b.take >= 6 || seen ? 1.85 : b.take === 5 ? closeUp : intake;
 
 const hand = (r: number) => swing(elbow, 216, 0, r);
 const resting = (w: Point) => p(w.x, w.y - 44);
@@ -134,7 +135,10 @@ export function pose(script: Script, time: number) {
   const pieAt = carried ? resting(wrist) : pie;
   const armBadge = swing(elbow, 151, 0, arm);
   const legBadge = swing(knee, 0, 31, leg);
-  return { index, t, beat, active, high, low, kick, back, pull, arm, leg, wrist,
+  const curtain = script.curtain ? Math.max(0, time - script.beats.length * span) : 0;
+  const burp = Math.sin(Math.PI * ease(curtain, 0.11, 0.57));
+  const bow = ease(curtain, 0.69, 0.57) * (1 - ease(curtain, 1.67, 0.6));
+  return { curtain, burp, bow, index, t, beat, active, high, low, kick, back, pull, arm, leg, wrist,
     flight: carried ? 0 : flight, caught, served, serving, hit, pie: pieAt,
     armBadge, legBadge, showPie: high || serving || holding, pieMiss,
     bootHit: kick && beat.leg === angle.kick && t >= 0.6,

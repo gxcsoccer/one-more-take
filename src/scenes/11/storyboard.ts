@@ -47,6 +47,7 @@ export function storyboard(strip: HTMLElement, cues: ReturnType<typeof guidance>
   let order: Move[] = [];
   function show(b: Board, frame: Pose, playing: boolean, done: boolean) {
     const index = playing ? frame.index : -1;
+    strip.classList.toggle('finale', b.take === 7);
     strip.classList.toggle('holding', done && frame.caught);
     const key = [document.documentElement.lang, b.take, index, done].join('/');
     if (layout !== key) {
@@ -68,7 +69,7 @@ export function storyboard(strip: HTMLElement, cues: ReturnType<typeof guidance>
           const icon = icons[move];
           label.textContent = t(move === 'low' && b.take === 5 ? 'stunt.pat' : icon.name);
           const mark = cues.badge(icon);
-          mark.setAttribute('aria-hidden', 'true');
+          if (b.take !== 7) mark.setAttribute('aria-hidden', 'true');
           item.append(motion(move), mark, label);
           tile.appendChild(item);
         }

@@ -127,10 +127,14 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
   await fit(3, 'legBack');
   await take();
   await edit(5);
-  await fit(2, 'low');
+  assert(await omt("o.grips.every(g => g.fixed || (!g.site && g.kind === 'tube'))"));
+  await fit(3, 'arm');
   await fit(4, 'air');
   await fit(5, 'stomach');
-  await take('stomach');
+  await page.tap('#action');
+  await game(() => window.__omt.age > 4.42 && window.__omt.mode === 'roll');
+  await shot('stunt-07-churn');
+  await result('stomach');
   await edit(5);
   await take('stomach');
   await game(() => !document.querySelector('.guide-hand').hidden);
@@ -139,9 +143,11 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
   await fit(5, 'gut');
   await take();
   await edit(6);
-  assert(await omt('o.grips.every(g=>g.site===null)'));
+  assert(await omt('o.grips.every(g=>g.fixed || g.site===null)'));
   await shot('stunt-08-empty');
-  for (const [i, link] of ['kick', 'high', 'low'].entries()) await fit(i, link);
+  await fit(1, 'high');
+  await fit(2, 'low');
+  await fit(4, 'legBack');
   await take('fork');
   await edit(6);
   await fit(3, 'fork');
@@ -159,15 +165,20 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
   await page.tap('#action');
   await game(() => window.__omt.age > 6.68 && window.__omt.mode === 'roll');
   await shot('stunt-10-last');
+  await game(() => window.__omt.age > 8.82 && window.__omt.mode === 'roll');
+  await shot('stunt-10-bow');
   await result();
   assert.deepEqual(await omt('[o.saved.wins.length, o.stats.shots, o.stats.misses]'), [7, 16, 9]);
   assert(await omt("o.log.filter(e=>e.kind==='got-shot' && e.data.level>=4).every(e=>e.data.oxygen && e.data.nutrients && e.data.armRound && e.data.legRound)"));
   await page.tap('#action');
   await mode('album');
   assert.equal(await page.locator('.stunt-ideas > div').count(), 5);
-  assert.equal(await page.locator('.stunt-print img').count(), 7);
+  assert.deepEqual(await page.locator('.stunt-ideas > div').evaluateAll(rows => rows.map(row =>
+    [...row.querySelectorAll('.stunt-print img')].map(img => img.parentElement.dataset.level).join()
+  )), ['3', '1,2', '5', '5', '4,6,7']);
   await shot('stunt-11-album');
-  await page.tap('.stunt-print[data-level="1"]');
+  await page.tap('[data-system="digestion"] .stunt-print');
+  assert.match(await page.textContent('.stunt-detail p'), /消化系统/);
   await page.tap('#film-back');
   await page.tap('.stunt-print[data-level="1"]');
   await page.tap('#reshoot');

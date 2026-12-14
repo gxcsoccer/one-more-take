@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { ease, heart, mouth, p, side, type Board, type Point } from './model';
+import { clamp, ease, heart, mouth, p, side, type Board, type Point } from './model';
 import { limbOf, type Flow } from './performance';
 import type { Muscle } from './limbs';
 import { along, circulation, via } from './circulation';
@@ -39,10 +39,12 @@ function chest(parent: T.Group) {
     }
     return lobe;
   });
-  const air = path([p(426, 147), p(368, 166), p(276, 168), p(278, 217), p(278, 245),
-    p(255, 263), p(229, 272)], 20);
-  hose(parent, 0x48a6c0, path([p(276, 186), p(278, 220), p(277, 245), p(256, 262), p(230, 276)], 15), 8);
-  hose(parent, 0x48a6c0, path([p(277, 245), p(300, 262), p(330, 276)], 15), 8);
+  const nose = p(276, 168);
+  const sniff = path([p(426, 154), p(356, 184), nose], 20);
+  const air = path([nose, p(278, 217), p(278, 245), p(255, 263), p(229, 272)], 20);
+  const windpipe = new T.MeshPhongMaterial({ color: 0x48a6c0 });
+  hose(parent, windpipe, path([p(276, 186), p(278, 220), p(277, 245), p(256, 262), p(230, 276)], 15), 8);
+  hose(parent, windpipe, path([p(277, 245), p(300, 262), p(330, 276)], 15), 8);
   const pump = group(parent, heart.x, heart.y, 24);
   const shape = new T.Shape();
   shape.moveTo(0, -31);
@@ -52,7 +54,7 @@ function chest(parent: T.Group) {
   shape.bezierCurveTo(-35, -4, -9, -24, 0, -31);
   relief(pump, red, shape, 0, 0, 0, 14, 4).rotation.z = 0.16;
   ball(pump, 0xffafa1, -19, -13, 19, 7, 5, 3).rotation.z = 0.5;
-  return { air, lobes, pump };
+  return { sniff, air, lobes, pump, windpipe };
 }
 
 function stomach(parent: T.Group) {
@@ -66,13 +68,18 @@ function stomach(parent: T.Group) {
     p(205, 437), p(268, 439), p(280, 452), p(277, 463), p(222, 464)], 7);
   hose(parent, 0x9c4534, gut, 12);
   hose(parent, 0xff9551, path(gut.points.map(q => p(q.x, -q.y)), 11), 9);
-  const bite = group(parent);
+  const food = group(parent), bite = group(food), mash = group(food);
   ball(bite, ink, 0, 0, -4, 20, 17, 5);
   ball(bite, 0xb2532c, 0, 3, 0, 17, 10, 9);
   ball(bite, 0xffc979, 0, -4, 1, 16, 11, 10);
   panel(bite, cream, 0, 2, 10, 27, 4, 2, 1, 1);
   for (const dx of [-8, 0, 8]) ball(bite, cream, dx, -7, 10, 3, 1.8, 2);
-  return { bag, gullet, gut, bite };
+  ball(mash, ink, 0, 0, -4, 20, 14, 6);
+  for (let i = -1; i <= 1; i++) {
+    ball(mash, 0xffde9e, 10 * i, 0, 2, 9, 11, 6);
+    ball(mash, 0xc46425, 9 * i, i === 0 ? -3 : 3, 9, 3);
+  }
+  return { bag, gullet, gut, food, bite, mash };
 }
 
 /** Outline + highlight and shape identify the two supplies as well as hue. */
@@ -118,8 +125,8 @@ function snack(parent: T.Group) {
 
 export function body(parent: T.Group) {
   const fill = torso(parent);
-  const { air, pump, lobes } = chest(parent);
-  const { bag, gullet, bite, gut } = stomach(parent);
+  const { sniff, air, pump, lobes, windpipe } = chest(parent);
+  const { bag, gullet, food, bite, mash, gut } = stomach(parent);
   const meal = snack(parent);
   const uptake = 0.95;
   const vessels = group(parent);
@@ -133,36 +140,43 @@ export function body(parent: T.Group) {
     const airTime = b.take < 4 && !t ? seconds : t;
     const breath = ease(airTime, 0, 0.88) * (1 - ease(airTime, 1.03, 0.77));
     fill(breath);
+    windpipe.emissive.setRGB(0, 0.34 * breath, 0.5 * breath);
     const beat = Math.pow(Math.max(0, Math.cos((live ? seconds : clock) * Math.PI * 2 / 0.81)), 4);
     pump.scale.setScalar(1 + 0.1 * beat);
     for (const [i, lobe] of lobes.entries()) {
       lobe.scale.set(1 + 0.32 * breath, 1 + 0.21 * breath, 1);
       lobe.position.x = 278 + (i ? 1 : -1) * (50 + 7 * breath);
     }
-    const churn = ease(t, 1.74, 0.83), squeeze = Math.sin(churn * Math.PI * 4);
-    bag.scale.set(1 + 0.17 * squeeze, 1 - 0.2 * squeeze, 1);
-    bag.rotation.z = 0.3 * squeeze;
+    const churn = clamp((t - 1.74) / 0.83), squeeze = Math.sin(churn * Math.PI * 4);
+    bag.scale.set(1 + 0.32 * squeeze, 1 - 0.31 * squeeze, 1);
+    bag.rotation.z = 0.64 * squeeze;
     vessels.visible = b.take >= 4;
     if (vessels.visible) blood.display(b, flow, spots, t, live ? seconds : clock * 0.75);
     meal(breathOnly ? 0 : t);
     // One continuous bite. It tumbles, breaks down and travels along
     // the intestine. Only at the wall do the yellow diamonds appear.
-    bite.visible = t > 1.07 && t < 3.29 && !breathOnly;
+    food.visible = t > 1.07 && t < 3.29 && !breathOnly;
     const morsel = t < 2.57 ? along(gullet, ease(t, 1.08, 0.66)) :
       along(gut, uptake * ease(t, 2.57, 0.68));
     morsel.x += 12 * (Math.cos(4 * Math.PI * churn) - 1);
     morsel.y -= 12 * squeeze;
-    place(bite, morsel, t < 1.28 ? 123 : 75);
-    bite.scale.setScalar((0.92 - 0.21 * churn) * (1 - ease(t, 3.15, 0.14)));
-    bite.rotation.z = churn * Math.PI * 4 + ease(t, 2.57, 0.65) * Math.PI;
+    place(food, morsel, t < 1.42 ? 150 : 75);
+    const softened = ease(churn, 0.23, 0.52);
+    bite.scale.setScalar(1 - softened);
+    mash.scale.set(softened * (1 + 0.24 * squeeze), softened * (1 - 0.24 * squeeze), 1);
+    food.scale.setScalar((0.95 - 0.24 * churn) * (1 - ease(t, 3.15, 0.14)));
+    food.rotation.z = churn * Math.PI * 4 + ease(t, 2.57, 0.65) * Math.PI;
     // Only a joined contact carries the matching colour into circulation.
     for (const [i, node] of oxygen.entries()) {
       const age = airTime - i * 0.16;
       node.visible = age > 0 && (live ? flow.oxygen ? age < 2.15 : i < 2 || age < 1.25 : age < 0.92);
       if (!node.visible) continue;
-      const at = age < 0.92 ? along(air, ease(age, 0, 0.92)) :
+      const at = age < 0.46 ? along(sniff, ease(age, 0, 0.46)) :
+        age < 0.92 ? along(air, ease(age, 0.46, 0.46)) :
         !flow.oxygen && i === 1 ? p(216, 266) : blood.channels.air.at(ease(age, 0.92, 1.23), flow.oxygen);
-      place(node, at, 89);
+      node.scale.setScalar(1.43 - 0.43 * ease(age, 0.76, 0.21));
+      // Slip behind the chin on the way from nose to windpipe.
+      place(node, at, age >= 0.46 && at.y < 211 ? 28 : 89);
     }
     for (const [i, node] of meals.entries()) {
       const age = t - i * 0.13;

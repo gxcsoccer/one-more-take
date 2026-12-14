@@ -39,6 +39,11 @@ export function foley(audible: () => boolean) {
       sound(152, 69, 0.17, 0, 0.12);
       sound(124, 96, 0.11, 0.15);
     }
+    if (script.curtain && crossed(intro + script.beats.length * span + 0.18)) {
+      sound(293, 93, 0.31, 0, 0.12);
+      sound(130, 570, 0.16, 0.24);
+      [523, 659, 784, 1047].forEach((n, k) => sound(n, n, 0.38, 0.72 + 0.13 * k));
+    }
     for (const [i, beat] of script.beats.entries()) {
       const offset = intro + i * span;
       const at = (time: number) => crossed(offset + time);
@@ -59,7 +64,7 @@ export function foley(audible: () => boolean) {
         }
       }
       if (beat.moves.includes('high') && at(caughtAt)) sound(341, 944, 0.22);
-      if (i === script.beats.length - 1 && at(1.39))
+      if (!script.curtain && i === script.beats.length - 1 && at(1.39))
         [523, 659, 784, 1047].forEach((n, k) => sound(n, n, 0.26, 0.11 * k));
     }
   }
