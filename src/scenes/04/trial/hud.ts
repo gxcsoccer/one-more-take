@@ -2,8 +2,9 @@ import { lang } from '../../../i18n';
 import { $, setHTML } from '../../../kit/hud';
 import { flake, flame } from '../../../kit/guidance';
 import { challenge, demand, direction, siteName, say, remark } from './copy';
+import { stripChart } from './logger';
 import { scale } from './frame';
-import { band, dwell, full, heatSpots, initial, isSource, seat, sockets, warmed,
+import { assigned, band, dwell, full, heatSpots, initial, isSource, seat, sockets, warmed,
   type Board, type Frame, type Point, type Prop, type Take } from './model';
 import type { Drawn } from './set';
 
@@ -24,16 +25,19 @@ const clap = '<svg viewBox="0 0 56 30"><path d="M3 6h50v18H3Z" fill="#f7e4bd"/><
 export interface Show {
   tries: number; selected?: Prop; hover?: string; missed: boolean;
   take?: Take; f?: Frame; paused: boolean; stamped: boolean; ghost?: number;
-  demo?: number; rewind?: boolean; pulse: boolean;
+  demo?: number; rewind?: boolean; reshooting?: boolean; pulse: boolean;
 }
 export function mount() {
   document.body.classList.add('bath-trial');
   $('hud').insertAdjacentHTML('beforeend', `
     <div id="frame" hidden>
       <div id="lineup"><b id="level"></b><span id="challenge"></span><span id="stars"></span></div>
+      <div id="contract"></div>
+      <button id="strip"><canvas width="590" height="426"></canvas></button>
+      <div id="duo"><div></div><div></div></div>
       <div id="slots">${sockets.map(site => '<div class="rest" id="rest-'+site+'"><i>+</i><b></b></div>').join('')}</div>
       <div id="docks">${heatSpots.map(site => '<div id="spot-' + site + '" class="spot"><span></span></div>').join('')}</div>
-      <div id="tags">${['plain','red','cup','probe','gold','sea','short','stone'].map(id => '<div class="tag" id="tag-'+id+'"></div>').join('')}</div>
+      <div id="tags">${['plain','red','mint','cup','probe','gold','sea','short','stone'].map(id => '<div class="tag" id="tag-'+id+'"></div>').join('')}</div>
       <div id="spent"></div>
       <div id="pair"><span></span><i></i><span></span></div>
       <div id="aim"></div>
@@ -51,6 +55,8 @@ export function mount() {
     </div>`);
   $('top-right').insertAdjacentHTML('beforeend','<button id="pause" class="chip">Ⅱ</button>');
   const frame = $('frame');
+  const strip = $<HTMLButtonElement>('strip'), chart = stripChart(strip);
+  const bill = $('contract'), duo = $('duo');
   const resize = () => frame.style.setProperty('--fit', String(scale()));
   resize();
   window.addEventListener('resize', resize);
@@ -65,8 +71,11 @@ export function mount() {
     const { tries, selected, hover, take: t, f, paused, ghost } = o;
     const intro = o.demo != null;
     const result = !intro && f?.phase === 'result', rolling = !intro && !!f && !result;
-    const win = t?.passed, kitchen = b.level === 4;
+    const win = t?.passed, kitchen = b.level === 4, twins = b.level === 7;
+    const wave = (f?.wave ?? 0) > 0 && !result;
     const ready = full(b);
+    $('lineup').hidden = wave;
+    document.body.classList.toggle('in-wave', wave);
     document.body.classList.toggle('bath-intro', intro);
     frame.dataset.phase = intro ? 'demo' : f?.phase ?? 'edit';
     frame.dataset.level = String(b.level);
@@ -82,8 +91,27 @@ export function mount() {
     }
     line.hidden = !text;
     $('pause').setAttribute('aria-label', say('暂停', 'Pause'));
-    setHTML($('level'), b.level + '<em> / 5</em>');
-    setHTML($('stars'), '★'.repeat(stamps.length));
+    setHTML($('level'), b.level + '<em> / 7</em>');
+    const clean = stamps.includes(b.level);
+    $('stars').classList.toggle('inked', clean);
+    $('stars').classList.toggle('missed', !clean && (tries > 1 || tries === 1 && !b.first && !f || result && !win));
+    setHTML($('stars'), (clean ? '★ ' : '☆ ') + stamps.length);
+    $('stars').setAttribute('aria-label', say('签名 ', 'Autographs ') + stamps.length);
+    bill.hidden = intro || b.level !== 1 || !!b.probe || !!selected || !!f;
+    if (!bill.hidden) setHTML(bill, !tries ? say('一条过，大明星才给签名', 'First take wins my autograph!') : say('下一关还能拿签名！', 'New autograph next take!'));
+    chart.show(b, f, t);
+    duo.hidden = !twins || wave;
+    if (!duo.hidden) {
+      for (const i of [0, 1]) {
+        const mood = i ? f?.half?.ready && f.half.mood : f?.mood;
+        const mark = duo.children[i] as HTMLElement;
+        const label = i ? say('小怪兽', 'Little star') : say('大明星', 'Big star');
+        mark.dataset.mood = mood || '';
+        const value = mood === 'hot' ? say('太烫！', 'Hot!') : mood === 'cold' ? say('好凉！', 'Cold!')
+          : mood ? say('刚好！', 'Perfect!') : i ? say('要凉些！', 'Cooler!') : say('要暖些！', 'Warmer!');
+        setHTML(mark, label + ' · ' + value);
+      }
+    }
     setHTML($('challenge'), challenge(b));
     replay.hidden = !result;
     setHTML(replay.querySelector('span')!, say('回放', 'Replay'));
@@ -92,8 +120,8 @@ export function mount() {
     action.classList.toggle('next', result);
     action.classList.toggle('rolling', rolling);
     action.classList.toggle('demo-press', intro && o.demo! > 3.06);
-    const word = intro ? clap : result ? !win ? say('重拍', 'Try again') : b.level < 5 ? say('下一关', 'Next')
-      : say('再玩一遍', 'Play again') : rolling ? say('跳过 ▶', 'Skip ▶') : say('开拍', 'Action!');
+    const word = intro ? clap : result ? !win ? say('重拍', 'Try again') : b.level < 7 && !o.reshooting ? say('下一关', 'Next')
+      : say('看相册', 'Album') : rolling ? say('跳过 ▶', 'Skip ▶') : say('开拍', 'Action!');
     setHTML(action.querySelector('span')!, word);
 
     for (const badge of seats) badge.hidden = true;
@@ -107,10 +135,13 @@ export function mount() {
       rest.classList.toggle('lit', hover === site);
       rest.classList.toggle('pulse', o.pulse && !filled);
       rest.style.setProperty('--rise', at.y - foot.y + 39 + 'px');
-      rest.querySelector('i')!.hidden = filled || busy;
-      setHTML(rest.querySelector('b')!, say('倒水架', 'Rack'));
+      const plan = twins ? assigned(b, site) : undefined;
+      const dest = plan && b.at[plan];
+      const source = isSource(dest) ? '↑ ' + siteName(dest) : '';
+      rest.querySelector('i')!.hidden = filled || busy || !!plan;
+      setHTML(rest.querySelector('b')!, source || (twins ? site === 'left' ? say('大明星', 'Big star') : say('小怪兽', 'Little star') : say('倒水架', 'Rack')));
     }
-    docks.hidden = !d.spots.length;
+    docks.hidden = !d.spots.length || wave;
     for (const key of heatSpots) $('spot-' + key).hidden = !d.spots.some(p => p.site === key);
     const spent = $('spent');
     spent.hidden = !d.empty;
@@ -138,11 +169,13 @@ export function mount() {
       const mark = $('spot-' + site);
       mark.classList.toggle('lit', hover === site);
       put(mark, { x: at.x, y: 630 });
-      setHTML(mark.querySelector('span')!, siteName(site));
+      const route = twins && b.order.find(id => b.at[id] === site);
+      const label = route && b.routes[route] === 'left' ? say('大明星', 'Big star') : say('小怪兽', 'Little star');
+      setHTML(mark.querySelector('span')!, siteName(site) + (route ? ' → ' + label : ''));
     }
     for (const badge of badges) badge.hidden = true;
     aim.hidden = true;
-    if (!intro) for (const g of d.grips) {
+    if (!intro && !wave) for (const g of d.grips) {
       const badge = $('tag-' + g.prop);
       if (selected === g.prop && !f) {
         aim.hidden = false;
@@ -161,7 +194,7 @@ export function mount() {
           setHTML(badge, say('温度计', 'Thermometer'));
         } else {
           const high = !!b.at[p.item];
-          put(badge, g.at, high ? -96 : 83, high ? 26 : 6);
+          put(badge, g.at, high ? -101 : 83, high ? 23 : 6);
           const still = p.age >= dwell;
           setHTML(badge, digit(b.column) + (still ? check : '…'));
           badge.classList.toggle('steady', still);
@@ -190,14 +223,14 @@ export function mount() {
       badge.hidden = false;
       badge.className = 'tag reading';
       const now = value + (warmed(b, g.prop) - value) * (f?.heat ?? 0);
-      setHTML(badge, digit(now) + (b.partial[g.prop] != null ? '…' : ''));
+      setHTML(badge, b.level === 6 && g.prop === 'gold' ? '? °C' : digit(now) + (b.partial[g.prop] != null ? '…' : ''));
       if (!site) put(badge, g.foot, 0, 32);
       else if (g.prop === 'cup') put(badge, g.top, 0, -40);
       else if (f?.phase === 'warm' && (site === 'fire' || site === 'stove')) put(badge, g.top, 0, 38);
       else put(badge, g.at, 0, 14);
     }
 
-    order.hidden = !!f || !!selected || !!b.probe;
+    order.hidden = twins || !!f || !!selected || !!b.probe;
     if (!order.hidden) {
       put(order, { x: 594, y: 159 });
       setHTML(order.querySelector('span')!, intro ? '' : demand(b, tries));
@@ -207,23 +240,23 @@ export function mount() {
       setHTML(clock.querySelector('span')!, Math.floor(8 * f.heat) + say(' 分钟', ' min'));
       clock.style.setProperty('--angle', f.heat * 720 + 'deg');
     }
-    shot.hidden = intro || !f?.mood || f.reaction < (f.toe ? .42 : .76);
+    shot.hidden = twins || intro || !f?.mood || f.reaction < (f.toe ? .42 : .76);
     if (!shot.hidden) {
       put(shot, { x: 590, y: 137 });
       setHTML(shot, remark(f!));
       shot.dataset.mood = f!.mood;
     }
-    previous.hidden = ghost == null || intro || (!!f && f.phase === 'warm');
+    previous.hidden = b.level === 6 || twins || ghost == null || intro || (!!f && f.phase === 'warm');
     if (!previous.hidden) {
       put(previous, d.bath.before, -65, 0);
       setHTML(previous, say('上次', 'Last'));
     }
     evidence.hidden = !result || !win;
     if (!evidence.hidden) {
-      put(evidence, b.level === 5 ? { x: 405, y: 357 } : { x: 719, y: 459 });
-      setHTML(evidence, o.stamped ? say('★ 一条过', '★ First take') : say('好镜头！', 'Print it!'));
+      put(evidence, twins ? { x: 512, y: 401 } : b.level === 5 ? { x: 405, y: 357 } : { x: 719, y: 459 });
+      setHTML(evidence, o.stamped ? say('★ 一条过 · 签名到手', '★ Signed first take!') : say('好镜头！', 'Print it!'));
       evidence.classList.toggle('earned', o.stamped);
     }
   }
-  return { show, frame, line, action, replay, skip };
+  return { show, frame, line, action, replay, skip, strip };
 }

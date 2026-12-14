@@ -23,8 +23,9 @@ function medal(body: THREE.Group) {
 
 // Temporary articulated actor. The face, jaw, paws, cap, snout and hanging
 // rail have separate pivots, including during the backwards opening shot.
-export function celebrity(stock: Stock, parent: THREE.Group) {
+export function celebrity(stock: Stock, parent: THREE.Group, guest = false) {
   const foot = group(parent), body = group(foot);
+  if (guest) body.scale.setScalar(.755);
   const scales = new THREE.MeshPhysicalMaterial({ color: 0x208a78, roughness: .4, clearcoat: .37 });
   const jade = new THREE.MeshPhysicalMaterial({ color: 0x4fc193, roughness: .38, clearcoat: .33 });
   const spines = new THREE.MeshStandardMaterial({ color: 0xd94a36, roughness: .41 });
@@ -148,16 +149,24 @@ export function celebrity(stock: Stock, parent: THREE.Group) {
     return { puff, mat };
   });
 
-  const teal = new THREE.Color(0x198b79), lime = new THREE.Color(0x6ad6a1);
+  const teal = new THREE.Color(guest ? 0x754ac8 : 0x198b79);
+  const lime = new THREE.Color(guest ? 0xd797ef : 0x6ad6a1);
   const chill = new THREE.Color(0x76dcff), red = new THREE.Color(0xf12f1e);
-  function act(time: number, waterY: number, f?: Frame) {
+  function act(time: number, waterY: number, f?: Frame, froth = 0) {
     const age = f?.reaction ?? 0, mood = f?.mood;
     const testing = !!f?.toe && !!mood;
     const cold = mood === 'cold' && !testing, hot = mood === 'hot' && !testing;
     const right = mood === 'right' && !testing;
     const fly = hot && !!f?.far;
     const toe = testing ? smooth(age / .39) * (1 - smooth((age - .8) / .46)) : 0;
-    const squint = right && f?.guessed ? smooth((age - 1.19) / .36) : 0;
+    const squint = right && (f?.guessed || f?.early) ? smooth((age - 1.19) / .36) : 0;
+    const wave = f?.wave ?? 0;
+    const rise = smooth(wave / .53);
+    const swingUp = Math.sin(Math.PI * smooth((wave - .19) / .86));
+    const jump = Math.sin(Math.PI * smooth((wave - .34) / .87));
+    const ride = Math.sin(Math.PI * smooth((wave - 1.26) / 2.28));
+    const bow = Math.sin(Math.PI * smooth((wave - (guest ? 4.2 : 3.88)) / 1.18));
+    const throwFoam = Math.sin(Math.PI * smooth(froth));
     const dive = testing ? 0 : smooth(age / .3);
     const gasp = Math.sin(Math.PI * smooth((age - (testing ? .35 : 0)) / .68));
     const cover = cold ? smooth((age - .23) / .45) : 0;
@@ -166,7 +175,7 @@ export function celebrity(stock: Stock, parent: THREE.Group) {
     const blast = fly ? smooth((age - .37) / .49) : 0;
     const catchRail = fly ? smooth((age - 1.09) / .47) : 0;
     const hop = hot && !fly ? Math.sin(Math.PI * smooth((age - .3) / .83)) : 0;
-    const bath = right ? smooth((age - .29) / .89) * (1 - .58 * squint) : 0;
+    const bath = right ? smooth((age - .29) / .89) * (1 - .58 * squint) * (1 - rise) : 0;
     const bounce = Math.sin(Math.PI * smooth((age - 1.45) / .28));
     const flash = hot ? smooth(age / .38) * (fly ? 1 : .55 + hop * .23) : 0;
     const sigh = Math.sin(time * 3);
@@ -178,11 +187,17 @@ export function celebrity(stock: Stock, parent: THREE.Group) {
     const x = 1.65 + Math.sin(angle) * 9.06 + .44 * shake;
     const boardY = 15.68;
     const dip = (1 - dive) * boardY + dive * (waterY - 2.36);
-    let y = dip - bath * (8.22 - .32 * sigh) + hop * 5.66;
+    let y = dip - bath * ((guest ? 5.13 : 8.22) - .32 * sigh) + hop * 5.66;
+    y += rise * 2.16 + (guest ? 1.92 * jump + 21.6 * ride : 8.93 * jump + 5.22 * ride)
+      - 1.68 * Math.sin(Math.PI * smooth((wave - 1.08) / .49));
     if (fly) y += blast * 54 - catchRail * (54 + dip - 34.6 - .61 * bounce);
     foot.position.set(x, y + 1.48 * Math.sin(Math.PI * dive), -.49);
     foot.rotation.set(0, 0, angle);
-    body.rotation.set(0, -.35 + (1 - dive) * .078 * Math.sin(time * 2.38), -.015 * frown);
+    foot.position.z += (guest ? 17 : 7) * ride + jump * 6.53;
+    foot.position.x += guest ? -14.81 * ride : 4.87 * jump;
+    body.rotation.set(.72 * bow - .28 * jump, (guest ? -.35 : -.35 + .61 * throwFoam)
+      + (1 - dive) * .078 * Math.sin(time * 2.38) + .35 * rise,
+      -.015 * frown + (guest ? -.51 * ride : .16 * jump));
     legs.position.set(0, 4.49 * bath, -1.96 * bath);
     legs.rotation.x = -.39 * bath;
     const reach = (boardY - waterY - 1.84) * toe;
@@ -194,7 +209,8 @@ export function celebrity(stock: Stock, parent: THREE.Group) {
     body.position.y = .085 * sigh + .41 * talk + .16 * chatter;
     head.rotation.set(.029 * sigh - .112 * gasp - .087 * bath + .25 * toe,
       -.15 * frown - .16 * toe, .061 * frown + .084 * gasp - .15 * squint);
-    jaw.rotation.x = .06 + talk * .44 + .64 * gasp + .16 * catchRail - .061 * bath + .33 * chatter + .36 * hop;
+    head.rotation.x += .48 * bow - .12 * ride;
+    jaw.rotation.x = .06 + .67 * jump + .73 * ride + talk * .44 + .64 * gasp + .16 * catchRail - .061 * bath + .33 * chatter + .36 * hop;
     crown.rotation.z = -.31 - .08 * frown + .62 * gasp + .18 * shake;
     crown.position.y = 3.88 + 2.24 * gasp + .18 * talk + .46 * chatter + 1.23 * hop;
     jewel.rotation.z = .15 * Math.sin(time * 3) * (1 - cover) - .42 * gasp;
@@ -211,7 +227,9 @@ export function celebrity(stock: Stock, parent: THREE.Group) {
     }
     for (const { arm, fore, sign } of arms) {
       const indignation = sign < 0 ? .27 * frown + .4 * talk : 0;
-      const alarm = 1.58 * gasp + .7 * cover + 2.5 * blast + .25 * swing * catchRail + hop * 1.7;
+      const greeting = smooth((wave - 4.89) / .48) * (sign === 1 ? 2.47 + .34 * Math.cos(time * 9) : .22);
+      const alarm = (sign === 1 ? 1.81 * throwFoam : 0) + greeting + 2.71 * swingUp + 2.18 * ride + .61 * bow
+        + 1.58 * gasp + .7 * cover + 2.5 * blast + .25 * swing * catchRail + hop * 1.7;
       arm.rotation.z = sign * (-.15 + indignation + alarm + .22 * bath + .17 * shake + toe * .6);
       fore.rotation.set(.23 * frown, -.15 * sign, sign * (-.3 + .58 * indignation + .79 * gasp + .29 * catchRail));
     }
@@ -223,6 +241,7 @@ export function celebrity(stock: Stock, parent: THREE.Group) {
     icicle.scale.set(1, Math.max(.001, smooth((age - .52) / .67)), 1);
     icicle.rotation.z = -.09 + .13 * shake;
     fleck.position.y = -4.58 - .35 * Math.sin(11 * age);
+    rail.visible = !f?.half || fly;
     rail.rotation.z = fly ? .18 * Math.sin(15 * (age - .58)) * Math.max(0, 1 - Math.abs(age - .81)) : 0;
     rail.position.y = 34.6 + (fly ? Math.sin(Math.PI * smooth((age - .57) / .35)) * 3.77 : 0);
     bubbles.forEach((orb, i) => {

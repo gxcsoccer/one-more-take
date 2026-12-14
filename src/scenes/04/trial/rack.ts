@@ -8,7 +8,7 @@ import { rack, sockets, type Frame, type Level, type Socket } from './model';
 const aqua = new THREE.MeshPhysicalMaterial({ color: 0x7aeee9, roughness: .16, clearcoat: .83,
   transparent: true, opacity: .92, emissive: 0x286f70, emissiveIntensity: .78 });
 
-function jet(parent: THREE.Group) {
+export function jet(parent: THREE.Group) {
   const tube = new THREE.Mesh(new THREE.BufferGeometry(), aqua);
   parent.add(tube);
   return (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, front: number, tail: number, width: number) => {

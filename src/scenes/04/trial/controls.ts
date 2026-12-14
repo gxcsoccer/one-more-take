@@ -1,4 +1,4 @@
-import { onBoard } from './frame';
+import { onBoard, probeLength } from './frame';
 import { type Board, type Item, type Move, type Point, type Prop } from './model';
 import type { Drag, Drawn, Grip } from './set';
 
@@ -14,19 +14,27 @@ function closest(p: Point, grips: Grip[]) {
     return d(a) - d(b);
   })[0];
 }
-export function destination(prop: Prop, p: Point, frame: Drawn): Dest | undefined {
+// A direct drop inside the jug wins. In the gap between two jugs use the
+// visible bulb first: a padded hit area under the top shelf must not steal it.
+export function probeTarget(p: Point, vessels: Grip[], handle?: Point) {
+  const body = closest(p, vessels.filter(g => p.y >= g.top.y - 21 && p.y <= g.foot.y + 5));
+  if (body) return body.prop as Item;
+  const tip = handle && closest({ x: handle.x, y: handle.y + probeLength }, vessels);
+  return (tip ?? closest(p, vessels))?.prop as Item | undefined;
+}
+export function destination(prop: Prop, p: Point, frame: Drawn, at?: Point): Dest | undefined {
   if (prop === 'probe') {
     if (Math.abs(p.x - 81) < 65 && p.y > 265) return 'home';
     const vessels = frame.grips.filter(g => g.prop !== prop);
-    const hit = closest(p, vessels) ?? closest({ x: p.x, y: p.y + 170 }, vessels);
-    return hit?.prop as Item | undefined;
+    return probeTarget(p, vessels, at);
   }
   // Only a finger that actually reaches a place can commit a move.
   // The overlap between adjacent drop areas goes to the closest centre.
   const near = frame.spots.filter(({ at }) =>
     Math.abs(at.x - p.x) <= 104 && p.y >= at.y - 142 && p.y <= at.y + 146
   ).sort((a, b) => Math.abs(a.at.x - p.x) - Math.abs(b.at.x - p.x))[0];
-  if (near && (prop === 'stone' || frame.spots.length === 5)) return near.site;
+  const duet = frame.slots.length === 2;
+  if (near && (prop === 'stone' || frame.spots.length === 5 || duet && p.y > 391)) return near.site;
   const target = frame.slots.filter(({ at }) =>
     Math.abs(at.x - p.x) <= (frame.slots.length === 1 ? 124 : 98)
     && p.y >= at.y - 129 && p.y <= at.y + 142
@@ -94,7 +102,7 @@ export function controls(
     e.preventDefault();
     const at = { x: p.x + held.offset.x, y: p.y + held.offset.y };
     dragging = { prop: held.prop, at };
-    hover = destination(held.prop, p, frame()) ?? destination(held.prop, at, frame());
+    hover = destination(held.prop, p, frame(), at) ?? destination(held.prop, at, frame());
     canvas.style.cursor = 'grabbing';
   };
   canvas.onpointerup = e => {
@@ -106,7 +114,8 @@ export function controls(
       if (prop === 'probe' && editing()?.probe) drop(prop, 'home');
       return;
     }
-    const dest = destination(prop, p, frame()) ?? destination(prop, { x: p.x + offset.x, y: p.y + offset.y }, frame());
+    const at = { x: p.x + offset.x, y: p.y + offset.y };
+    const dest = destination(prop, p, frame(), at) ?? destination(prop, at, frame());
     if (dest) drop(prop, dest);
     else if (prop === 'probe' && editing()?.probe) drop(prop, 'home');
     else { cancel(); event('miss'); }
@@ -124,7 +133,7 @@ export function controls(
       if (b.probe) targets.push({ key: 'home', at: { x: 81, y: 573 } });
       return targets;
     }
-    if (b.level === 4 || selected === 'stone') {
+    if (b.level === 4 || b.level === 7 || selected === 'stone') {
       for (const g of frame().spots) targets.push({ key: g.site, at: g.at });
     }
     if (selected !== 'stone') {
@@ -135,6 +144,8 @@ export function controls(
     return targets;
   }
   window.addEventListener('keydown', e => {
+    if (document.body.classList.contains('bath-finished')) return;
+    if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
     if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || held) return;
     if (e.code === 'Escape') {
       if (selected) { cancel(); event('touch'); }

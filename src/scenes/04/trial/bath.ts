@@ -4,13 +4,13 @@ import { hook, point, type Stock } from '../../../kit/props/bathroom';
 import { tub } from '../../../kit/props/tub';
 import { box, brass, group, hoop, oval, plaque, spool } from '../../../kit/props/workshop';
 import type { Water } from '../../../sim/heat';
-import { band, type Frame, type Level } from './model';
+import { band, rival, smooth, type Frame, type Level } from './model';
 import { project } from './frame';
 import { celebrity } from './star';
 
 // Only the bath thermometer is enlarged, with the same scale and
 // painted band on every take. No movable target or snapped whole degree.
-function bathColumn(parent: THREE.Object3D) {
+function bathColumn(parent: THREE.Object3D, zone = band) {
   const casework = group(parent, 12.72, 2.42, 10.98);
   casework.rotation.x = -.033;
   const lo = 20, hi = 45, step = .775;
@@ -24,9 +24,9 @@ function bathColumn(parent: THREE.Object3D) {
     ctx.fillStyle = '#fff5ce';
     ctx.fillRect(0, 0, 380, 1450);
     ctx.fillStyle = '#19b66a';
-    ctx.fillRect(0, sy(band.high), 380, sy(band.low) - sy(band.high));
+    ctx.fillRect(0, sy(zone.high), 380, sy(zone.low) - sy(zone.high));
     ctx.fillStyle = '#075c47';
-    for (const c of [band.low, band.high]) ctx.fillRect(0, sy(c) - 3, 380, 6);
+    for (const c of [zone.low, zone.high]) ctx.fillRect(0, sy(c) - 3, 380, 6);
     ctx.fillStyle = '#392219';
     ctx.font = '900 82px system-ui';
     ctx.textBaseline = 'middle';
@@ -40,7 +40,7 @@ function bathColumn(parent: THREE.Object3D) {
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
       const r = i % 2 ? 31 : 61, a = i * Math.PI / 5 - Math.PI / 2;
-      ctx.lineTo(275 + r * Math.cos(a), sy((band.low + band.high) / 2) + r * Math.sin(a));
+      ctx.lineTo(275 + r * Math.cos(a), sy((zone.low + zone.high) / 2) + r * Math.sin(a));
     }
     ctx.fill();
   });
@@ -59,7 +59,7 @@ function bathColumn(parent: THREE.Object3D) {
   spool(marker, 0x172f3a, -.26, 0, 0, .62, 1.22, 0).rotation.z = -Math.PI / 2;
   const last = group(track);
   for (let i = 0; i < 6; i++) box(last, 0x1258aa, .34 * i - .92, 0, .56, .22, .17, .09);
-  const goal = group(track, 0, y((band.low + band.high) / 2), .15);
+  const goal = group(track, 0, y((zone.low + zone.high) / 2), .15);
   // The stone has a narrow second column on the bath's exact scale. Its
   // bulb, top edge and calibration move with the bath, even on a phone.
   const toy = group(casework, 4.82, 0, .61);
@@ -74,7 +74,8 @@ function bathColumn(parent: THREE.Object3D) {
   const tip = box(toy, ink, .35, 0, 1.18, 1.39, .18, .21);
   const meet = group(casework, 0, 0, 2.14);
   for (let i = 0; i < 11; i++) box(meet, 0x032f39, -1.21 + i * .58, 0, 0, .41, .13, .08);
-  return (value: number, before: number | undefined, level: Level, stone?: Frame['stone']) => {
+  return (value: number, before: number | undefined, level: Level, stone?: Frame['stone'], covered = false) => {
+    casework.visible = !covered;
     const high = level === 4;
     toy.visible = level === 5;
     casework.position.set(high ? 14.51 : toy.visible ? 10.61 : 12.72, high ? 15.38 : 2.42, high ? 9.65 : 10.98);
@@ -93,12 +94,42 @@ function bathColumn(parent: THREE.Object3D) {
   };
 }
 
-export function bathSet(stock: Stock, root: THREE.Group) {
+// The star throws real clusters from its right paw, then the foam stays
+// piled against the instrument until the end of the logger shot.
+function suds(root: THREE.Group) {
+  const tips = group(root);
+  const pearl = new THREE.MeshPhysicalMaterial({ color: 0xddfaff, roughness: .29, clearcoat: 1,
+    emissive: 0x9cdeec, emissiveIntensity: .43 });
+  const bubbles = Array.from({ length: 38 }, (_, i) => {
+    const bead = group(tips);
+    const r = (i < 24 ? 2.53 : 1.59) + .59 * Math.sin(i * 16);
+    oval(bead, pearl, 0, 0, 0, r, r, r);
+    oval(bead, 0xffffff, -.43 * r, .57 * r, .72 * r, .24 * r, .17 * r, .18 * r);
+    oval(bead, 0xeffffc,  .41 * r, .38 * r, .84 * r, .11 * r, .11 * r, .11 * r);
+    const a = 1.8 * i;
+    const x = i < 24 ? 9.78 + 3 * (i % 3) + 1.72 * Math.sin(a * 3) : 12.71 + Math.cos(a) * 5.29;
+    const y = i < 24 ? 3.42 + 3.21 * Math.floor(i / 3) + Math.sin(i * 2.56) : 4.24 + (i - 24) * 1.46;
+    return { bead, x, y, z: i < 24 ? 14.01 + Math.cos(a * 6) : 15.72 + Math.sin(a) };
+  });
+  return (age: number, time: number) => {
+    tips.visible = age > 0;
+    if (!tips.visible) return;
+    bubbles.forEach(({ bead, x, y, z }, i) => {
+      const u = smooth((age - .05 - i * .011) / .53);
+      bead.position.set(9.52 + (x - 9.52) * u, 23 + (y - 23) * u + Math.sin(u * Math.PI) * 5.63 + .17 * Math.sin(time * 3 + i),
+        3.77 + (z - 3.77) * u);
+      bead.scale.setScalar(smooth(u * 2.31));
+    });
+  };
+}
+
+export function bathSet(stock: Stock, root: THREE.Group, guest = false) {
   const pool = tub(stock, root);
   pool.dial(30, null, null);
   hook(pool.root, 'GaugeMount').visible = false;
-  const column = bathColumn(pool.root);
-  const actor = celebrity(stock, pool.root);
+  const column = bathColumn(pool.root, guest ? rival.band : band);
+  const actor = celebrity(stock, pool.root, guest);
+  let foam: ReturnType<typeof suds> | undefined;
   // A retracting perch keeps our toy out of the bath until the pour
   // and measurement have finished.
   const perch = group(pool.root, 4.16, 15.04, -.75);
@@ -111,10 +142,13 @@ export function bathSet(stock: Stock, root: THREE.Group) {
     band.rotation.x = Math.PI / 2;
     return band;
   });
-  function dress(t: number, before: Water, ghost: number | undefined, f: Frame | undefined, level: Level) {
+  function dress(t: number, before: Water, ghost: number | undefined, f: Frame | undefined, level: Level, ageOnSet = 0) {
     const mood = f?.mood ?? '', age = f?.reaction ?? 0;
     pool.fill(f?.water.parts ?? before.parts);
-    const { star, dive, toe } = actor(t, pool.water.position.y, f);
+    const froth = level === 6 ? ageOnSet : 0;
+    if (level === 6) foam ??= suds(pool.root);
+    foam?.(froth, t);
+    const { star, dive, toe } = actor(t, pool.water.position.y, f, froth / .76);
     perch.visible = dive < .92;
     perch.scale.x = Math.max(.01, 1 - dive - toe * .48);
     perch.position.x = 2.21 + (1 - perch.scale.x) * 8.24;
@@ -129,7 +163,7 @@ export function bathSet(stock: Stock, root: THREE.Group) {
       r.scale.y *= .75;
       (r.material as THREE.MeshBasicMaterial).opacity = .85 * (1 - u) * (pour ? 1 : 1 - age / .85);
     });
-    return { ...column(f?.reading ?? before.celsius, ghost, level, f?.stone), star };
+    return { ...column(f?.reading ?? before.celsius, ghost, level, f?.stone, froth >= .78 || !!f?.wave && f.wave < 3.73), star };
   }
   return { pool, dress };
 }

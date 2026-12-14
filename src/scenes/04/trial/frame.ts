@@ -26,3 +26,6 @@ export function project(p: THREE.Vector3) {
   const k = 1 - p.z / eye.z;
   return { x: 512 + (p.x / k) * 768 / h, y: 384 - ((p.y - eye.y * (1 - k)) / k - cy) * 768 / h };
 }
+
+// Projected hand-to-bulb distance while the prop is in front of the set.
+export const probeLength = 205;

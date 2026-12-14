@@ -97,14 +97,30 @@ export function sources(stock: Stock, world: THREE.Group) {
     const halo = glow(base, 0xff6b16, 0, 4.5, 3.7, 15);
     halo.visible = site === 'stove' || site === 'fire';
     const at = project(point(seat));
-    return { site, at, base, position: point(seat), start, end, halo, line: heatLine(root) };
+    return { site, at, base, seat, position: point(seat), start, end, halo, line: heatLine(root) };
   });
+  let finale = false;
+  function arrange(duet: boolean) {
+    if (duet === finale) return;
+    finale = duet;
+    for (const [i, p] of places.entries()) {
+      const x = duet ? (p.site === 'stove' ? 662 : 888) : 112 + i * 200;
+      p.base.position.copy(floor(x, 590));
+      p.base.scale.setScalar(duet ? .76 : .86);
+      p.position.copy(point(p.seat));
+      p.at = project(p.position);
+    }
+  }
   function show(b: Board, f: Frame | undefined, time: number) {
     root.visible = true;
+    const splashed = b.level === 7 && (f?.wave ?? 0) > 1.98;
+    flame.visible = !splashed;
     flame.scale.y = 1.11 + .12 * Math.sin(15 * time);
+    ring.emissiveIntensity = splashed ? 0 : 1.62;
+    ring.color.setHex(splashed ? 0x45332d : 0xff5125);
     for (const spot of places) {
       spot.base.visible = sites(b.level).includes(spot.site);
-      spot.halo.material.opacity = .3 + .06 * Math.cos(13 * time);
+      spot.halo.material.opacity = splashed ? 0 : .3 + .06 * Math.cos(13 * time);
       const item = (Object.keys(b.at) as Item[]).find(id => b.at[id] === spot.site);
       const active = item && f?.phase === 'warm' && warmed(b, item) > initial(b, item) && f.heat > 0 && f.heat < 1;
       const from = point(spot.start), to = point(spot.end);
@@ -112,5 +128,5 @@ export function sources(stock: Stock, world: THREE.Group) {
       spot.line(active && f ? (spot.site === 'sun' ? f.heat : f.heat * 2 % 1) : 0, from, to);
     }
   }
-  return { root, places, show };
+  return { root, places, arrange, show };
 }

@@ -62,7 +62,10 @@ export function stoneDuck(world: T.Group, water: T.Object3D) {
   }
   const wave = hoop(root, 0xd1ffff, 0, 0, 0, 1, .067);
   wave.rotation.x = Math.PI / 2;
-  function draw(t: number, at?: T.Vector3, held?: Point, f?: Frame) {
+  function draw(t: number, at?: T.Vector3, held?: Point, f?: Pick<Frame, 'stone'>, pulse = 0) {
+    duck.scale.setScalar(1 + .094 * pulse);
+    granite.emissive.setHex(0xffbc53);
+    granite.emissiveIntensity = .57 * pulse;
     const s = f?.stone, u = s?.flight ?? 0;
     const spot = point(entry);
     duck.position.copy(at ?? home).lerp(spot, u);
@@ -99,5 +102,5 @@ export function stoneDuck(world: T.Group, water: T.Object3D) {
     const grip = { x: foot.x, y: (foot.y + top.y) / 2 };
     return { prop: 'stone' as const, at: grip, top, foot, w: 178, h: Math.max(113, foot.y - top.y) };
   }
-  return { root, home: project(home), draw };
+  return { root, stand, home: project(home), draw };
 }

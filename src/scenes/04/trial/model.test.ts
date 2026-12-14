@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { afterToe, bathWater, board, cause, dip, dwell, exchange, full, heatSpots, initial, inside,
-  isSource, parts, place, sample, seat, sites, sockets, start, stoneCapacity, take, tray, withdraw,
+import { afterToe, bathWater, board, cause, corrections, dip, dwell, exchange, farOff, flat, full, heatSpots, initial, inside,
+  isSource, paper, parts, place, rival, runPen, sample, seat, sites, sockets, start, stoneCapacity, stroke,
+  take, tray, waiting, withdraw,
   type Board, type Item, type Source } from './model';
 
 function check(b: Board) {
@@ -9,9 +10,14 @@ function check(b: Board) {
   const final = t.frame(t.end);
   expect(final.phase).toBe('result');
   expect(final.water.parts).toBeLessThanOrEqual(18);
-  expect(final.water.celsius * final.water.parts + (final.stone?.reading ?? 0) * stoneCapacity).toBeCloseTo(
+  const secondHeat = final.half ? (final.half.water.celsius * final.half.water.parts - 8 * rival.start) : 0;
+  expect(final.water.celsius * final.water.parts + (final.stone?.reading ?? 0) * stoneCapacity + secondHeat).toBeCloseTo(
     8 * start[e.level] + e.pours.reduce((q, p) => q + p.supply * parts(p.item), 0) +
     (e.toy?.supply ?? 0) * stoneCapacity);
+  if (e.level === 6 && t.toe) {
+    expect(final.reading).toBeLessThan(e.after);
+    return t;
+  }
   expect(final.reading).toBeCloseTo(e.after);
   expect(t.frame(t.reactAt).reading).toBeCloseTo(e.after);
   expect(inside(final.reading)).toBe(t.mood === 'right');
@@ -21,7 +27,7 @@ function check(b: Board) {
     expect(f.front).toBeGreaterThanOrEqual(f.tail);
     expect(f.reach).toBeGreaterThanOrEqual(f.clear);
     const from = e.interim ?? e.before;
-    expect(Math.abs(f.reading - from)).toBeLessThanOrEqual(Math.abs(f.water.celsius - from) + 1e-6);
+    if (e.level !== 6) expect(Math.abs(f.reading - from)).toBeLessThanOrEqual(Math.abs(f.water.celsius - from) + 1e-6);
   }
   return t;
 }
@@ -66,6 +72,15 @@ describe('The Star’s Bath · the monster’s contract', () => {
     }
   });
 
+  it('shivers or hops through four degrees from either edge, then grows an icicle or flies', () => {
+    for (const n of [32, 34, 36, 37, 38.5, 40.5, 42.5]) expect(farOff(n)).toBe(false);
+    for (const n of [31.99, 42.51]) expect(farOff(n)).toBe(true);
+    for (const n of [0, .5, 1.5, 3, 4, 4.5, 6]) {
+      expect(farOff(36 - n)).toBe(farOff(38.5 + n));
+      expect(farOff(30 - n, rival.band)).toBe(farOff(32.5 + n, rival.band));
+    }
+  });
+
   it('keeps a premature reading on the old jug when switching to a new one', () => {
     const b = board(1, 0);
     dip(b, 'plain');
@@ -84,6 +99,10 @@ describe('The Star’s Bath · the monster’s contract', () => {
       const { mood, evidence } = check(b);
       expect(evidence.pours).toHaveLength(1);
       expect(mood).toBe(id === 'plain' ? 'right' : 'cold');
+      if (id === 'red') {
+        expect(initial(b, id)).toBe(34);
+        expect(evidence.after).toBeCloseTo(33 + 1/3);
+      }
       if (id === 'cup') {
         expect(initial(b, id)).toBe(80);
         expect(evidence.after - evidence.before).toBeGreaterThan(1);
@@ -101,12 +120,11 @@ describe('The Star’s Bath · the monster’s contract', () => {
       expect(first.passed).toBe(false);
       if (a === 'gold') expect(first.mood).toBe('hot');
       let wins = 0;
-      for (const c of tray[3]) {
+      for (const c of corrections) {
         const next = afterToe(b, first);
         expect(bathWater(next).celsius).toBeCloseTo(first.evidence.after);
         place(next, a, 'right');
         expect(full(next)).toBe(false);
-        if (a === c) continue;
         place(next, c, 'right');
         const t = check(next);
         expect(t.frame(0).reading).toBeCloseTo(first.evidence.after);
@@ -114,13 +132,16 @@ describe('The Star’s Bath · the monster’s contract', () => {
         expect(t.toe).toBe(false);
         counts[t.mood]++;
         if (t.passed) wins++;
-        if (a === 'gold' && c === 'cup') expect(t.far && t.mood === 'hot').toBe(true);
-        if (a === 'gold' && c === 'sea') expect(t.passed).toBe(true);
-        if (a === 'plain' && c === 'sea') expect(!t.far && t.mood === 'cold').toBe(true);
+        if (a === 'gold') {
+          expect(first.evidence.after).toBe(40);
+          expect(t.mood).toBe(c === 'cup' ? 'hot' : c === 'sea' ? 'cold' : 'right');
+        }
+        if (a === 'red' && c === 'cup') expect(t.far && t.mood === 'hot').toBe(true);
+        if (a === 'plain' && c === 'cup') expect(t.passed).toBe(true);
       }
       expect(wins).toBe(1);
     }
-    expect(counts).toEqual({ hot: 4, cold: 4, right: 4 });
+    expect(counts).toEqual({ hot: 3, cold: 3, right: 3 });
   });
 
   it('keeps the first arrangement intact for replay while moving the second jug', () => {
@@ -130,12 +151,12 @@ describe('The Star’s Bath · the monster’s contract', () => {
     const replay = structuredClone(b);
     const next = afterToe(b, first);
     place(next, 'sea', 'right');
-    place(next, 'plain', 'right');
+    place(next, 'mint', 'right');
     expect(next.order).not.toEqual(b.order);
     expect(b).toEqual(replay);
     expect(take(b)?.evidence).toEqual(first.evidence);
     expect(next.first?.item).toBe('gold');
-    expect(next.at.plain).toBe('right');
+    expect(next.at.mint).toBe('right');
   });
 
   it('uses a single fixed-time exposure per spot and checks every legal assignment on take four', () => {
@@ -158,11 +179,11 @@ describe('The Star’s Bath · the monster’s contract', () => {
         } else if (p.site !== 'fire' && p.site !== 'stove') expect(p.supply).toBe(24);
       }
       if (!(sites.includes('fire') && sites.includes('stove'))) expect(t.mood).toBe('cold');
-      else if (c === 'fire' || c === 'stove') expect(t.mood).toBe('right');
+      else if (c === 'fire' || c === 'stove') expect(t.mood).toBe(sites.includes('sun') ? 'right' : 'cold');
       else expect(t.mood).toBe('hot');
       if (t.mood === 'right') expect(cause(t)).toBeUndefined();
     }
-    expect(counts).toEqual({ cold: 112, right: 16, hot: 8 });
+    expect(counts).toEqual({ cold: 124, right: 4, hot: 8 });
   });
   it('swaps occupied stands and preserves one return seat for each jug', () => {
     const b = board(4);
@@ -180,7 +201,7 @@ describe('The Star’s Bath · the monster’s contract', () => {
     const one = board(2);
     place(one, 'plain', 'right');
     place(one, 'cup', 'right');
-    expect(one.order).toEqual(['cup', 'sea', 'plain']);
+    expect(one.order).toEqual(['cup', 'sea', 'red', 'plain']);
     expect(one.at).toEqual({ cup: 'right' });
     place(one, 'cup', 'sea');
     expect(one.at).toEqual({ sea: 'right' });
@@ -240,5 +261,107 @@ describe('The Star’s Bath · the monster’s contract', () => {
       expect(shot.frame(shot.end).reading).toBe(meet.reading);
     }
     expect(exchange({ parts: 8, celsius: 30 }, 30, .85)).toEqual({ water: { parts: 8, celsius: 30 }, stone: 30 });
+  });
+});
+
+describe('The paper strip and the last shot', () => {
+  it('opens the second pour on the rising stroke and preserves the original reading on replay', () => {
+    for (const draw of [.1, .4, .8]) {
+      const b = board(6, draw);
+      const film = check(b);
+      expect(film.toe).toBe(true);
+      const next = afterToe(b, film);
+      const ink = paper(next)!;
+      expect(ink.reading).toBeCloseTo(film.frame(film.end).reading);
+      expect(ink.reading).toBeGreaterThan(30);
+      const actual = bathWater(next).celsius;
+      expect(ink.reading).toBeLessThan(actual);
+      const correction = actual > 42 ? 'sea' : actual < 38 ? 'cup' : 'mint';
+      place(next, correction, 'right');
+      const early = check(next);
+      expect(early.evidence.early).toBe(true);
+      expect(early.passed).toBe(false);
+      expect(early.mood).toBe('right');
+      expect(early.frame(0).reading).toEqual(ink.reading);
+      expect(early.evidence.recorded?.atClap).toBe(ink.reading);
+      let prev = ink.reading;
+      for (let tick = 0; tick < 25; tick++) {
+        runPen(next, .1);
+        const curr = paper(next)!.reading;
+        expect(curr).toBeGreaterThan(prev);
+        expect(curr).toBeLessThan(actual);
+        prev = curr;
+      }
+      runPen(next, stroke - next.pen - .001);
+      expect(waiting(next)).toBe(true);
+      expect(runPen(next, .002)).toBe(true);
+      expect(runPen(next, flat)).toBe(false);
+      expect(next.pen).toBe(flat);
+      expect(paper(next)!.reading).toBe(actual);
+      expect(waiting(next)).toBe(false);
+      expect(early.frame(0).reading).toEqual(ink.reading);
+      for (const id of corrections) {
+        place(next, id, 'right');
+        const shot = check(next);
+        expect(shot.evidence.early).toBe(false);
+        expect(shot.passed).toBe(id === correction);
+      }
+    }
+  });
+
+  it('requires a plan for both actors and plays the wave only for a double pass', () => {
+    let wins = 0;
+    const outcomes = new Set();
+    for (const a of tray[7]) for (const c of tray[7]) {
+      if (a === c) continue;
+      for (const x of ['left', 'stove', 'fire'] as const) for (const y of ['right', 'stove', 'fire'] as const) {
+        if (x === y) continue;
+        const b = board(7);
+        place(b, a, 'left');
+        place(b, a, x);
+        expect(take(b)).toBeUndefined();
+        place(b, c, 'right');
+        place(b, c, y);
+        expect(seat(b, a)).toBe('left');
+        expect(seat(b, c)).toBe('right');
+        const film = check(b);
+        const small = film.evidence.second!;
+        outcomes.add(film.mood + small.mood);
+        expect(film.passed).toBe(film.mood === 'right' && small.mood === 'right');
+        expect(film.frame(film.reactAt).half?.ready).toBe(false);
+        expect(film.frame(film.waveAt).half?.ready).toBe(true);
+        expect(film.frame(film.end).wave > 0).toBe(film.passed);
+        if (film.passed) {
+          expect([a, c]).toEqual(['gold', 'short']);
+          expect(isSource(x) && isSource(y)).toBe(true);
+          wins++;
+        }
+      }
+    }
+    expect(outcomes).toContain('coldright');
+    expect(outcomes).toContain('rightcold');
+    expect(outcomes).toContain('coldhot');
+    expect(wins).toBe(2);
+  });
+
+  it('carries the rack reservation between heaters, swaps actors, and frees a place when emptied', () => {
+    const b = board(7);
+    place(b, 'gold', 'fire');
+    place(b, 'short', 'stove');
+    expect(full(b)).toBe(true);
+    place(b, 'short', 'fire');
+    expect(b.at.gold).toBe('stove');
+    expect(check(b).passed).toBe(true);
+    place(b, 'gold', 'right');
+    expect(b.at.gold).toBe('stove');
+    expect(b.routes.short).toBe('left');
+    expect(check(b).passed).toBe(false);
+    place(b, 'cup', 'left');
+    expect(b.routes.short).toBeUndefined();
+    place(b, 'cup', 'home');
+    expect(full(b)).toBe(false);
+    place(b, 'short', 'fire');
+    place(b, 'short', 'right');
+    expect(check(b).passed).toBe(true);
   });
 });

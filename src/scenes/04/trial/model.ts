@@ -1,7 +1,7 @@
 import { clamp01, mix, sensor, settle, type Water } from '../../../sim/heat';
 
-export type Level = 1 | 2 | 3 | 4 | 5;
-export type Jug = 'plain' | 'red' | 'cup' | 'gold' | 'sea' | 'short';
+export type Level = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type Jug = 'plain' | 'red' | 'cup' | 'gold' | 'sea' | 'short' | 'mint';
 export type Item = Jug | 'stone';
 export type Prop = Item | 'probe';
 export const heatSpots = ['sun', 'blanket', 'stove', 'lamp', 'fire'] as const;
@@ -14,17 +14,21 @@ export type Phase = 'edit' | 'warm' | 'lift' | 'pour' | 'settle' | 'drop' | 'exc
 export type Mood = 'cold' | 'right' | 'hot';
 export interface Point { x: number; y: number }
 export const band = { low: 36, high: 38.5 };
-export const inside = (n: number) => n >= band.low && n <= band.high;
+export const rival = { start: 24, band: { low: 30, high: 32.5 } };
+export const inside = (n: number, zone = band) => n >= zone.low && n <= zone.high;
 export const smooth = (x: number) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 export const parts = (id: Jug) => id === 'cup' ? .25 : id === 'short' ? 2 : 4;
-export const start: Record<Level, number> = { 1: 30, 2: 33, 3: 35.5, 4: 24, 5: 37 };
+export const start: Record<Level, number> = { 1: 30, 2: 33, 3: 30, 4: 24, 5: 37, 6: 30, 7: 26 };
 const mystery: Jug[] = ['plain', 'red', 'sea'];
 export const tray: Record<Level, Item[]> = {
-  1: mystery, 2: ['plain', 'sea', 'cup'], 3: ['gold', 'sea', 'plain', 'cup'],
-  4: ['gold', 'short', 'plain'], 5: ['stone', 'short'],
+  1: mystery, 2: ['plain', 'sea', 'red', 'cup'], 3: ['gold', 'red', 'plain'],
+  4: ['gold', 'short', 'plain'], 5: ['stone', 'short'], 6: ['gold'], 7: ['gold', 'short', 'cup'],
 };
-export const rack = (n: Level) => sockets.slice(n === 4 ? 0 : 2);
-export const sites = (n: Level) => heatSpots.slice(0, n === 4 ? 5 : n === 5 ? 3 : 0);
+export const corrections: Jug[] = ['sea', 'mint', 'cup'];
+export const rack = (n: Level): readonly Socket[] =>
+  n === 4 ? sockets : n === 7 ? ['left', 'right'] : ['right'];
+export const sites = (n: Level): readonly Source[] =>
+  n === 4 ? heatSpots : n === 7 ? ['stove', 'fire'] : heatSpots.slice(0, n === 5 ? 3 : 0);
 export const isSource = (s?: string): s is Source => heatSpots.some(h => h === s);
 export const isSocket = (s?: string): s is Socket => sockets.some(h => h === s);
 export const dwell = 3;
@@ -42,19 +46,30 @@ export interface Board {
   reads: Readings;
   partial: Readings;
   first?: Pour;
+  // A hotplate in the finale has a return address, even with its rack empty.
+  routes: Partial<Record<Item, Socket>>;
+  pen: number;
 }
 export function board(level: Level, draw = Math.random()): Board {
   const hot = mystery[Math.floor(draw * mystery.length)];
-  const b: Board = { level, hot, at: {}, order: [...tray[level]], column: 24, reads: {}, partial: {} };
+  const b: Board = { level, hot, at: {}, routes: {}, pen: 0, order: [...tray[level]], column: 24, reads: {}, partial: {} };
   if (level === 4) b.order.forEach((id, i) => b.at[id] = sockets[i]);
+  if (level === 6) b.at.gold = 'right';
   return b;
 }
 export function initial(b: Board, item: Item) {
   if (b.level === 1) return item === b.hot ? 52 : 20;
-  if (b.level === 4) return 24;
+  if (b.level === 4 || b.level === 7) return 24;
+  if (b.level === 6 && item === 'gold') return b.hot === 'plain' ? 52 : b.hot === 'red' ? 70 : 60;
+  if (b.level === 3 || b.level === 6) {
+    if (item === 'mint') return 30;
+    if (item === 'red') return 70;
+    if (item === 'plain') return 52;
+    return item === 'gold' ? 60 : 20;
+  }
+  if (item === 'red') return 34;
   if (b.level === 5) return item === 'stone' ? 20 : 60;
-  if (item === 'cup') return b.level === 2 ? 80 : 20;
-  return item === 'plain' ? 45 : item === 'sea' ? 20 : 60;
+  return item === 'plain' ? 45 : item === 'cup' ? 80 : 20;
 }
 export function withdraw(b: Board) {
   const p = b.probe;
@@ -80,7 +95,7 @@ export function sample(b: Board, dt: number) {
 
 export const occupant = (b: Board, site: Place) => b.order.find(id => b.at[id] === site);
 export function seat(b: Board, item: Item) {
-  // Only on take four do all the jugs come back to the rack automatically.
+  if (b.level === 7) return b.routes[item];
   if (b.level === 4) return sockets[b.order.indexOf(item)];
   const at = b.at[item];
   return isSocket(at) ? at : undefined;
@@ -89,8 +104,43 @@ function swap(b: Board, a: Item, c: Item) {
   const i = b.order.indexOf(a), j = b.order.indexOf(c);
   [b.order[i], b.order[j]] = [b.order[j], b.order[i]];
 }
+// Either order works: choose a tub first or a heater first. A spare placed
+// on a loaded stand replaces that vessel. Swapping two assigned jugs across
+// heaters changes their heat but keeps each one's intended bather.
+export const assigned = (b: Board, socket: Socket) => b.order.find(id => b.routes[id] === socket);
+function plan(b: Board, item: Item, dest: Move) {
+  const from = b.at[item], tub = b.routes[item];
+  if (dest === 'home') {
+    delete b.routes[item];
+    delete b.at[item];
+    return;
+  }
+  if (isSocket(dest) && rack(7).includes(dest)) {
+    const other = assigned(b, dest);
+    if (other && other !== item) {
+      if (tub) {
+        b.routes[other] = tub;
+        if (isSocket(b.at[other])) b.at[other] = tub;
+      } else plan(b, other, 'home');
+    }
+    b.routes[item] = dest;
+    if (!isSource(from) || dest === tub) b.at[item] = dest;
+  } else if (isSource(dest) && sites(7).includes(dest) && from !== dest) {
+    const other = occupant(b, dest);
+    const slot = tub ?? (other && b.routes[other]) ?? rack(7).find(s => !assigned(b, s));
+    if (!slot) return;
+    if (other) {
+      if (!from) plan(b, other, 'home');
+      else if (isSource(from)) b.at[other] = from;
+      else b.at[other] = b.routes[other];
+    }
+    b.at[item] = dest;
+    b.routes[item] = slot;
+  }
+}
 export function place(b: Board, item: Item, dest: Move) {
   if (!b.order.includes(item) || b.first?.item === item) return;
+  if (b.level === 7) return plan(b, item, dest);
   const from = b.at[item];
   if (b.probe?.item === item) withdraw(b);
   if (item === 'stone') {
@@ -130,26 +180,41 @@ export function place(b: Board, item: Item, dest: Move) {
     }
   }
 }
-export const full = (b: Board) => b.level >= 4 || !!occupant(b, 'right');
+export const full = (b: Board) => b.level === 7 ? rack(7).every(s => !!assigned(b, s))
+  : b.level === 4 || b.level === 5 || !!occupant(b, 'right');
 
 // End readings for one exposure on this set. Heat sources differ, and
 // a smaller mass of water warms faster on the same source.
 const exposure = {
-  sun: [30, 33], blanket: [24, 24], stove: [56, 65], lamp: [24, 24], fire: [61, 74],
+  sun: [31, 34], blanket: [24, 24], stove: [56, 60], lamp: [24, 24], fire: [59, 65],
 } as const;
 export const warmed = (b: Board, item: Item) => {
   const site = b.at[item];
   if (item === 'stone') return site === 'stove' ? 40 : site === 'sun' ? 26 : 20;
+  if (item === 'cup' && (site === 'fire' || site === 'stove')) return site === 'fire' ? 80 : 72;
   return isSource(site) ? exposure[site][item === 'short' ? 1 : 0] : initial(b, item);
 };
 export function bathWater(b: Board): Water {
   const water = { celsius: start[b.level], parts: 8 };
   return b.first ? mix(water, b.first.supply, b.first.amount) : water;
 }
-export function temperature(value: number): Mood {
-  return inside(value) ? 'right' : value < band.low ? 'cold' : 'hot';
+export function temperature(value: number, zone = band): Mood {
+  return inside(value, zone) ? 'right' : value < zone.low ? 'cold' : 'hot';
 }
-export const gap = (value: number) => Math.max(0, band.low - value, value - band.high);
+export const gap = (value: number, zone = band) => Math.max(0, zone.low - value, value - zone.high);
+export const farOff = (value: number, zone = band) => gap(value, zone) > 4;
+
+// The pen measures temperature, not how much time a child took. The first
+// stream finishes while it is still moving. A tap advances the same trace.
+export const stroke = 5.2, flat = stroke + .63, openAt = 1.13;
+export function runPen(b: Board, seconds: number) {
+  if (b.level !== 6 || !b.first || b.pen >= flat) return false;
+  const was = b.pen;
+  b.pen = Math.min(flat, b.pen + seconds);
+  return was < stroke && b.pen >= stroke;
+}
+export const penReading = (to: number, age: number) => sensor(start[6], to, age * settle / stroke);
+export const waiting = (b: Board) => b.level === 6 && !!b.first && b.pen < stroke;
 
 // The stone stores as much heat per degree as three portions of water.
 // This is a heat capacity, never added to the tub's water level.
@@ -160,10 +225,25 @@ export function exchange(water: Water, stone: number, fraction: number) {
   return { water: { parts: water.parts, celsius: at(water.celsius) }, stone: at(stone) };
 }
 
+// Time and temperature in the two segments of one continuous recording.
+export function trace(before: number, after: number, pen: number, second?: number, span = 1.02) {
+  const first = second == null ? after : before;
+  const atTurn = penReading(first, pen);
+  const length = span + 1.27;
+  const elapsed = Math.min(length + .31, second ?? 0);
+  const reading = second == null ? atTurn : atTurn + (after - atTurn) * smooth(elapsed / length);
+  return { first, pen, atTurn, after, elapsed, length, reading };
+}
+export function paper(b: Board) {
+  if (b.level !== 6) return;
+  return trace(start[6], bathWater(b).celsius, b.pen);
+}
+
 export function take(b: Board) {
   if (!full(b)) return;
   const { level, first } = b;
-  const toe = level === 3 && !first;
+  const toe = (level === 3 || level === 6) && !first;
+  const recording = level === 6, duet = level === 7;
   const now: Pour[] = [];
   for (const item of b.order) {
     if (item === 'stone' || item === first?.item) continue;
@@ -173,36 +253,47 @@ export function take(b: Board) {
   }
   const pours = first ? [first, ...now] : now;
   const before = bathWater(b), pouring = now.length > 0;
-  const fill = (portion: number) => now.reduce((w, p) => mix(w, p.supply, p.amount * portion), before);
+  const fill = (portion: number, small = false) => {
+    const base = small ? { parts: 8, celsius: rival.start } : before;
+    return now.reduce((w, p) => duet && (p.slot === 'right') !== small ? w
+      : mix(w, p.supply, p.amount * portion), base);
+  };
   const mixed = fill(1);
+  const other = duet ? fill(1, true) : undefined;
+  const second = other && { after: other.celsius, mood: temperature(other.celsius, rival.band),
+    far: farOff(other.celsius, rival.band) };
   const toy = level === 5 ? { site: b.at.stone, initial: initial(b, 'stone'), supply: warmed(b, 'stone') } : undefined;
   const after = toy ? exchange(mixed, toy.supply, 1).water : mixed;
-  const mood = temperature(after.celsius), far = gap(after.celsius) > 2.5;
+  const mood = temperature(after.celsius), far = farOff(after.celsius);
   const readings = { ...b.reads }, partial = { ...b.partial };
   const guessed = level === 1 && readings[now[0].item] == null;
-  const early = guessed && partial[now[0].item] != null;
-  const passed = !toe && mood === 'right' && !guessed;
-  const evidence = { level, pours, readings, partial, before: start[level], interim: first && before.celsius,
+  const early = (guessed && partial[now[0].item] != null) || waiting(b);
+  const passed = !toe && mood === 'right' && !guessed && !early && (!second || second.mood === 'right');
+  const recorded = recording && first ? { pen: b.pen, atClap: penReading(before.celsius, b.pen) } : undefined;
+  const evidence = { level, pours, readings, partial, second, recorded, before: start[level], interim: first && before.celsius,
     after: after.celsius, mood, guessed, early, passed, toy, mixed: mixed.celsius };
 
-  const heatFirst = level === 4 || !!toy?.site;
+  const heatFirst = level === 4 || !!toy?.site || duet && now.some(p => isSource(p.site));
   const liftAt = heatFirst ? 2.45 : 0;
-  const tipAt = level === 4 ? liftAt + .71 : liftAt + .12;
+  const tipAt = liftAt + (level === 4 || duet && heatFirst ? .71 : .12);
   const flowAt = tipAt + .51;
   const fall = .17, travel = .32;
   const span = now.every(p => p.item === 'cup') ? .38 : 1.02;
   const fullAt = pouring ? flowAt + fall + travel + span : tipAt;
-  const dropAt = fullAt + (pouring ? .51 : .1);
+  const flowStart = flowAt + fall + travel;
+  const dropAt = fullAt + (recorded ? 1.6 : pouring ? .51 : .1);
   const contactAt = dropAt + 1.04;
   const meetAt = contactAt + 3.26;
   const reactAt = toy ? meetAt + .6 : dropAt;
-  const end = reactAt + (toe ? 1.6 : 1.98);
+  const waveAt = reactAt + 2.34;
+  const end = recording && toe ? flowStart + openAt
+    : duet ? waveAt + (passed ? 5.42 : .4) : reactAt + (toe ? 1.6 : 1.98);
   function frame(at: number) {
-    const phase: Phase = at < liftAt ? 'warm' : at < tipAt ? 'lift' : at < fullAt ? 'pour'
+    const phase: Phase = at >= end ? 'result' : at < liftAt ? 'warm' : at < tipAt ? 'lift' : at < fullAt ? 'pour'
       : at < dropAt ? 'settle' : toy && at < contactAt ? 'drop' : toy && at < meetAt ? 'exchange'
-      : at < reactAt ? 'settle' : at < end ? 'react' : 'result';
+      : at < reactAt ? 'settle' : 'react';
     const heat = heatFirst ? clamp01((at - .11) / 1.95) : 0;
-    const lift = level === 4 ? smooth((at - liftAt) / (tipAt - liftAt)) : 1;
+    const lift = level === 4 || duet && heatFirst ? smooth((at - liftAt) / (tipAt - liftAt)) : 1;
     const progress = pouring ? smooth((at - tipAt) / .51) * (1 - smooth((at - flowAt - span) / .56)) : 0;
     const front = pouring ? clamp01((at - flowAt) / fall) : 0;
     const tail = pouring ? clamp01((at - flowAt - span) / fall) : 0;
@@ -219,22 +310,32 @@ export function take(b: Board) {
       flight, elapsed, reading: transfer?.stone ?? toy.initial + (toy.supply - toy.initial) * heat,
       direction: at < contactAt || at >= meetAt ? 0 : Math.sign(mixed.celsius - toy.supply),
     };
+    const wave = duet && passed ? Math.max(0, at - waveAt) : 0;
+    const half = other && second && {
+      ...second, water: fill(portion, true), reading: rival.start + (other.celsius - rival.start) * read,
+      reaction: Math.max(0, at - reactAt - .34), ready: at >= reactAt + .34,
+    };
+    const drawing = Math.max(0, at - flowStart);
+    const pen = recorded ? Math.min(flat, recorded.pen + Math.min(at, flowStart))
+      : Math.min(openAt, drawing);
+    const ink = recording ? trace(before.celsius, mixed.celsius, pen, recorded && drawing, span) : undefined;
     return {
-      phase, heat, lift, progress, front, tail, reach, clear, toe, far, guessed, early, stone,
+      phase, heat, lift, progress, front, tail, reach, clear, toe, far, guessed, early, stone, ink, half, wave,
       water: transfer?.water ?? filled,
-      reading: transfer?.water.celsius ?? before.celsius + (mixed.celsius - before.celsius) * read,
+      reading: ink?.reading ?? transfer?.water.celsius ?? before.celsius + (mixed.celsius - before.celsius) * read,
       reaction: Math.max(0, at - reactAt), mood: (at >= reactAt ? mood : '') as Mood | '',
       review: Math.max(0, at - end),
     };
   }
-  return { evidence, mood, passed, toe, far, pouring, frame, liftAt, flowAt, fullAt, contactAt, meetAt, reactAt, end };
+  return { evidence, mood, passed, toe, far, pouring, frame, liftAt, flowAt, fullAt, contactAt, meetAt, reactAt, waveAt, end };
 }
 export type Take = NonNullable<ReturnType<typeof take>>;
 export type Frame = ReturnType<Take['frame']>;
 
 export function afterToe(b: Board, shot: Take): Board {
-  if (!shot.toe || b.level !== 3 || b.first) throw new Error('Not a first pour');
-  return { ...b, order: [...b.order], first: shot.evidence.pours[0], at: {} };
+  if (!shot.toe || b.first) throw new Error('Not a first pour');
+  const first = shot.evidence.pours[0];
+  return { ...b, order: [...corrections, first.item], first, at: {}, pen: b.level === 6 ? openAt : 0 };
 }
 
 // The line and the hand consult exactly the same observation. Show weak
@@ -243,9 +344,10 @@ export function cause(t: Take, review = 0): { item: Item; site?: Place } | undef
   const { mood, level, pours, toy } = t.evidence;
   if (t.passed || t.toe) return;
   if (level === 5) return { item: 'stone', site: toy?.site };
-  if (level === 3) return pours[1];
+  if (level === 3 || level === 6) return pours[1];
+  if (level === 7) return pours.find(p => p.slot === (mood === 'right' ? 'right' : 'left'));
   if (level === 4 && mood === 'cold') {
-    const weak = heatSpots.flatMap(s => pours.filter(p => p.site === s && p.supply < band.low));
+    const weak = ['blanket', 'lamp', 'sun'].flatMap(s => pours.filter(p => p.site === s));
     const i = Math.min(weak.length - 1, Math.floor(review / 4.6));
     return weak[i] ?? pours.find(p => p.supply < band.low);
   }

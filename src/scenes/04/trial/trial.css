@@ -194,3 +194,48 @@
 #frame #pair b { display: block; font-size: 21px; }
 #frame #pair.equal span { border-color: #fff6d9; box-shadow: 0 0 15px #fff0bead; }
 #frame #tags .rock { font-size: 19px; background: #173958; color: #fff3d1; }
+
+#frame #stars {
+  font-size: 19px; font-weight: 900; line-height: 1.2; letter-spacing: 0; border: 2px dashed #edbf72;
+  border-radius: 32px; min-width: 59px; padding: 4px 6px; transform: rotate(-4deg);
+}
+#frame #stars.inked { background: #b93527; border: 3px double #fff4c1; color: #fff4c1; }
+#frame #stars.missed { opacity: .52; }
+#frame #contract {
+  position: absolute; top: 99px; left: 31px; width: 271px; padding: 9px 10px; text-wrap: balance;
+  font-weight: 860; color: #ffdb83; transform: rotate(-4deg); background: #112f3a;
+  border: 3px dashed #f4cb6d; border-radius: 14px; font-size: 19px; line-height: 1.23;
+}
+#frame #strip {
+  position: absolute; left: 14px; top: 120px; padding: 10px 5px;
+  border-radius: 12px; background: linear-gradient(#306461,#063534);
+  border: 3px solid #ecb45c; box-shadow: 0 6px #652d14, 0 9px 20px #080c0cbb;
+}
+#frame #strip::before, #frame #strip::after {
+  position: absolute; left: 2px; right: 2px; height: 10px; z-index: 1; border-radius: 6px;
+  content: ''; background: linear-gradient(#975323, #ffda81, #ac5a25); box-shadow: 0 3px 5px #3d140966;
+}
+#frame #strip::before { top: 3px; }
+#frame #strip::after { bottom: 2px; }
+#frame #strip canvas { display: block; width: 295px; height: 213px; }
+#frame #strip:disabled { pointer-events: none; opacity: 1; }
+#frame #strip:enabled { outline: 4px solid #88f4d7; }
+#frame #duo div {
+  position: absolute; top: 74px; white-space: nowrap; transform: translateX(-50%);
+  color: #fff4c8; border-radius: 17px; padding: 6px 14px; line-height: 1.15;
+  background: #0b383b; border: 2px solid #f8c869; box-shadow: 0 3px #753c24;
+}
+#frame.en #duo div { font-size: 19px; }
+#frame #duo div:first-child { left: 291px; }
+#frame #duo div:last-child { left: 800px; }
+#frame #duo [data-mood=right] { background: #097150; }
+#frame #duo [data-mood=hot] { background: #a33116; }
+#frame #duo [data-mood=cold] { background: #165a89; }
+#frame[data-level="7"] #lapse { left: 425px; top: 122px; }
+#frame[data-level="7"] .spot span { font-size: 18px; padding-inline: 9px; }
+#frame[data-level="7"] .rest b { font-size: 17px; }
+#frame[data-level="7"] .reading { font-size: 19px; }
+#frame[data-level="7"] #evidence { transform: translate(-50%, -50%) rotate(-4deg); }
+#frame[data-level="7"] #lineup { gap: 10px; padding-right: 13px; }
+.bath-trial.in-wave #slate { opacity: 0; }
+#frame.en[data-level="7"] #challenge { font-size: 20px; }
