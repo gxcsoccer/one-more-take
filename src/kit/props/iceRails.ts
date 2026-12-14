@@ -10,7 +10,7 @@ export type Slot = { x: number; y: number; z: number; scale: number; shadowY: nu
 
 /** Both ends of a fixed link may heat independently. The distance supplied
  * by the model is in spoon lengths, even for a stretched, diagonal mesh. */
-function indicator(pipe: THREE.Group, name: string) {
+export function indicator(pipe: THREE.Group, name: string) {
   const fill = new THREE.Vector2();
   paintPart(pipe, name, (m) => {
     m.customProgramCacheKey = () => 'ice-link';

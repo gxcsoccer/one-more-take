@@ -1,0 +1,139 @@
+import { onBoard } from './frame';
+import type { Board, Item, Place, Point, Prop } from './model';
+import type { Drag, Drawn, Grip } from './set';
+
+type Dest = Place | Item | 'home';
+type Holding = { prop: Prop; id: number; down: Point; offset: Point };
+function within(g: Grip, p: Point) {
+  if (g.prop === 'probe') return Math.abs(g.at.x - p.x) <= 44 && p.y >= g.top.y - 21 && p.y <= g.foot.y + 36;
+  return Math.abs(g.at.x - p.x) <= g.w * .53 && p.y >= g.top.y - 44 && p.y <= g.foot.y + 49;
+}
+function closest(p: Point, grips: Grip[]) {
+  return grips.filter(g => within(g, p)).sort((a, b) => {
+    const d = (g: Grip) => Math.hypot(g.at.x - p.x, g.at.y - p.y);
+    return d(a) - d(b);
+  })[0];
+}
+export function destination(prop: Prop, p: Point, frame: Drawn): Dest | undefined {
+  if (prop === 'probe') {
+    const vessels = frame.grips.filter(g => g.prop !== prop);
+    const hit = closest(p, vessels) ?? closest({ x: p.x, y: p.y + 170 }, vessels);
+    return hit?.prop as Item | undefined;
+  }
+  const heat = frame.targets.length > 1;
+  const target = frame.targets.filter(({ at }) =>
+    Math.abs(at.x - p.x) <= (heat ? 101 : 122) &&
+    p.y >= at.y - (heat ? 158 : 133) && p.y <= at.y + (heat ? 136 : 131)
+  ).sort((a, b) => Math.abs(a.at.x - p.x) - Math.abs(b.at.x - p.x))[0];
+  if (target) return target.site;
+  const home = frame.homes[prop];
+  if (home && Math.abs(home.x - p.x) < 109 && p.y > home.y - 205 && p.y < home.y + 59) return 'home';
+}
+
+export function controls(
+  canvas: HTMLElement, editing: () => Board | undefined, frame: () => Drawn,
+  assign: (item: Prop, at: Dest) => void, event: (type: 'touch' | 'miss' | 'pick' | 'drop') => void,
+  command: (action: 'clap' | 'pause' | 'back' | 'replay') => void,
+) {
+  canvas.tabIndex = -1;
+  let held: Holding | undefined;
+  let selected: Prop | undefined;
+  let dragging: Drag | undefined;
+  let hover: Dest | undefined;
+  let keyboard = false;
+  const xy = (e: PointerEvent) => onBoard(e.clientX, e.clientY);
+  const cancel = () => {
+    const id = held?.id;
+    selected = held = dragging = hover = undefined;
+    if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  };
+  const grip = (p: Point) => {
+    const list = frame().grips;
+    const probe = list.find(g => g.prop === 'probe');
+    if (probe && within(probe, p) && p.y <= probe.at.y + 68) return probe;
+    return closest(p, list);
+  };
+  function drop(prop: Prop, dest: Dest) {
+    cancel();
+    assign(prop, dest);
+    event('drop');
+  }
+  canvas.onpointerdown = e => {
+    if (!editing() || held || !e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
+    keyboard = false;
+    event('touch');
+    const p = xy(e);
+    const g = grip(p);
+    if (selected) {
+      const dest = destination(selected, p, frame());
+      if (dest && (selected === 'probe' || !g || (dest !== 'home' && g.prop !== selected))) return drop(selected, dest);
+    }
+    cancel();
+    if (!g) return;
+    canvas.setPointerCapture(e.pointerId);
+    held = { prop: g.prop, id: e.pointerId, down: p, offset: { x: g.at.x - p.x, y: g.at.y - p.y } };
+    selected = g.prop;
+    event('pick');
+  };
+  canvas.onpointermove = e => {
+    const p = xy(e);
+    if (!held) { canvas.style.cursor = editing() && grip(p) ? 'grab' : 'auto'; return; }
+    if (held.id !== e.pointerId) return;
+    if (!dragging && Math.hypot(p.x - held.down.x, p.y - held.down.y) < 7) return;
+    e.preventDefault();
+    const at = { x: p.x + held.offset.x, y: p.y + held.offset.y };
+    dragging = { prop: held.prop, at };
+    hover = destination(held.prop, p, frame()) ?? destination(held.prop, at, frame());
+    canvas.style.cursor = 'grabbing';
+  };
+  canvas.onpointerup = e => {
+    if (!held || held.id !== e.pointerId) return;
+    const { prop, down, offset } = held, p = xy(e);
+    held = undefined;
+    canvas.style.cursor = 'auto';
+    if (!dragging && Math.hypot(p.x - down.x, p.y - down.y) < 7) return;
+    const dest = destination(prop, p, frame()) ?? destination(prop, { x: p.x + offset.x, y: p.y + offset.y }, frame());
+    if (dest) drop(prop, dest);
+    else { cancel(); event('miss'); }
+  };
+  canvas.onlostpointercapture = canvas.onpointercancel = e => {
+    if (held?.id === e.pointerId) { cancel(); event('touch'); }
+  };
+  function options() {
+    if (!selected) return frame().grips.map(g => ({ key: g.prop, at: g.at }));
+    if (selected === 'probe') return frame().grips.filter(g => g.prop !== 'probe').map(g => ({ key: g.prop, at: g.at }));
+    return frame().targets.map(g => ({ key: g.site, at: g.at }));
+  }
+  window.addEventListener('keydown', e => {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || held) return;
+    if (e.code === 'Escape') {
+      if (selected) { cancel(); event('touch'); }
+      else command('pause');
+      return;
+    }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return;
+      e.preventDefault();
+      command('clap');
+      return;
+    }
+    if (e.code === 'KeyR') return command('replay');
+    if (!editing()) return;
+    if (e.code === 'Backspace') { e.preventDefault(); command('back'); return; }
+    if (!/^Digit[1-9]$/.test(e.code)) return;
+    // The last language or sound button can still own keyboard focus.
+    // Once editing starts, Space must clap rather than toggle it again.
+    canvas.focus({ preventScroll: true });
+    keyboard = true;
+    event('touch');
+    const target = options()[Number(e.code.slice(-1)) - 1];
+    if (!target) return;
+    if (selected) drop(selected, target.key as Dest);
+    else { selected = target.key as Prop; event('pick'); }
+  });
+  return {
+    cancel, active: () => !!held, selected: () => selected, hover: () => hover,
+    dragging: () => dragging, labels: () => keyboard && editing() ? options() : [],
+  };
+}
