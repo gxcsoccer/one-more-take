@@ -1,5 +1,7 @@
 # 11 替身特技日 · 机位和出图记录
 
+> 这是早期跑道版的设计存档。七关版的场景、操作和实拍画面见[替身特技日](../plan/stunt-double-day.md)。
+
 [看两张玩法图](../concept/stunt-double-day/README.md)
 
 在本地临时页面用 [片场组件 eedd444](https://github.com/gxcsoccer/one-more-take/tree/eedd444322ac50cbf07407c84176cabc9fa91bdf/src/kit) 的 Stage、Duck 和 Clapper 排了两次机位。两次都在 02 的帷幕下。木偶、跑道、奶油派、软垫、胸口的五套机关和小幕布都是这次另搭的试摆模型。右前方用 [#38 的话筒记者](https://github.com/gxcsoccer/one-more-take/blob/3b5d8a7fcec5771f0441da3f22363b23882bcac0/docs/art-prompts/shadow-monster-cast.md) 试站，脚下加接触阴影。记者只在拍完后入场。每张成图以自己的 3D 机位为第一张参考，操作图沿用 [04 的材质](https://github.com/gxcsoccer/one-more-take/blob/fddb2fbeb3b54b3e954a59af4157847839213b67/docs/concept/stars-bath-water/01-play.jpg)，预测图再参考操作图。

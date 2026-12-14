@@ -1,123 +1,110 @@
 import { describe, expect, it } from 'vitest';
-import { connect, cut, reset, work } from './evidence';
-import { book, checkpointOf, fresh, type Save } from './progress';
-import { absent, cycle, final, test, total } from './rules';
+import { openBook } from '../../kit/save';
+import { levels, type Site } from './model';
+import { askOwn, checkpointOf, develop, fresh, openLevel, type Save } from './progress';
 
-function resume(s: Save) {
-  const copy = checkpointOf(JSON.parse(JSON.stringify(s)));
-  expect(copy).toEqual(s);
-  return copy!;
-}
-function solve(s: Save) {
-  const { fault, prints } = test(s.roll);
-  s.suspect = fault;
-  s.choice = prints.findIndex(p => absent(fault, p));
+const solutions: Site[][] = [
+  ['high'], ['high', 'low'], ['back', 'kick', 'high', 'shin'], ['high', 'kick', 'leg', 'legBack'],
+  ['high', 'kick', 'low', 'arm', 'air', 'gut'], ['kick', 'high', 'low', 'fork', 'legBack'],
+  ['high', 'back', 'low', 'kick', 'armBack', 'legBack'],
+];
+const reopen = (s: Save) => checkpointOf(JSON.parse(JSON.stringify(s)));
+function complete() {
+  const s = fresh(13);
+  for (const n of levels) {
+    expect(openLevel(s, n)).toBe(true);
+    expect(reopen(s)).toEqual(s);
+    s.sites = solutions[n - 1].slice();
+    s.phase = 'roll';
+    expect(reopen(s)).toEqual(s);
+    const record = develop(s)!;
+    expect(record.kind).toBe('got-shot');
+    expect(record.objectives).toEqual(['H01', 'I04']);
+    expect(record.data?.setup).toBe(s.sites.join(','));
+    expect(reopen(s)).toEqual(s);
+    expect(s.wins).toHaveLength(n);
+  }
+  s.phase = 'album';
+  return s;
 }
 
-describe('The stunt log', () => {
-  it('keeps the first miss, both plug attempts and the saved result without charging twice', () => {
-    let s = fresh(1);
-    cut(s);
-    s = resume(s);
-    connect(s);
-    cut(s);
-    expect(s.stats.misses).toBe(1);
-    reset(s);
-    expect(s.done).toBe(0);
-    connect(s);
-    s = resume(s);
-    connect(s);
-    cut(s);
-    s = resume(s);
-    reset(s);
-    expect(s.done).toBe(1);
-    expect(book.forRun(s.run).map(e => e.shot)).toEqual(['stunt-take', 'stunt-connect', 'stunt-take']);
-    expect(book.forRun(s.run).map(e => e.data?.attempt)).toEqual([1, 2, 2]);
+describe('Film, questions and evidence', () => {
+  it('develops the immutable pending shot only once, even over a reload', () => {
+    const s = fresh(2);
+    expect(openLevel(s, 2)).toBe(false);
+    s.sites = ['low'];
+    s.phase = 'roll';
+    expect(openLevel(s, 1)).toBe(false);
+    const loaded = reopen(s)!;
+    expect(develop(loaded)?.data).toMatchObject({ right: false, reason: 'away', attempt: 1, beat: 1 });
+    expect(develop(loaded)).toBeNull();
+    expect(reopen(loaded)?.stats).toMatchObject({ shots: 1, misses: 1 });
+    loaded.phase = 'roll';
+    loaded.sites = ['high'];
+    expect(develop(loaded)?.data).toMatchObject({ right: true, clean: false, attempt: 2 });
+    expect(reopen(loaded)?.stamped).toEqual([false]);
+    expect(loaded.stats.shots).toBe(2);
+    expect(openLevel(loaded, 1)).toBe(true);
+    loaded.phase = 'roll';
+    loaded.sites = ['high'];
+    expect(develop(loaded)?.data).toMatchObject({ clean: true, attempt: 3 });
+    expect(reopen(loaded)?.attempts[0]).toBe(3);
+    expect(reopen(loaded)?.stamped).toEqual([true]);
   });
-  it('preserves the cue and belt time through a cutaway, a wrong action and a missed stripe', () => {
-    let s = { ...fresh(2), done: 2 };
-    s.stats.time = 80;
-    s.elapsed = 3.75;
-    work(s, 'food');
-    work(s, 'pump');
-    cut(s);
-    s = resume(s);
-    expect(s.showing).toBe(true);
-    expect(s.actions).toEqual(['food']);
-    expect(s.result).toBe('');
-    s.showing = false;
-    work(s, 'air');
-    s = resume(s);
-    expect(s.result).toBe('wrong');
-    expect(book.forRun(s.run)[1].data).toMatchObject({ cue: 'pump', part: 'air', at: 3.75, right: false });
-    reset(s);
-    expect(s.elapsed).toBe(0);
-    expect(s.done).toBe(2);
-    expect(s.attempt).toBe(1);
-    s.elapsed = 16;
-    cut(s);
-    s = resume(s);
-    expect(s.result).toBe('late');
-    reset(s);
-    work(s, 'food');
-    s.showing = false;
-    work(s, 'pump');
-    s.showing = false;
-    s.elapsed = 14;
-    cut(s);
-    s = resume(s);
-    reset(s);
-    expect(s.done).toBe(3);
-    expect(s.stats).toMatchObject({ misses: 2, cuts: 2, first: 0, shots: 0 });
+  it('a messy reshoot cannot borrow the first-try stamp or replace its layout', () => {
+    const s = complete();
+    expect(reopen(s)).toEqual(s);
+    expect(openLevel(s, 2)).toBe(true);
+    s.phase = 'roll';
+    s.sites[1] = 'high2';
+    expect(develop(s)?.data).toMatchObject({ reason: 'stuckHigh', attempt: 2 });
+    s.phase = 'roll';
+    s.sites[1] = 'low2';
+    expect(develop(s)?.data).toMatchObject({ clean: false, attempt: 3 });
+    expect(reopen(s)?.wins[1]).toEqual(['high', 'low']);
+    expect(s.stamped.every(Boolean)).toBe(true);
+    s.phase = 'wrap';
+    expect(reopen(s)?.stats).toMatchObject({ shots: 9, misses: 1 });
   });
-  it('locks the pair on one clap, rotates tests and saves each original prediction', () => {
-    let s = { ...fresh(3), done: final };
-    s.suspect = 'reel';
-    cut(s);
-    expect(s.stats.shots).toBe(0);
-    s.choice = 2;
-    s.slow = true;
-    cut(s);
-    s = resume(s);
-    cut(s);
-    expect(s.result).toBe('fault');
-    expect(s.stats.shots).toBe(1);
-    reset(s);
-    expect(s).toMatchObject({ roll: 1, suspect: null, choice: -1, attempt: 1, slow: false });
-    s.suspect = 'reel';
-    s.choice = 1;
-    cut(s);
-    s = resume(s);
-    expect(s.result).toBe('effect');
-    reset(s);
-    solve(s);
-    cut(s);
-    s = resume(s);
-    reset(s);
-    expect(resume(s).done).toBe(total);
-    expect(s.stats).toMatchObject({ misses: 2, cuts: 0, first: 0, shots: 3 });
-    const record = book.forRun(s.run);
-    expect(record.map(e => e.data?.result)).toEqual(['fault', 'effect', 'right']);
-    expect(record[0].data).toMatchObject({ suspect: 'reel', choice: 'shoe', fault: 'frame', slow: true, missing: 'shoe' });
-    expect(record[1].data).toMatchObject({ suspect: 'reel', choice: 'air', fault: 'reel', slow: false, missing: 'shoe' });
+  it('rejects invented awards, crossed parts, duplicate seats and tampered old saves', () => {
+    const s = complete();
+    const reject = (edit: (a: Save) => void) => {
+      const bad = structuredClone(s);
+      edit(bad);
+      expect(reopen(bad)).toBeNull();
+    };
+    reject(a => { a.wins[5][3] = 'arm'; });
+    reject(a => { a.wins[2][3] = null; });
+    reject(a => { a.wins[1][1] = 'high'; });
+    reject(a => { a.wins[0][0] = 'air'; });
+    reject(a => { a.sites[0] = null; });
+    reject(a => { a.attempts.pop(); });
+    reject(a => { a.attempts[4]--; });
+    reject(a => { a.stats.shots = 6; });
+    reject(a => { a.stats.asked = 4; });
+    reject(a => { a.stamped.pop(); });
+    reject(a => { a.sites.splice(2, 1); });
+    reject(a => { a.sites[4] = 'arm'; });
+    expect(checkpointOf({ ...fresh(8), phase: 'wrap' })).toBeNull();
+    expect(checkpointOf({ ...fresh(8), phase: 'result' })).toBeNull();
+    expect(checkpointOf({ ...fresh(8), phase: 'album' })).toBeNull();
+    const old = { run: 1, actions: [], roll: [], done: 3 };
+    const entry = { level: 'stunt', run: 1, at: '2026-01-01', kind: 'take', objectives: ['H01'], shot: 'belt' };
+    let stored = JSON.stringify({ v: 1, checkpoint: old, entries: [entry] });
+    const book = openBook('stunt', checkpointOf, { getItem: () => stored, setItem: (_, next) => { stored = next; } });
+    expect(book.checkpoint).toBeNull();
+    book.write(fresh(2));
+    expect(JSON.parse(stored).entries).toEqual([entry]);
   });
-  it('lets every test score first time and rotates past the end of the reel', () => {
-    for (let i = 0; i < cycle; i++) {
-      const s = { ...fresh(10 + i, i), done: final };
-      solve(s);
-      cut(s);
-      expect(resume(s).stats.first).toBe(1);
-      reset(s);
-      expect(resume(s).roll).toBe((i + 1) % cycle);
-    }
-  });
-  it('rejects a forged outcome, bad choices, impossible scores and partial transitions', () => {
-    const s = fresh(98);
-    for (const update of [
-      { result: 'right' }, { choice: 0 }, { done: 2, connected: true }, { done: 3, actions: ['food'] },
-      { done: final, choice: 3 }, { done: final, suspect: 'shoe' }, { done: 2, showing: true },
-      { done: total }, { roll: cycle }, { attempt: 1 }, { stats: { ...s.stats, cuts: 1 } },
-      { done: 2, elapsed: 17 }, { done: 3, elapsed: NaN }, { done: 4, actions: ['frame', 'reel', 'air'] },
-    ]) expect(checkpointOf({ ...s, ...update })).toBeNull();
+  it('records H03 only for a child’s own submitted words', () => {
+    const s = complete();
+    expect(askOwn(s, 'Why?')).toBeNull();
+    s.phase = 'wrap';
+    for (const entry of ['', '  ', '？？', '1234', 'x'.repeat(161)]) expect(askOwn(s, entry)).toBeNull();
+    const q = '跑步时为什么心跳变快？';
+    expect(askOwn(s, '  ' + q)).toMatchObject({ objectives: ['H03'], data: { question: q } });
+    expect(askOwn(s, q)).toBeNull();
+    expect(reopen(s)?.question).toBe(q);
+    expect(s.stats).toMatchObject({ asked: 0, shots: 7 });
   });
 });

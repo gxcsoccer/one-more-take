@@ -34,9 +34,11 @@ function camera(i: number) {
   });
 }
 
+type FrontView = Pick<Stage, 'scene' | 'art'> & { reporterFeet: THREE.Vector3 };
+
 /** Only the speaker stands on the live set. The camera pulls back for the
  * demonstration, so place the cutout by its feet under the speech bubble. */
-export function reporters(stage: Stage, height = 25, front = 102) {
+export function reporters(stage: Stage | FrontView, height = 25, front = 102) {
   const cast = [0, 1, 2].map(i => {
     const body = new THREE.Group(), fallback = camera(i);
     const material = new THREE.MeshBasicMaterial({ map: fallback, transparent: true, alphaTest: .066, depthWrite: false, toneMapped: false });
@@ -72,7 +74,8 @@ export function reporters(stage: Stage, height = 25, front = 102) {
     hide() { active = -1; paint(); },
     update(t: number) {
       if (active < 0) return;
-      if (frame !== stage.fitted) {
+      if ('reporterFeet' in stage) cast[active].body.position.copy(stage.reporterFeet);
+      else if (frame !== stage.fitted) {
         frame = stage.fitted;
         const { clientWidth: w, clientHeight: h } = stage.renderer.domElement;
         // Stay on the camera side of the far lamp stop, never in the light path.

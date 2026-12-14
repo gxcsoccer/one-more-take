@@ -132,7 +132,6 @@ body.lot .sheet { --u: min(1vw, 1.18vh); max-height: 88vh; }
 
 .slate-card.monster { background: #3a2a1a; }
 .sheet p.controls { font-size: calc(var(--u) * 1.75); color: #725840; }
-@media (hover: none), (any-pointer: coarse) { .controls { display: none; } }
 /* The same quiet HUD in every scene. */
 body.shoot #caption, .shoot-count { font-family: 'Chalkboard SE', 'PingFang SC', ui-rounded, system-ui, sans-serif; }
 .shoot-pips, .shoot-count { position: absolute; top: calc(var(--u) * 1.3); font-size: calc(var(--u) * 2.15); font-weight: 550; color: #ffe2a8; text-shadow: 0 .08em .4em rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; line-height: 1; }

@@ -1,310 +1,375 @@
-/** Scene 11 · A daredevil, a pie and one travelling moustache. */
 import './scene.css';
 import { Album } from '../../kit/album';
-import { audioBus } from '../../kit/audio';
-import { opening } from '../../kit/cards';
-import { $, chrome, playHud } from '../../kit/hud';
-import { controls } from '../../kit/input';
-import type { Point } from '../../kit/props/plugs';
-import { reporters } from '../../kit/props/reporters';
-import { pressRound, type interview } from '../../kit/quiz';
-import { Run, cursor } from '../../kit/run';
+import { guidance } from '../../kit/guidance';
+import { $, chrome, closeCard, playHud } from '../../kit/hud';
+import { pressRound } from '../../kit/quiz';
+import { idleCue, rehearsal } from '../../kit/rehearsal';
+import { Run } from '../../kit/run';
 import { settings } from '../../kit/save';
-import { Stage } from '../../kit/stage';
-import { clamp, parts, type Part } from '../../sim/stunt';
-import { wrapCard } from './cards';
-import { demonstration, pressView } from './demonstration';
-import { direct, finished, impact, insert, missAge, repair } from './direction';
-import { connect, cut, reset, work } from './evidence';
-import { booth, word } from './hud';
-import { book, fresh, type Save } from './progress';
-import { questions, rounds } from './questions';
-import { cycle, final, id, limit, need, open as stripe, rehearsal, rolling, total, waves } from './rules';
-import { buildSet, view } from './set';
+import { filmBook, wrapCard } from './cards';
+import { controls } from './controls';
+import { demonstration } from './demonstration';
+import { foley } from './foley';
+import { label, mount, poster, prompt, words, type Phase } from './hud';
+import { atRest, attach, board, choices, ease, grip, levels, mix, p, socket, type Level } from './model';
+import { closeUp, intake, plan, span, supplyTime } from './performance';
+import { book, develop, fresh, id, layout, openLevel, restore, total, type Save } from './progress';
+import { project } from './project';
+import { bank, rounds } from './questions';
+import { storyboard } from './storyboard';
+import { theatre } from './theatre';
 
-const stage = new Stage($('stage'), view), run = new Run(waves, 1);
-const prefs = settings(), audio = audioBus(), hud = playHud(waves, total, pause, begin);
-let set: Awaited<ReturnType<typeof buildSet>>, ui: ReturnType<typeof booth>;
-let s = fresh(0), time = 0, last = 0, testTime = 0;
-let drag: Point | undefined, hold: Part | undefined, lock = 1, soundAt = 0, buffered = false;
-const bank = questions();
-let album: Album, press: ReturnType<typeof reporters> | undefined;
-let show: ReturnType<typeof demonstration> | undefined, quiz: ReturnType<typeof interview> | undefined;
-const moving = () => run.canMove && !s.result && !s.showing;
-const done = () => finished(s, run.age);
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const keys: Part[] = ['air', 'food', 'pump', 'frame', 'reel'];
-const noises = { food: 'stir', pump: 'hit', air: 'hiss', reel: 'grow', frame: 'clap' };
+const ui = mount(), { action, replay, show, canvas } = ui;
+const set = theatre(canvas);
+const prefs = settings();
+const waves = levels.map(() => ({ targets: [{}] }));
+const run = new Run(waves, 0);
+const audible = () => prefs.sound && !run.paused && !document.hidden;
+const effects = foley(audible);
+const cues = guidance($('hud'), audible);
+const story = storyboard($('story'), cues, set.screen);
+const photos = filmBook(set);
+const hud = playHud(waves, total, pause, () => begin());
+const rehearsalBoard = board(0);
+let phase: Phase = 'title';
+let s = fresh(0), b = board(1), script = plan(b);
+let album: Album, insert: ReturnType<typeof demonstration> | undefined;
+let quiz: ReturnType<typeof pressRound> | undefined;
+let questionDraft = '';
+let changed = false, dirty = true, replaying = false;
+let clock = 0.72, elapsed = 0, idle = 0, attention = 0, intro = 0, pulse = 0;
+let last = performance.now();
 
-function checkpoint() { if (s.run) book.write(s); }
-function latch() {
-  if (!moving() || !rehearsal(s.done) || s.connected) return;
-  connect(s);
-  run.move();
-  lock = 0;
+const input = controls(set, () => phase === 'edit' && !run.paused ? b : null, (i, site) => {
+  if (!attach(b, i, site)) return;
+  s.sites = layout(b);
   checkpoint();
-}
-function operate(part: Part) {
-  if (!moving() || !rolling(s.done) || s.actions.length >= 2) return;
-  work(s, part);
-  run.move();
-  if (s.result) run.phase = 'shot';
-  run.age = 0;
-  void audio.play(noises[part]);
-  checkpoint();
-}
-function pick(selection: number | Part) {
-  if (!moving() || s.done !== final) return;
-  if (typeof selection === 'number') s.choice = selection;
-  else s.suspect = selection;
-  run.move();
-  void audio.play('grip');
-  checkpoint();
-}
-function slow() {
-  if (!moving() || s.done !== final) return;
-  s.slow = !s.slow;
-  testTime = 0;
-  checkpoint();
-}
-function launch() {
-  if (!moving() || input.dragging) return;
-  if (lock < 1) { buffered = true; return; }
-  if (s.done === final) {
-    if (!s.suspect || s.choice < 0 || !run.submit()) return;
-    set.board.clap();
-  }
-  cut(s);
-  if (!s.result) return;
-  run.phase = 'shot';
-  run.age = soundAt = 0;
-  void audio.play(s.done === final ? 'clap' : 'hop');
-  checkpoint();
-}
-function next() {
-  if (!done() || run.paused) return;
-  reset(s);
-  enter();
-}
+  effects.snap();
+  script = plan(b);
+  changed = true;
+  idle = 0;
+  cues.ping(set.screen(grip(b, b.parts[i])));
+  describe();
+}, flash => { idle = 0; attention = flash ? 1 : 0; }, cues.keys, advance);
 
-function nearest(x: number, y: number) {
-  const units = set.grips.units, running = rolling(s.done);
-  let d = Infinity, chosen: Part | undefined;
-  for (const part of parts) {
-    const dx = Math.abs(x - units[part].x), dy = Math.abs(y - units[part].y);
-    if (!running && dx > Math.max(25, innerHeight * (part === 'food' ? .033 : .057))) continue;
-    if (!running && dy > Math.max(22, innerHeight * .039)) continue;
-    const distance = Math.hypot(dx, dy);
-    if (distance < d) { d = distance; chosen = part; }
-  }
-  // A swipe belongs to the closest mechanism on first contact, even in
-  // the gaps. Keep a 44-point reach when it sits by the panel edge.
-  return !running || d <= 44 || set.onPanel(x, y) ? chosen : undefined;
+function checkpoint() {
+  if (s.run) book.write(structuredClone(s));
 }
-const input = controls(stage, run, [], {
-  tap(x, y) {
-    if (!moving()) return true;
-    if (s.done !== final) return false;
-    const photo = set.grips.prints.findIndex(p => Math.abs(p.x - x) < Math.max(22, innerHeight * .104) &&
-      Math.abs(p.y - y) < Math.max(22, innerHeight * .09));
-    const part = nearest(x, y);
-    if (photo >= 0) pick(photo);
-    else if (part) pick(part);
-    return true;
-  },
-  stroke(x, y) {
-    if (rolling(s.done)) {
-      const part = nearest(x, y);
-      if (!part || s.actions.length >= 2) return;
-      hold = part;
-      let length = 0;
-      return {
-        move(dx, dy) { length = Math.max(length, Math.hypot(dx, dy)); },
-        release() {
-          hold = undefined;
-          if (length >= Math.min(12, .016 * innerHeight)) operate(part);
-        },
-        cancel() { hold = undefined; },
-      };
-    }
-    if (s.connected || !rehearsal(s.done)) return;
-    const { plug, hole } = set.grips;
-    if (Math.abs(x - plug.x) > Math.max(36, innerHeight * .064) ||
-        Math.abs(y - plug.y) > Math.max(38, innerHeight * .073)) return;
-    drag = plug;
-    void audio.play('grip');
-    return {
-      move(dx, dy) { drag = { x: plug.x + dx, y: plug.y + dy }; },
-      release() {
-        if (drag && drag.y < plug.y - (plug.y - hole.y) * .38 &&
-          dist(drag, hole) < Math.max(42, innerHeight * .072)) latch();
-        else { drag = undefined; void audio.play('miss'); }
-      },
-      cancel() { drag = undefined; },
-    };
-  },
-  pause, checkpoint, action: launch,
-});
-window.addEventListener('keydown', e => {
-  if (run.paused || !run.playing || e.repeat || input.dragging || e.defaultPrevented) return;
-  if (e.target instanceof HTMLButtonElement && e.target.offsetWidth && (e.code === 'Space' || e.code === 'Enter')) return;
-  if (e.code === 'ArrowUp') { e.preventDefault(); latch(); }
-  const part = keys[Number(e.key) - 1], choice = ['KeyA', 'KeyB', 'KeyC'].indexOf(e.code);
-  if (part) s.done === final ? pick(part) : operate(part);
-  if (choice >= 0 && !e.metaKey && !e.ctrlKey) pick(choice);
-  if (e.code === 'Space' || e.code === 'Enter') {
-    e.preventDefault();
-    if (s.result) next();
-    else launch();
-  }
-});
-function pause(on: boolean) {
-  run.paused = on;
-  last = performance.now();
-  audio.mute(on || !prefs.sound);
-  input.clear();
-  if (on) checkpoint();
-  ui.hide();
-  hud.paused(on);
+function describe() {
+  dirty = true;
+  label(s, phase, script, elapsed < intro, ui);
+  hud.update(run.playing, run.paused, s.level - 1, s.wins.length, '');
+  hud.label();
+  cues.say(prompt(s, phase, script, changed), phase === 'result');
+  cues.speaker();
 }
-function intro() { opening(id, book.checkpoint, book.checkpoint?.done ?? 0, total, begin); }
+function enter(next: Phase) {
+  input.cancel();
+  phase = next;
+  idle = elapsed = attention = pulse = 0;
+  cues.clear();
+  cues.root.classList.remove('stopped');
+  cues.root.querySelectorAll('.guide-ping').forEach(wave => wave.remove());
+  $('rewind').hidden = true;
+  action.classList.remove('press');
+  action.style.removeProperty('--time');
+  if (next === 'wrap' || next === 'album') run.phase = 'wrap';
+  else if (next === 'quiz') run.phase = 'quiz';
+  else if (next !== 'title') run.open(s.level - 1, 0, next !== 'edit');
+  describe();
+}
+function open() {
+  poster(book.checkpoint, begin, story.sample());
+}
 function begin(saved?: Save) {
-  const record = book.checkpoint;
-  const roll = record ? (record.roll + Number(record.done === final && !!record.result)) % cycle : 0;
-  s = saved ?? fresh(Math.max(Date.now(), (record?.run ?? 0) + 1), roll);
-  album = new Album(id, s.run);
-  enter();
+  closeCard();
+  run.paused = false;
+  hud.paused(false);
+  photos.clear();
+  s = saved ? structuredClone(saved) : fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
+  questionDraft = s.question;
+  album = new Album(id, s.run, 'stunt.press.back');
+  reset(!saved);
 }
-function pose() { return direct(s, run.age, s.done === final ? testTime : time, lock, drag, hold); }
-function enter() {
-  input.clear();
-  ui.hide();
-  drag = hold = undefined;
-  lock = 1;
-  buffered = false;
-  soundAt = testTime = 0;
+function reset(demo = false) {
+  closeCard();
+  changed = false;
+  replaying = false;
+  b = restore(s.level, s.sites);
+  script = plan(b);
+  intro = s.phase === 'roll' || s.phase === 'result' ? supplyTime(b, s.attempts[s.level - 1] > 0) : 0;
+  if (s.phase === 'album') return showAlbum();
+  if (s.phase === 'wrap') return finish();
+  enter(demo ? 'demo' : s.phase);
   checkpoint();
-  const pos = cursor(waves, s.done);
-  if (!pos) return finish();
-  run.open(pos.wave, pos.target, !!s.result);
-  if (s.suspect || s.choice >= 0 || s.actions.length) run.move();
-  set.dress(pose(), time, 0);
-  void audio.play('clap');
 }
-
-function step(dt: number) {
-  if (!run.playing || run.paused) return;
-  run.tick(dt);
-  s.stats.time += dt;
-  if (lock < 1) {
-    lock = clamp(lock + dt / .32);
-    if (lock === 1) {
-      drag = undefined;
-      void audio.play('clap', 1.63);
-      if (buffered) launch();
-    }
-  }
-  if (s.showing) {
-    if (run.age >= insert) { s.showing = false; run.age = 0; checkpoint(); }
-    return;
-  }
-  if (!s.result && rolling(s.done)) {
-    const before = s.elapsed;
-    s.elapsed = Math.min(limit, before + dt);
-    if (Math.floor(before) !== Math.floor(s.elapsed)) checkpoint();
-    if (before < stripe && s.elapsed >= stripe) void audio.play('wake');
-    const cue = need(s.done)[s.actions.length];
-    if (cue && Math.floor((run.age - dt + 1.54) / 2.12) !== Math.floor((run.age + 1.54) / 2.12)) {
-      void audio.play(cue === 'food' ? 'shrink' : noises[cue], cue === 'food' ? .61 : .83);
-    }
-    if (s.elapsed >= limit) { input.clear(); launch(); }
-  }
-  if (!s.result && s.done === final) testTime += dt * (s.slow ? .4 : 1);
-  if (!s.result) return;
-  const hidden = s.done === final, right = s.result === 'right';
-  const age = hidden || right ? run.age : missAge(s, run.age);
-  const cues: [number, string][] = hidden ? [[3.23, 'grip'], [repair, 'clap'], [8.88, right ? 'wake' : 'miss']]
-    : right ? [[impact, 'hit'], [impact + .18, 'quack'], [impact + .94, 'clap']]
-    : [[.61, 'miss'], [1.71, 'quack']];
-  if (cues[soundAt] && age >= cues[soundAt][0]) void audio.play(cues[soundAt++][1]);
+function next(level: Level) {
+  if (openLevel(s, level)) reset();
 }
-function frame(now: number) {
-  const dt = run.paused || document.hidden ? 0 : Math.max(0, Math.min(.1, (now - last) / 1000));
-  last = now;
-  time += dt;
-  audio.mute(!prefs.sound || run.paused);
-  step(dt);
-  let caption = '';
-  if (run.phase === 'quiz') {
-    show!.update(dt, time);
-    press!.update(time);
-  } else {
-    set.dress(pose(), time, dt);
-    if (run.playing && !run.paused) caption = ui.render(s, run.age, !!drag, done());
+function attempt(again = false) {
+  replaying = again;
+  intro = supplyTime(b, s.attempts[s.level - 1] > 0);
+  if (!again) {
+    s.phase = 'roll';
+    checkpoint();
   }
-  hud.update(run.playing, run.paused, run.waveIx, s.done, caption);
-  stage.render(dt);
-  requestAnimationFrame(frame);
+  effects.clap();
+  enter('roll');
+}
+function skipIntro() {
+  if (run.paused || phase !== 'roll' || elapsed >= intro) return;
+  elapsed = intro;
+  effects.clear();
+  describe();
+}
+function advance() {
+  if (input.held() || run.paused) return;
+  if (phase === 'demo') enter('edit');
+  else if (phase === 'edit') attempt();
+  else if (phase === 'roll') skipIntro();
+  else if (phase === 'result') {
+    if (script.miss) {
+      s.phase = 'edit';
+      reset();
+    } else if (s.wins.length === total) showAlbum();
+    else next(levels[s.level]);
+  }
+}
+function pause(on: boolean) {
+  if (!run.playing) return;
+  run.paused = on;
+  input.cancel();
+  if (on) { checkpoint(); cues.quiet(); effects.clear(); }
+  last = performance.now();
+  hud.paused(on);
+  describe();
+}
+function showAlbum() {
+  s.phase = 'album';
+  enter('album');
+  checkpoint();
+  photos.show(s, next, finish);
 }
 function finish() {
-  if (run.phase === 'quiz') stage.reframe(view);
-  run.phase = 'wrap';
-  press?.hide();
-  show?.hide();
   quiz = undefined;
-  ui.hide();
+  insert?.hide();
+  s.phase = 'wrap';
+  enter('wrap');
   checkpoint();
-  showWrap();
+  wrapUp();
 }
-function showWrap(expanded = false) {
-  wrapCard(s, album, bank, begin, () => ask(s.stats.asked), expanded);
+function wrapUp(expanded = false) {
+  wrapCard(s, album, () => begin(), () => ask(s.stats.asked), showAlbum, checkpoint, expanded, questionDraft);
+  // Let a child consult a print or ask a reporter without losing their
+  // sentence. Only the explicit submit button records it in the book.
+  $('question').addEventListener('input', () => { questionDraft = $<HTMLTextAreaElement>('question').value; });
 }
 function ask(n: number) {
-  run.phase = 'quiz';
-  stage.reframe(pressView);
-  const demo = show ??= demonstration(stage, set, bank);
-  const cast = press ??= reporters(stage, 13.4, 29.4);
+  enter('quiz');
+  const demo = insert ??= demonstration(set);
   quiz = pressRound(id, n, rounds, bank, album, s.run, s.stats, book, {
-    pose: mood => cast.pose(n, mood),
-    begin: demo.begin, play: demo.play, observe: demo.observation, checkpoint,
-    reveal: right => void audio.play(right ? 'clap' : 'miss'),
+    pose: mood => set.press.pose(n, mood),
+    begin: demo.begin,
+    play: i => { cues.quiet(); return demo.play(i); },
+    observe: demo.observation, checkpoint,
+    reveal: right => { if (right) effects.snap(); else effects.clap(); },
     photo: demo.photo,
     next: () => n + 1 < rounds.length ? ask(n + 1) : finish(),
     leave: finish,
   });
+  reader();
 }
-async function loadScene() {
-  document.body.classList.add(id);
-  set = await buildSet(stage, () => word('jump'), () => word('action'));
-  ui = booth(set, { launch, next, slow });
-  stage.art.ready = true;
-  Object.assign(window, {
-    __omt: {
-      id, get ready() { return stage.art.ready; }, get art() { return stage.art; },
-      get phase() { return run.phase; }, get paused() { return run.paused; }, get age() { return run.age; },
-      get seconds() { return time; },
-      get wave() { return run.waveIx; }, get elapsed() { return s.elapsed; },
-      get cue() { return pose().cue ?? null; },
-      get needs() { return rolling(s.done) ? [...need(s.done)] : []; },
-      get stats() { return { ...s.stats, done: s.done }; }, get saved() { return book.checkpoint; },
-      get log() { return book.forRun(s.run); }, get measures() { return set.measure(); },
-      get grips() { return set.grips; }, get lock() { return lock; }, get finished() { return done(); },
-      get audio() { return audio.active; }, get pixelRatio() { return stage.pixelRatio; },
-      get interview() { return quiz && { ...quiz.status, photos: album.prints.filter(Boolean).length, ...show?.result }; },
-      get quizAnswer() { return quiz?.answer ?? -1; },
-    },
+function reader() {
+  const speech = document.querySelector('#interview .speech');
+  if (!speech) return;
+  speech.querySelector('.stunt-read')?.remove();
+  if (!cues.speaker()) return;
+  const read = document.createElement('button');
+  read.className = 'stunt-read';
+  read.setAttribute('aria-label', words('read'));
+  read.textContent = '🔊';
+  read.onclick = () => {
+    if (!cues.speaker()) { read.remove(); return; }
+    cues.read(speech.querySelector('h2')?.textContent ?? '');
+  };
+  speech.append(read);
+}
+function redraw() {
+  describe();
+  if (phase === 'title') open();
+  if (phase === 'quiz') { quiz?.redraw(); reader(); }
+  if (phase === 'wrap') wrapUp($<HTMLDetailsElement>('notebook').open);
+  if (phase === 'album') photos.redraw(s, next, finish);
+}
+chrome(prefs, 'stunt.name', redraw);
+$('btn-sound').addEventListener('click', () => {
+  if (audible()) { effects.unlock(); cues.speak(); }
+  else { effects.clear(); cues.quiet(); }
+  cues.speaker();
+  reader();
+});
+action.onclick = advance;
+replay.onclick = () => { if (phase === 'result' && !run.paused) attempt(true); };
+show.onclick = () => { if (!run.paused) enter(phase === 'demo' ? 'edit' : 'demo'); };
+function unlock() { effects.unlock(); cues.unlock(); }
+window.addEventListener('pointerdown', e => {
+  unlock();
+  if (e.isPrimary && e.button === 0 && e.target === canvas) skipIntro();
+}, { capture: true });
+window.addEventListener('keydown', e => {
+  unlock();
+  if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.repeat ||
+      (e.target instanceof Element && e.target.closest('textarea, input, button, [contenteditable]'))) return;
+  if (e.key === 'Escape' && run.playing && input.selected() < 0) pause(!run.paused);
+  if (phase !== 'edit' && (e.key === ' ' || e.key === 'Enter')) {
+    if (phase === 'title') $('go').click();
+    else advance();
+    e.preventDefault();
+  }
+}, { capture: true });
+
+function draw() {
+  if (phase === 'quiz') return;
+  const demo = phase === 'demo' ? rehearsal(elapsed) : null;
+  const edit = phase === 'edit', roll = phase === 'roll', done = phase === 'result';
+  if (roll) action.style.setProperty('--time', (100 * elapsed / (intro + script.duration)).toFixed(1) + '%');
+  const quiet = idleCue(idle, s.misses, done);
+  // Keep unplaced pieces visible between the kit's two lifts.
+  const glint = idle >= 12 ? 0.43 + 0.57 * quiet.pulse : s.misses ? idleCue(idle + 11.4, s.misses, false).pulse : 0;
+  pulse = edit && !input.held() ? Math.max(glint, attention) : 0;
+  const demoPart = rehearsalBoard.parts[0];
+  if (demo) demoPart.site = demo.drag === 1 ? 'kick' : null;
+  const rig = demo ? rehearsalBoard : b;
+  const take = demo ? plan(rig) : script;
+  const at = demo ? demo.pressed ? span * demo.safe : -1 :
+    roll ? elapsed - intro : done || !run.playing ? take.duration : -1;
+  const seconds = roll ? elapsed : done ? intro + take.duration + elapsed : 0;
+  const supply = done && b.take >= 4 ? intake : roll && intro ? Math.min(intake, seconds * intake / intro) : 0;
+  const drag = demo?.hand === 'move' && demo.drag < 1 ?
+    { index: 0, at: mix(demoPart.rack, socket('kick'), demo.drag), target: null } : input.dragged();
+  const close = roll && intro === closeUp && elapsed < intro;
+  const { frame, positions } = project(set, rig, take, {
+    at, supply, close, time: seconds, clock: done || !run.playing ? 0.74 : clock,
+    removed: demo ? ease(demo.danger, 0.13, 0.27) : 0,
+    flop: demo ? ease(demo.danger, 0.4, 0.28) : 0,
+    hideBall: !!demo && elapsed < 4.68, edit: edit || (!!demo && elapsed >= 4.68 && !demo.pressed),
+    selected: input.selected(), drag, pulse,
   });
-  chrome(prefs, id + '.name', () => {
-    hud.label();
-    ui.label();
-    if (run.phase === 'intro') intro();
-    if (run.phase === 'wrap') showWrap(document.querySelector<HTMLDetailsElement>('#notebook')?.open);
-    if (run.phase === 'quiz') quiz?.redraw();
-  });
-  hud.label();
-  ui.label();
-  intro();
+  story.show(rig, frame, (roll && frame.active) || done, done);
+  const cut = (!!demo && elapsed < 4.68) || close || (roll && frame.curtain > 0);
+  $('story').hidden = cut;
+  cues.root.classList.toggle('slump', cut);
+  cues.clear();
+  if (demo) {
+    action.classList.toggle('press', elapsed >= 7.4 && elapsed <= 7.72);
+    $('rewind').hidden = !demo.rewinding;
+    if (demo.hand === 'move') cues.point(set.screen(demoPart.rack), set.screen(socket('kick')), demo.drag);
+    else if (demo.hand === 'press') {
+      const rect = action.getBoundingClientRect();
+      cues.point(p(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    }
+  }
+  if (done && take.miss && quiet.point) {
+    const fault = take.miss;
+    const at = fault.muscle == null ? fault.at : positions.get(fault.muscle);
+    if (at) {
+      cues.root.classList.toggle('stopped', fault.muscle == null);
+      cues.point(set.screen(at), set.screen(p(at.x, at.y + 11)), 1);
+    }
+  }
+  set.draw();
+}
+
+function tick(now: number) {
+  requestAnimationFrame(tick);
+  if (document.hidden || run.paused) { last = now; return; }
+  const frozen = phase === 'title' || phase === 'wrap' || phase === 'album' ||
+    (phase === 'result' && b.take < 4 && elapsed >= 0.74);
+  if (frozen && !dirty) { last = now; return; }
+  const moving = input.held() || phase === 'roll' || phase === 'demo' || quiz?.status.state === 'acting';
+  const seconds = Math.max(0, (now - last) / 1000);
+  if (!dirty && seconds < 1 / (moving ? 65 : 24)) return;
+  dirty = false;
+  const dt = Math.min(0.1, seconds);
+  last = now;
+  clock += dt;
+  if (moving) set.adapt(dt);
+  if (phase === 'quiz') {
+    insert?.draw(dt, clock);
+    set.draw();
+    return;
+  }
+  if (run.playing && phase !== 'demo' && !(phase === 'roll' && replaying)) s.stats.time += dt;
+  const before = elapsed;
+  elapsed += dt;
+  attention = Math.max(0, attention - dt * 1.6);
+  if (!input.held()) idle += seconds;
+  if (phase === 'demo' && elapsed >= 10) enter('edit');
+  if (phase === 'roll') {
+    effects.roll(before, elapsed, intro, script);
+    if (before < intro && elapsed >= intro) describe();
+    if (elapsed >= intro + script.duration) {
+      if (!replaying) {
+        const entry = develop(s);
+        if (entry) book.record(entry);
+        checkpoint();
+      }
+      enter('result');
+    }
+  }
+  draw();
+}
+canvas.addEventListener('webglcontextrestored', () => { dirty = true; });
+function resize() {
+  input.cancel();
+  set.resize();
+  if (phase === 'quiz') { insert?.draw(0, clock); set.draw(); }
+  else draw();
+  dirty = true;
+}
+window.addEventListener('resize', resize);
+new ResizeObserver(() => {
+  // Mobile toolbar and font changes can reflow the board without a
+  // window resize. Leave a still frame visible through those changes.
+  const bounds = canvas.getBoundingClientRect();
+  const origin = set.screen(p(0, 0)), corner = set.screen(p(1024, 768));
+  if (origin.x !== bounds.left || origin.y !== bounds.top || Math.abs(corner.x - bounds.right) > 0.01) resize();
+}).observe(canvas);
+document.addEventListener('visibilitychange', () => {
+  input.cancel();
+  dirty = true;
   last = performance.now();
-  requestAnimationFrame(frame);
-}
-void loadScene();
+  if (document.hidden) { checkpoint(); cues.quiet(); effects.clear(); }
+});
+window.addEventListener('pagehide', () => { if (run.playing) checkpoint(); });
+redraw();
+draw();
+requestAnimationFrame(tick);
+
+Object.assign(window, {
+  __omt: {
+    id, art: set.art, ready: set.art.ready,
+    get phase() { return run.phase; },
+    get mode() { return phase; },
+    get wave() { return s.level - 1; },
+    get paused() { return run.paused; },
+    get seconds() { return clock; },
+    get age() { return elapsed; },
+    get demo() { return phase === 'demo'; },
+    get stats() { return s.stats; },
+    get saved() { return book.checkpoint; },
+    get log() { return book.forRun(s.run); },
+    get pulse() { return pulse; },
+    get selected() { return input.selected(); },
+    get held() { return input.held(); },
+    get grips() { return b.parts.map(part => ({ ...set.screen(grip(b, part)), fixed: part.fixed, site: part.site, kind: part.kind })); },
+    get sites() {
+      return Object.fromEntries(b.parts.flatMap(part => choices(b, part).map(link => [link, set.screen(atRest(b, link))])));
+    },
+    get miss() { return phase === 'result' ? script.miss?.reason : undefined; },
+    get interview() { return quiz?.status; },
+    get quizAnswer() { return quiz?.answer; },
+    get experiment() { return insert?.state; },
+    get pixelRatio() { return set.quality.ratio; },
+  },
+});
