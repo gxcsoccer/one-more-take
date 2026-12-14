@@ -6,12 +6,12 @@ import { $, card, chrome, closeCard, confirmRestart, showScenes } from '../../..
 import { idleCue } from '../../../kit/rehearsal';
 import { settings } from '../../../kit/save';
 import { Stage } from '../../../kit/stage';
-import { settle } from '../../../sim/heat';
 import { controls } from './controls';
 import { say } from './copy';
 import { onScreen, view } from './frame';
 import { mount } from './hud';
-import { board, cause, dip, full, isSource, place, sample, take, type Item, type Level, type Place, type Take } from './model';
+import { afterToe, bathWater, board, cause, dip, dwell, full, isSource, place, sample, take, withdraw,
+  type Board, type Item, type Level, type Take } from './model';
 import { opening } from './opening';
 import { build } from './set';
 
@@ -29,7 +29,9 @@ async function startTrial() {
   const intro = opening(set.draw);
   let b = board(1), movie: Take | undefined, ghost: number | undefined;
   let time = 0, age = 0, idle = 0, flash = 0, speed = 1, demo = true, missed = false;
-  let last = performance.now(), justRead = false, tries = 0, stamped = false, finished = false;
+  let last = performance.now(), tries = 0, stamped = false, finished = false;
+  type Shot = { board: Board; movie: Take };
+  let toeTest: Shot | undefined, queued: Shot | undefined;
   const log: Take['evidence'][] = [], stamps: number[] = [];
   let drawn = set.draw(b, 0);
   const editable = () => !paused && !movie && !demo ? b : undefined;
@@ -38,8 +40,13 @@ async function startTrial() {
   const play = (name: string, pitch = 1) => { if (allowSound()) void effects.play(name, pitch); };
   const read = (s: string) => { if (allowSound() && !input.active()) cues.read(s); };
   const input = controls(canvas, editable, () => drawn, (prop, dest) => {
-    if (prop === 'probe') dip(b, dest as Item);
-    else place(b, prop, dest as Place | 'home');
+    if (prop === 'probe') {
+      if (dest === 'home') withdraw(b);
+      else dip(b, dest as Item);
+    } else {
+      set.slide(time);
+      place(b, prop, dest);
+    }
     play('grip', prop === 'probe' ? 1.39 : .86);
   }, event => {
     idle = 0;
@@ -47,7 +54,6 @@ async function startTrial() {
     missed = event === 'miss';
     if (event === 'touch') cues.unlock();
     if (event === 'pick') { play('grip'); cues.quiet(); }
-    if (event === 'drop') justRead = false;
   }, key => {
     if (key === 'pause') { if (demo) advance(); else pause(!paused); }
     else if (key === 'clap') advance();
@@ -59,45 +65,62 @@ async function startTrial() {
     input.cancel();
     ghost = retry ? movie && finished ? movie.evidence.after : ghost : undefined;
     b = board(n);
+    toeTest = queued = undefined;
+    set.clear();
     if (!retry) tries = 0;
     movie = undefined;
     age = idle = flash = 0;
     dirty = true;
-    demo = missed = justRead = stamped = finished = false;
+    demo = missed = stamped = finished = false;
     cues.quiet();
     cues.clear();
   }
-  function roll(shot: Take, replay = false) {
+  function roll(shot: Take, replaySeconds = 0) {
     movie = shot;
     input.cancel();
-    delete b.probe;
-    if (!replay) {
-      tries++;
-      log.push(shot.evidence);
-      stamped = shot.mood === 'right' && tries === 1 && !shot.evidence.guessed;
+    if (!replaySeconds) {
+      if (!b.first) tries++;
+      if (shot.toe) toeTest = { board: b, movie: shot };
+      else log.push(shot.evidence);
+      stamped = shot.passed && tries === 1;
     }
-    speed = tries > 1 || replay ? shot.end / 2 : 1;
+    speed = replaySeconds ? shot.end / replaySeconds : tries > 1 ? shot.end / 2 : 1;
     age = idle = 0;
     finished = false;
     cues.quiet();
     play('clap');
     dirty = true;
   }
-  function verdict() {
+  function verdict(skip = false) {
     if (!movie || finished) return;
+    if (queued) {
+      b = queued.board;
+      movie = queued.movie;
+      queued = undefined;
+      if (!skip) { roll(movie, 1.13); return; }
+    }
+    if (movie.toe) {
+      b = afterToe(b, movie);
+      movie = undefined;
+      age = idle = 0;
+      missed = false;
+      dirty = true;
+      play('grip');
+      return;
+    }
     finished = true;
     age = movie.end;
     if (stamped && !stamps.includes(b.level)) stamps.push(b.level);
     idle = 0;
-    play(movie.mood === 'right' ? 'wake' : 'miss');
+    play(movie.passed ? 'wake' : 'miss');
     dirty = true;
   }
   function advance() {
     if (input.active() || paused) return;
     if (demo) { reset(1); return; }
     if (!movie) {
-      if (b.probe && b.probe.age < settle) { play('grip', 1.3); return; }
       input.cancel();
+      if (full(b)) withdraw(b);
       const shot = take(b);
       if (!shot) {
         flash = 1.13;
@@ -107,12 +130,19 @@ async function startTrial() {
         return;
       }
       roll(shot);
-    } else if (!finished) verdict();
-    else if (movie.mood !== 'right') reset(b.level, true);
-    else if (b.level < 4) reset((b.level + 1) as Level);
+    } else if (!finished) verdict(true);
+    else if (!movie.passed) reset(b.level, true);
+    else if (b.level < 5) reset((b.level + 1) as Level);
     else { log.length = stamps.length = 0; reset(1); }
   }
-  function replay() { if (movie && finished && !paused) roll(movie, true); }
+  function replay() {
+    if (!movie || !finished || paused) return;
+    if (toeTest && b.first) {
+      queued = { board: b, movie };
+      b = toeTest.board;
+      roll(toeTest.movie, .87);
+    } else roll(movie, 2);
+  }
   function menu() {
     const el = card(`<div class="trial-menu">
       <h1>${t('bath.name')}</h1>
@@ -149,7 +179,6 @@ async function startTrial() {
   });
   $('btn-sound').addEventListener('click', () => { mute(); dirty = true; });
   $('pause').onclick = () => pause(true);
-  $('again').onclick = () => { if (movie && finished && !paused) reset(b.level, true); };
   ui.skip.onclick = ui.action.onclick = advance;
   ui.replay.onclick = replay;
   ui.line.onclick = () => {
@@ -172,42 +201,44 @@ async function startTrial() {
     const hint = idleCue(idle, tries, !!movie);
     ui.frame.style.setProperty('--hint', String(paused || input.selected() ? 0 : hint.pulse));
     if (paused || !movie || !finished || !hint.point || movie.mood === 'right') return;
-    const spot = cause(movie);
+    const spot = cause(movie, age - movie.end);
     if (!spot) return;
     const prop = isSource(spot.site) ? drawn.spots.find(p => p.site === spot.site)
       : drawn.grips.find(p => p.prop === spot.item);
-    if (prop) cues.point(onScreen({ x: prop.at.x - 22, y: prop.at.y + ('prop' in prop ? 39 : 8) }));
+    if (prop) cues.point(onScreen({ x: prop.at.x - 22, y: prop.at.y + ('prop' in prop ? 34 : -23) }));
   }
   function advanceFilm(dt: number) {
     if (movie) {
       const was = age;
       age += dt * (finished ? 1 : speed);
-      if (finished) return;
+      if (finished) {
+        if (movie.evidence.guessed && movie.mood === 'right' && age - movie.end >= 3.15) reset(1, true);
+        return;
+      }
       const at = (cue: number) => was < cue && age >= cue;
-      if (at(movie.flowAt)) play('stir', speed > 1 ? 1.56 : .94);
-      if (at(movie.reactAt + .21)) {
+      if (movie.pouring && at(movie.flowAt)) play('stir', speed > 1 ? 1.56 : .94);
+      if (b.level === 5) {
+        if (at(movie.contactAt)) { play('stir', .68); play('hit', .63); }
+        if (at(movie.meetAt)) play('hit', 1.42);
+      }
+      if (movie.toe && at(movie.reactAt + .42)) play('hop', movie.mood === 'hot' ? 1.19 : .82);
+      if (!movie.toe && at(movie.reactAt + .21)) {
         if (movie.mood === 'hot') { play('hiss'); play('hop', 1.46); }
         if (movie.mood === 'cold') play('shrink', .79);
         if (movie.mood === 'right') play('stir', 1.4);
         cues.quiet();
       }
-      if (at(movie.reactAt + 1.44) && movie.mood !== 'right') play('hit', .74);
+      if (at(movie.reactAt + 1.44) && movie.far && !movie.toe) play('hit', .74);
       if (age >= movie.end) verdict();
-    } else if (b.probe && !input.selected()) {
-      if (justRead) {
-        b.probe.age += dt;
-        if (b.probe.age > settle + .82) { delete b.probe; justRead = false; idle = 0; }
-      } else if (sample(b, dt)) {
-        justRead = true;
-        play('hit', 1.52);
-      }
+    } else if (b.probe && input.selected() !== 'probe' && input.dragging()?.prop !== b.probe.item) {
+      if (sample(b, dt)) play('hit', 1.52);
     }
     if (!b.probe) b.column += (24 - b.column) * (1 - Math.exp(-dt / 4));
   }
   function tick(now: number) {
     requestAnimationFrame(tick);
     if (document.hidden || (paused && !dirty)) { last = now; return; }
-    const rapid = demo || input.active() || !!b.probe || (!!movie && !finished);
+    const rapid = demo || input.active() || (b.probe && b.probe.age < dwell) || (movie && !finished);
     if (!dirty && now - last < (rapid ? 24 : 58)) return;
     const dt = paused ? 0 : Math.max(0, Math.min((now - last) / 1000, .1));
     last = now; time += dt; idle += dt; flash = Math.max(0, flash - dt);
@@ -222,7 +253,8 @@ async function startTrial() {
     } else {
       advanceFilm(dt);
       const f = movie?.frame(age);
-      drawn = set.draw(b, time, f, input.dragging(), ghost);
+      const pulse = !paused && !input.selected() && b.level === 1 ? idleCue(idle, tries, !!movie).pulse : 0;
+      drawn = set.draw(b, time, f, input.dragging(), ghost, pulse);
       ui.show(b, drawn, read, { tries, selected: input.selected(), hover: input.hover(), missed, take: movie, f,
         paused, stamped, ghost, pulse: flash > 0 }, stamps);
       help();
@@ -233,7 +265,7 @@ async function startTrial() {
   }
   Object.assign(window, { __omt: { snapshot: () => structuredClone({
     ...drawn, level: b.level, phase: demo ? 'demo' : movie?.frame(age).phase ?? 'edit', paused, age, time,
-    at: b.at, probe: b.probe, reads: b.reads, selected: input.selected(), column: b.column, ghost, stamps,
+    at: b.at, probe: b.probe, reads: b.reads, partial: b.partial, first: b.first, before: bathWater(b), selected: input.selected(), column: b.column, ghost, stamps,
     ready: full(b), log, tries, speed, frame: movie?.frame(age), lang, loaded: stage.art.loaded,
   }) } });
   requestAnimationFrame(tick);

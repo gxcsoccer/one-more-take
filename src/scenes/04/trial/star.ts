@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { meshes } from '../../../kit/assets';
 import { hook, point, type Stock } from '../../../kit/props/bathroom';
-import { box, brass, group, hoop, oval, put, spool } from '../../../kit/props/workshop';
+import { brass, group, hoop, oval, put, spool } from '../../../kit/props/workshop';
 import { project } from './frame';
 import { smooth, type Frame } from './model';
 
@@ -22,9 +21,9 @@ function medal(body: THREE.Group) {
   return coin;
 }
 
-// Temporary articulated actor. The face, jaw, arms, cap, ice and hanging
+// Temporary articulated actor. The face, jaw, paws, cap, snout and hanging
 // rail have separate pivots, including during the backwards opening shot.
-export function celebrity(stock: Stock, parent: THREE.Group, ice?: THREE.Group | null) {
+export function celebrity(stock: Stock, parent: THREE.Group) {
   const foot = group(parent), body = group(foot);
   const scales = new THREE.MeshPhysicalMaterial({ color: 0x208a78, roughness: .4, clearcoat: .37 });
   const jade = new THREE.MeshPhysicalMaterial({ color: 0x4fc193, roughness: .38, clearcoat: .33 });
@@ -35,15 +34,17 @@ export function celebrity(stock: Stock, parent: THREE.Group, ice?: THREE.Group |
   oval(spine, belly, 0, 5.39, 1.69, 4.13, 4.35, 2.94);
   for (let k = 0; k < 4; k++) oval(spine, k % 2 ? 0xffdf8d : 0xf9c86f, 0, 2.76 + 1.27 * k, 3.58, 2.77 + k * .23, .82, .92);
   const jewel = medal(spine);
-  const legs = group(body);
+  const legs = group(body), testFoot = group(legs);
+  const thigh = oval(legs, scales, -3.71, 2.37, -.17, 2.02, 2.58, 2.71);
   for (const sign of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
       const f = i / 6;
       oval(spine, brass, sign * 4.03 * f, 7.58 + f * 1.74, 4.13 - f * f * 2.31, .31, .31, .31);
     }
-    oval(legs, scales, sign * 3.71, 2.37, -.17, 2.02, 2.58, 2.71);
-    oval(legs, jade, sign * 3.95, .78, 1.45, 2.16, .93, 2.61);
-    for (let n = -1; n <= 1; n++) oval(legs, ivory, sign * 3.95 + n * 1.13, .59, 3.7 - .31 * Math.abs(n), .47, .41, .84);
+    const paw = sign < 0 ? testFoot : legs;
+    if (sign > 0) oval(legs, scales, 3.71, 2.37, -.17, 2.02, 2.58, 2.71);
+    oval(paw, jade, sign * 3.95, .78, 1.45, 2.16, .93, 2.61);
+    for (let n = -1; n <= 1; n++) oval(paw, ivory, sign * 3.95 + n * 1.13, .59, 3.7 - .31 * Math.abs(n), .47, .41, .84);
   }
   const tail = group(body, 2.54, 3.32, -1.79);
   const joints = [tail];
@@ -114,18 +115,16 @@ export function celebrity(stock: Stock, parent: THREE.Group, ice?: THREE.Group |
   if (!bonnet.getObjectByName('Cap')) oval(bonnet, 0xe43d74, 0, 1.06, 0, 4.74, 2.57, 4.76);
   const glint = group(head, 0, 2.74, 4.24);
 
-  const block = group(foot, 0, -.91, .76);
-  if (ice) {
-    block.add(ice);
-    for (const mesh of meshes(ice)) {
-      if (!Array.isArray(mesh.material) && mesh.material.transparent) {
-        mesh.material.depthWrite = false;
-        mesh.castShadow = mesh.receiveShadow = false;
-        mesh.renderOrder = mesh.material.name === 'IceWall' ? 3 : 2;
-      }
-    }
-  } else box(block, new THREE.MeshPhysicalMaterial({ color: 0xbbeeff, transparent: true,
-    roughness: .2, opacity: .4 }), 0, 10.3, 0, 19.3, 20.6, 14.7, .92);
+  const icicle = group(head, -.38, -.56, 7.21);
+  const frost = new THREE.MeshPhysicalMaterial({ color: 0xa6ecff, roughness: .18, metalness: .17,
+    emissive: 0x77cdff, emissiveIntensity: .35, clearcoat: 1, flatShading: true });
+  oval(icicle, frost, 0, .06, 0, 1.14, .81, .91);
+  put(icicle, new THREE.Mesh(new THREE.ConeGeometry(.99, 4.58, 6), frost), 0, -2.24, 0).rotation.z = Math.PI;
+  spool(icicle, 0xf2ffff, -.27, -1.35, .55, .14, 2.46, 0).rotation.z = 3.34;
+  const fleck = oval(icicle, 0xbdedff, 0, -4.65, 0, .28, .44, .28);
+  for (let i = -2; i <= 2; i++) {
+    spool(jaw, ivory, i * .98, -.07, 5.29 - .093 * i * i, .34, .86, .5);
+  }
   const rail = group(parent, 0, 34.6, -3.62);
   spool(rail, brass, 0, 0, 0, .24, 31).rotation.z = Math.PI / 2;
   for (const s of [-1, 1]) {
@@ -153,81 +152,95 @@ export function celebrity(stock: Stock, parent: THREE.Group, ice?: THREE.Group |
   const chill = new THREE.Color(0x76dcff), red = new THREE.Color(0xf12f1e);
   function act(time: number, waterY: number, f?: Frame) {
     const age = f?.reaction ?? 0, mood = f?.mood;
-    const cold = mood === 'cold', hot = mood === 'hot', right = mood === 'right';
-    const dive = smooth(age / .3), gasp = Math.sin(Math.PI * smooth(age / .68));
-    const cover = cold ? smooth((age - .26) / .46) : 0;
-    const flop = cold ? smooth((age - .86) / .64) : 0;
-    const blast = hot ? smooth((age - .37) / .49) : 0;
-    const catchRail = hot ? smooth((age - 1.09) / .47) : 0;
-    const bath = right ? smooth((age - .29) / .89) : 0;
+    const testing = !!f?.toe && !!mood;
+    const cold = mood === 'cold' && !testing, hot = mood === 'hot' && !testing;
+    const right = mood === 'right' && !testing;
+    const fly = hot && !!f?.far;
+    const toe = testing ? smooth(age / .39) * (1 - smooth((age - .8) / .46)) : 0;
+    const squint = right && f?.guessed ? smooth((age - 1.19) / .36) : 0;
+    const dive = testing ? 0 : smooth(age / .3);
+    const gasp = Math.sin(Math.PI * smooth((age - (testing ? .35 : 0)) / .68));
+    const cover = cold ? smooth((age - .23) / .45) : 0;
+    const shake = cover * (.38 + .62 * (1 - smooth((age - 1.32) / 1.25))) * Math.sin(38 * age);
+    const chatter = (.5 + .5 * Math.sin(42 * age)) * cover;
+    const blast = fly ? smooth((age - .37) / .49) : 0;
+    const catchRail = fly ? smooth((age - 1.09) / .47) : 0;
+    const hop = hot && !fly ? Math.sin(Math.PI * smooth((age - .3) / .83)) : 0;
+    const bath = right ? smooth((age - .29) / .89) * (1 - .58 * squint) : 0;
     const bounce = Math.sin(Math.PI * smooth((age - 1.45) / .28));
-    const upset = cold || hot;
-    const flash = hot ? smooth(age / .38) : 0;
+    const flash = hot ? smooth(age / .38) * (fly ? 1 : .55 + hop * .23) : 0;
     const sigh = Math.sin(time * 3);
-    const frown = !f ? .6 + Math.sin(time * 3.83) * .4 : .05;
+    const frown = !f ? .6 + Math.sin(time * 3.83) * .4 : .05 + squint;
     const talk = !f && time % 4.71 < 1.17 ? .5 - .5 * Math.cos(21 * time) : 0;
     const swing = Math.sin(5.8 * age);
-    const angle = cold ? Math.PI * .465 * flop + .102 * bounce + .056 * Math.sin(43 * age) * cover * (1 - flop)
-      : hot ? Math.PI * catchRail + catchRail * .12 * swing : .043 * sigh;
-    const x = 1.65 - 2.83 * flop + Math.sin(angle) * 9.06;
+    const angle = fly ? Math.PI * catchRail + catchRail * .12 * swing
+      : .043 * sigh + .036 * shake - .16 * hop + .074 * toe;
+    const x = 1.65 + Math.sin(angle) * 9.06 + .44 * shake;
     const boardY = 15.68;
     const dip = (1 - dive) * boardY + dive * (waterY - 2.36);
-    let y = dip + (cold ? 9.06 * (1 - Math.cos(angle)) + .66 * bounce + 2.05 * flop : 0) - bath * (8.22 - .32 * sigh);
-    if (hot) y += blast * 54 - catchRail * (54 + dip - 34.6 - .61 * bounce);
+    let y = dip - bath * (8.22 - .32 * sigh) + hop * 5.66;
+    if (fly) y += blast * 54 - catchRail * (54 + dip - 34.6 - .61 * bounce);
     foot.position.set(x, y + 1.48 * Math.sin(Math.PI * dive), -.49);
     foot.rotation.set(0, 0, angle);
     body.rotation.set(0, -.35 + (1 - dive) * .078 * Math.sin(time * 2.38), -.015 * frown);
     legs.position.set(0, 4.49 * bath, -1.96 * bath);
     legs.rotation.x = -.39 * bath;
-    body.position.z = -1.36 * cover;
-    body.position.y = (1 - cover) * (.085 * sigh + .41 * talk);
-    head.rotation.set(.029 * sigh - .112 * gasp - .087 * bath, -.15 * frown, .061 * frown + .084 * gasp);
-    jaw.rotation.x = .06 + talk * .44 + .64 * gasp + .16 * catchRail - .061 * bath;
-    crown.rotation.z = -.31 - .08 * frown + .62 * gasp;
-    crown.position.y = 3.88 + 2.24 * gasp + .18 * talk;
+    const reach = (boardY - waterY - 1.84) * toe;
+    testFoot.position.set(-2.91 * toe, -reach + hop * 2.63, -1.1 * toe);
+    testFoot.rotation.x = .33 * toe;
+    thigh.position.set(-3.71 - 1.43 * toe, 2.37 - reach * .42 + hop * 1.32, -.17 + .56 * toe);
+    thigh.scale.y = 2.58 + .51 * reach;
+    thigh.rotation.z = -.54 * toe;
+    body.position.y = .085 * sigh + .41 * talk + .16 * chatter;
+    head.rotation.set(.029 * sigh - .112 * gasp - .087 * bath + .25 * toe,
+      -.15 * frown - .16 * toe, .061 * frown + .084 * gasp - .15 * squint);
+    jaw.rotation.x = .06 + talk * .44 + .64 * gasp + .16 * catchRail - .061 * bath + .33 * chatter + .36 * hop;
+    crown.rotation.z = -.31 - .08 * frown + .62 * gasp + .18 * shake;
+    crown.position.y = 3.88 + 2.24 * gasp + .18 * talk + .46 * chatter + 1.23 * hop;
     jewel.rotation.z = .15 * Math.sin(time * 3) * (1 - cover) - .42 * gasp;
-    scales.color.copy(teal).lerp(chill, cover * .79).lerp(red, flash);
-    jade.color.copy(lime).lerp(chill, cover).lerp(red, flash * .79);
+    scales.color.copy(teal).lerp(chill, cover * .43).lerp(red, flash);
+    jade.color.copy(lime).lerp(chill, cover * .6).lerp(red, flash * .79);
     for (const { eye, brow, pupil, sign } of eyes) {
-      const blink = !upset && (time + .51) % 4.36 < .151;
-      eye.scale.y = blink ? .07 : .86 + .22 * gasp + .16 * cover - bath * .26;
-      pupil.position.x = -.53 + .14 * Math.cos(1.83 * time) + .58 * dive;
-      pupil.position.y = .11 + .37 * gasp + .21 * catchRail;
+      const blink = !cold && !hot && !squint && (time + .51) % 4.36 < .151;
+      eye.scale.y = blink ? .07 : .86 + .22 * gasp + .16 * cover - bath * .26 - .46 * squint;
+      pupil.position.x = -.53 + .14 * Math.cos(1.83 * time) + .58 * dive - .31 * squint;
+      pupil.position.y = .11 + .37 * gasp + .21 * catchRail - .58 * toe;
       pupil.scale.setScalar(1 - .43 * gasp - .25 * cover);
-      brow.position.y = 3.49 + 1.36 * gasp + .87 * cover + .47 * bath + (sign > 0 ? .32 * frown : 0);
-      brow.rotation.z = sign * (.18 + .19 * frown - .38 * gasp - .53 * bath) + .04 * swing;
+      brow.position.y = 3.49 + 1.36 * gasp + .87 * cover + .47 * bath + (sign > 0 ? .32 * frown : 0) - .6 * squint;
+      brow.rotation.z = sign * (.18 + .19 * frown - .38 * gasp - .53 * bath + .28 * squint) + .04 * swing;
     }
     for (const { arm, fore, sign } of arms) {
       const indignation = sign < 0 ? .27 * frown + .4 * talk : 0;
-      const alarm = 1.58 * gasp + 1.25 * cover + 2.5 * blast + .25 * swing * catchRail;
-      arm.rotation.z = sign * (-.15 + indignation + alarm + .22 * bath);
+      const alarm = 1.58 * gasp + .7 * cover + 2.5 * blast + .25 * swing * catchRail + hop * 1.7;
+      arm.rotation.z = sign * (-.15 + indignation + alarm + .22 * bath + .17 * shake + toe * .6);
       fore.rotation.set(.23 * frown, -.15 * sign, sign * (-.3 + .58 * indignation + .79 * gasp + .29 * catchRail));
     }
     joints.forEach((part, i) => {
       part.rotation.y = !i ? .45 : .047;
-      part.rotation.z = !i ? -.29 : .248 + (1 - cover) * .057 * Math.sin(i * .66 + time * 3.6);
-      part.visible = cover < .91 || i < 4;
+      part.rotation.z = !i ? -.29 : .248 + .057 * Math.sin(i * .66 + time * 3.6);
     });
-    block.visible = cover > 0;
-    block.scale.set(1.01 + .039 * bounce, .985 * cover, .922 - .11 * flop);
-    rail.rotation.z = hot ? .18 * Math.sin(15 * (age - .58)) * Math.max(0, 1 - Math.abs(age - .81)) : 0;
-    rail.position.y = 34.6 + (hot ? Math.sin(Math.PI * smooth((age - .57) / .35)) * 3.77 : 0);
+    icicle.visible = cold && !!f?.far;
+    icicle.scale.set(1, Math.max(.001, smooth((age - .52) / .67)), 1);
+    icicle.rotation.z = -.09 + .13 * shake;
+    fleck.position.y = -4.58 - .35 * Math.sin(11 * age);
+    rail.rotation.z = fly ? .18 * Math.sin(15 * (age - .58)) * Math.max(0, 1 - Math.abs(age - .81)) : 0;
+    rail.position.y = 34.6 + (fly ? Math.sin(Math.PI * smooth((age - .57) / .35)) * 3.77 : 0);
     bubbles.forEach((orb, i) => {
       const u = ((age - .84) * .58 + i * .242) % 1;
-      orb.visible = right && age > .86 + i * .057 && u >= 0 && u < .94;
+      orb.visible = right && squint < .47 && age > .86 + i * .057 && u >= 0 && u < .94;
       orb.position.set(-2.82 - 6.31 * u + 2.56 * Math.sin(i * 19 + u * 4), waterY + .81 + u * 14, 6.15 - 2.6 * u);
       orb.scale.setScalar((.74 + (i % 4) * .37) * (.25 + smooth(u / .2)) * (1 - smooth((u - .8) / .14)));
     });
     steam.forEach(({ puff, mat }, i) => {
       const u = (age - .31 - .044 * i) / 1.15;
-      puff.visible = hot && u > 0 && u < 1;
+      puff.visible = fly && u > 0 && u < 1;
       if (!puff.visible) return;
       const r = (1.69 + 1.81 * u) * (1 + .12 * Math.cos(i * 27));
       puff.scale.set(r, r * (i % 3 === 0 ? 1.74 : 1), r);
       puff.position.set(1.14 + (5.66 + 3.71 * u) * Math.sin(i * 17), waterY + 1.65 + u * 29, 2.9 + Math.cos(i) * 3.88);
       mat.opacity = .73 * (1 - u);
     });
-    return { star: project(point(glint)), dive };
+    return { star: project(point(glint)), dive, toe };
   }
   return act;
 }

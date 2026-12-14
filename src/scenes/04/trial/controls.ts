@@ -1,8 +1,8 @@
 import { onBoard } from './frame';
-import { seat, type Board, type Item, type Place, type Point, type Prop } from './model';
+import { type Board, type Item, type Move, type Point, type Prop } from './model';
 import type { Drag, Drawn, Grip } from './set';
 
-type Dest = Place | Item | 'home';
+type Dest = Move;
 type Holding = { prop: Prop; id: number; down: Point; offset: Point };
 function within(g: Grip, p: Point) {
   if (g.prop === 'probe') return Math.abs(g.at.x - p.x) <= 44 && p.y >= g.top.y - 21 && p.y <= g.foot.y + 36;
@@ -16,6 +16,7 @@ function closest(p: Point, grips: Grip[]) {
 }
 export function destination(prop: Prop, p: Point, frame: Drawn): Dest | undefined {
   if (prop === 'probe') {
+    if (Math.abs(p.x - 81) < 65 && p.y > 265) return 'home';
     const vessels = frame.grips.filter(g => g.prop !== prop);
     const hit = closest(p, vessels) ?? closest({ x: p.x, y: p.y + 170 }, vessels);
     return hit?.prop as Item | undefined;
@@ -25,14 +26,18 @@ export function destination(prop: Prop, p: Point, frame: Drawn): Dest | undefine
   const near = frame.spots.filter(({ at }) =>
     Math.abs(at.x - p.x) <= 104 && p.y >= at.y - 142 && p.y <= at.y + 146
   ).sort((a, b) => Math.abs(a.at.x - p.x) - Math.abs(b.at.x - p.x))[0];
-  if (near) return near.site;
+  if (near && (prop === 'stone' || frame.spots.length === 5)) return near.site;
   const target = frame.slots.filter(({ at }) =>
     Math.abs(at.x - p.x) <= (frame.slots.length === 1 ? 124 : 98)
     && p.y >= at.y - 129 && p.y <= at.y + 142
   ).sort((a, b) => Math.abs(a.at.x - p.x) - Math.abs(b.at.x - p.x))[0];
-  if (target) return target.site;
+  if (target && prop !== 'stone') return target.site;
   const home = frame.homes[prop];
-  if (home && Math.abs(home.x - p.x) < 109 && p.y > home.y - 205 && p.y < home.y + 59) return 'home';
+  if (home && Math.abs(home.x - p.x) < (prop === 'stone' ? 123 : 88) &&
+    p.y > home.y - 185 && p.y < home.y + 59) return 'home';
+  if (frame.spots.length) return;
+  const other = closest(p, frame.grips.filter(g => g.prop !== 'probe' && g.prop !== prop));
+  if (other) return other.prop as Item;
 }
 
 export function controls(
@@ -97,9 +102,13 @@ export function controls(
     const { prop, down, offset } = held, p = xy(e);
     held = undefined;
     canvas.style.cursor = 'auto';
-    if (!dragging && Math.hypot(p.x - down.x, p.y - down.y) < 7) return;
+    if (!dragging && Math.hypot(p.x - down.x, p.y - down.y) < 7) {
+      if (prop === 'probe' && editing()?.probe) drop(prop, 'home');
+      return;
+    }
     const dest = destination(prop, p, frame()) ?? destination(prop, { x: p.x + offset.x, y: p.y + offset.y }, frame());
     if (dest) drop(prop, dest);
+    else if (prop === 'probe' && editing()?.probe) drop(prop, 'home');
     else { cancel(); event('miss'); }
   };
   canvas.onlostpointercapture = canvas.onpointercancel = e => {
@@ -107,13 +116,22 @@ export function controls(
   };
   function options() {
     if (!selected) return frame().grips.map(g => ({ key: g.prop, at: g.at }));
-    if (selected === 'probe') return frame().grips.filter(g => g.prop !== 'probe').map(g => ({ key: g.prop, at: g.at }));
     const b = editing();
     if (!b) return [];
-    const targets: { key: Dest; at: Point }[] = frame().spots.map(g => ({ key: g.site, at: g.at }));
-    for (const g of frame().slots) {
-      if (b.level !== 4 || g.site === seat(b, selected)) targets.push({ key: g.site, at: g.at });
+    const targets: { key: Dest; at: Point }[] = [];
+    if (selected === 'probe') {
+      for (const g of frame().grips) if (g.prop !== 'probe') targets.push({ key: g.prop, at: g.at });
+      if (b.probe) targets.push({ key: 'home', at: { x: 81, y: 573 } });
+      return targets;
     }
+    if (b.level === 4 || selected === 'stone') {
+      for (const g of frame().spots) targets.push({ key: g.site, at: g.at });
+    }
+    if (selected !== 'stone') {
+      for (const g of frame().slots) targets.push({ key: g.site, at: g.at });
+    }
+    const home = frame().homes[selected];
+    if (home && b.at[selected]) targets.push({ key: 'home', at: home });
     return targets;
   }
   window.addEventListener('keydown', e => {

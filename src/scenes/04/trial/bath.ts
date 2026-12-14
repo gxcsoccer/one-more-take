@@ -3,7 +3,8 @@ import { canvasTexture } from '../../../kit/assets';
 import { hook, point, type Stock } from '../../../kit/props/bathroom';
 import { tub } from '../../../kit/props/tub';
 import { box, brass, group, hoop, oval, plaque, spool } from '../../../kit/props/workshop';
-import { band, type Frame } from './model';
+import type { Water } from '../../../sim/heat';
+import { band, type Frame, type Level } from './model';
 import { project } from './frame';
 import { celebrity } from './star';
 
@@ -59,27 +60,45 @@ function bathColumn(parent: THREE.Object3D) {
   const last = group(track);
   for (let i = 0; i < 6; i++) box(last, 0x1258aa, .34 * i - .92, 0, .56, .22, .17, .09);
   const goal = group(track, 0, y((band.low + band.high) / 2), .15);
-  const bracket = group(parent, 14.51, 13.22, 9.65);
-  box(bracket, brass, 0, 0, 0, .93, 6.32, 1.26, .22);
-  box(bracket, brass, -1.65, -2.42, 0, 4.15, 1.03, 1.25, .24);
-  return (value: number, before?: number, high = false) => {
-    bracket.visible = high;
-    casework.position.set(high ? 14.51 : 12.72, high ? 15.38 : 2.42, high ? 9.65 : 10.98);
+  // The stone has a narrow second column on the bath's exact scale. Its
+  // bulb, top edge and calibration move with the bath, even on a phone.
+  const toy = group(casework, 4.82, 0, .61);
+  box(toy, 0x224353, 0, height / 2, 0, 3.32, height, 1.2, .42);
+  box(toy, 0xd5eced, 0, height / 2, .47, 2.95, height - .64, .51, .24);
+  for (let c = lo; c <= hi; c++) box(toy, 0x143754, -.97, y(c), .83, c % 5 ? .42 : .77, c % 5 ? .07 : .14, .07);
+  box(toy, 0x526576, .35, height / 2, .87, 1.07, height - 2.33, .18, .08);
+  const ink = new THREE.MeshBasicMaterial({ color: 0x195fc0, toneMapped: false });
+  const blue = group(toy, .35, 1.49, 1);
+  box(blue, ink, 0, .5, 0, .72, 1, .26);
+  oval(toy, ink, .35, 1.49, 1, .79, .79, .31);
+  const tip = box(toy, ink, .35, 0, 1.18, 1.39, .18, .21);
+  const meet = group(casework, 0, 0, 2.14);
+  for (let i = 0; i < 11; i++) box(meet, 0x032f39, -1.21 + i * .58, 0, 0, .41, .13, .08);
+  return (value: number, before: number | undefined, level: Level, stone?: Frame['stone']) => {
+    const high = level === 4;
+    toy.visible = level === 5;
+    casework.position.set(high ? 14.51 : toy.visible ? 10.61 : 12.72, high ? 15.38 : 2.42, high ? 9.65 : 10.98);
     casework.scale.setScalar(high ? .79 : 1);
+    const reading = stone?.reading ?? 20;
+    tip.position.y = y(reading);
+    blue.scale.y = y(reading) - 1.49;
+    meet.visible = !!stone && stone.elapsed >= 1;
+    meet.position.y = y(value);
     tick.position.y = marker.position.y = y(value);
     red.scale.y = y(value) - 1.49;
     last.position.y = y(before ?? lo);
     last.visible = before != null;
-    return { goal: project(point(goal)), tip: project(point(tick)), before: project(point(last)) };
+    return { goal: project(point(goal)), tip: project(point(tick)), before: project(point(last)),
+      stone: project(point(tip)), water: value, duck: reading };
   };
 }
 
-export function bathSet(stock: Stock, root: THREE.Group, ice?: THREE.Group | null) {
+export function bathSet(stock: Stock, root: THREE.Group) {
   const pool = tub(stock, root);
   pool.dial(30, null, null);
   hook(pool.root, 'GaugeMount').visible = false;
   const column = bathColumn(pool.root);
-  const actor = celebrity(stock, pool.root, ice);
+  const actor = celebrity(stock, pool.root);
   // A retracting perch keeps our toy out of the bath until the pour
   // and measurement have finished.
   const perch = group(pool.root, 4.16, 15.04, -.75);
@@ -92,25 +111,25 @@ export function bathSet(stock: Stock, root: THREE.Group, ice?: THREE.Group | nul
     band.rotation.x = Math.PI / 2;
     return band;
   });
-  function dress(t: number, before: number, ghost?: number, f?: Frame, high = false) {
+  function dress(t: number, before: Water, ghost: number | undefined, f: Frame | undefined, level: Level) {
     const mood = f?.mood ?? '', age = f?.reaction ?? 0;
-    pool.fill(f?.water.parts ?? 8);
-    const { star, dive } = actor(t, pool.water.position.y, f);
+    pool.fill(f?.water.parts ?? before.parts);
+    const { star, dive, toe } = actor(t, pool.water.position.y, f);
     perch.visible = dive < .92;
-    perch.scale.x = Math.max(.01, 1 - dive);
+    perch.scale.x = Math.max(.01, 1 - dive - toe * .48);
     perch.position.x = 2.21 + (1 - perch.scale.x) * 8.24;
     waves.forEach((r, i) => {
       const u = (t * 1.3 + i / 3) % 1;
       const pour = !!f && f.reach === 1 && f.clear < 1;
       r.visible = pour || (!!mood && age < .85);
-      r.position.x = pour ? -12.4 : 1.6;
+      r.position.x = pour ? -12.4 : f?.toe ? -5.13 : 1.6;
       r.position.z = -.87;
-      const span = pour ? 3.31 : 7.7;
+      const span = pour || f?.toe ? 3.31 : 7.7;
       r.scale.setScalar(.72 + u * span);
       r.scale.y *= .75;
       (r.material as THREE.MeshBasicMaterial).opacity = .85 * (1 - u) * (pour ? 1 : 1 - age / .85);
     });
-    return { ...column(f?.reading ?? before, ghost, high), star };
+    return { ...column(f?.reading ?? before.celsius, ghost, level, f?.stone), star };
   }
   return { pool, dress };
 }

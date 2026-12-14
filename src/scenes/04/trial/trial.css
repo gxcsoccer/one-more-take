@@ -115,7 +115,7 @@
 #frame #line:disabled { pointer-events: none; opacity: 1; -webkit-text-fill-color: currentColor; }
 #frame #line:disabled svg { display: none; }
 #frame #line:active, #frame #directions button:active { translate: 0 3px; }
-#frame #action, #frame #replay, #frame #again {
+#frame #action, #frame #replay {
   position: relative; display: flex; align-items: center; justify-content: center; line-height: 1.05;
   color: #fff5d4; background: #133740; border: 3px solid #dca34c; box-shadow: 0 4px #694222, 0 6px 12px #321102aa;
   border-radius: 14px; min-height: 74px;
@@ -132,7 +132,7 @@
 #frame #action:not(.pale,.next,.rolling) i { animation: ready 1.22s infinite alternate ease-in-out; }
 #frame #action.next { background: #09695b; border-color: #ffe290; padding: 0 4px; }
 #frame #action.next i { display: none; }
-#frame #replay, #frame #again { width: 106px; font-size: 17px; flex-direction: column; gap: 2px; }
+#frame #replay { width: 106px; font-size: 17px; flex-direction: column; gap: 2px; }
 #frame #replay i { font-size: 31px; font-style: normal; line-height: 1; }
 .bath-trial #modal { z-index: 15; }
 .bath-trial .trial-menu { width: min(425px, 75vw); display: grid; gap: 12px; margin: auto; }
@@ -170,5 +170,27 @@
 @keyframes badge-glow { 50% { box-shadow: 0 0 30px 12px #ffca4b; } }
 
 #frame[data-phase=demo] #lineup { display: none; }
-#frame #tags .tag { filter: brightness(calc(1 + var(--hint,0) * .5)); }
+#frame:not([data-level="1"]) #tags .tag { filter: brightness(calc(1 + var(--hint,0) * .5)); }
 #frame #tags .reading { min-width: 78px; padding-inline: 8px; font-size: 22px; }
+
+#frame #reaction {
+  max-width: 173px; text-wrap: balance; font-size: 22px; padding: 11px 12px; width: max-content;
+}
+#frame.en #reaction { font-size: 20px; }
+#frame #spent {
+  position: absolute; transform: translate(-50%, -50%); background: #344044;
+  color: #fdf1cc; border: 2px solid #879895; border-radius: 10px; padding: 4px 14px; font-size: 19px;
+}
+#frame #pair {
+  position: absolute; right: 24px; top: 542px; display: flex; align-items: center;
+  color: #fdf3d6; font-size: 18px; font-variant-numeric: tabular-nums;
+}
+#frame #pair span {
+  width: 88px; color: #fff6da; background: #772924; border: 2px solid #e3b977;
+  border-radius: 13px; line-height: 1.21; padding: 5px 0; box-shadow: 0 4px #442617;
+}
+#frame #pair span:last-child { background: #123f79; }
+#frame #pair i { width: 27px; font-size: 31px; font-style: normal; text-shadow: 0 2px #11283f; }
+#frame #pair b { display: block; font-size: 21px; }
+#frame #pair.equal span { border-color: #fff6d9; box-shadow: 0 0 15px #fff0bead; }
+#frame #tags .rock { font-size: 19px; background: #173958; color: #fff3d1; }
