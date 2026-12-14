@@ -37,9 +37,12 @@ function duckling(parent: T.Group) {
   return (b: Board, frame: Pose, clock: number) => {
     stand.visible = frame.low || (b.take === 2 || b.take === 5);
     if (!stand.visible) return;
+    const finale = b.take === 7 && frame.bellHit && frame.serving && !frame.pieMiss;
+    const reach = finale ? ease(frame.t, 0.6, 0.42) * (1 - ease(frame.t, 1.16, 0.57)) : 0;
     const squish = frame.duckHit ? Math.sin(Math.PI * ease(frame.t, 0.6, 0.37)) : 0;
     const hop = frame.duckHit ? Math.sin(Math.PI * ease(frame.t, 0.97, 0.59)) : 0;
-    const stretch = frame.serving && frame.pieMiss ? ease(frame.t, 0.13, 0.54) * (1 - ease(frame.t, 0.78, 0.48)) : 0;
+    const stretch = frame.serving && frame.pieMiss ? ease(frame.t, 0.13, 0.54) * (1 - ease(frame.t, 0.78, 0.48)) :
+      reach * 0.5;
     spring.visible = stretch > 0.05;
     spring.scale.y = stretch;
     head.position.y = 52 + stretch * 216;
@@ -49,7 +52,7 @@ function duckling(parent: T.Group) {
     beak.scale.y = 1 + stretch * 1.5 + 1.32 * squish + 0.44 * hop;
     duck.scale.set(1 + squish * 0.12, 1 - 0.16 * squish, 1);
     duck.position.y = 5 + 19 * hop;
-    crumbs.visible = frame.served;
+    crumbs.visible = frame.served && frame.t >= (finale ? 1.04 : 0.91);
   };
 }
 

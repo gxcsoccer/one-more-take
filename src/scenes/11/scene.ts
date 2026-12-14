@@ -97,7 +97,7 @@ function reset(demo = false) {
   replaying = false;
   b = restore(s.level, s.sites);
   script = plan(b);
-  intro = s.phase === 'roll' || s.phase === 'result' ? supplyTime(b, s.misses > 0) : 0;
+  intro = s.phase === 'roll' || s.phase === 'result' ? supplyTime(b, s.attempts[s.level - 1] > 0) : 0;
   if (s.phase === 'album') return showAlbum();
   if (s.phase === 'wrap') return finish();
   enter(demo ? 'demo' : s.phase);
@@ -108,7 +108,7 @@ function next(level: Level) {
 }
 function attempt(again = false) {
   replaying = again;
-  intro = supplyTime(b, !again && s.misses > 0);
+  intro = supplyTime(b, s.attempts[s.level - 1] > 0);
   if (!again) {
     s.phase = 'roll';
     checkpoint();
@@ -234,8 +234,7 @@ function draw() {
   const edit = phase === 'edit', roll = phase === 'roll', done = phase === 'result';
   if (roll) action.style.setProperty('--time', (100 * elapsed / (intro + script.duration)).toFixed(1) + '%');
   const quiet = idleCue(idle, s.misses, done);
-  // Leave the halo visible between the kit's two lifts. A child looking
-  // up at exactly 15 seconds should still see every movable grip.
+  // Keep unplaced pieces visible between the kit's two lifts.
   const glint = idle >= 12 ? 0.43 + 0.57 * quiet.pulse : s.misses ? idleCue(idle + 11.4, s.misses, false).pulse : 0;
   pulse = edit && !input.held() ? Math.max(glint, attention) : 0;
   const demoPart = rehearsalBoard.parts[0];

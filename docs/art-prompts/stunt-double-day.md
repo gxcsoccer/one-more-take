@@ -1,6 +1,6 @@
 # 11 替身特技日 · 机位和出图记录
 
-> 这是早期跑道版的设计存档。八关版的场景、操作和实拍画面见[替身特技日](../plan/stunt-double-day.md)。
+> 这是早期跑道版的设计存档。七关版的场景、操作和实拍画面见[替身特技日](../plan/stunt-double-day.md)。
 
 [看两张玩法图](../concept/stunt-double-day/README.md)
 

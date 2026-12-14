@@ -82,9 +82,12 @@ export function storyboard(strip: HTMLElement, cues: ReturnType<typeof guidance>
       const limb = limbOf(move);
       const centre = limb === 'arm' ? frame.armBadge : frame.legBadge;
       const same = order.filter(m => limbOf(m) === limb);
-      const shin = limb === 'leg' && !playing && b.parts.some(q => q.kind === 'bone');
-      const shift = (same.indexOf(move) - (same.length - 1) * 0.5) * (shin ? 105 : 51);
-      const lift = shin ? 38 : limb === 'leg' && same.length > 1 ? 13 : 0;
+      const foot = limb === 'leg';
+      // Leave both the boot and the drag handles on the knee clear.
+      const showBoot = foot && !playing;
+      const shift = showBoot ? (move === 'back' ? -85 : b.take === 3 ? 124 : 96) :
+        (same.indexOf(move) - (same.length - 1) * 0.5) * 51;
+      const lift = showBoot ? 16 : 0;
       cues.anchor(i, screen(p(centre.x + shift, centre.y + lift)));
     }
   }

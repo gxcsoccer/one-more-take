@@ -5,9 +5,8 @@ import { askOwn, checkpointOf, develop, fresh, openLevel, type Save } from './pr
 
 const solutions: Site[][] = [
   ['high'], ['high', 'low'], ['back', 'kick', 'high', 'shin'], ['high', 'kick', 'leg', 'legBack'],
-  ['high', 'kick', 'low', 'arm', 'air', 'gut'], ['kick', 'high', 'low', 'air', 'gut', 'fork'],
-  ['kick', 'high', 'low', 'back', 'fork', 'armBack', 'legBack'],
-  ['back', 'low', 'high', 'kick', 'shin', 'air', 'gut', 'fork', 'legBack', 'armBack'],
+  ['high', 'kick', 'low', 'arm', 'air', 'gut'], ['kick', 'high', 'low', 'fork'],
+  ['high', 'back', 'low', 'kick', 'armBack', 'legBack'],
 ];
 const reopen = (s: Save) => checkpointOf(JSON.parse(JSON.stringify(s)));
 function complete() {
@@ -48,7 +47,8 @@ describe('Film, questions and evidence', () => {
     expect(openLevel(loaded, 1)).toBe(true);
     loaded.phase = 'roll';
     loaded.sites = ['high'];
-    expect(develop(loaded)?.data?.clean).toBe(true);
+    expect(develop(loaded)?.data).toMatchObject({ clean: true, attempt: 3 });
+    expect(reopen(loaded)?.attempts[0]).toBe(3);
     expect(reopen(loaded)?.stamped).toEqual([true]);
   });
   it('a messy reshoot cannot borrow the first-try stamp or replace its layout', () => {
@@ -57,14 +57,14 @@ describe('Film, questions and evidence', () => {
     expect(openLevel(s, 2)).toBe(true);
     s.phase = 'roll';
     s.sites[1] = 'high2';
-    expect(develop(s)?.data?.reason).toBe('stuckHigh');
+    expect(develop(s)?.data).toMatchObject({ reason: 'stuckHigh', attempt: 2 });
     s.phase = 'roll';
     s.sites[1] = 'low2';
-    expect(develop(s)?.data?.clean).toBe(false);
+    expect(develop(s)?.data).toMatchObject({ clean: false, attempt: 3 });
     expect(reopen(s)?.wins[1]).toEqual(['high', 'low']);
     expect(s.stamped.every(Boolean)).toBe(true);
     s.phase = 'wrap';
-    expect(reopen(s)?.stats).toMatchObject({ shots: 10, misses: 1 });
+    expect(reopen(s)?.stats).toMatchObject({ shots: 9, misses: 1 });
   });
   it('rejects invented awards, crossed parts, duplicate seats and tampered old saves', () => {
     const s = complete();
@@ -73,12 +73,14 @@ describe('Film, questions and evidence', () => {
       edit(bad);
       expect(reopen(bad)).toBeNull();
     };
-    reject(a => { a.wins[5][5] = 'arm'; });
+    reject(a => { a.wins[5][3] = 'arm'; });
     reject(a => { a.wins[2][3] = null; });
     reject(a => { a.wins[1][1] = 'high'; });
     reject(a => { a.wins[0][0] = 'air'; });
     reject(a => { a.sites[0] = null; });
-    reject(a => { a.stats.shots = 7; });
+    reject(a => { a.attempts.pop(); });
+    reject(a => { a.attempts[4]--; });
+    reject(a => { a.stats.shots = 6; });
     reject(a => { a.stats.asked = 4; });
     reject(a => { a.stamped.pop(); });
     reject(a => { a.sites.splice(2, 1); });
@@ -103,6 +105,6 @@ describe('Film, questions and evidence', () => {
     expect(askOwn(s, '  ' + q)).toMatchObject({ objectives: ['H03'], data: { question: q } });
     expect(askOwn(s, q)).toBeNull();
     expect(reopen(s)?.question).toBe(q);
-    expect(s.stats).toMatchObject({ asked: 0, shots: 8 });
+    expect(s.stats).toMatchObject({ asked: 0, shots: 7 });
   });
 });

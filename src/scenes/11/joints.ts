@@ -54,7 +54,7 @@ function bridge(parent: T.Group, link: Site) {
       ((muscle ? b.pins : b.gaps) as Site[]).includes(link);
     const focus = dress.selected >= 0 ? b.parts[dress.selected] : null;
     const target = dress.hover === link;
-    root.visible = present && !occupied.has(link) && ((!muscle && link !== 'shin') || dress.edit);
+    root.visible = present && (link !== 'stomach' || dress.edit) && !occupied.has(link) && ((!muscle && link !== 'shin') || dress.edit);
     if (!root.visible) return;
     place(root, atRest(b, link), link === 'shin' ? 59 : 30);
     glowing.visible = dress.edit && (target || (!!focus && choices(b, focus).includes(link)));
@@ -115,7 +115,7 @@ export function joints(parent: T.Group) {
   const bone = group(parent);
   panel(bone, cream, 0, 0, 0, 72, 20, 9);
   for (const x of [-35, 35]) for (const y of [-8, 8]) ball(bone, cream, x, y, 3, 14, 13, 8);
-  const boxes = Array.from({ length: 10 }, () => ({
+  const boxes = Array.from({ length: 6 }, () => ({
     tray: rack(parent), knob: gripKnob(parent), pipe: tube(parent),
   }));
   const gaps = [...pins, ...pipes, 'shin' as const].map(at => bridge(parent, at));
@@ -143,7 +143,7 @@ export function joints(parent: T.Group) {
         place(pipe, pos, dragging ? 92 : 36);
         pipe.rotation.z = direction(site);
       }
-      knob(dress.edit && !part.fixed, pos, dress.pulse, dress.selected === i || dragging);
+      knob(dress.edit && !part.fixed, pos, site ? 0 : dress.pulse, dress.selected === i || dragging);
     }
     for (const gap of gaps) gap(b, dress, occupied);
   };

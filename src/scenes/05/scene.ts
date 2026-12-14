@@ -163,13 +163,10 @@ function pause(on: boolean) {
   hud.paused(on);
   hud.update(true, on, s.level, s.wins.length, '');
 }
-function help() {
-  return t(keyboard ? 'ice.controls' : 'ice.touch');
-}
 function intro() {
   const save = book.checkpoint;
   const level = save?.phase === 'album' || save?.phase === 'wrap' ? total : (save?.level ?? 0);
-  opening(id, save, level, total, begin, help());
+  opening(id, save, level, total, begin);
 }
 function begin(saved?: Save) {
   closeCard();
@@ -189,17 +186,6 @@ function enter(n: number) {
 }
 let castSize = '',
   keyboard = false;
-// A mouse alone doesn't tell us whether a keyboard is in use. Keep
-// focus on the Start button if a player tabs into the title card.
-function titleHelp() {
-  const line = document.querySelector('#modal .controls');
-  if (line) line.textContent = help();
-}
-window.addEventListener('keydown', (e) => {
-  if (run.phase !== 'intro' || e.isComposing || e.metaKey || e.altKey || e.ctrlKey || !e.code) return;
-  keyboard = true;
-  titleHelp();
-});
 // A tap on the HUD (including a badge or the next arrow) also returns
 // the board to touch mode, without moving the selected spoon.
 window.addEventListener(
@@ -207,7 +193,6 @@ window.addEventListener(
   () => {
     if (!keyboard) return;
     keyboard = false;
-    if (run.phase === 'intro') titleHelp();
     cues.keys([]);
   },
   { capture: true }

@@ -88,8 +88,13 @@ export function circulation(parent: T.Group, gutWall: Point) {
   };
   const fork = {
     arm: vessel(parent, [p(482, 303), p(502, 280), p(510, 302), p(500, 340)]),
-    leg: vessel(parent, [p(482, 303), p(472, 379), p(494, 458), p(476, 519), p(416, 522), p(355, 508)]),
+    leg: vessel(parent, [p(482, 303), p(479, 379), p(494, 458), p(476, 519), p(416, 522), p(355, 508)]),
   };
+  // A short raised sleeve distinguishes the crossing from the junction.
+  const crossover = [0.17, 0.22, 0.27].map(u => along(fork.leg.route, u));
+  hose(fork.leg.root, 0x182935, path(crossover, 34), 13);
+  hose(fork.leg.root, 0xb9243c, path(crossover, 39), 10);
+  hose(fork.leg.root, 0xe04246, path(crossover, 44), 7);
   chevron(fork.leg.root, fork.leg.route, 0.38);
   // A small brass splitter remains visible under a fitted tube. Trace
   // both branches from the junction, even with the dark return behind it.
@@ -102,12 +107,13 @@ export function circulation(parent: T.Group, gutWall: Point) {
   // The fork joins the very same muscle anchors as the direct routes.
   // Draw and sample it from the same curves for both kinds of cargo.
   function outlet(flow: Flow, id: Limb) {
-    if (!flow.fork || flow[id].direct) return channels[id];
+    if (!flow.split) return channels[id];
     const line = fork[id].route;
     const split = id === 'arm' ? 0.78 : 0.38;
     return {
       near: channels.fork.near,
-      at: (u: number) => u <= split ? channels.fork.at(u / split) : along(line, (u - split) / (1 - split)),
+      at: (u: number) => u <= split || !flow.fork ? channels.fork.at(u / split, flow.fork) :
+        along(line, (u - split) / (1 - split)),
     };
   }
   const lung = vessel(parent, [heart, p(350, 292), p(326, 275), p(283, 269), lungWall], true);
@@ -119,15 +125,15 @@ export function circulation(parent: T.Group, gutWall: Point) {
   chevron(channels.gut.end.root, channels.gut.end.route, 0.47);
   // Red cells have their own motion. They pass the coloured
   // supplies to a muscle without disappearing along with them.
-  const cells = Array.from({ length: 12 }, () => cell(parent));
+  const cells = Array.from({ length: 9 }, () => cell(parent));
   const glints = cells.map(() => ball(parent, lamp(0xffaa8f), 0, 0, 0, 5.2, 4.6, 2));
   const stops = [cell(parent), cell(parent)];
 
   function display(b: Board, flow: Flow, spots: Muscle[], age: number, seconds: number) {
     for (const name of pipes) channels[name].fixed.visible = !b.gaps.includes(name);
-    channels.stomach.root.visible = b.gaps.includes('stomach');
-    const forked = b.gaps.includes('fork');
-    channels.fork.root.visible = fork.arm.root.visible = fork.leg.root.visible = forked;
+    channels.stomach.root.visible = flow.stomach;
+    channels.arm.root.visible = channels.leg.root.visible = !flow.split;
+    channels.fork.root.visible = fork.arm.root.visible = fork.leg.root.visible = flow.split;
     const preview = age <= 0;
     let used = 0, blocked = 0;
     function drop(at: Point) { place((preview ? glints : cells)[used++], at, 83); }
@@ -136,7 +142,7 @@ export function circulation(parent: T.Group, gutWall: Point) {
       const part = flow[id], backId = id === 'arm' ? 'armBack' : 'legBack';
       const out = outlet(flow, id), back = channels[backId];
       const available = spots.filter(s => armPin(s.pin) === (id === 'arm'));
-      if (!part.out && age > 2.41) stop(id);
+      if (!part.out && age > 2.41 && (!flow.split || id === 'arm')) stop(flow.split ? 'fork' : id);
       if (part.out && !part.back && age > 3.24) stop(backId);
       // Follow one cell. On a complete circuit it returns via the lungs
       // and starts the next lap at the same heart, with no jump or reset.
@@ -162,14 +168,6 @@ export function circulation(parent: T.Group, gutWall: Point) {
     }
     beat('arm');
     beat('leg');
-    if (forked) {
-      // Show the unused branches stopping, too. This lets a child
-      // compare the two short routes with the joint supply during setup.
-      if (!flow.fork) drop(channels.fork.at((seconds % 1.32) / 1.32, false));
-      else for (const id of ['arm', 'leg'] as const) {
-        if (!flow[id].direct) drop(channels[id].at((seconds % 1.53) / 1.53, false));
-      }
-    }
     for (const offset of [0, 1.41]) {
       const t = (seconds + offset) % 2.82;
       drop(t < 1.35 ? along(food.route, t / 1.35) : channels.gut.at((t - 1.35) / 1.47, flow.nutrients));

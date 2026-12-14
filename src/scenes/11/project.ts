@@ -26,7 +26,7 @@ export function project(set: SetView, b: Board, run: Script, f: Frame) {
   const poseAt = pose(run, at);
   const dress = dressing(b, !!f.edit, f.selected ?? -1, f.drag ?? null, f.pulse ?? 0);
   set.slump(flop);
-  const fed = b.take < 4 || supply >= intake - 0.45;
+  const fed = b.take < 4 || supply >= intake - 0.16;
   const { spots, positions } = set.limbs(b, run.flow, poseAt, dress, fed, clock, removed, flop);
   set.body(b, run.flow, supply, clock, time, spots, f.breathOnly);
   set.stunt(b, poseAt, f.breathOnly ? 0 : supply, clock, flop, !f.hideBall);

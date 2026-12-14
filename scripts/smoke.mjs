@@ -124,7 +124,8 @@ async function monster() {
   if (catModel.surfaceGap > 0.35) fail(`the judged cat surface is ${catModel.surfaceGap.toFixed(2)} cm from the model's on average`);
   if (catModel.height < 7 || catModel.height > 9.5 || catModel.width > 6 || catModel.depth > 5.4) fail(`cat size is off: ${JSON.stringify(catModel)}`);
   console.log(`cat model: ${JSON.stringify(Object.fromEntries(Object.entries(catModel).map(([k, v]) => [k, +v.toFixed(2)])))}`);
-  if (await page.locator('.controls').isVisible()) fail('Keyboard instructions on a touch screen');
+  if (!(await page.isVisible('.controls')) || !(await page.textContent('.controls')).includes('Slide the lamp'))
+    fail('Expected the touch gesture before the first key');
   const lame = await browser.newPage({ viewport: page.viewportSize() });
   await lame.addInitScript(watchWords);
   lame.on('console', m => { if (/Raw translation key|Missing .* translation/.test(m.text())) errors.push(m.text()); });
@@ -134,7 +135,9 @@ async function monster() {
   lame.setDefaultTimeout(30000 * SLOW);
   await lame.goto(`${server.resolvedUrls.local[0]}?scene=monster`, { waitUntil: 'commit' });
   await lame.waitForFunction(() => window.__omt && window.__omt.art.ready, null, { timeout: 30000 * SLOW });
-  if (!(await lame.locator('.controls').isVisible())) fail('Keyboard instructions missing on desktop');
+  if (!(await lame.textContent('.controls')).includes('Slide the lamp')) fail('Mouse alone selected keyboard help');
+  await lame.keyboard.press('Tab');
+  if (!(await lame.textContent('.controls')).includes('W / S')) fail('Keyboard instructions missing after Tab');
   const some = await lame.evaluate(() => window.__omt.art.loaded.sort());
   const pair = await lame.evaluate(() => {
     const o = window.__omt;
@@ -428,10 +431,12 @@ async function monster() {
   if ((await omt('o.saved.run')) === finished) fail('Shadow Monster: replay reused the previous take book');
   const firstReplay = await omt('o.saved.run');
   await page.click('.shoot-pause');
+  page.once('dialog', dialog => dialog.accept());
   await page.click('.shoot-restart');
   await page.waitForSelector('body.shoot-live');
   if (await omt('o.saved.run') === firstReplay || await page.locator('.shoot-menu').isVisible()) fail('Start over stayed in pause');
   await page.reload();
+  page.once('dialog', dialog => dialog.accept());
   await page.click('#restart');
   await phase('live');
   if (await omt('o.stats.scared || o.stats.woke || o.stats.shots')) fail('Shadow Monster: replay kept the previous scores');

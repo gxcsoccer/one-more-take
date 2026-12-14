@@ -10,8 +10,22 @@ import { bank, rounds } from './questions';
 
 const words = (key: string) => t('stunt.' + key);
 const ideas: [string, Level[]][] = [
-  ['skeleton', [3]], ['muscle', [1, 2]], ['breath', [6]], ['digestion', [5]], ['bloodFlow', [4, 7, 8]],
+  ['skeleton', [3]], ['muscle', [1, 2]], ['breath', [6]], ['digestion', [5]], ['bloodFlow', [4, 7]],
 ];
+
+/** A child's words stay text, including when they look like markup. */
+function questionBox(parent: Element, s: Save) {
+  const box = document.createElement('aside'), label = document.createElement('strong');
+  box.className = 'stunt-own';
+  label.textContent = words('ownTitle');
+  parent.append(box);
+  function show() {
+    box.hidden = !s.question;
+    box.replaceChildren(label, s.question);
+  }
+  show();
+  return show;
+}
 
 export function gold() {
   return `<svg viewBox="0 0 64 64" aria-hidden="true" class="gold-seal">
@@ -31,8 +45,8 @@ export function filmBook(set: SetView) {
     if (prints.has(key)) return prints.get(key)!;
     const b = restore(n, sites), run = plan(b);
     const close = n === 5 || n === 6;
-    const at = close ? -1 : n === 3 ? 1.19 : n === 7 ? span - 0.07 : run.duration;
-    const supply = n < 4 ? 0 : n === 5 ? 3.12 : n === 6 ? 1.47 : intake;
+    const at = close ? -1 : n === 3 ? 1.19 : n === 7 ? 2 * span + 1.33 : run.duration;
+    const supply = n < 4 ? 0 : n === 5 ? 3.49 : n === 6 ? 0.87 : intake;
     project(set, b, run, { at, supply, clock: 0.6, time: Math.max(0, at) + supply });
     const src = n === 5 ? set.print(false, p(261, 417), 2.9) : n === 6 ? set.print(false, p(288, 243), 2.16)
       : n === 3 ? set.print(false, p(288, 526), 1.79) : set.print();
@@ -60,9 +74,9 @@ export function filmBook(set: SetView) {
   }
   function show(s: Save, again: (level: Level) => void, finish: () => void) {
     current = undefined;
-    const el = card(`<header><h1>${words('albumTitle')}</h1><p>${words('albumHint')}</p></header>
+    const el = card(`<header><h1>${words('albumTitle')}</h1><p>${words('model')}</p></header>
       <div class="stunt-ideas"></div>
-      <footer><p>${words('model')}</p><button class="big" id="to-wrap">${words('wrapNext')}</button></footer>`);
+      <footer><p>${words('albumHint')}</p><button class="big" id="to-wrap">${words('wrapNext')}</button></footer>`);
     el.classList.add('stunt-album');
     for (const [idea, takes] of ideas) {
       const row = document.createElement('div');
@@ -88,6 +102,7 @@ export function filmBook(set: SetView) {
       }
       el.querySelector('.stunt-ideas')!.append(row);
     }
+    questionBox(el, s);
     $('to-wrap').onclick = finish;
   }
   function redraw(s: Save, again: (level: Level) => void, finish: () => void) {
@@ -118,6 +133,30 @@ export function wrapCard(s: Save, album: Album, again: () => void, press: () => 
       <table><thead><tr>${head}</tr></thead><tbody></tbody></table>
     </details>`, again, press, expanded);
   $('to-album').onclick = photos;
+  const paper = document.querySelector('.wrap-lead .newspaper');
+  let updatePaper: (() => void) | undefined;
+  if (paper) {
+    $('to-album').after($('ask-own'));
+    const story = document.createElement('div');
+    story.className = 'stunt-story';
+    const columns = document.createElement('div');
+    columns.className = 'stunt-findings';
+    // The first interview rotates. Match each photograph to the actual
+    // question on this shoot, even if a print could not be saved.
+    paper.querySelectorAll('.photo-fact').forEach(label => label.remove());
+    for (const [i, round] of rounds.entries()) {
+      const first = entries.find(e => e.kind === 'quiz' && e.data?.round === round);
+      const q = bank.find(question => question.id === first?.data?.question);
+      const column = document.createElement('div'), title = document.createElement('strong');
+      title.className = 'photo-fact';
+      title.textContent = answers[i].caption;
+      column.append(title, q ? words(q.id.slice('double-'.length) + '.finding') : '');
+      columns.append(column);
+    }
+    story.append(columns);
+    updatePaper = questionBox(story, s);
+    paper.append(story);
+  }
   const rows = $('notebook').querySelector('tbody')!;
   for (const { data, kind } of entries) {
     if (kind === 'quiz' || !data || typeof data.reason !== 'string' || !Number.isInteger(data.level) ||
@@ -139,6 +178,7 @@ export function wrapCard(s: Save, album: Album, again: () => void, press: () => 
     if (!entry) return;
     book.record(entry);
     checkpoint();
+    updatePaper?.();
     update();
   };
   update();

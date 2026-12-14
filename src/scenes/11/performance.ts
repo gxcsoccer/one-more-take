@@ -4,7 +4,7 @@ import { angle, armMove, clamp, ease, elbow, ends, knee, mix, p, pieStart, side,
 export type Limb = 'arm' | 'leg';
 export type Reason = 'loose' | 'away' | 'stuckHigh' | 'stuckLow' | 'wrongKick' | 'wrongBack' |
   'noArm' | 'noLeg' | 'noBloodArm' | 'noBloodLeg' | 'return' | 'air' | 'noFood' | 'stomach' | 'both' |
-  'bone' | 'armBone' | 'shareArm' | 'shareLeg';
+  'bone' | 'armBone' | 'fork';
 export type Miss = { reason: Reason; limb: Limb; at?: Point; muscle?: number };
 export type Beat = { moves: Move[]; arm: number; leg: number; miss: Miss | null };
 export const span = 1.92;
@@ -14,14 +14,15 @@ export const limbOf = (move: Move): Limb => armMove(move) ? 'arm' : 'leg';
  * Only a cue from the storyboard calls for a pull. */
 export function circuit(b: Board) {
   const fitted = (gap: Tube) => b.parts.some(q => q.kind === 'tube' && q.site === gap);
-  const joined = (gap: Tube) => gap === 'stomach' ? fitted(gap) : !b.gaps.includes(gap) || fitted(gap);
+  const joined = (gap: Tube) => !b.gaps.includes(gap) || fitted(gap);
   const oxygen = joined('air'), nutrients = joined('gut');
-  const fork = b.gaps.includes('fork') && fitted('fork');
+  const split = !!b.split, fork = split && joined('fork');
   function limb(id: Limb) {
-    const direct = joined(id), out = direct || fork, back = joined(id === 'arm' ? 'armBack' : 'legBack');
-    return { out, direct, back, round: out && back, ready: out && back && oxygen && nutrients };
+    const out = split ? fork : joined(id), back = joined(id === 'arm' ? 'armBack' : 'legBack');
+    return { out, back, round: out && back, ready: out && back && oxygen && nutrients };
   }
-  return { oxygen, nutrients, fork, stomach: joined('stomach'), arm: limb('arm'), leg: limb('leg') };
+  const arm = limb('arm'), leg = limb('leg'), stomach = fitted('stomach');
+  return { oxygen, nutrients, split, fork, stomach, arm, leg, complete: arm.ready && leg.ready && !stomach };
 }
 export type Flow = ReturnType<typeof circuit>;
 const opposite: Record<Move, Move> = { high: 'low', low: 'high', kick: 'back', back: 'kick' };
@@ -43,13 +44,18 @@ function command(b: Board, flow: Flow, move: Move, from: number) {
   // stop. It must never jump to the centre of an empty socket.
   if (!flow.oxygen) return fail(flow.nutrients ? 'air' : 'both', ends('air')[0]);
   if (!flow.nutrients) return fail(flow.stomach ? 'stomach' : 'noFood', ends('gut')[0]);
-  if (!flow[limb].out) {
-    const other = flow[limb === 'arm' ? 'leg' : 'arm'];
-    if (b.gaps.includes('fork') && other.direct)
-      return fail(limb === 'arm' ? 'shareArm' : 'shareLeg', ends(limb)[0]);
+  if (flow.split && !flow.fork) return fail('fork', ends('fork')[0]);
+  if (!flow[limb].out)
     return fail(limb === 'arm' ? 'noBloodArm' : 'noBloodLeg', first == null ? ends(limb)[0] : undefined, first);
-  }
   if (!flow[limb].back) return fail('return', ends(limb === 'arm' ? 'armBack' : 'legBack')[0]);
+  // A quiet limb also needs its outward and return route. Never award
+  // a take on the strength of the cued muscle alone.
+  if (!flow.complete) {
+    const other = limb === 'arm' ? 'leg' : 'arm';
+    if (flow.stomach) return fail('stomach', ends('stomach')[0]);
+    if (!flow[other].out) return fail(other === 'arm' ? 'noBloodArm' : 'noBloodLeg', ends(other)[0]);
+    return fail('return', ends(other === 'arm' ? 'armBack' : 'legBack')[0]);
+  }
   const bone = b.parts.find(q => q.kind === 'bone');
   if (limb === 'leg' && bone?.site === null && first != null) return fail('bone', undefined, first);
   if (limb === 'arm' && b.missingArm) return fail('armBone', undefined, first);
@@ -88,7 +94,7 @@ export function plan(b: Board) {
 export type Script = ReturnType<typeof plan>;
 export const intake = 4.95;
 export const supplyTime = (b: Board, seen: boolean) =>
-  b.take < 4 ? 0 : b.take >= 6 || seen ? 2.15 : intake;
+  b.take < 4 ? 0 : b.take >= 6 || seen ? 1.85 : intake;
 
 const hand = (r: number) => swing(elbow, 216, 0, r);
 const resting = (w: Point) => p(w.x, w.y - 44);
@@ -123,13 +129,14 @@ export function pose(script: Script, time: number) {
   const flight = clamp((t - launch) / airTime);
   const pie = mix(serving ? contact : pieStart, splat, flight);
   pie.y -= (serving ? 167 : arc) * flight * (1 - flight);
-  const carried = caught || (serving && !pieMiss);
+  const holding = !low && !high && startArm === angle.high;
+  const carried = caught || holding || (serving && !pieMiss);
   const pieAt = carried ? resting(wrist) : pie;
   const armBadge = swing(elbow, 151, 0, arm);
-  const legBadge = swing(knee, 0, 58, leg);
+  const legBadge = swing(knee, 0, 31, leg);
   return { index, t, beat, active, high, low, kick, back, pull, arm, leg, wrist,
     flight: carried ? 0 : flight, caught, served, serving, hit, pie: pieAt,
-    armBadge, legBadge, showPie: high || serving, pieMiss,
+    armBadge, legBadge, showPie: high || serving || holding, pieMiss,
     bootHit: kick && beat.leg === angle.kick && t >= 0.6,
     bellHit: back && beat.leg === angle.back && t >= 0.6,
     duckHit: low && beat.arm === angle.low && t >= 0.61 };

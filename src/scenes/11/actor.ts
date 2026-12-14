@@ -113,8 +113,12 @@ export function stunt(parent: T.Group, stage: T.Group) {
     play(b, frame, clock, onSet);
     const give = serving && !pieMiss ? ease(t, 0.65, 0.45) : 0;
     const waiting = !frame.showPie && b.beats.slice(frame.index + 1).some(step => step.includes('high'));
-    const pos = waiting ? { ...pieStart } : mix(frame.pie, p(831, 579), give);
-    if (give > 0) pos.x += 61 * Math.sin(Math.PI * give);
+    const finale = b.take === 7 && bellHit && serving;
+    const pos = waiting ? { ...pieStart } : mix(frame.pie, p(831, finale ? 453 : 579), give);
+    if (give > 0) {
+      pos.x += (finale ? 112 : 61) * Math.sin(Math.PI * give);
+      if (finale) pos.y -= 72 * Math.sin(Math.PI * give);
+    }
     const gulp = Math.sin(Math.PI * ease(feed, 0.78, 0.69));
     const shock = Math.sin(Math.PI * ease(t, hitAt, 0.38));
     const failed = !!frame.beat.miss;
@@ -137,7 +141,7 @@ export function stunt(parent: T.Group, stage: T.Group) {
     jaw.scale.set(0.65 + 0.66 * joy + 0.5 * gulp, 0.42 + 1.2 * gulp + 0.48 * joy + (hit ? 1 : flop + 0.64 * strain), 1);
     pie.visible = waiting || (showPie && !hit && give < 1);
     place(pie, pos, 98);
-    pie.scale.setScalar(1 - give);
+    pie.scale.setScalar(1 - (finale ? ease(t, 0.91, 0.19) : give));
     pie.rotation.z = caught || waiting ? 0 : flight * 0.61 - give * 0.54;
     foam.visible = hit;
     foam.scale.set(1 + 0.21 * shock, 1 - 0.25 * shock, 1);
@@ -145,8 +149,8 @@ export function stunt(parent: T.Group, stage: T.Group) {
     sling.rotation.z = 0.22 * Math.sin(Math.PI * ease(t, 0.31, 0.38));
     lines.forEach(line => line.visible = !waiting && sling.visible && t > 0.03 && t < 0.48);
     const cheer = caught || duckHit || bellHit || bootHit;
-    const at = caught || hit ? pos : bellHit ? p(144, 575) : duckHit ? p(831, 566) : p(897, 479);
-    const burstAt = hit ? hitAt : caught ? caughtAt : bellHit ? 0.6 : duckHit ? 0.89 : 1.41;
+    const at = caught || hit ? pos : finale ? p(831, 493) : bellHit ? p(144, 575) : duckHit ? p(831, 566) : p(897, 479);
+    const burstAt = hit ? hitAt : caught ? caughtAt : finale ? 1.01 : bellHit ? 0.6 : duckHit ? 0.89 : 1.41;
     const q = ease(t, burstAt, hit ? 0.36 : 0.59);
     sparks.forEach(({ bright, drop }, i) => {
       bright.visible = cheer && !hit && q > 0;

@@ -7,13 +7,13 @@ export const width = 1024, height = 768;
 export const elbow = p(669, 361), knee = p(318, 573);
 export const shoulder = p(487, 361), hip = p(304, 490);
 export const heart = p(343, 351), mouth = p(276, 183);
-export const loose = p(565, 453);
+export const loose = p(599, 369);
 export const pieStart = p(926, 176);
 export const halfTube = 36;
 
-export type Take = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type Take = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type Level = Exclude<Take, 0>;
-export const levels: Level[] = [1, 2, 3, 4, 5, 6, 7, 8];
+export const levels: Level[] = [1, 2, 3, 4, 5, 6, 7];
 export type Move = 'high' | 'low' | 'kick' | 'back';
 export type Pin = Move | 'high2' | 'low2';
 export type Tube = 'air' | 'gut' | 'stomach' | 'arm' | 'leg' | 'armBack' | 'legBack' | 'fork';
@@ -29,6 +29,8 @@ export type Board = {
   beats: Move[][];
   pins: Pin[];
   gaps: Tube[];
+  /** A splitter replaces both direct routes, even when its stem is open. */
+  split?: boolean;
   parts: Part[];
   /** The camera can pull out the arm bone for an interview prediction. */
   missingArm?: boolean;
@@ -37,9 +39,6 @@ export const angle = { high: -Math.PI * 0.267, low: Math.PI * 0.267, kick: -1.12
 export const armPins: Pin[] = ['high', 'low', 'high2', 'low2'];
 export const pins: Pin[] = [...armPins, 'kick', 'back'];
 export const pipes: Tube[] = ['air', 'gut', 'stomach', 'arm', 'leg', 'armBack', 'legBack', 'fork'];
-const sources: Tube[] = ['air', 'gut', 'stomach', 'arm', 'leg'];
-const split: Tube[] = ['arm', 'leg', 'fork'];
-const returns: Tube[] = ['armBack', 'legBack'];
 const muscle = (pin: Pin | null, rack: Point, fixed = false): Part =>
   ({ kind: 'muscle', site: pin, rack, fixed });
 const sewn = (pin: Pin) => muscle(pin, p(0, 0), true);
@@ -61,27 +60,22 @@ export function board(take: Take): Board {
       parts: [sewn('high'), muscle(null, p(566, 398))] };
     case 3: return { take, beats: [['back'], ['kick', 'high']], pins: [...armPins, 'kick'], gaps: [],
       parts: [sewn('back'), muscle(null, p(609, 567)), muscle(null, p(772, 567)), bone(899, 567)] };
-    case 4: return { take, beats: [['kick']], pins: [], gaps: ['arm', 'armBack', 'leg', 'legBack'],
-      parts: [sewn('high'), sewn('kick'), tube('arm'), tube('armBack')] };
+    case 4: return { take, beats: [['kick']], pins: [], gaps: ['leg', 'legBack'],
+      parts: [sewn('high'), sewn('kick'), tube(null, 598), tube(null, 759)] };
+    // Two opposing pulls need both supplies. The stomach is a tempting
+    // socket, but the yellow food molecules enter at the small intestine.
     case 5: return { take, beats: [['low'], ['high']], pins: ['high2', 'low', 'low2'],
-      gaps: sources, parts: [sewn('high'), sewn('kick'), muscle('high2', p(567, 556)),
-        tube('arm'), tube('leg'), tube(null, 694)] };
-    // One spare link after joining the two sources. An outlet to one
-    // limb wastes it. The junction beyond the middle gap serves both.
-    case 6: return { take, beats: [['kick'], ['high'], ['low']], pins, gaps: [...sources, 'fork'],
+      gaps: ['air', 'gut', 'stomach', 'arm'], parts: [sewn('high'), sewn('kick'), muscle('high2', p(567, 556)),
+        tube('arm'), tube(null, 571), tube(null, 725)] };
+    // Start from scratch. One common stem, then three different pulls.
+    case 6: return { take, beats: [['kick'], ['high'], ['low']], pins, split: true, gaps: ['fork'],
       parts: [muscle(null, p(607, 583)), muscle(null, p(770, 583)), muscle(null, p(933, 583)),
-        tube(null, 553, 482), tube(null, 789, 482), tube(null, 937, 482)] };
-    // Two simultaneous pairs. The direct paths look fine on the way out,
-    // but both muscles need a way home too.
-    case 7: return { take, beats: [['kick', 'high'], ['back', 'low']], pins: [...armPins, 'back'],
-      gaps: [...split, ...returns], parts: [sewn('kick'), muscle('high', p(597, 567)),
-        muscle('high2', p(758, 567)), muscle(null, p(917, 567)), tube('arm'), tube('leg'), tube(null, 601)] };
-    // Eight ends with a bell reprise. Repair the missing support and
-    // choreograph four pulls with five lengths of tubing.
-    case 8: return { take, beats: [['back'], ['kick', 'high'], ['back', 'low']], pins: [...armPins, 'kick'],
-      gaps: [...sources, 'fork', ...returns], parts: [sewn('back'), muscle('low', p(600, 576)),
-        muscle('low2', p(762, 576)), muscle(null, p(928, 576)), bone(566, 576),
-        tube('air'), tube('stomach'), tube('arm'), tube('legBack'), tube(null, 729)] };
+        tube(null, 565, 477)] };
+    // Hold the pie through the kick. A second heel strike releases
+    // the spring just as the other arm muscle lowers the pie.
+    case 7: return { take, beats: [['back', 'high'], ['kick'], ['back', 'low']], pins: ['high2', 'low', 'low2', 'kick'],
+      split: true, gaps: ['armBack', 'legBack'], parts: [sewn('high'), sewn('back'),
+        muscle('high2', p(583, 567)), muscle(null, p(606, 567)), tube(null, 725), tube(null, 883)] };
   }
 }
 
@@ -100,7 +94,7 @@ export function socket(site: Site, turn = 0): Point {
     case 'shin': return p(318, 634);
     case 'fork': return p(427, 303);
     case 'arm': return p(433, 236);
-    case 'armBack': return p(433, 370);
+    case 'armBack': return p(419, 370);
     case 'leg': return p(451, 475);
     case 'legBack': return p(379, 446);
     case 'air': return p(266, 294);

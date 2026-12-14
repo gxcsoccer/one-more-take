@@ -5,7 +5,7 @@ import { circuit } from './performance';
 import { board, dist, ends, heart, p, pipes } from './model';
 
 describe('Visible circulation', () => {
-  const { channels, outlet } = circulation(new Group(), p(230, 464));
+  const { channels, outlet, display } = circulation(new Group(), p(230, 464));
   it('each gap stops at the incoming mouth, including the two return routes', () => {
     for (const id of pipes) {
       const line = channels[id];
@@ -31,7 +31,13 @@ describe('Visible circulation', () => {
   });
   it('carries both colours through a shared stem right up to the same tendons', () => {
     const b = board(6);
-    b.parts[5].site = 'fork';
+    const open = circuit(b);
+    display(b, open, [], 4, 2);
+    for (const id of ['arm', 'leg'] as const) {
+      expect(channels[id].root.visible).toBe(false);
+      expect(outlet(open, id).at(1)).toEqual(ends('fork')[0]);
+    }
+    b.parts[3].site = 'fork';
     const flow = circuit(b);
     for (const limb of ['arm', 'leg'] as const) {
       const route = outlet(flow, limb);

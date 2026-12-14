@@ -66,7 +66,7 @@ export function mount() {
 export function poster(saved: Save | null, start: (saved?: Save) => void, sample: HTMLElement) {
   const over = saved && ['album', 'wrap'].includes(saved.phase);
   const at = !saved ? 0 : over ? total : saved.level - 1;
-  opening(id, saved, at, total, start, words('touch'));
+  opening(id, saved, at, total, start);
   const sheet = $('modal').querySelector('.sheet')!;
   sheet.id = 'poster';
   const tag = document.createElement('div');
@@ -76,11 +76,6 @@ export function poster(saved: Save | null, start: (saved?: Save) => void, sample
   const controls = sheet.querySelector('p.controls')!;
   controls.prepend(sample);
   if (!saved) $('go').textContent = words('start');
-  if (!navigator.maxTouchPoints) {
-    const hint = document.createElement('small');
-    hint.textContent = words('controls');
-    sheet.append(hint);
-  }
 }
 
 export function prompt(s: Save, phase: Phase, run: Script, changed: boolean) {
@@ -103,7 +98,7 @@ export function label(s: Save, phase: Phase, run: Script, skipping: boolean, ui:
     $(key).querySelector('span')!.textContent = words(key);
   }
   const progress = $('progress');
-  progress.querySelector('b')!.textContent = t('stunt.film', { n: s.level });
+  progress.querySelector('b')!.textContent = t('stunt.film', { n: s.level, total });
   const fresh = !s.misses;
   const clean = won && fresh;
   progress.querySelector('span')!.textContent = words(clean ? 'clean' : fresh ? 'frame' : 'spent');

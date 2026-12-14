@@ -61,6 +61,8 @@ export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
   render();
 }
 
+export const confirmRestart = () => window.confirm(t('restart.confirm'));
+
 export function playHud(waves: readonly unknown[], total: number, pause: (on: boolean) => void, restart: () => void) {
   document.body.classList.add('shoot');
   const hud = $('hud');
@@ -80,7 +82,11 @@ export function playHud(waves: readonly unknown[], total: number, pause: (on: bo
   };
   const resumeBtn = button('shoot-resume', () => pause(false));
   const scenesBtn = button('shoot-scenes', showScenes);
-  const restartBtn = button('shoot-restart', () => { pause(false); restart(); });
+  const restartBtn = button('shoot-restart', () => {
+    if (!confirmRestart()) return;
+    pause(false);
+    restart();
+  });
   pauseBtn.textContent = 'Ⅱ';
   pauseBtn.onclick = () => pause(true);
   return {

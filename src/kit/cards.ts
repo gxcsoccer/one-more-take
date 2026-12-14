@@ -1,21 +1,48 @@
 import { lang, rich, t } from '../i18n';
 import type { Album } from './album';
 import type { Evidence } from './evidence';
-import { card, closeCard, showScenes } from './hud';
+import { card, closeCard, confirmRestart, showScenes } from './hud';
 import type { Question } from './quiz';
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function opening<T>(id: string, saved: T | null, done: number, total: number, start: (saved?: T) => void, controls?: string) {
-  const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
-  const hint = controls ?? (touch ? '' : t(id + '.controls'));
+// A desktop browser can be a tablet in disguise. Wait for an actual key.
+// Keep the same buttons (and focus) while swapping the line underneath.
+let titleInput: AbortController | undefined;
+let keyboard = false;
+export function opening<T>(id: string, saved: T | null, done: number, total: number, start: (saved?: T) => void) {
+  titleInput?.abort();
+  const input = titleInput = new AbortController();
   const label = !saved ? t('go') : done === total ? t('review.last')
     : t(id + '.continue', { n: done + 1, total });
   const el = card(`<h1>${t(id + '.name')}</h1><p>${rich(id + '.p')}</p>
-    ${hint ? `<p class="controls">${hint}</p>` : ''}<button class="big" id="go">${label}</button>
+    <p class="controls"><span></span></p><button class="big" id="go">${label}</button>
     ${saved ? `<button class="big ghost" id="restart">${t('restart')}</button>` : ''}`);
-  el.querySelector<HTMLElement>('#go')!.onclick = () => { closeCard(); start(saved ?? undefined); };
-  if (saved) el.querySelector<HTMLElement>('#restart')!.onclick = () => { closeCard(); start(); };
+  const line = el.querySelector<HTMLElement>('.controls span')!;
+  function hint(keys: boolean) {
+    keyboard = keys;
+    line.textContent = t(id + (keys ? '.controls' : '.touch'));
+  }
+  hint(keyboard);
+  const { signal } = input;
+  window.addEventListener('keydown', e => {
+    if (!keyboard && !e.isComposing && !e.metaKey && !e.altKey && !e.ctrlKey && e.code && e.code !== 'Unidentified')
+      hint(true);
+  }, { signal });
+  window.addEventListener('pointerdown', e => {
+    // Do not move the button out from under a finger before pointerup.
+    if (keyboard && !(e.target instanceof Element && e.target.closest('#go,#restart'))) hint(false);
+  }, { signal });
+  function play(resume?: T) {
+    input.abort();
+    keyboard = false;
+    closeCard();
+    start(resume);
+  }
+  el.querySelector<HTMLElement>('#go')!.onclick = () => play(saved ?? undefined);
+  if (saved) el.querySelector<HTMLElement>('#restart')!.onclick = () => {
+    if (confirmRestart()) play();
+  };
 }
 
 /** Only show numbers from the device log. Never use a saved string as markup. */

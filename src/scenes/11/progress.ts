@@ -11,7 +11,9 @@ export type Save = {
   level: Level;
   phase: 'edit' | 'roll' | 'result' | 'album' | 'wrap';
   sites: Layout;
+  /** Misses in this pursuit of gold. Attempts include every reshoot. */
   misses: number;
+  attempts: number[];
   wins: Layout[];
   stamped: boolean[];
   stats: ReturnType<typeof counts> & { misses: number };
@@ -21,7 +23,7 @@ export type Save = {
 export const layout = (b: Board) => b.parts.map(p => p.site);
 export function fresh(run: number): Save {
   return {
-    run, level: 1, phase: 'edit', sites: layout(board(1)), misses: 0,
+    run, level: 1, phase: 'edit', sites: layout(board(1)), misses: 0, attempts: levels.map(() => 0),
     wins: [], stamped: [], stats: { ...counts(), misses: 0 }, question: '',
   };
 }
@@ -59,15 +61,16 @@ function valid(level: Level, sites: unknown): sites is Layout {
 export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
   if (s.phase !== 'roll') return null;
   const b = restore(s.level, s.sites), { beats, miss, flow } = plan(b);
-  const attempt = s.misses + 1, i = s.level - 1;
+  const i = s.level - 1, attempt = ++s.attempts[i];
+  const clean = !miss && !s.misses;
   s.phase = 'result';
   s.stats.shots++;
   if (miss) {
     s.misses++;
     s.stats.misses++;
-  } else if (!s.stamped[i] || attempt === 1) {
+  } else if (!s.stamped[i] || clean) {
     s.wins[i] = s.sites.slice();
-    s.stamped[i] = attempt === 1;
+    s.stamped[i] = clean;
   }
   return {
     run: s.run, shot: 'stunt-' + s.level, kind: miss ? 'take' : 'got-shot',
@@ -75,7 +78,7 @@ export function develop(s: Save): Omit<Evidence, 'at' | 'level'> | null {
     data: {
       level: s.level, attempt, setup: s.sites.join(','), beat: beats.length,
       cue: beats.at(-1)!.moves.join(','), reason: miss?.reason ?? 'win' + s.level,
-      right: !miss, clean: !miss && attempt === 1,
+      right: !miss, clean,
       ...(s.level < 4 ? {} : {
         oxygen: flow.oxygen, nutrients: flow.nutrients, shared: flow.fork,
         armRound: flow.arm.round, legRound: flow.leg.round,
@@ -100,6 +103,9 @@ export function checkpointOf(raw: unknown): Save | null {
   if (!s?.stats || !Array.isArray(s.wins) || !Array.isArray(s.stamped) ||
       !levels.includes(s.level) || !['edit', 'roll', 'result', 'album', 'wrap'].includes(s.phase)) return null;
   const done = s.wins.length, v = s.stats;
+  if (!Array.isArray(s.attempts) || s.attempts.length !== total ||
+      !s.attempts.every((n, i) => count(n) && (i < done ? n > 0 : i === done || n === 0)) ||
+      s.attempts.reduce((sum, n) => sum + n, 0) !== v.shots || s.misses > s.attempts[s.level - 1]) return null;
   if (![s.run, s.misses, v.shots, v.misses, v.first, v.asked, v.right].every(count) ||
     !s.run || done > total || s.level > done + 1 || !inside(v.time, 0, 1e8) ||
     v.first !== 0 || v.asked > 3 || v.right > v.asked || s.misses > v.misses || done + v.misses > v.shots ||
