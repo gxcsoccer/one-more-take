@@ -57,9 +57,9 @@ export function front(x: number, y: number, z: number) {
 }
 
 export function lensAt(f: Frame) {
-  if (f.lesson === 'foot') return { x: 264, y: 321 };
-  if (f.entry.level === 5) return { x: 230, y: 322 };
-  return { x: 252, y: f.lesson === 'trunk' || f.entry.trunk === 'short' ? 292 : 261 };
+  if (f.lesson === 'foot') return { x: 289, y: 369 };
+  if (f.entry.level === 5) return { x: 260, y: 320 };
+  return { x: 283, y: f.lesson === 'trunk' || f.entry.trunk === 'short' ? 299 : 251 };
 }
 export const mark: Record<Slot, Point> = {
   foot: { x: 512, y: 462 },
@@ -89,10 +89,10 @@ export function toolAt(tool: Tool, site: Target): Point {
   if (tool === 'lamp') return { x: 688, y: site === 'face' ? 218 : site === 'soil' ? 354 : 247 };
   return site === 'soil' ? { x: 393, y: 365 } : site === 'floor' ? { x: 951, y: 419 } : { x: 351, y: 247 };
 }
-export const spacing = (b: SetUp) => (b.level === 4 ? 214 : b.tray.length === 6 ? 148 : 253);
+export const spacing = (b: SetUp) => (b.level === 4 ? 218 : b.tray.length === 6 ? 151 : 253);
 export function pocket(b: SetUp, i: number) {
-  const gap = b.level === 4 ? 60 : b.level === 5 ? 32 : b.level === 6 ? 42 : 0;
-  const size = b.level === 5 ? 2 : b.level === 4 ? 2 : 3;
+  const gap = b.level === 4 ? 60 : b.level >= 5 && b.level <= 6 ? 25 : 0;
+  const size = b.level >= 4 && b.level <= 6 ? 2 : 3;
   const offset = Math.floor(i / size) - (b.tray.length / size - 1) / 2;
   return { x: 512 + (i - (b.tray.length - 1) / 2) * spacing(b) + offset * gap, y: 582 };
 }
@@ -108,8 +108,8 @@ export const grips = (b: SetUp) =>
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function seatAt(p: Point, b: SetUp, id?: Item): Place | undefined {
   if (b.level === 7) {
-    if (p.y < 152 || p.y >= 530 || p.x < 8 || p.x > 1016) return;
-    if (id === 'screen') return p.x < 397 ? 'left' : p.x > 641 ? 'right' : undefined;
+    if (p.y < (id === 'screen' ? 105 : 152) || p.y >= 530 || p.x < 0 || p.x > 1024) return;
+    if (id === 'screen') return p.x < 467 ? 'left' : p.x > 557 ? 'right' : undefined;
     if (id === 'lamp' && Math.abs(p.x - 903) < 78 && Math.abs(p.y - 340) < 60) return 'off';
     if (id === 'can' && p.y >= 405 && (p.x > 665 || p.x < 355)) return 'floor';
     if (Math.abs(p.x - 512) > 174) return;
@@ -153,7 +153,7 @@ export function arrival(level: Level, t: number) {
         : { x: 0, y: 7, power: 0.88 };
   const k = 1 / (1 + focus.power * zoom);
   return {
-    roll: level === 5 ? smooth(t, 0, 1.28) : 1,
+    roll: level === 5 ? smooth(t, 0, 1.28) : level === 6 ? smooth(t, 0, 0.84) : 1,
     lever: smooth(t, 0.21, 1.55),
     sides: smooth(t, 1.96, changeTime),
     zoom,

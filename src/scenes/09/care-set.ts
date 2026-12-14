@@ -31,7 +31,10 @@ function spotlight(world: Host) {
   spool(g, brass, -4.69, 0, 0, 4.61, 0.52).rotation.z = Math.PI / 2;
   oval(g, flat(0xffec7c), -4.93, 0, 0, 0.82, 4.1, 4.1);
   box(g, brass, 0, 0, 3.52, 1.63, 5.14, 0.48, 0.22);
-  nut(g, 0.14, 0.21, 3.84, 0.86);
+  // One lit cell, facing the crew when the lamp sits in the tray.
+  box(g, ink, 0, 0, 3.97, 4.87, 2.45, 0.45, 0.23);
+  box(g, trim, 2.41, 0, 4.06, 0.63, 1.26, 0.33);
+  box(g, flat(0x9cfa68), 0, 0, 4.27, 3.99, 1.57, 0.29, 0.18);
   const stand = group(world);
   const pole = group(stand);
   spool(pole, silver, 0, 0.5, 0, 0.31, 1);
@@ -40,6 +43,8 @@ function spotlight(world: Host) {
 }
 function shield(world: Host) {
   const g = group(world);
+  box(g, ink, 0, -17.72, 0, 11.11, 1.19, 7.3, 0.45);
+  box(g, brass, 0, -17.18, 0, 9.13, 0.68, 6.8, 0.3);
   const clear = new T.MeshBasicMaterial({ color: 0x5dd7e7, transparent: true, opacity: 0.33, depthWrite: false });
   box(g, clear, 0, 0, 0, 5.6, 32.6, 4.38, 0.45);
   for (const i of [-1, 1]) {
@@ -172,9 +177,9 @@ export function careSet(world: Host) {
       } else {
         const at = toolAt(k, aim);
         g.position.copy(front(at.x, at.y, k === 'lamp' ? 9.62 : 6.74));
-        g.scale.setScalar(1);
+        g.scale.setScalar(1 + pulse * 0.045);
         if (k === 'screen') {
-          g.position.y = 17.44;
+          g.position.y = 18.31;
           g.scale.x = 0.74;
           g.rotation.z = f?.note.wind === 'sheltered' ? f.wind * Math.sin(26 * t) * 0.016 : 0;
         }
@@ -236,6 +241,10 @@ export function careSet(world: Host) {
       water.position.set(-4.67 * (1 - smooth(v, 0, 0.34)), 8.19 + 12.23 * rise, 7.74 - 5.8 * rise);
       water.scale.setScalar(windowed(local, 1, 3.11, 0.42));
     }
+    if (f?.entry.fault === 'screen') return new T.Vector3(-15.11, 21.3, 3.71);
+    if (f?.entry.fault === 'lamp') return anchors.light;
+    if (puddle.visible) return puddle.localToWorld(new T.Vector3(-2.46, 0, 0));
+    return anchors.soil;
   }
   return {
     show,

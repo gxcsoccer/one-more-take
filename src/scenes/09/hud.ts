@@ -8,6 +8,7 @@ import {
   call as announce,
   careLine,
   date,
+  demoLine,
   diary,
   line,
   name,
@@ -33,10 +34,14 @@ import {
   type SetUp,
 } from './layout';
 import { complete, open, slots, storm, type Frame } from './model';
-import { days, ready as planned, choices, targets, type CareFrame } from './care';
+import { days, owner, ready as planned, choices, targets, type CareFrame } from './care';
 
 interface Cue {
   demo?: number;
+  step?: number;
+  focusDay?: number;
+  firstRoot?: boolean;
+  still?: string;
   paused: boolean;
   selected?: Item;
   drag?: Drag;
@@ -55,14 +60,14 @@ export function mount() {
   $('hud').insertAdjacentHTML(
     'beforeend',
     `
-    <div id="nursery">
+    <div id="nursery" hidden>
       <div id="storm-title"><span></span><b></b><i></i></div>
       <div id="tests"><b></b><b></b><b></b></div>
       <div id="diva"></div>
       <div id="take-date"></div>
       <div id="stamp-tip"></div>
       <div id="duck-call"></div>
-      <div id="reel-tip"></div>
+      <div id="reel-tip"><i></i><span></span><img alt=""></div>
       <div id="calendar">${days.map(d => '<button type="button" id="day-' + d + '"><b></b><span></span></button>').join('')}</div>
       <button id="rest" type="button"></button>
       <div id="care-log"><div></div><div></div><div></div></div>
@@ -70,6 +75,7 @@ export function mount() {
       <div id="iris-label"></div>
       <div id="sockets">${slots.map(s => '<div id="gap-' + s + '"><i>+</i><b></b></div>').join('')}</div>
       <div id="shelf">${items.map(s => '<div id="prop-' + s + '"><b></b></div>').join('')}</div>
+      <button id="return-photos" hidden></button>
       <button id="skip" aria-label="Skip">▶Ⅰ</button>
       <div id="call">
         <button id="line" aria-live="polite"><span></span></button>
@@ -100,6 +106,10 @@ export function mount() {
       daily = frame?.kind === 'care' ? frame : undefined;
     const care = b.level === 7;
     const ready = care ? planned(b) : complete(b);
+    n.hidden = false;
+    n.classList.toggle('filming', !!frame && !done);
+    n.classList.toggle('judged', !!done);
+    n.classList.toggle('prepared', ready && active);
     n.style.setProperty('--fit', String(scale()));
     n.style.setProperty('--pulse', String(o.pulse ?? 0));
     n.style.setProperty('--cell', Math.round(spacing(b) - 7) + 'px');
@@ -113,7 +123,9 @@ export function mount() {
     n.classList.toggle('low', !care && b.fit.trunk === 'short');
     n.classList.toggle('awake', !!o.pulse);
     $('hold').hidden = slate.hidden = demo;
-    tests.hidden = demo || care || !!o.moving;
+    $('return-photos').hidden = !done || !o.repeat || !!frame?.entry.passed;
+    text($('return-photos'), say('回到照片', 'Back to photos'));
+    tests.hidden = care || !!o.moving;
     $('hold').setAttribute('aria-label', t('pause'));
     $('skip').hidden = !demo;
     $('skip').setAttribute('aria-label', say('跳过开场', 'Skip opening'));
@@ -128,36 +140,57 @@ export function mount() {
     text($('diva'), quip);
     const clip = $('reel-tip');
     clip.hidden = !done || !!frame?.entry.passed;
-    text(clip, (o.newClip ? '＋1  ' : '') + say('吹飞集锦', 'Outtakes') + '  ' + o.found + ' / ' + bloopers.length);
+    text(
+      clip.children[1],
+      (o.newClip && o.found === 1 ? say('收进花絮集锦', 'Saved to Outtakes') : say('花絮集锦', 'Outtakes')) +
+        '  ' +
+        o.found +
+        ' / ' +
+        bloopers.length
+    );
     clip.classList.toggle('fresh', !!o.newClip);
+    const still = clip.children[2] as HTMLImageElement;
+    still.hidden = !o.newClip || !o.still;
+    if (o.still && still.getAttribute('src') !== o.still) still.src = o.still;
     const dateNumber = f?.date ?? 0;
     $('take-date').hidden = demo || !dateNumber;
     if (dateNumber) text($('take-date'), date(dateNumber));
-    const shout = announce(frame);
-    $('duck-call').hidden = demo || !shout;
-    text($('duck-call'), shout);
-    const reveal = frame && (frame.phase === 'react' || done);
-    const challenge = !f
-      ? -1
-      : f.entry.test === 0 || f.phase === 'wind'
-        ? 0
-        : f.phase === 'day' || f.entry.test === 1
-          ? 1
-          : 2;
+    const shout = demo
+      ? [say('大风！', 'Wind!'), say('送水！', 'Water!'), say('开花！', 'Bloom!')][o.step ?? -1]
+      : announce(frame);
+    $('duck-call').hidden = !shout;
+    text($('duck-call'), shout ?? '');
     const steps = [storm(b.level) ? say('狂风', 'Gale') : say('大风', 'Wind'), say('送水', 'Water'), say('开花', 'Bloom')];
+    const order = b.level === 6 ? [1, 0, 2] : [0, 1, 2];
+    const activeTest = demo ? (o.step ?? -1) : f ? ['wind', 'day', 'food'].indexOf(f.trial) : -1;
+    const last = order.indexOf(activeTest);
     if (!care)
-      steps.forEach((s, i) => {
+      order.forEach((task, i) => {
         const test = tests.children[i] as HTMLElement;
-        test.className =
-          i === challenge && !reveal
-            ? 'now'
-            : i === challenge && reveal && !frame?.entry.passed
-              ? 'bad'
-              : i <= challenge
-                ? 'ok'
-                : '';
-        const prefix = test.className === 'bad' ? '× ' : test.className === 'ok' ? '✓ ' : '';
-        text(test, prefix + s);
+        const ended = done || (!demo && f?.phase === 'react');
+        let state = i === last ? 'now' : i < last ? 'ok' : '';
+        if (demo) {
+          if (task === 1 && activeTest === 2) state = 'bad';
+          if (task === 2 && activeTest === 2 && o.demo! > 9.13) state = 'bad';
+        } else if (f && i <= last) {
+          if (task === 0 && (f.fall > 0.67 || (!f.entry.held && f.lift > 0.39))) state = 'bad';
+          else if (task === 1 && !f.entry.carried && f.dayTime > 2.87) state = 'bad';
+          else if (ended && i === last)
+            state =
+              task === 0
+                ? f.entry.supported && f.entry.held
+                  ? 'ok'
+                  : 'bad'
+                : task === 1
+                  ? f.entry.carried
+                    ? 'ok'
+                    : 'bad'
+                  : f.entry.madeFood
+                    ? 'ok'
+                    : 'bad';
+        }
+        test.className = state;
+        text(test, (state === 'bad' ? '× ' : state === 'ok' ? '✓ ' : '') + steps[task]);
       });
     const log = $('care-log'),
       calendar = $('calendar'),
@@ -169,7 +202,7 @@ export function mount() {
       text(rest, say('今天不用', 'None today'));
       for (const d of days) {
         const tab = $('day-' + d) as HTMLButtonElement;
-        const here = (daily?.day ?? b.day) === d;
+        const here = (o.focusDay ?? daily?.day ?? b.day) === d;
         tab.className = (here ? 'here ' : '') + (b.scheduled[d - 1] ? 'filled' : '');
         tab.disabled = !active;
         tab.setAttribute('aria-pressed', String(here));
@@ -187,6 +220,7 @@ export function mount() {
             : here
               ? 'rolling'
               : '';
+          row.classList.toggle('examine', o.focusDay === d);
           text(row, note ? diary(note) : date(d) + (here ? say(' · 拍摄中', ' · Rolling') : ' · · ·'));
         }
       }
@@ -196,7 +230,10 @@ export function mount() {
       const at = lensAt(f);
       label.style.left = at.x + 'px';
       label.style.top = at.y + 89 + 'px';
-      text(label, f.food > 0.07 ? say('金色是食物', 'Gold is food') : say('放大看看', 'Look closer'));
+      text(
+        label,
+        f.entry.madeFood && f.lesson === 'crown' ? say('金色是食物', 'Gold is food') : say('放大看看', 'Look closer')
+      );
     }
     const hover = o.drag ? seatAt(o.drag.at, b, o.drag.prop) : undefined;
     sockets.hidden = !!frame || care || !!o.moving;
@@ -226,7 +263,7 @@ export function mount() {
         text(el.children[0], target(s));
       }
     }
-    shelf.hidden = demo || !log.hidden || !!o.moving;
+    shelf.hidden = !active;
     for (const id of items) {
       const el = $('prop-' + id);
       const i = b.tray.findIndex(item => item === id);
@@ -236,22 +273,29 @@ export function mount() {
       el.style.left = pocket(b, i).x + 'px';
       el.className = (o.selected === id ? 'picked ' : '') + (here ? 'used' : '');
       const key = o.keyboard && active && !o.selected ? i + 1 + ' ' : '';
-      const which = care && isTool(id) ? b.fit[id] : undefined;
-      text(el.firstElementChild!, key + name(id, b.level) + (which ? ' · ' + target(which) : ''));
+      const which = care && isTool(id) ? owner(b, id) : undefined;
+      text(el.firstElementChild!, key + name(id, b.level) + (care ? (which ? ' · ' + date(which) : ' × 1') : ''));
+      el.classList.toggle('loaned', !!which && !here);
+      if (care && here && isTool(id)) el.dataset.used = target(b.fit[id]!);
       if (here && !care) el.dataset.used = say('已装', 'Fitted');
-      else if (el.dataset.used) delete el.dataset.used;
+      else if (!here && el.dataset.used) delete el.dataset.used;
     }
-    call.hidden = !!o.moving || (demo && (o.demo! < 2.54 || o.demo! > 3.93));
+    call.hidden = !!o.moving;
+    action.hidden = demo && (o.demo! < 2.18 || o.demo! > 3.09);
     replay.hidden = !done;
-    speak.hidden = demo;
+    speak.hidden = false;
     text(replay.children[1], say('回放', 'Replay'));
-    const hint = care ? careLine(b, daily, o.miss, o.selected) : line(b, f, o.miss);
+    const hint = demo
+      ? demoLine(o.step ?? -1)
+      : care
+        ? careLine(b, daily, o.miss, o.selected)
+        : line(b, f, o.miss, o.firstRoot);
     text(speak.children[0], hint);
     speak.className = done ? (frame!.entry.passed ? 'good' : 'learn') : '';
     speak.classList.toggle('long', hint.length > (lang === 'zh' ? 27 : 74));
     action.className = demo ? 'dummy' : done ? 'advance' : !ready ? 'dim' : '';
     action.setAttribute('aria-disabled', String(active && !ready));
-    const next = o.repeat || care ? say('看剧照', 'Prints') : say('下一关', 'Next');
+    const next = o.repeat || care ? say('看照片', 'Photos') : say('下一关', 'Next');
     const left = care ? b.scheduled.filter(v => !v).length : 0;
     const caption =
       demo || active

@@ -106,6 +106,12 @@ export function input(
     { capture: true }
   );
   window.addEventListener('keydown', e => {
+    if (
+      e.target instanceof HTMLElement &&
+      (e.target.closest('textarea,input,[contenteditable],#modal,.press-quiz') ||
+        document.body.classList.contains('press-mode'))
+    )
+      return;
     if (e.isComposing || !e.code || e.code === 'Unidentified' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || down)
       return;
     if (

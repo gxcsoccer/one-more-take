@@ -111,13 +111,15 @@ describe('hands and props', () => {
     }
     expect(along(1, 1, false).y).toBeLessThan(bottom + length / 2);
   });
-  it('rewinds the wheeled opener to a completely empty base', () => {
+  it('calls every check and rewinds the failed water test without giving away a prop', () => {
     const demo = opening();
-    expect(setup(1).tray).not.toContain('skate');
-    expect(demo(1.8).drag?.prop).toBe('skate');
-    expect(mounted(demo(4).board, 'skate')).toBe(true);
-    expect(demo(6.8).frame?.entry.verdict).toBe('loose');
-    expect(demo(9.5).board.fit).toEqual(demo(0).board.fit);
-    expect(take(demo(9.5).board)).toBeUndefined();
+    expect(setup(1).tray).not.toContain('bolt');
+    expect(demo(1.8).drag?.prop).toBe('bolt');
+    expect(mounted(demo(4).board, 'bolt')).toBe(true);
+    expect(demo(6.8).frame?.entry.verdict).toBe('sealed');
+    expect([4, 6, 8.7].map(t => demo(t).step)).toEqual([0, 1, 2]);
+    expect(demo(9.46).frame).toMatchObject({ dry: 1, water: 0, bloom: 0 });
+    expect(demo(11.24).board.fit).toEqual(demo(0).board.fit);
+    expect(take(demo(11.24).board)).toBeUndefined();
   });
 });

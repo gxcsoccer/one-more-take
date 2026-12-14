@@ -13,7 +13,6 @@ import {
   tools,
   verdictAt,
   type Aim,
-  type Target,
 } from './care';
 
 function film(...plans: Aim[]) {
@@ -63,19 +62,42 @@ describe('the living star', () => {
     expect(take.entry.notes.map(n => n.wet)).toEqual([true, true, false]);
     expect(take.frame(dayLength * 2 - 0.11).pale).toBeCloseTo(0.5);
     expect(take.frame(take.end).pale).toBe(0);
-    expect(film(soil, green, { ...shield, lamp: 'face' }).passed).toBe(true);
+    expect(film(soil, green, shield).passed).toBe(true);
+    expect(film(soil, green, { ...shield, lamp: 'face' }).entry.notes.map(n => n.light)).toEqual(['window', 'off', 'face']);
     expect(film(soil, { lamp: 'face' }, { ...shield, lamp: 'soil' }).verdict).toBe('dark');
   });
   it('distinguishes runoff, a spill on the floor, late recovery and a timely soak', () => {
-    const shot = film({ can: 'leaf' }, { can: 'floor', ...green }, { ...shield, ...soil });
-    expect(shot.verdict).toBe('parched');
-    expect(shot.entry.notes.map(n => n.water)).toEqual(['runoff', 'floor', 'soil']);
-    expect(shot.entry.notes[2].recovering).toBe(true);
-    expect(shot.frame(dayLength).dry).toBeLessThan(0.25);
-    expect(shot.frame(dayLength * 2).dry).toBeGreaterThan(0.7);
-    expect(shot.frame(shot.end).dry).toBeCloseTo(0.52);
-    expect(film({}, soil, { ...shield, ...green }).passed).toBe(true);
-    expect(film(soil, soil, { ...shield, ...green }).frame(dayLength + 1.99).drain).toBe(1);
+    const late = film({}, green, { ...soil, ...shield });
+    expect(late.verdict).toBe('parched');
+    expect(late.entry.notes[2].recovering).toBe(true);
+    expect(late.frame(dayLength * 2).dry).toBeGreaterThan(0.8);
+    expect(late.frame(verdictAt).dry).toBeCloseTo(0.46);
+    expect(late.frame(late.end).dry).toBeGreaterThan(0);
+    const early = film({}, soil, { ...green, ...shield });
+    expect(early.passed).toBe(true);
+    expect(early.frame(dayLength).dry).toBeGreaterThan(0.24);
+    expect(early.frame(dayLength * 2).dry).toBe(0);
+    for (const can of ['leaf', 'floor'] as const) {
+      const oops = film({ can }, green, shield);
+      expect(oops.entry.spill).toBe(1);
+      expect(oops.frame(2.34).slip).toBeGreaterThan(0.8);
+      expect(oops.frame(dayLength).slip).toBe(0);
+    }
+  });
+  it('moves each tool once, preserves other tools that share the day and rejects cloned equipment', () => {
+    const c = planDays();
+    aim(c, 'can', 'soil');
+    aim(c, 'lamp', 'leaf');
+    c.day = 2;
+    expect(aim(c, 'can', 'face')).toBe(false);
+    expect(c.plan[0].can).toBe('soil');
+    aim(c, 'can', 'floor');
+    expect(c.plan).toEqual([{ lamp: 'leaf' }, { can: 'floor' }, {}]);
+    c.day = 3;
+    noTools(c);
+    expect(ready(c)).toBe(true);
+    c.fit.can = 'soil';
+    expect(observe(c)).toBeUndefined();
   });
   it('reveals the wind verdict after the gust and leaves a close-up and bow for a win', () => {
     const fail = film(soil, green, { screen: 'right' });
@@ -86,38 +108,53 @@ describe('the living star', () => {
     expect(fail.frame(verdictAt + 1.37).close).toBeGreaterThan(0);
     expect(fail.frame(fail.end)).toMatchObject({ close: 0, bow: 0, parade: 0 });
     const win = film(soil, green, shield);
-    expect(win.frame(verdictAt + 1.52).close).toBe(1);
-    expect(win.frame(bowAt + 1.68).bow).toBe(1);
+    expect(win.frame(verdictAt + 1.01).close).toBe(1);
+    expect(win.frame(bowAt + 1.41).bow).toBe(1);
     expect(win.frame(win.end)).toMatchObject({ phase: 'result', parade: 1, curtain: 1 });
     expect(win.frame(win.end + 4)).toEqual(win.frame(win.end));
   });
-  it('admits several real plans and rejects repeated spills and portrait lighting alone', () => {
-    const plans: Aim[] = [];
-    for (const can of [undefined, ...choices('can')])
-      for (const lamp of choices('lamp'))
-        for (const screen of [undefined, ...choices('screen')]) plans.push({ can, lamp, screen });
-    let passes = 0,
-      contradictions = 0;
-    const c = planDays();
-    c.scheduled.fill(true);
-    const watered = (d: Aim) => d.can === 'soil',
-      lit = (d: Aim) => d.lamp === 'leaf';
-    for (const a of plans)
-      for (const b of plans)
-        for (const d of plans) {
-          c.plan = [a, b, d];
-          const take = observe(c)!;
-          if (take.passed) passes++;
-          const enough = (watered(a) || watered(b)) && (lit(b) || lit(d)) && d.screen === 'left';
-          if (take.passed !== enough) contradictions++;
+  it('checks all 700 one-use plans, including unused tools and a three-tool day', () => {
+    const options = (k: (typeof tools)[number]) => [
+      undefined,
+      ...days.flatMap(day =>
+        choices(k)
+          .filter(p => p !== 'off')
+          .map(site => ({ day, site }))
+      ),
+    ];
+    let total = 0,
+      hits = 0;
+    for (const can of options('can'))
+      for (const lamp of options('lamp'))
+        for (const screen of options('screen')) {
+          const c = planDays();
+          c.scheduled.fill(true);
+          for (const k of tools) {
+            const next = { can, lamp, screen }[k];
+            if (next) {
+              c.day = next.day;
+              aim(c, k, next.site);
+            }
+          }
+          const shot = observe(c)!;
+          const drink = can?.site === 'soil' && can.day < 3;
+          const light = lamp?.site === 'leaf' && lamp.day > 1;
+          const sheltered = screen?.site === 'left' && screen.day === 3;
+          expect(shot.passed).toBe(!!(drink && light && sheltered));
+          if (shot.passed) hits++;
+          expect(shot.end).toBeLessThanOrEqual(15);
+          expect(shot.end).toBeGreaterThanOrEqual(12);
+          total++;
         }
-    expect(plans.length ** 3).toBe(110592);
-    expect(contradictions).toBe(0);
-    expect(passes).toBe(7056);
-    const tempt: Target = 'face';
-    expect(film({ can: 'leaf' }, { can: 'leaf', lamp: tempt }, { can: 'leaf', lamp: tempt }).entry).toMatchObject({
-      more: true,
-      passed: false,
-    });
+    expect([total, hits]).toEqual([700, 4]);
+    for (const d of days) {
+      const c = planDays();
+      c.scheduled.fill(true);
+      c.day = d;
+      aim(c, 'can', 'soil');
+      aim(c, 'lamp', 'leaf');
+      aim(c, 'screen', 'left');
+      expect(observe(c)?.passed).toBe(false);
+    }
   });
 });

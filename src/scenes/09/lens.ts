@@ -5,13 +5,23 @@ import { air, drop, foodStamp, splitFood } from './trail';
 import { front, lensAt } from './layout';
 import { smooth, type Frame } from './model';
 
-function barrier(p: Host, atRoot: boolean) {
+function barrier(p: Host, atRoot: boolean, plate = false) {
   const rig = group(p);
   if (atRoot) {
-    spool(rig, silver, 0, 5.69, 0, 0.87, 4.38);
-    spool(rig, red, 0, 2.29, 0, 6.3, 4.11, 0.28);
-    spool(rig, 0x93202b, 0, 0.21, 0, 6.62, 0.97);
-    box(rig, silver, 0, -0.54, 0, 14.69, 1.04, 4.9, 0.36);
+    if (plate) {
+      box(rig, red, 0, 4.57, 0, 7.36, 5.7, 4.81, 0.48);
+      box(rig, brass, 0, 1.76, 0, 14.33, 1.67, 5.88, 0.38);
+      box(rig, ink, 0, 0.17, 0, 15.26, 1.92, 6.32, 0.57);
+      for (const s of [-1, 1]) {
+        spool(rig, silver, s * 5.27, 3.26, 0, 0.68, 2.82);
+        nut(rig, s * 5.27, 0.23, 3.25, 0.74);
+      }
+    } else {
+      spool(rig, silver, 0, 5.69, 0, 0.87, 4.38);
+      spool(rig, red, 0, 2.29, 0, 6.3, 4.11, 0.28);
+      spool(rig, 0x93202b, 0, 0.21, 0, 6.62, 0.97);
+      box(rig, silver, 0, -0.54, 0, 14.69, 1.04, 4.9, 0.36);
+    }
     box(rig, 0x664032, 0, -4.04, 0, 13.2, 5.19, 2, 0.66);
     for (let i = 0; i < 14; i++)
       oval(rig, i % 2 ? 0x856246 : 0x492a20, ((i * 3.68) % 12) - 6, -2.39 - (i % 4), 1.12, 0.53, 0.38, 0.17);
@@ -242,10 +252,12 @@ export function magnifier(world: Host) {
   }
   const scenes = {
     sealed: barrier(holder, true),
+    bolt: barrier(holder, true, true),
     blocked: barrier(holder, false),
     floppy: bent(holder),
     stranded: lowWater(holder),
   };
+  const oxygen = air(holder, 'O₂');
   const crown = maker(holder),
     trail = destinations(holder);
   return (f?: Frame) => {
@@ -255,12 +267,18 @@ export function magnifier(world: Host) {
     holder.position.copy(front(at.x, at.y, 30));
     holder.scale.setScalar(0.706 * f.lens);
     for (const [key, scene] of Object.entries(scenes)) {
-      scene.rig.visible = key === f.entry.verdict;
+      scene.rig.visible = key === (f.entry.foot === 'bolt' ? 'bolt' : f.entry.verdict);
       if (scene.rig.visible) scene.pose(f.t);
     }
     trail.rig.visible = f.food > 0.235;
     if (trail.rig.visible) trail.pose(f.food);
     crown.rig.visible = f.lesson === 'crown' && !trail.rig.visible;
     if (crown.rig.visible) crown.pose(f);
+    oxygen.visible = f.food > 0.02;
+    if (oxygen.visible) {
+      const up = smooth(f.food, 0.01, 0.65);
+      oxygen.position.set(0.31 + up * 5.79, up * 5.37, 5.23);
+      oxygen.scale.setScalar(1.23 * smooth(f.food, 0.02, 0.17));
+    }
   };
 }

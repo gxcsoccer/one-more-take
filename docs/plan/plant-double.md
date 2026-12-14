@@ -1,78 +1,111 @@
 # 09 · The Storm Double
 
-A sunflower in sunglasses refuses to go near the wind machine. Its mechanical stand-in has to stay upright, get water to the top and flower on cue. Just as the crew masters the trick, the star wants the close-up back. Can the child care for the living plant as the set changes?
+A sunflower in sunglasses refuses to go near the wind machine. Its mechanical double has to stand up, get water to the leaves and bloom on cue. The director keeps changing the set. When the star wants the close-up back, the child has three days to care for a living plant.
 
-![A gap at the base of the double. The actor waits at the right.](plant/bases.jpg)
+![The first tray. The star waits at the right.](plant/bases.jpg)
 
-[Learning objectives](../curriculum/P4-objectives.csv) · [Trial rules](../../src/scenes/09/model.ts) · [All 30 builds](../../src/scenes/09/model.test.ts) · [Three-day shoot](../../src/scenes/09/care.ts) · [Plan checks](../../src/scenes/09/care.test.ts) · [Touch targets](../../src/scenes/09/layout.test.ts)
+[Learning objectives](../curriculum/P4-objectives.csv) · [29 builds](../../src/scenes/09/model.test.ts) · [700 plans](../../src/scenes/09/care.test.ts) · [Touch targets](../../src/scenes/09/layout.test.ts) · [Interview bank](../../src/scenes/09/questions.ts) · [Journal and replay tests](../../src/scenes/09/journal.test.ts)
 
-## Playable rehearsal
+## Play the rehearsal
 
-Open `?scene=plant` in landscape. The silent opening fits a little set of wheels, claps, blows the double across the stage and rewinds. The wheels belong to the demo. Skipping it leaves a clean first take.
+Open `?scene=plant` in landscape. In the opening, the duck fits a bolted base. The wind check lights up and passes. Water stops at the base. The third check shows what happened to the bud after days without water. Skip the opening or let the director rewind. The bolted base belongs to the rehearsal and earns no stamp or outtake.
 
-Drag a prop to a socket, or tap a prop and then a socket. A swap sends the previous part back to the tray. Drag a fitted part down to take it out. Cancelling a drag leaves the set intact. After a keyboard press the game shows numbers for the prop and then the spot. Space or Enter claps, R replays and Escape drops a selection or pauses.
+![The rehearsal calls the water test after the wind check.](plant/demo.jpg)
 
-The first three takes each have one gap. Watch what the wrong choices can still do. When a hose buckles, the wind check fails but water still reaches the far end. A steel pole holds the bud up, then stops water at its foot.
+Drag a part to its outline, or tap a part and then its spot. Swapping sends the old part back to the tray. Drag a fitted part down to remove it. Cancelling a drag leaves the set intact. Keyboard controls appear after a key press. Numbers pick the prop and then the spot. Space or Enter claps, R replays, Backspace clears and Escape drops a selection or pauses.
 
-![The hose folds in the wind. Water continues round the bend in both views.](plant/hose.jpg)
+An idle tray pulses after twelve seconds. A new sequence plays at full length. Repeated sequences can run faster. Replay always runs at normal speed. The line beside the action stays up for the trial. Tapping it reads the line if the device has a local voice and sound is on. The first loss names what went wrong. After another miss the hand rests on the problem in the picture. A retake preserves the parts and their order.
 
-| Take | What changes | What to watch | Passing builds |
+## The first three takes
+
+| Take | Question on set | What the wrong props can still do |
+| --- | --- | --- |
+| 1 · Hold on tight! | Which feet can grip and take up water? | The sponge gets wet but flies away. The suction cup holds but stays sealed. |
+| 2 · Heads up! | Which body can support the top and carry water? | The pole supports the bud but stops the water. The hose folds in the wind but water still reaches its far end. |
+| 3 · Bloom on cue | Which leaves can make food? | The fans shine and the plastic looks green. Both shed the arriving markers. |
+
+![The wind check has already failed. The water still travels round the bend.](plant/hose.jpg)
+
+Each introductory tray has three props and one working choice. Blue drops carry tiny mineral specks from the soil. The first successful root take names them. Green leaves use light energy, water and carbon dioxide from air to make food. The main plant and lens show the same arrivals. Bouncing markers are a convention for an inactive surface.
+
+![Light, water and carbon dioxide scatter off the plastic.](plant/bounce.jpg)
+
+Gold appears at the leaf, splits and travels through the stem to the bud and roots. The lens also shows oxygen leaving the leaf.
+
+![Food travels towards the bud and roots while an oxygen bubble leaves the leaf.](plant/leaf.jpg)
+
+## A winner becomes the next problem
+
+| Take | Try it before swapping | What changes | Passing builds |
 | --- | --- | --- | --- |
-| 1 · Hold on tight | Pick the base. | A wet sponge loses its grip. A suction cup holds but takes in no water. Roots anchor the model and take up water with minerals. | 1 of 3 |
-| 2 · Heads up | Pick the middle. | The working stem supports the top and transports water and food. | 1 of 3 |
-| 3 · Bloom on cue | Fit the pair below the bud. | Light, water and CO₂ reach a green pair, a plastic pair or gold fans. Which pair produces food? | 1 of 3 |
-| 4 · Full blast | The duck forces the lever to its limit. Short roots are already planted in a shallow box. | Height or a broad pair of leaves can pull this particular anchorage loose. Only the low, small-leaf build holds. | 1 of 4 |
-| 5 · In the shade | The same winner rolls under the awning into a deeper box. Clap without changing it. | The low leaves stay in shade. Raising them gets light but also catches the gust. The tall model needs the deeper anchorage. Either size of leaf then works. | 2 of 8 |
-| 6 · Parched soil | The camera shows cracks over a damp band. The leaves stay fixed. | Short roots miss the water. Deeper roots reach it. Either working stem can carry the water. | 2 of 9 |
+| 4 · Full blast! | Fit the biggest pieces to the fixed shallow box. | A tall top or broad leaves can pull the short roots loose. The low model with small leaves holds. | 1 of 4 |
+| 5 · In the shade | Clap on the little winner as it rolls under the awning. | Low leaves stay in shadow. A tall stem reaches the light but catches the wind. Deeper roots hold it. Either leaf size works. | 2 of 8 |
+| 6 · Rooftop storm | Clap on the actual tall winner, including its leaf size. | Water reaches the top in open sunlight. A gust bends the tall body while the deep roots stay planted. Broad leaves catch the wind even on a low model. Short roots miss the damp band. | 1 of 8 |
 
-Each new sequence plays at full length. Repeated sequences can run faster. Replay always runs at normal speed. Only the earliest fault gets a diagnosis. A second miss brings a hand to the break or shadow. A retake preserves the build and tray order for a one-part change. The late trays contain at most six props grouped by socket. Picking the first of each group always misses.
+![Small leaves on the low double in a shallow box at full blast.](plant/wind.jpg)
 
-## What goes into a leaf?
+![Water arrives under the awning. The low leaves miss the light.](plant/shade.jpg)
 
-Blue drops carry the small mineral specks. Light supplies energy for green leaves to make food using water and carbon dioxide from the air. The wide view and the lens show the same arrivals. On the plastic and the fans, the markers bounce away. This is a visual convention for an inactive surface.
+The roof puts the water test first. Compare the wind indicators near the pot and at the top. The short body, small leaves and deep roots do three different jobs. The fan strength, dimensions, watering intervals and rate of flowering describe this particular shoot. Real plants vary. Leave their parts attached.
 
-![Light, water and air markers scatter off plastic.](plant/bounce.jpg)
+![The tall winner has taken up water before the rooftop gust.](plant/roof.jpg)
 
-The working leaf takes the markers in. Gold appears at the leaf, splits and travels through the stem to the bud and roots.
+![The top folds while the roots hold.](plant/bent.jpg)
 
-![The gold food markers pass through the stem in two directions.](plant/leaf.jpg)
-
-## The winning model becomes the next problem
-
-![The low build with small leaves in the shallow box at full blast.](plant/wind.jpg)
-
-Watch the shadow line before touching the next tray. Under the awning the water still flows. The low leaves pale as days pass. A child can raise the stem first or secure the base first. The predictions and the mistakes along those two routes differ.
-
-![Water and air reach the low leaves. The light passes over them.](plant/shade.jpg)
-
-![The short roots end above the wet band under the cracked soil.](plant/low.jpg)
-
-The fan, the sizes of the pieces, the coloured markers and the timing of a bloom describe this model. They do not set growth or watering rules for real plants.
+![The short roots end above the wet band.](plant/low.jpg)
 
 ## 7 · One plan, three days
 
-The actor’s roots, stem and leaves stay attached. Pick a day card and place as many tools as needed. Drag a tool back to the tray to put it away, or choose **None today** to schedule a day without tools. On a keyboard use the arrows to change day and 0 for no tools. One clap films the entire plan. The winning take lasts about 21 seconds before the result.
+The star’s roots, stem and leaves stay attached. The can holds one pour, the battery powers one day and the wind screen has one stand. Place several tools on a day, move them between days, or choose **None today**. Moving a tool updates its old card too. Arrows select a day and 0 clears the day. One clap films the entire plan in about 13–15 seconds.
 
-![The three cards show a complete plan. Tools can be moved before the clap.](plant/plan.jpg)
+![Two tools on the second day. The first day needs none.](plant/plan.jpg)
 
 | Day | Set | What to observe |
 | --- | --- | --- |
-| 1 | Sunny window | Window light reaches the leaves. Water can reach the soil, run from an overhanging leaf past the rim or hit the floor. |
-| 2 | Dark shed | The window is gone. The lamp can reach a leaf, the face or the pot, or stay off. A pot watered yesterday stays damp. Extra water drains away. |
-| 3 | Wind in the shed | The fan is on the left. The lamp stays inside both screen positions. Wind ribbons turn up at a shelter or reach the star. The last observation appears only after the gust. |
+| 1 | Sunny window | Sunlight reaches the leaves. Water can reach the soil, run from a leaf past the rim or hit the floor. |
+| 2 | Dark shed | Yesterday’s soak still shows in the pot. A first drink now can lift the drooping leaves. The lamp can light a leaf, the face or the pot. |
+| 3 | Wind in the shed | The fan is on the left. The lamp stays inside both screen positions. Wind ribbons turn up at a shield or reach the star. The last observation appears after the gust. |
 
-![On this plant the water slips from the leaf beyond the rim.](plant/spill.jpg)
+![The duck slips in a puddle when the pour misses the pot.](plant/spill.jpg)
 
-One dim day makes the actor lean and sulk. Two dim days leave it pale. Two dry days make it droop. A late soak starts a recovery, with more time needed before the close-up. A miss returns to the first day involved with the full plan intact. In this shoot 7,056 of the 110,592 possible plans reach the bow. The exhaustive check counts the lamp being off and staying in the tray as the same choice.
+One dim day changes the pose. Two dim days leave the actor pale. Two dry days make it droop. A third-day soak starts a visible recovery with more time needed before the close-up. A miss returns to the day involved with the full plan intact. A second miss also freezes the relevant action alongside the final three observations.
 
-![The journal shows a missed pour followed by a soak and a damp third day.](plant/close.jpg)
+![After two dry days, the leaves lift part of the way.](plant/recovery.jpg)
 
-![The star bows while its two stand-ins roll on and bloom. The duck loses its hat.](plant/bow.jpg)
+Of 700 distinct plans, four reach the bow. There are ten choices each for the can and lamp (three days × three targets plus unused), and seven for the screen (three days × two sides plus unused). The soil needs the pour on day one or two, a leaf needs the lamp on day two or three and the screen must intercept the third-day gust. Putting everything on any single day fails.
 
-## Prints and outtakes
+![The close-up follows the last observation.](plant/close.jpg)
 
-A first-take success earns the shared stamp. A distinct mishap earns a frame in **Outtakes** (吹飞集锦). The reel counts found and missing gags. Tap a still to enlarge it or reshoot its level. Repeating the gag or replaying a film leaves the collection unchanged. Seven success prints, the three observations, stamps and up to thirteen outtakes stay in this tab.
+![The star bows. Both doubles return, open their flowers and send the duck’s hat flying.](plant/bow.jpg)
 
-![The reel has a picture for each mishap discovered and question marks for the rest.](plant/reel.jpg)
+## Wrap and outtakes
 
-**Evidence still needed.** Listen for an explanation of why the little winner from take 4 cannot flower in take 5. Check whether the child follows what happens to the markers on plastic and can read back a care record. P01 also asks for transfer to another plant. P02 calls for keeping a question of the child’s own. I01 asks for a fair comparison. The interviews and wrap are pending review. This rehearsal has no saved scene checkpoint or production art sign-off.
+Each first-take success earns a stamp. The seven photos sit beside the ideas they show. Tap a photo to reshoot or open the diary to read what actually happened on all three days. A reshoot keeps the question, earned stamps, completed interviews and other photos.
+
+![The contact sheet groups seven photos by roots, stem, leaves and care.](plant/album.jpg)
+
+A new mishap sends a still to **Outtakes** (花絮集锦). Tap a silhouette to reshoot its level. Each of the fifteen stills keeps its board and motion. Find all fifteen and open the reel to see a ten-second cut of the crew’s own mishaps. Even the reluctant star signs it. Replaying the film adds no attempts.
+
+![Collected outtakes and silhouettes for the missing ones.](plant/reel.jpg)
+
+## Meet the press
+
+The optional question is the child’s own. A draft survives a trip to the photos or an interview. Only **Save for paper** adds the text to the journal and newspaper. Keep it separate from the three-day care record, even though both contribute to P02.
+
+Three reporters shuffle four options each. Every choice directs a shot before the verdict. A correct shot earns its actual frame. Returning after a miss restores the question, chosen treatment and attempts. **For grown-ups** keeps the first choice, all retries and marks. A fresh shoot in the same tab rotates the first two questions and starts a clean record.
+
+| Reporter | Action | Evidence |
+| --- | --- | --- |
+| Bean | Frame P, Q and R on an intact bean. The camera follows the chosen order. The water follows the plant. The alternate question asks about anchorage and support. | P01 |
+| Spotlight | Aim light or pour again in a dark shed with damp soil. The alternate asks how to water a dry pot with an overhanging leaf. | P01, P02 |
+| Fair comparison | Rewind to matching doubles. Pick the treatment for B. Both stations follow the same clock. Both dry treatments droop. Darkening B too changes two conditions, so the comparison cannot isolate water. | I01 |
+
+![The bean’s P, Q and R labels belong to the plant in the shot.](plant/bean.jpg)
+
+![A spotlight on the face keeps the leaves in darkness.](plant/spotlight.jpg)
+
+![B is both dark and dry. The two changed settings are marked before the retry.](plant/compare.jpg)
+
+![Three successful interview shots and an example question on tomorrow’s front page.](plant/paper.jpg)
+
+**Playtest still needed.** Ask a first-time player why the same stand-in loses twice after winning, what the spilled pour cost, and why two drooping models can tell different stories. Check the hand, reading time and tool moves on a physical iPad. This rehearsal keeps evidence and photos in the current tab. Reloading starts over. Illustrated assets and durable checkpoints await the production pass.

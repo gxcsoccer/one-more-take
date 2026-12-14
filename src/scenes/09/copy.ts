@@ -1,11 +1,11 @@
 import { lang } from '../../i18n';
 import { complete, storm, type Miss, type Board, type Frame, type Level, type Slot } from './model';
-import { ready, type Care, type CareFrame, type CareMiss, type Note, type Target, type Day } from './care';
-import type { Item } from './layout';
+import { owner, ready, type Care, type CareFrame, type CareMiss, type Note, type Target, type Day } from './care';
+import { isTool, type Item } from './layout';
 
 export const say = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 const names: Record<Item, [string, string]> = {
-  skate: ['小轮车', 'Wheels'],
+  bolt: ['铁座', 'Bolted base'],
   cup: ['吸盘', 'Suction'],
   sponge: ['海绵', 'Sponge'],
   roots: ['根', 'Roots'],
@@ -37,11 +37,11 @@ export const title = (n: Level) =>
     say('开花特写', 'Bloom on cue'),
     say('风开到最大！', 'Full blast!'),
     say('棚下的影子', 'In the shade'),
-    say('干巴巴的土', 'Parched soil'),
+    say('屋顶风暴', 'Rooftop storm'),
     say('明星亲自上！', 'The star steps in!'),
   ][n - 1];
 export const place = (s: Slot) =>
-  s === 'foot' ? say('底座', 'Base') : s === 'trunk' ? say('中间', 'Middle') : say('两侧', 'Sides');
+  s === 'foot' ? say('脚', 'Feet') : s === 'trunk' ? say('身子', 'Body') : say('叶子', 'Leaves');
 export const target = (s: Target) =>
   ({
     face: say('脸', 'Face'),
@@ -63,22 +63,25 @@ function outcome(b: Board, f: Frame) {
     case 'toppled':
       return say('风吹到高处，整棵被掀翻了！', 'The gust caught the top and tipped the whole double over!');
     case 'sail':
-      return say('两边兜住风，像张帆一样飞走了！', 'The sides caught the wind like a sail. Away it flew!');
+      return f.entry.roof
+        ? say(
+            '根抓牢了，大叶子却兜住了风，把身子扯弯了！',
+            'The roots held. The broad leaves caught the gust and bent the double!'
+          )
+        : say('大叶子兜住风，像帆一样带着替身飞走了！', 'The big leaves caught the wind like a sail. Away it flew!');
+    case 'buckled':
+      return say(
+        '根还抓着土！屋顶风太猛，把高高的身子吹弯了。',
+        'The roots held on! The rooftop gale bent the tall double.'
+      );
     case 'sealed':
-      if (b.level === 6)
-        return say(
-          '站稳了，水却被挡在外面。几天后，叶子蔫了。',
-          'It stood firm, but water stayed outside. Days later the leaves wilted.'
-        );
-      return say('吸盘站稳了。好几天没喝到水，叶子蔫了。', 'The cup held. After days without water the top wilted.');
+      return say('吸盘站稳了。好几天没喝到水，叶子蔫了。', 'The cup held. After days without water the leaves wilted.');
     case 'stranded':
       return say(
-        '下面的土还湿着，水却没进去。过了几天，叶子蔫了。',
-        'Damp soil below, but no water got in. Days later the leaves wilted.'
+        '湿土在下面，短根够不到。几天后，叶子蔫了。',
+        'The short roots missed the damp soil. Days later the leaves wilted.'
       );
     case 'blocked':
-      if (b.level === 6)
-        return say('水进来了，却停在半路，花头蔫了。', 'Water got in but stopped partway up. The top wilted.');
       return say('钢柱撑住了花头，水却停在钢柱底下。', 'The pole held the head up. Water stopped at the steel.');
     case 'floppy':
       return say(
@@ -99,54 +102,79 @@ function outcome(b: Board, f: Frame) {
           'The stem supports the top, carries water up and takes food to buds and roots.'
         ),
         say(
-          '绿叶利用光、水和空气里的二氧化碳制造食物。',
-          'Green leaves use light, water and carbon dioxide from air to make food.'
+          '绿叶利用光、水和空气里的二氧化碳制造食物。叶子还放出氧气。',
+          'Green leaves use light, water and carbon dioxide to make food. They also release oxygen.'
         ),
         say('这次身子矮，叶子小，短根也抓稳了！', 'Low and small, this double held on even with short roots!'),
         say(
           '高茎把叶子举到亮处，深根让替身站稳。',
           'The tall stem lifted the leaves into the light. Deep roots held it steady.'
         ),
-        say('上面的土干了，根还从下层湿土里吸到了水！', 'Dry at the top! The roots reached water in the damp soil below.'),
+        say(
+          '深根够到湿土，身子矮、叶子小，这回扛住了屋顶的风！',
+          'Deep roots reached water. Low and small, this double rode out the rooftop gale!'
+        ),
       ][b.level - 1];
   }
 }
 
-export function line(b: Board, f?: Frame, miss?: Slip) {
+export function line(b: Board, f?: Frame, miss?: Slip, firstRoot = false) {
   if (f?.phase === 'result') return outcome(b, f) + other(f.entry.more);
   if (f) {
-    if (f.phase === 'wind' || !f.entry.held)
-      return storm(b.level)
-        ? say('这阵风能把它连根拔起吗？', 'Will this gust pull the whole thing out?')
-        : say('看！风吹到花头了！', 'Watch the wind hit the bud!');
-    if (f.phase === 'day' || f.lesson !== 'crown') {
-      if (!f.entry.absorbed) return say('水到哪儿停下了？', 'Where did the water stop?');
+    if (f.trial === 'wind')
+      return f.entry.roof
+        ? say('屋顶没了棚子，这阵风会吹到哪里？', 'No awning here. Where will the rooftop gust hit?')
+        : storm(b.level)
+          ? say('这阵风能把它连根拔起吗？', 'Will this gust pull the whole thing out?')
+          : say('风吹到花头了，替身站得住吗？', 'Wind on the bud! Will the double stand firm?');
+    if (f.trial === 'day') {
+      if (f.entry.roof) return say('土面裂开了，水从哪里来？', 'Cracks on top! Where can it get water?');
+      if (!f.entry.carried)
+        return say('跟着蓝色水滴，看看水在哪里停下。', 'Follow the blue drops. Where does the water stop?');
       if (!f.entry.supported) return say('头歪了，水还在走吗？', 'The head flopped. Is water still moving?');
-      return say('水里的小点是矿物质。', 'Those specks in the water are minerals.');
+      if (firstRoot && b.level === 1)
+        return say('根在吸水。水里的小点是矿物质。', 'The roots take in water. Those specks in it are minerals.');
+      return say('跟着蓝色水滴，看看水能不能送到叶子。', 'Follow the blue drops. Do they reach the leaves?');
     }
-    if (f.food > 0.24) return say('食物从叶片出发，送到哪里？', 'Where does the food go from the leaves?');
-    if (!f.entry.lit) return say('光落在了哪里？', 'Where does the light fall?');
-    return say('看，空气里的二氧化碳！', 'Here comes carbon dioxide from the air!');
+    if (!f.entry.lit) return say('有水，也有空气。光落在了哪里？', 'There is water and air. Where does the light fall?');
+    if (b.level === 3 || b.level === 1)
+      return say(
+        '水、光和空气里的二氧化碳到了，能做出食物吗？',
+        'Water, light and carbon dioxide from the air. Will we see food?'
+      );
+    return say('金色是食物。它从叶子出发，送到哪里？', 'Gold means food. Where does it go from the leaves?');
   }
   if (miss === 'empty') return say('替身还没装好。把零件拖到空位里。', 'There’s a gap. Drag a part into it.');
-  if (miss === 'wrong') return say('这个零件不是装在这里的。', 'That part belongs somewhere else.');
+  if (miss === 'wrong') return say('换个位置，再放一次。', 'Try fitting it somewhere else.');
   if (b.level === 5)
     return say(
       '刚才的替身进棚了。它还能开花吗？可以换零件。',
       'Your double is under the awning. Will it bloom? Try it or swap parts.'
     );
-  if (complete(b)) return say('装好了！可以换零件，准备好了就开拍。', 'Ready! You can swap parts or tap Action.');
+  if (b.level === 6)
+    return say(
+      '同一株上了屋顶。风更猛，水藏在深处。还能开花吗？',
+      'Same double, open roof! Stronger wind, water deep down. Will it bloom?'
+    );
+  if (complete(b)) return say('装好啦！可以换零件，准备好了就开拍。', 'Ready! You can swap parts or tap Action.');
   return [
-    say('明星怕风！把底座拖进土里，让替身上。', 'Our star hates wind! Drag a base into the soil for the double.'),
-    say('别让花头掉出镜头！', 'Keep the head in the shot!'),
-    say('让花苞等到食物，拍一朵大花！', 'Get food to the bud for a big bloom!'),
     say(
-      '浅箱里已经种好了。装好中间和两侧，让它站稳！',
-      'It’s planted in a shallow box. Fit the middle and sides to hold it steady.'
+      '明星怕风！拖一双脚到土里，让替身站稳、喝水、开花！',
+      'Drag feet into the soil. Can your double stand, drink and bloom?'
     ),
-    '',
-    say('这箱土晒干了？找找水在哪儿，装好底座和中间。', 'Dry soil? Spot the water. Fit a base and a middle.'),
+    say('给替身装个身子，撑起花头，也要把水往上送！', 'Fit a body to hold up the head and carry water up.'),
+    say('装上叶子，给花苞做出食物！', 'Fit leaves that can make food for the bud!'),
+    say('浅箱里已经种好了。装上身子和叶子，迎接大风！', 'Planted in a shallow box. Fit a body and leaves for the gale!'),
   ][b.level - 1];
+}
+export function demoLine(step: number) {
+  return (
+    [
+      say('第一关，大风！瞧，铁座站得稳稳的。', 'First, wind! The bolted base holds firm.'),
+      say('第二关，送水！水进不了铁座。', 'Next, water! It can’t get through the base.'),
+      say('第三关，开花！几天都没喝到水，花没开。', 'Finally, a bloom? Days without water. No flower!'),
+    ][step] ?? say('看导演装替身，拍三关！', 'Watch the director fit a part and film three tests.')
+  );
 }
 
 export function aside(n: Level, f?: Frame) {
@@ -154,6 +182,7 @@ export function aside(n: Level, f?: Frame) {
     switch (f.entry.verdict) {
       case 'loose':
         return say('谁把我替身吹跑了！', 'My double flew away!');
+      case 'buckled':
       case 'toppled':
       case 'sail':
         return say('我的发型！', 'My hair!');
@@ -188,7 +217,7 @@ export function aside(n: Level, f?: Frame) {
     say('我要真花！', 'Real flowers, please!'),
     say('风机开到最大啦！', 'Full blast!'),
     say('灯移不动呀。', 'The lamp is stuck.'),
-    say('这儿可真晒！', 'It’s hot out here!'),
+    say('屋顶风好大！', 'It’s wild up here!'),
   ][n - 1];
 }
 
@@ -198,7 +227,14 @@ export function call(f?: Frame | CareFrame) {
     if (f.phase === 'wind') return say('起风！', 'Wind!');
     return '';
   }
-  return f.phase === 'wind' ? (storm(f.entry.level) ? say('最大档！', 'Full blast!') : say('大风！', 'Wind!')) : '';
+  if (f.lens > 0.1 || f.phase === 'react') return '';
+  return f.trial === 'wind'
+    ? storm(f.entry.level)
+      ? say('最大档！', 'Full blast!')
+      : say('大风！', 'Wind!')
+    : f.trial === 'day'
+      ? say('送水！', 'Water!')
+      : say('开花！', 'Bloom!');
 }
 
 export function careLine(c: Care, f?: CareFrame, miss?: Slip, selected?: Item) {
@@ -215,9 +251,14 @@ export function careLine(c: Care, f?: CareFrame, miss?: Slip, selected?: Item) {
         );
       if (notes.some(n => n.water === 'runoff'))
         return (
+          say('水顺着叶尖落到盆外，盆土一直干着。', 'Water ran off the leaf past the pot. The soil stayed dry for days.') +
+          add
+        );
+      if (f.entry.spill)
+        return (
           say(
-            '水顺着叶尖落到盆外，土连着干了两天。',
-            'Water ran off the leaf past the pot. The soil stayed dry for days.'
+            '水全浇在地上了。导演滑了一跤，花也没喝到水！',
+            'The duck slipped in the puddle. None of that water reached the plant!'
           ) + add
         );
       return say('土连着干了好几天，花头垂下来了。', 'After days of dry soil the head drooped.') + add;
@@ -227,20 +268,31 @@ export function careLine(c: Care, f?: CareFrame, miss?: Slip, selected?: Item) {
         say('进棚后叶子一直没照到光，颜色都淡了。', 'No light reached the leaves in the shed. Their colour faded.') + add
       );
     if (verdict === 'gust') return say('风直接吹到了花，发型全乱了！', 'The gust hit the flower. What a hairdo!');
+    const lit = notes.find(n => n.light === 'leaf')!.day;
     return say(
-      '水进了土，叶片照到了光，大风也被挡住了！',
-      'Water in the soil, light on leaves, and shelter from the wind!'
+      '土保湿了两天，第 ' + lit + ' 天灯照到了叶子。风也挡住啦！',
+      'Damp soil for two days. Light on the leaves on day ' + lit + '. Wind blocked!'
     );
   }
   if (f) {
-    if (f.phase === 'bow') return say('两位替身，一起谢幕！', 'Doubles, take a bow with our star!');
-    if (f.phase === 'react') return say('准备好拍特写了吗？', 'Ready for the close-up?');
-    if (f.phase === 'wind') return say('风先吹到谁？', 'Who gets hit first?');
-    if (f.day === 1) return say('水落到哪里了？', 'Where did the water land?');
-    if (f.day === 2) return say('搬进棚了，叶片照得到光吗？', 'In the shed now. Does light reach the leaves?');
-    return say('第三天，看看土和叶片。', 'Day three. Check the soil and leaves.');
+    if (f.phase === 'bow' || f.phase === 'react')
+      return f.entry.passed
+        ? say('替身和明星，一起谢幕！', 'Doubles, take a bow with our star!')
+        : say('拍特写啦，明星怎么样了？', 'Time for a close-up. How does our star look?');
+    if (f.note.recovering) return say('水终于来了。看看叶子能抬起多少。', 'Water at last. How far do the leaves lift?');
+    if (f.day === 1) return say('太阳照着叶子。留意土的颜色。', 'Sun on the leaves. Watch the colour of the soil.');
+    if (f.day === 2) return say('进了暗棚，叶子还能照到光吗？', 'Inside the shed, does light reach the leaves?');
+    return say('最后一天起风了。风先吹到谁？', 'A gust on the last day! Who gets hit first?');
   }
   if (miss === 'wrong') return say('没放上。拖到虚线框里，再松手。', 'Missed. Let go inside a dotted outline.');
+  if (selected && isTool(selected)) {
+    const from = owner(c, selected);
+    if (from && from !== c.day)
+      return say(
+        '这件道具在第 ' + from + ' 天用过。放在这里，就移到第 ' + c.day + ' 天。',
+        'Set for day ' + from + '. Place it here to move it to day ' + c.day + '.'
+      );
+  }
   if (selected === 'screen')
     return say('选一边放挡风板。拖回托盘就能收起。', 'Pick a side for the screen. Drag it back to put it away.');
   if (selected === 'lamp')
@@ -248,14 +300,11 @@ export function careLine(c: Care, f?: CareFrame, miss?: Slip, selected?: Item) {
   if (selected === 'can') return say('水浇在哪里？拖回托盘就能收起。', 'Water where? Drag it back to put it away.');
   if (ready(c))
     return say('三天都排好了！可以再改，或一次拍完。', 'Three days planned! Make changes or film all three at once.');
-  if (!c.scheduled.some(Boolean))
-    return say(
-      '真花上场！点日卡，拖道具。安排好三天，拍一张特写。',
-      'Tap a day, drag your tools. Plan all three days for the star’s close-up.'
-    );
+  if (miss === 'empty')
+    return say('三天都要安排。没道具的那天点「今天不用」。', 'Plan every day. Pick “None today” for an empty day.');
   return say(
-    '点日卡安排另一天。用不上道具可以选「今天不用」。',
-    'Tap another day. If you need no tools, choose “None today”.'
+    '点日卡，拖道具。每件只能用一次，同一天能放好几件。',
+    'Tap a day. Drag each tool once. Several can share a day.'
   );
 }
 export function forecast(day: Day) {
@@ -286,31 +335,34 @@ export function listPlan(c: Care, d: Day) {
 }
 export function diary(n: Note) {
   const water = {
-    soil: say('浇进土', 'Soaked'),
-    runoff: say('流到盆外', 'Runoff'),
-    floor: say('浇在地上', 'Floor'),
-    none: say('没浇', 'No water'),
+    soil: say('浇湿了盆土', 'Soil watered'),
+    runoff: say('水流到盆外', 'Water missed the pot'),
+    floor: say('水落在地上', 'Water hit the floor'),
+    none: n.wet ? say('土还是湿的', 'Soil still damp') : say('盆土干着', 'Soil dry'),
   }[n.water];
   const light = {
-    pot: say('照盆', 'Pot lit'),
-    window: say('窗光', 'Sun'),
-    leaf: say('照叶', 'Leaf lit'),
-    face: say('照脸', 'Face lit'),
-    off: say('背光', 'Shade'),
+    pot: say('灯照着盆，叶子在暗处', 'Pot lit, leaves in shade'),
+    window: say('阳光照着叶子', 'Sun on the leaves'),
+    leaf: say('灯照着叶子', 'Lamp on the leaves'),
+    face: say('灯照着脸，叶子在暗处', 'Face lit, leaves in shade'),
+    off: say('叶子在暗处', 'Leaves in shade'),
   }[n.light];
-  const mood = n.recovering
-    ? say('恢复中', 'Recovering')
+  const change = n.recovering
+    ? say('叶子抬起一点', 'Leaves lifting')
     : n.dry >= 2
-      ? say('垂头', 'Droop')
+      ? say('花头垂下了', 'Head drooped')
       : n.dim > 1
-        ? say('变淡', 'Pale')
-        : n.dim
-          ? say('歪头', 'Leaning')
-          : n.wet
-            ? say('土湿', 'Damp')
-            : say('土干', 'Dry');
-  const gust = n.wind === 'calm' ? '' : n.wind === 'exposed' ? say(' · 吹乱', ' · Blown') : say(' · 挡住', ' · Safe');
-  return date(n.day) + ' · ' + water + ' / ' + light + ' / ' + mood + gust;
+        ? say('叶子变淡了', 'Leaves paler')
+        : n.day === 2 && n.water === 'soil'
+          ? say('叶子抬起来了', 'Leaves lifted')
+          : '';
+  const gust =
+    n.wind === 'calm'
+      ? ''
+      : n.wind === 'exposed'
+        ? say('风吹乱了花瓣', 'Petals blown about')
+        : say('挡住了风', 'Wind blocked');
+  return [date(n.day), water, light, change, gust].filter(Boolean).join(' · ');
 }
 export function starLine(c: Care, f?: CareFrame) {
   if (f?.phase === 'result') {
@@ -324,7 +376,7 @@ export function starLine(c: Care, f?: CareFrame) {
     c.day - 1
   ];
 }
-export type Blooper = Miss | CareMiss;
+export type Blooper = Miss | CareMiss | 'slip';
 const jokes: Record<Blooper, [string, string]> = {
   loose: ['海绵起飞', 'Flying sponge'],
   sealed: ['滴水不进', 'Watertight'],
@@ -335,7 +387,9 @@ const jokes: Record<Blooper, [string, string]> = {
   toppled: ['高空翻车', 'Top over heels'],
   sail: ['乘风远航', 'Set sail!'],
   covered: ['躲猫猫', 'Hiding'],
+  buckled: ['弯腰谢幕', 'A deep bow'],
   stranded: ['差一点点', 'So close'],
+  slip: ['导演滑倒啦', 'Duck on ice'],
   parched: ['垂头丧气', 'Heads down'],
   dark: ['褪色明星', 'Fade out'],
   gust: ['爆炸头', 'Bad hair day'],

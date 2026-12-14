@@ -12,7 +12,7 @@ import { along, baseY, stock, bottom, span } from './parts';
 import { azure, ink, nut } from './sculpt';
 import { magnifier } from './lens';
 import { waterline } from './trail';
-import { awning, curtain, dayLamp, windMachine } from './weather';
+import { awning, curtain, dayLamp, roofSet, windMachine } from './weather';
 
 // Wheels tie the littlest winning double to the following setup.
 function trolley(world: T.Group) {
@@ -126,8 +126,8 @@ function partsTray(world: T.Group) {
     tray.visible = !hide;
     if (hide) return;
     bars.forEach((bar, i) => {
-      bar.visible = b.level === 5 || (i === 0 && (b.level === 4 || b.level === 6));
-      bar.position.x = b.level === 5 ? (i === 0 ? -1 : 1) * 16.42 : 0;
+      bar.visible = b.tray.length === 6 || (i === 0 && b.level === 4);
+      bar.position.x = b.tray.length === 6 ? (i === 0 ? -1 : 1) * 16.42 : 0;
     });
     shelves.forEach((s, i) => {
       s.visible = i < b.tray.length;
@@ -189,10 +189,19 @@ function lighting(stage: Stage) {
 }
 
 export async function build(stage: Stage) {
-  const hist = await stockroom(stage, ['blackout-stage', 'plant-stem', 'plant-flower', 'plant-pot', 'plant-roots']);
+  const hist = await stockroom(stage, [
+    'blackout-stage',
+    'plant-stem',
+    'plant-flower',
+    'plant-pot',
+    'plant-roots',
+    'plant-bean',
+  ]);
   lighting(stage);
-  const world = group(stage.scene);
-  const scenery = curtain(world, hist('blackout-stage'));
+  const studioFloor = group(stage.scene);
+  const scenery = curtain(studioFloor, hist('blackout-stage'));
+  const world = group(studioFloor);
+  const roof = roofSet(world);
   const actor = star(world, hist);
   const fan = windMachine(world),
     sun = dayLamp(world),
@@ -208,6 +217,10 @@ export async function build(stage: Stage) {
   const head = bud(live),
     route = waterline(live);
   const gear = stock(world);
+  const signing = group(studioFloor);
+  const diva = star(signing, hist);
+  signing.visible = false;
+  let cause: T.Vector3 | undefined;
   let install: { id: Part; time: number } | undefined;
   const rack = group(world, 0, 0, -1.11);
   for (const s of [-1, 1]) {
@@ -236,6 +249,8 @@ export async function build(stage: Stage) {
     hide = 0,
     change?: ReturnType<typeof arrival>
   ) {
+    world.visible = true;
+    signing.visible = false;
     const f = frame?.kind === 'double' ? frame : undefined;
     const t = frame?.t ?? time;
     const shot = frame?.kind === 'care' ? frame : undefined;
@@ -244,7 +259,8 @@ export async function build(stage: Stage) {
     scenery(t, f);
     sun(t, f);
     iris(f);
-    rail(b, !!change || !!shot);
+    roof(b.level, t, f);
+    rail(b, !!change || !!frame);
     boxView(b.level, x, change?.roll);
     hood(b.level, t, f, change?.roll);
     const liveDay = b.level === 7;
@@ -258,18 +274,24 @@ export async function build(stage: Stage) {
       liveDay,
       b.level === 4 ? 1 : change?.sides
     );
-    duck(t, frame, liveDay, b.level === 4 ? change?.lever : undefined, b.level === 5 ? change?.roll : undefined);
+    duck(
+      t,
+      frame,
+      liveDay,
+      b.level === 4 ? change?.lever : undefined,
+      b.level === 5 || b.level === 6 ? change?.roll : undefined
+    );
     pivot.visible = b.level !== 7;
     if (b.level === 7) {
       rack.visible = clip.visible = false;
       for (const p of gear) p.root.visible = false;
       const anchors = actor.care(t, shot);
-      studio.show(b, t, anchors, shot, drag, pulse, selected);
+      cause = studio.show(b, t, anchors, shot, drag, pulse, selected);
       return;
     }
     studio.hide();
     actor.act(t, f, hide, change?.sides);
-    const bean = b.level === 4 || b.level === 5;
+    const bean = storm(b.level);
     if (f || (install && time - install.time > 0.52)) install = undefined;
     const elapsed = install ? time - install.time : 0;
     const kick = install ? Math.exp(-elapsed * 8) * Math.cos(22 * elapsed) : 0;
@@ -307,7 +329,7 @@ export async function build(stage: Stage) {
       const i = b.tray.indexOf(id);
       const held = drag?.prop === id;
       const attached = mounted(b, id) && !held;
-      root.visible = attached || (!change && (i >= 0 || held));
+      root.visible = attached || (!f && !change && (i >= 0 || held));
       if (!root.visible) continue;
       if (root.parent !== (attached ? live : world)) (attached ? live : world).add(root);
       root.rotation.set(0, 0, 0);
@@ -325,13 +347,14 @@ export async function build(stage: Stage) {
         const { x, y } = held ? drag.at : pocket(b, i);
         const z = held ? 88 : 65;
         const cell = b.tray.length > 3 ? Math.min(0.81, spacing(b) / 277) : 0.81;
-        const factor = site === 'trunk' ? 0.49 : site === 'foot' ? Math.min(cell * 1.52, 0.8) : cell;
+        const factor =
+          site === 'trunk' ? (b.level === 2 ? 0.81 : 0.59) : site === 'foot' ? Math.min(cell * 1.52, 0.8) : cell;
         const lift = held ? 0 : selected === id ? 13 : pulse * 12;
-        const center = id === 'shallow' ? 2.71 : 0;
+        const center = id === 'shallow' ? 2.71 : site === 'trunk' ? -1 : 0;
         root.position.copy(front(x, y - lift + center * factor * 10, z));
         root.scale.setScalar((held ? 0.93 : factor * (1 + lift * 0.009)) * (1 - z / 300));
         root.rotation.y = held ? 0.13 : -0.056;
-        root.rotation.z = held ? -0.08 : site === 'trunk' ? -0.18 : 0;
+        root.rotation.z = held ? -0.08 : site === 'trunk' ? (b.level === 2 ? -0.97 : -0.62) : 0;
       }
       part.pose(t, bean, attached ? f : undefined);
     }
@@ -341,6 +364,12 @@ export async function build(stage: Stage) {
     const slot = f.entry.fault;
     if (!slot) return;
     if (f.entry.verdict === 'covered') return stage.toClient(-6, 23.4, 6.36);
+    const pointOn = (object: T.Object3D, x: number, y: number, z: number) => {
+      const p = object.localToWorld(new T.Vector3(x, y, z));
+      return stage.toClient(p.x, p.y, p.z);
+    };
+    if (f.entry.verdict === 'toppled' || f.entry.verdict === 'buckled') return pointOn(head.g, 0, 6, 3);
+    if (f.entry.verdict === 'sail') return pointOn(gear.find(a => a.id === f.entry.crown)!.root, -8, 1.7, 1);
     const part = gear.find(a => a.id === f.entry[slot])!;
     const point = new T.Vector3(0, 0, 1.3);
     if (slot === 'crown') point.set(-7, 1.86, 2);
@@ -356,6 +385,19 @@ export async function build(stage: Stage) {
   return {
     draw,
     faultPoint,
+    carePoint: () => cause && stage.toClient(cause.x, cause.y, cause.z),
+    hist,
+    clear(t: number) {
+      world.visible = signing.visible = false;
+      scenery(t, undefined, true);
+    },
+    sign(t: number, writing: number) {
+      world.visible = false;
+      signing.visible = true;
+      scenery(t);
+      signing.rotation.z = 0.052 * Math.sin(writing * 9) * Math.sin(writing * Math.PI);
+      diva.care(t);
+    },
     clickIn(id: Part, time: number) {
       install = { id, time };
     },

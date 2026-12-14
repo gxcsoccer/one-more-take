@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { canvasTexture } from '../../kit/assets';
 import { glow, group, hoop, oval, put, spool, plaque } from '../../kit/props/workshop';
-import { dayAt, foodAt, ramp, smooth, type Frame } from './model';
+import { foodAt, ramp, smooth, type Frame } from './model';
 import { along, bottom, span, depth, breadth } from './parts';
 import { amber, azure, flat, ice, path, type Host } from './sculpt';
 
@@ -25,17 +25,20 @@ export function foodStamp(p: Host) {
   return g;
 }
 
-let gasLabel: T.CanvasTexture | undefined;
-export function air(p: Host) {
+const labels = new Map<string, T.CanvasTexture>();
+export function air(p: Host, formula: 'CO₂' | 'O₂' = 'CO₂') {
   const g = group(p);
-  oval(g, flat(0x276777), 0, 0, 0, 2.49, 1.7, 0.36);
+  oval(g, flat(formula === 'O₂' ? 0x4e449d : 0x276777), 0, 0, 0, 2.49, 1.7, 0.36);
   hoop(g, flat(0x9ceeef), 0, 0, 0.12, 1.73, 0.114).scale.x = 1.43;
-  gasLabel ??= canvasTexture(192, 112, ctx => {
-    ctx.font = '900 76px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'white';
-    ctx.fillText('CO₂', 96, 79);
-  });
+  const gasLabel =
+    labels.get(formula) ??
+    canvasTexture(192, 112, ctx => {
+      ctx.font = '900 76px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'white';
+      ctx.fillText(formula, 96, 79);
+    });
+  labels.set(formula, gasLabel);
   plaque(g, 0, 0, 0.49, 5.27, 3.05, gasLabel);
   oval(g, ice, -1.43, 0.89, 0.3, 0.35, 0.15, 0.14).rotation.z = 0.45;
   return g;
@@ -137,7 +140,7 @@ export function waterline(p: Host) {
     const food = splitFood(f.food);
     const reach = ramp(water, 0, 0.33),
       high = ramp(water, 0.33, 1);
-    const elapsed = t - dayAt;
+    const elapsed = Math.max(0, f.dayTime);
     const advance = elapsed * 0.61;
     for (const { s, line, tubes, bead, outer } of starts) {
       for (const tube of tubes) tube.setDrawRange(0, Math.round(reach * 32) * 48);

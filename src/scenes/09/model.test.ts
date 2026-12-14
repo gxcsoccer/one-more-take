@@ -31,7 +31,7 @@ describe('the double', () => {
       const b = setup(level);
       expect(b.tray).toHaveLength(level <= 3 ? 3 : level === 4 ? 4 : 6);
       expect(new Set(b.tray).size).toBe(b.tray.length);
-      expect(complete(b)).toBe(level === 5);
+      expect(complete(b)).toBe(level >= 5);
       for (const id of all) {
         const site = parts[id];
         for (const s of slots) if (s !== site) expect(fit(b, id, s)).toBe(false);
@@ -86,7 +86,7 @@ describe('the double', () => {
             b.fit = { foot, trunk, crown };
             const { entry, frame, end, verdict, passed } = take(b)!;
             tally[verdict] = (tally[verdict] ?? 0) + 1;
-            expect(frame(0).phase).toBe('wind');
+            expect(frame(0).phase).toBe(level === 6 ? 'day' : 'wind');
             expect(frame(end + 100)).toEqual(frame(end));
             expect(frame(end).phase).toBe('result');
             expect(frame(end).water).toBe(!entry.absorbed ? 0 : trunk === 'steel' ? 0.33 : 1);
@@ -109,7 +109,7 @@ describe('the double', () => {
       { counterfeit: 1, bloom: 1, shiny: 1 },
       { toppled: 2, sail: 1, bloom: 1 },
       { toppled: 2, covered: 4, bloom: 2 },
-      { sealed: 3, stranded: 3, blocked: 1, bloom: 2 },
+      { stranded: 4, buckled: 2, sail: 1, bloom: 1 },
     ]);
   });
   it('keeps the half-truths and lets water go round the sagging hose', () => {
@@ -149,8 +149,21 @@ describe('the double', () => {
     expect(shoot(5, 'roots').verdict).toBe('covered');
     expect(shoot(5, 'roots', 'stem').passed).toBe(true);
     expect(shoot(5, 'stem', 'roots', 'leaves').passed).toBe(true);
-    expect(shoot(6, 'shallow', 'short').verdict).toBe('stranded');
-    expect(shoot(6, 'roots', 'short').passed).toBe(true);
-    expect(shoot(6, 'shallow', 'steel').entry).toMatchObject({ more: true, fault: 'foot' });
+  });
+  it('moves the exact shed winner to the roof and keeps the root job visible', () => {
+    for (const crown of ['leaves', 'small'] as const) {
+      const b = setup(5);
+      for (const id of ['roots', 'stem', crown] as const) fit(b, id, parts[id]);
+      const roof = setup(6, () => 0.3, b.fit);
+      expect(roof.fit).toEqual(b.fit);
+      const shot = take(roof)!;
+      expect(shot.verdict).toBe('buckled');
+      expect(shot.frame(shot.windAt - 0.2)).toMatchObject({ wind: 0, sunshine: 1, water: 1, fall: 0 });
+      expect(shot.frame(shot.end)).toMatchObject({ lift: 0, fall: 1, water: 1 });
+      fit(roof, 'short', 'trunk');
+      expect(take(roof)?.verdict).toBe(crown === 'small' ? 'bloom' : 'sail');
+    }
+    expect(shoot(6, 'shallow', 'short', 'small').entry).toMatchObject({ verdict: 'stranded', more: false });
+    expect(shoot(6, 'roots', 'short', 'small').passed).toBe(true);
   });
 });

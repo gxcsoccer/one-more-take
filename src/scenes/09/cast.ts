@@ -294,7 +294,7 @@ export function director(world: Host) {
     const capFlight = liveShot?.curtain ?? 0;
     const good = scene?.bloom ?? (liveShot?.entry.passed ? Math.max(liveShot.close, encore) : 0);
     const strain = lever === undefined ? 0 : Math.sin(lever * Math.PI);
-    const maximum = scene && storm(scene.entry.level) && scene.t < 0.78;
+    const maximum = scene && storm(scene.entry.level) && scene.trial === 'wind' && scene.t < 0.78;
     const calling = f && f.phase !== 'result' ? Math.abs(Math.sin(t * 9.61)) : 0.12;
     perch.position.x = live
       ? -17.04 - encore * 22.7
@@ -303,16 +303,24 @@ export function director(world: Host) {
         : maximum
           ? -16.7 - 3 * Math.sin(scene!.t * 4.02)
           : -16.7;
+    const slip = liveShot?.slip ?? 0;
+    const floor = liveShot?.note.water === 'floor';
+    if (floor && liveShot) {
+      const cross = smooth(liveShot.local, 0, 0.87) * (1 - smooth(liveShot.local, 2.69, 3.22));
+      perch.position.x += cross * 50.97;
+    }
+    perch.position.x += slip * (floor ? 4.51 : 4.86);
     perch.position.z = live ? 12 : lever !== undefined ? 5.62 : 2.13;
     const sad = f && !f.entry.passed ? f.reaction : 0;
     const wince = scene?.gasp ?? (liveShot?.note.wind === 'exposed' ? liveShot.wind : 0);
     duck.body.rotation.y = -0.39 - 2.68 * strain + 0.069 * Math.sin(2.45 * t);
-    duck.body.rotation.z = 0.079 - 0.27 * strain - 0.39 * sad + wince * 0.19 + 0.09 * Math.sin(t * 4) * good;
+    duck.body.rotation.z = 0.079 - slip * 1.37 - 0.27 * strain - 0.39 * sad + wince * 0.19 + 0.09 * Math.sin(t * 4) * good;
     const flash = scene?.entry.verdict === 'shiny' ? scene.light * (1 - sad) : 0;
-    duck.body.position.y = (good + flash) * Math.abs(Math.sin(t * 9.3)) * 1.83;
+    duck.body.position.y =
+      slip * 5.72 + Math.sin(slip * Math.PI) * 1.81 + (good + flash) * Math.abs(Math.sin(t * 9.3)) * 1.83;
     cap.position.x = 2.44 + capFlight * 7.3;
     cap.position.y =
-      15.43 + wince * 6.41 * (1 - sad) - 2.18 * sad + 25.2 * Math.sin(capFlight * Math.PI) - capFlight * 4.31;
+      15.43 + slip * 5.16 + wince * 6.41 * (1 - sad) - 2.18 * sad + 25.2 * Math.sin(capFlight * Math.PI) - capFlight * 4.31;
     cap.rotation.z = -0.21 - 0.91 * sad + capFlight * 9.72;
     tilt.rotation.z = maximum ? 1.03 : 0.57 - sad * 1.61 + 0.12 * calling - 0.43 * strain;
     tilt.scale.setScalar(0.97 + 0.12 * calling);

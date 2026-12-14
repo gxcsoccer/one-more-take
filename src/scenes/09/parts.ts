@@ -17,14 +17,14 @@ function foot(parent: Host, id: Part) {
   p.scale.y = depth(id);
   spool(p, 0x23695b, 0, 4.27, 0, 1.68, 1.28);
   rim(p, 4.76, 1.7, 0.29, brass);
-  if (id === 'skate') {
-    box(p, 0xef5e31, 0, 1.62, 0, 12.2, 3.04, 5.56, 0.78);
-    box(p, brass, 0, 0.03, 0, 13.63, 0.72, 6.15, 0.33);
-    for (const sign of [-1, 1]) {
-      const wheel = group(p, sign * 4.14, -1.87, 2.12);
-      hoop(wheel, ink, 0, 0, 0, 1.59, 0.66);
-      spool(wheel, 0x2687b6, 0, 0, 0, 1.44, 0.88).rotation.x = Math.PI / 2;
-      nut(wheel, 0, 0, 0.57, 0.75);
+  if (id === 'bolt') {
+    box(p, ink, 0, -2.72, 0, 15.26, 2.46, 6.32, 0.57);
+    box(p, brass, 0, -1.04, 0, 14.33, 1.67, 5.88, 0.38);
+    box(p, red, 0, 1.61, 0, 7.36, 4.27, 4.81, 0.48);
+    for (const s of [-1, 1]) {
+      spool(p, silver, s * 5.27, -0.23, 0, 0.73, 2.68);
+      nut(p, s * 5.27, 0.8, 0.22, 1.11);
+      nut(p, s * 5.27, -2.62, 3.35, 0.77);
     }
   } else if (id === 'cup') {
     spool(p, silver, 0, 2, 0, 0.78, 4.6);
