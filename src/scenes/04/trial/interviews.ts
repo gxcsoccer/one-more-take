@@ -1,6 +1,7 @@
 import type { Question } from '../../../kit/quiz';
 import { mix } from '../../../sim/heat';
 import { exchange, parts } from './model';
+import { facts } from './copy';
 
 const text = (zh: string, en: string) => ({ zh, en });
 export type Insert = 'rise' | 'fall' | 'same' | 'contrast' | 'source' | 'coldStone' | 'warmStone';
@@ -42,7 +43,7 @@ function amount(school: boolean): Card {
     ] : [
       text('大壶那缸', 'The bath with the big jug'),
       text('小杯那缸', 'The bath with the cup'),
-      text('一样暖', 'Both end up equally warm'),
+      text('温度一样', 'Both reach the same temperature'),
       text('都还是 30°C', 'Both stay at 30°C'),
     ],
     why: school ? text('温度说的是有多烫。大壶水多，带给浴缸的热更多。',
@@ -53,7 +54,7 @@ function amount(school: boolean): Card {
 }
 const source: Card = {
   id: 'source', objectives: ['T01'], round: 'heat',
-  ask: text('四壶水起初都和房间一样暖。过一会儿，哪些壶里的水会升温？',
+  ask: text('四壶水起初都是室温。过一会儿，哪些壶里的水会升温？',
     'Four jugs start at room temperature. Which will warm up after a while?'),
   options: [
     text('放在炉火上的和晒着太阳的', 'The ones over the fire and in sunlight'),
@@ -62,11 +63,11 @@ const source: Card = {
     text('都会升温', 'All four will warm up'),
   ],
   caption: text('寻找热源', 'Heat sources'),
-  why: text('火、电炉和太阳是热源。毯子自己不发热。', 'Fire, a working stove and the Sun are heat sources. A blanket makes no heat of its own.'),
+  why: text(...facts.sources),
 };
 function stone(reverse: boolean): Card {
-  const direction = text('热从水传给石头鸭，直到一样热', 'Heat goes from the water to the duck until both are equally warm.');
-  const back = text('热从石头鸭传给水，直到一样热', 'Heat goes from the duck to the water until both are equally warm.');
+  const direction = text('热从水传给石头鸭，直到两边温度一样', 'Heat flows from the water to the duck until both reach the same temperature.');
+  const back = text('热从石头鸭传给水，直到两边温度一样', 'Heat flows from the duck to the water until both reach the same temperature.');
   return {
     id: reverse ? 'warmStone' : 'coldStone', objectives: ['T03'], round: 'flow',
     ask: reverse
@@ -79,8 +80,8 @@ function stone(reverse: boolean): Card {
       reverse ? text('只有水升温，石头鸭温度不变', 'Only the water warms up. The duck stays as warm as before.')
         : text('只有石头鸭升温，水温不变', 'Only the duck warms up. The water stays as warm as before.'),
     ],
-    caption: text('直到一样热', 'Equal warmth'),
-    why: text('热从热的地方传到冷的地方，直到两边一样热。', 'Heat travels from warmer to cooler places until both are at the same temperature.'),
+    caption: text(...facts.equal),
+    why: text(...facts.flow),
   };
 }
 export const interviews = [logger(true), logger(false), amount(true), source, amount(false), stone(false), stone(true)];

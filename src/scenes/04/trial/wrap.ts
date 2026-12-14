@@ -4,7 +4,7 @@ import { Album } from '../../../kit/album';
 import { $, card, closeCard } from '../../../kit/hud';
 import { interview, nextQuestion } from '../../../kit/quiz';
 import type { Stage } from '../../../kit/stage';
-import { say } from './copy';
+import { ideas, say } from './copy';
 import { interviews, observation, rounds, type Insert } from './interviews';
 import { type Board, type Level, type Take } from './model';
 import { proof } from './proof';
@@ -15,16 +15,6 @@ class TrialPaper extends Album {
   constructor() { super('bath-trial', -1); this.prints.fill(''); }
   override add(i: number, image: string) { this.prints[i] = image; }
 }
-const ideas: { levels: Level[]; title: [string, string]; line: [string, string] }[] = [
-  { levels: [1, 6], title: ['量一量，等一等', 'Measure and wait'],
-    line: ['等红柱停稳，或等纸带上的线走平，再读水温。', 'Read when the column stops moving or the pen draws a flat line.'] },
-  { levels: [2, 3], title: ['有多烫，有多少', 'How hot? How much?'],
-    line: ['要知道浴缸能暖多少，得看水温，也得看水量。', 'Both the temperature and the amount of water matter.'] },
-  { levels: [4, 7], title: ['热从哪里来', 'Where heat comes from'],
-    line: ['火、电炉和太阳都是热源。毯子能保温，自己不发热。', 'Fire, a working stove and sunshine supply heat. A blanket slows cooling.'] },
-  { levels: [5], title: ['直到一样热', 'Until both are equally warm'],
-    line: ['热从热的地方传到冷的地方，直到两边一样热。', 'Heat travels from warmer to cooler places until both reach the same temperature.'] },
-];
 const title = (n: Level) => [
   say('哪一壶水是热的？', 'Which jug is hot?'), say('滚烫的小杯', 'The very hot cup'),
   say('试水温', 'The toe test'), say('窗台的阳光', 'The sunny sill'),

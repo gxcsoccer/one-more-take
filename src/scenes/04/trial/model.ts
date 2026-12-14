@@ -24,8 +24,22 @@ export const tray: Record<Level, Item[]> = {
   1: mystery, 2: ['plain', 'sea', 'red', 'cup'], 3: ['gold', 'red', 'plain'],
   4: ['gold', 'short', 'plain'], 5: ['stone'], 6: ['gold'], 7: ['gold', 'short', 'cup'],
 };
-export const corrections: Jug[] = ['deep', 'sea', 'mint', 'cup'];
-export const refills = (n: Level) => n === 3 ? corrections : corrections.slice(1);
+// The first jug changes the correction. On an album reshoot every colour
+// changes role, but the amount of water and the green band stay the same.
+const toeRefills = { deep: 10, sea: 20, mint: 30, cup: 20 };
+type Supplies = Partial<Record<Item, number>>;
+const toeOrders: Supplies[] = [
+  { plain: 52, gold: 60, red: 70 },
+  { plain: 68, gold: 53, red: 59 },
+  { plain: 61, gold: 69, red: 51 },
+].map(first => ({ ...first, ...toeRefills }));
+// The paper strip can stop below, inside or above the band. This time
+// there is a warm jug, a half-size cold jug and a small cup.
+const stripRefills = { red: 49, short: 14, cup: 16 };
+const hidden: Supplies[] = [41, 54, 65].map(gold => ({ gold, ...stripRefills }));
+export const corrections = Object.keys(toeRefills) as Jug[];
+const stripJugs = Object.keys(stripRefills) as Jug[];
+export const refills = (n: Level) => n === 6 ? stripJugs : corrections;
 export const rack = (n: Level): readonly Socket[] =>
   n === 4 ? sockets : n === 5 ? [] : n === 7 ? ['left', 'right'] : ['right'];
 export const sites = (n: Level): readonly Source[] =>
@@ -39,6 +53,7 @@ type Readings = Partial<Record<Jug, number>>;
 interface Pour { item: Jug; site: Place; slot: Socket; source: number; supply: number; amount: number }
 export interface Board {
   level: Level;
+  variant: number;
   at: Partial<Record<Item, Place>>;
   order: Item[];
   hot: Jug;
@@ -51,23 +66,42 @@ export interface Board {
   routes: Partial<Record<Item, Socket>>;
   pen: number;
 }
-export function board(level: Level, draw = Math.random()): Board {
-  const hot = mystery[Math.floor(draw * mystery.length)];
-  const b: Board = { level, hot, at: {}, routes: {}, pen: 0, order: [...tray[level]], column: 24, reads: {}, partial: {} };
+type Order = Pick<Board, 'level' | 'variant'>;
+function deal(level: Level, variant: number): Board {
+  const hot = mystery[level === 1 ? variant : 0];
+  const b: Board = { level, variant, hot, at: {}, routes: {}, pen: 0, order: [...tray[level]], column: 24, reads: {}, partial: {} };
   if (level === 4) b.order.forEach((id, i) => b.at[id] = sockets[i]);
   if (level === 6) b.at.gold = 'right';
   return b;
 }
+
+const variants = (level: Level) => level === 1 ? mystery.length : level === 3 ? toeOrders.length
+  : level === 6 ? hidden.length : level === 7 ? 2 : 1;
+const pick = (count: number, draw: number) => Math.min(count - 1, Math.floor(draw * count));
+export function board(level: Level, draw = Math.random()) {
+  return deal(level, level === 1 || level === 6 ? pick(variants(level), draw) : 0);
+}
+
+// Pass the previous board or its evidence. A new photo gets a clean rack
+// and a different order. Replaying the same film must never draw again.
+export function reshoot({ level, variant }: Order, draw = Math.random()) {
+  const count = variants(level);
+  return deal(level, count === 1 ? 0 : (variant + 1 + pick(count - 1, draw)) % count);
+}
+
+// Keep the starting water with its target. Swapping the bands alone
+// would leave no way to bring the left bath into the cooler range.
+export function orders({ level, variant }: Order) {
+  const warm = { start: start[level], band };
+  return level === 7 && variant === 1 ? { left: rival, right: warm } : { left: warm, right: rival };
+}
+
 export function initial(b: Board, item: Item) {
   if (b.level === 1) return item === b.hot ? 52 : 20;
   if (b.level === 4 || b.level === 7) return 24;
-  if (b.level === 6 && item === 'gold') return b.hot === 'plain' ? 52 : b.hot === 'red' ? 70 : 60;
   if (b.level === 3 || b.level === 6) {
-    if (item === 'deep') return 10;
-    if (item === 'mint') return 30;
-    if (item === 'red') return 70;
-    if (item === 'plain') return 52;
-    return item === 'gold' ? 60 : 20;
+    const supply = (b.level === 3 ? toeOrders : hidden)[b.variant][item];
+    if (supply != null) return supply;
   }
   if (item === 'red') return 34;
   if (b.level === 5) return 20;
@@ -197,7 +231,7 @@ export const warmed = (b: Board, item: Item) => {
   return isSource(site) ? exposure[site][item === 'short' ? 1 : 0] : initial(b, item);
 };
 export function bathWater(b: Board): Water {
-  const water = { celsius: start[b.level], parts: 8 };
+  const water = { celsius: orders(b).left.start, parts: 8 };
   return b.first ? mix(water, b.first.supply, b.first.amount) : water;
 }
 export function temperature(value: number, zone = band): Mood {
@@ -207,16 +241,17 @@ export const gap = (value: number, zone = band) => Math.max(0, zone.low - value,
 export const farOff = (value: number, zone = band) => gap(value, zone) > 4;
 export const closeCall = (value: number, zone = band) => gap(value, zone) <= 1.5;
 
-// The pen measures temperature, not how much time a child took. The first
-// stream finishes while it is still moving. A tap advances the same trace.
-export const stroke = 5.2, flat = stroke + .63, openAt = 1.13;
+// The first pour finishes while the pen is moving. Give the nib a steady
+// speed up to the flat section. Easing to a stop made the last decimal
+// look settled almost a second early. Both pours fit the nine-second strip.
+export const stroke = 5.75, flat = stroke + .63, openAt = 1.13;
 export function runPen(b: Board, seconds: number) {
   if (b.level !== 6 || !b.first || b.pen >= flat) return false;
   const was = b.pen;
   b.pen = Math.min(flat, b.pen + seconds);
   return was < stroke && b.pen >= stroke;
 }
-export const penReading = (to: number, age: number) => sensor(start[6], to, age * settle / stroke);
+export const penReading = (to: number, age: number) => start[6] + (to - start[6]) * clamp01(age / stroke);
 export const waiting = (b: Board) => b.level === 6 && !!b.first && b.pen < stroke;
 
 // The stone stores as much heat per degree as three portions of water.
@@ -245,6 +280,7 @@ export function paper(b: Board) {
 export function take(b: Board) {
   if (!full(b)) return;
   const { level, first } = b;
+  const { left, right } = orders(b);
   const toe = (level === 3 || level === 6) && !first;
   const recording = level === 6, duet = level === 7;
   const now: Pour[] = [];
@@ -257,24 +293,24 @@ export function take(b: Board) {
   const pours = first ? [first, ...now] : now;
   const before = bathWater(b), pouring = now.length > 0;
   const fill = (portion: number, small = false) => {
-    const base = small ? { parts: 8, celsius: rival.start } : before;
+    const base = small ? { parts: 8, celsius: right.start } : before;
     return now.reduce((w, p) => duet && (p.slot === 'right') !== small ? w
       : mix(w, p.supply, p.amount * portion), base);
   };
   const mixed = fill(1);
   const other = duet ? fill(1, true) : undefined;
-  const second = other && { after: other.celsius, mood: temperature(other.celsius, rival.band),
-    far: farOff(other.celsius, rival.band) };
+  const second = other && { before: right.start, band: { ...right.band }, after: other.celsius,
+    mood: temperature(other.celsius, right.band), far: farOff(other.celsius, right.band) };
   const toy = level === 5 ? { site: b.at.stone, initial: initial(b, 'stone'), supply: warmed(b, 'stone') } : undefined;
   const after = toy ? exchange(mixed, toy.supply, 1).water : mixed;
-  const mood = temperature(after.celsius), far = farOff(after.celsius);
+  const mood = temperature(after.celsius, left.band), far = farOff(after.celsius, left.band);
   const readings = { ...b.reads }, partial = { ...b.partial };
   const guessed = level === 1 && readings[now[0].item] == null;
   const early = (guessed && partial[now[0].item] != null) || waiting(b);
   const passed = !toe && mood === 'right' && !guessed && !early && (!second || second.mood === 'right');
   const recorded = recording && first ? { pen: b.pen, atClap: penReading(before.celsius, b.pen) } : undefined;
-  const evidence = { level, pours, readings, partial, second, recorded, before: start[level], interim: first && before.celsius,
-    after: after.celsius, mood, guessed, early, passed, toy, mixed: mixed.celsius };
+  const evidence = { level, variant: b.variant, pours, readings, partial, second, recorded, before: left.start, band: { ...left.band },
+    interim: first && before.celsius, after: after.celsius, mood, guessed, early, passed, toy, mixed: mixed.celsius };
 
   const heatFirst = level === 4 || !!toy?.site || duet && Object.values(b.at).some(isSource);
   const liftAt = heatFirst ? 2.45 : 0;
@@ -315,7 +351,7 @@ export function take(b: Board) {
     };
     const wave = duet && passed ? Math.max(0, at - waveAt) : 0;
     const half = other && second && {
-      ...second, water: fill(portion, true), reading: rival.start + (other.celsius - rival.start) * read,
+      ...second, water: fill(portion, true), reading: right.start + (other.celsius - right.start) * read,
       reaction: Math.max(0, at - reactAt - .34), ready: at >= reactAt + .34,
     };
     const drawing = Math.max(0, at - flowStart);
@@ -334,6 +370,20 @@ export function take(b: Board) {
 }
 export type Take = NonNullable<ReturnType<typeof take>>;
 export type Frame = ReturnType<Take['frame']>;
+
+// Only feed fully watched shots into this check. Warming a different size
+// on the same source, or reversing the stone's heat flow, is a new sight.
+export function needsFullExposure(shot: Take, watched: readonly Take['evidence'][]) {
+  const { level, pours, toy, mixed } = shot.evidence;
+  const earlier = watched.filter(e => e.level === level);
+  if (!earlier.length) return true;
+  if (level === 4) {
+    return pours.some(p => isSource(p.site) &&
+      !earlier.some(e => e.pours.some(q => q.site === p.site && q.amount === p.amount)));
+  }
+  if (toy) return !earlier.some(e => e.toy && Math.sign(e.toy.supply - e.mixed) === Math.sign(toy.supply - mixed));
+  return false;
+}
 
 export function afterToe(b: Board, shot: Take): Board {
   if (!shot.toe || b.first) throw new Error('Not a first pour');

@@ -289,7 +289,7 @@ describe('The paper strip and the last shot', () => {
       expect(ink.reading).toBeGreaterThan(30);
       const actual = bathWater(next).celsius;
       expect(ink.reading).toBeLessThan(actual);
-      const correction = actual > 42 ? 'sea' : actual < 38 ? 'cup' : 'mint';
+      const correction = actual > 38.5 ? 'short' : actual < 36 ? 'red' : 'cup';
       place(next, correction, 'right');
       const early = check(next);
       expect(early.evidence.early).toBe(true);
