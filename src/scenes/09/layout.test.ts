@@ -1,12 +1,13 @@
+import { morning, tools } from './care';
 import { describe, expect, it } from 'vitest';
-import { grips, mark, pocket, propAt, seatAt } from './layout';
-import { all, fit, mounted, open, parts, setup, slots, take, type Level } from './model';
+import { grips, centre, pocket, propAt, seatAt, seats, placeItem, toolAt } from './layout';
+import { all, fit, mounted, open, parts, setup, slots, take, type DoubleLevel } from './model';
 import { along, bottom, length } from './parts';
 import { opening } from './opening';
 
 describe('hands and props', () => {
   it('gives both pick and drop a usable area at compact landscape scale', () => {
-    for (const n of [1, 2, 3, 4] as Level[]) {
+    for (const n of [1, 2, 3, 4, 5, 6] as DoubleLevel[]) {
       const b = setup(n, () => 0.71);
       for (const { prop, at } of grips(b)) {
         for (const dx of [-40, 40])
@@ -16,26 +17,43 @@ describe('hands and props', () => {
       }
       for (const site of slots)
         if (open(n, site)) {
-          const at = mark[site];
+          const at = centre(b)[site];
           for (const dx of [-40, 40])
             for (const dy of [-40, 40]) {
-              expect(seatAt({ x: at.x + dx, y: at.y + dy })).toBe(site);
+              expect(seatAt({ x: at.x + dx, y: at.y + dy }, b)).toBe(site);
             }
         }
     }
   });
   it('never picks a fixed part or a duplicate left in a pocket', () => {
-    for (const n of [1, 2, 3, 4] as Level[]) {
+    for (const n of [1, 2, 3, 4, 5, 6] as DoubleLevel[]) {
       const b = setup(n);
-      for (const s of slots) expect(propAt(b, mark[s])).toBeUndefined();
+      for (const s of slots) expect(propAt(b, centre(b)[s])).toBeUndefined();
       for (const id of all)
         if (b.tray.includes(id)) {
           fit(b, id, parts[id]);
-          expect(propAt(b, mark[parts[id]])).toBe(id);
+          expect(propAt(b, centre(b)[parts[id]])).toBe(id);
           expect(propAt(b, pocket(b, b.tray.indexOf(id)))).toBeUndefined();
           expect(grips(b).filter(g => g.prop === id)).toHaveLength(1);
         }
     }
+  });
+  it('moves the leaf grips with a shorter stem and leaves the actor intact', () => {
+    const b = setup(4);
+    fit(b, 'short', 'trunk');
+    for (const { at, site } of seats(b)) {
+      for (const dx of [-40, 40]) for (const dy of [-40, 40]) expect(seatAt({ x: at.x + dx, y: at.y + dy }, b)).toBe(site);
+    }
+    const c = morning();
+    expect(placeItem(c, 'roots', 'foot')).toBe(false);
+    expect(placeItem(c, 'can', 'soil')).toBe(true);
+    expect(propAt(c, toolAt('can', 'soil'))).toBe('can');
+    expect(propAt(c, { x: 512, y: 455 })).toBeUndefined();
+    for (const k of tools)
+      for (const { site, at } of seats(c, k)) {
+        for (const dx of [-40, 40])
+          for (const dy of [-40, 40]) expect(seatAt({ x: at.x + dx, y: at.y + dy }, c, k)).toBe(site);
+      }
   });
   it('bends the flowing hose without retracting its tip into the stem', () => {
     for (const bend of [0, 0.001, 0.14, 0.8, 1]) {

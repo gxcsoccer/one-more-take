@@ -1,10 +1,11 @@
 import * as T from 'three';
-import { group, oval, brass, trim, spool, box, hoop, put } from '../../kit/props/workshop';
+import { group, oval, brass, trim, spool, box, hoop, put, glow } from '../../kit/props/workshop';
 import { windUpDuck } from '../../kit/props/duck';
 import { contactShadow } from '../../kit/props/track';
-import { hook, mount } from '../../kit/props/rig';
+import { hook, mount, point, tint } from '../../kit/props/rig';
 import { blade, face, flat, ink, nut, path, red, rim, type Host } from './sculpt';
-import { smooth, type Frame } from './model';
+import type { Care, CareFrame } from './care';
+import { smooth, storm, type Frame } from './model';
 
 export function star(world: Host, get: (name: string) => T.Group) {
   const base = group(world, 32.5, 0, -1.8);
@@ -12,11 +13,13 @@ export function star(world: Host, get: (name: string) => T.Group) {
   const actor = group(base);
   const pot = get('plant-pot');
   actor.add(pot);
-  hook(pot, 'Moisture').scale.y = 4.15;
+  const moisture = hook(pot, 'Moisture'),
+    wet = hook(pot, 'Watered'),
+    roots = get('plant-roots');
   const plant = get('plant-stem');
   const bloom = get('plant-flower');
   if (pot.children.length && plant.children.length && bloom.children.length) {
-    mount(hook(pot, 'RootSeat'), get('plant-roots'), 'Seat');
+    mount(hook(pot, 'RootSeat'), roots, 'Seat');
     mount(hook(pot, 'Bench'), plant, 'Pot');
     mount(hook(plant, 'Bloom'), bloom, 'Neck', 1.58);
   } else {
@@ -65,7 +68,59 @@ export function star(world: Host, get: (name: string) => T.Group) {
     leafAt = sunLeaf.rotation.z;
   const right = hook(plant, 'BudLeaf'),
     otherAt = right.rotation.z;
-  return (t: number, f?: Frame, hide = 0) => {
+  const petiole = hook(plant, 'CrownLeaf'),
+    crownStart = petiole.rotation.z;
+  const tip = hook(sunLeaf, 'SunLeafTip', -12, -0.19, -1.17),
+    middle = hook(sunLeaf, 'SunLeafMid', -5.93, 1.1, -0.57);
+  const rightMid = hook(petiole, 'CrownLeafMid', 3.64, 2.19, -0.79);
+  const rightTip = hook(petiole, 'CrownLeafTip', 7.43, 1.54, -1.62);
+  const inlet = hook(pot, 'Inlet', -4.62, 11.25, 3.94);
+  const rootLight = glow(actor, 0xffda65, 0, 5.93, 7.12, 19);
+  const glints = [-1, 1].map(s => {
+    const spark = group(actor, s * 7.56, 5.46 + s * 2.42, 7.44);
+    oval(spark, flat(0xffeb85), 0, 0, 0, 0.22, 1.57, 0.13);
+    oval(spark, flat(0xfffbce), 0, 0, 0, 1.32, 0.22, 0.13);
+    return spark;
+  });
+  const ivory = tint(roots, 'rootIvory', 0xfadead);
+  const damp = group(actor);
+  const blue = flat(0x35cdf4);
+  for (const side of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const d = group(damp, side * (5.62 + 0.59 * Math.cos(i * 2.56)), 2.76 + i * 2.19, 6.89);
+      oval(d, blue, 0, 0, 0, 0.39, 0.57, 0.26);
+      oval(d, blue, 0, 0.34, 0, 0.26, 0.43, 0.19);
+      oval(d, flat(0xeafaff), -0.15, 0.11, 0.23, 0.09, 0.19, 0.08);
+    }
+  const skin = ['tipLeaf', 'moss09', 'leafLime'].map(name => {
+    const mat = tint(plant, name, 0x72b03e);
+    return { mat, natural: mat.color.clone() };
+  });
+  const bleached = new T.Color(0xe1bd6a);
+  function natural(pale: number, soak: number, flash: number, t: number) {
+    for (const { mat, natural } of skin) mat.color.copy(natural).lerp(bleached, pale * 0.64);
+    damp.visible = soak > 0.01;
+    damp.scale.y = soak;
+    moisture.visible = wet.visible = soak > 0.01;
+    moisture.scale.y = 5.16 * soak;
+    rootLight.material.opacity = 0.19 * flash;
+    ivory.emissive.setHex(0xffe597);
+    ivory.emissiveIntensity = flash * 0.72;
+    glints.forEach((g, i) => {
+      g.visible = flash > 0;
+      g.scale.setScalar(flash * (0.96 + 0.25 * Math.cos(6.21 * t + i * 2.52)));
+      g.rotation.z = t * 0.62;
+    });
+  }
+  function act(t: number, f?: Frame, hide = 0) {
+    base.position.set(32.5, 0, -1.8);
+    screen.visible = true;
+    actor.scale.setScalar(0.85);
+    plant.scale.y = 1;
+    plant.rotation.z = 0;
+    petiole.rotation.z = crownStart;
+    petiole.scale.x = 1;
+    natural(0, 0.8, f?.bloom ?? 0, t);
     const shock = Math.max(f?.gasp ?? 0, (f?.wind ?? 0) * 0.78, hide);
     const happy = f?.bloom ?? 0;
     const dazzled = f?.entry.crown === 'fan' ? f.light * (1 - f.reaction) : 0;
@@ -81,7 +136,38 @@ export function star(world: Host, get: (name: string) => T.Group) {
     sunLeaf.rotation.z = leafAt - afraid * 1.25 - 0.056 * Math.sin(3 * t);
     right.rotation.z = otherAt + afraid * 0.9 + 0.068 * Math.cos(3 * t);
     pane.scale.y = 0.093 + 0.907 * (f ? smooth(f.t, 0, 0.51) : hide);
-  };
+  }
+  function care(t: number, c: Care, f?: CareFrame) {
+    const previous = c.notes.at(-1);
+    const dry = f?.dry ?? (previous?.dry ?? 1) / 4,
+      pale = f?.pale ?? (previous?.dim ?? 0) / 2;
+    const soaked = f?.soak ?? Number(previous?.water === 'soil');
+    const close = f?.close ?? 0;
+    const shock = f?.entry.note.wind === 'exposed' ? Math.max(f.wind, f.reaction) : 0;
+    const good = f?.entry.passed ? f.reaction : 0;
+    screen.visible = false;
+    base.position.set(-close * 2.36, -close * 48.36, 0.15 + close * 3.61);
+    actor.scale.setScalar(1.01 + close * 1.21);
+    actor.rotation.z = 0.012 * Math.sin(t * 2.35) * (1 - close);
+    plant.rotation.z = -shock * 0.147 - dry * 0.061;
+    plant.scale.y = 1 + 0.03 * pale;
+    head.rotation.copy(neutral);
+    head.rotation.y -= 0.068 + 0.16 * shock;
+    head.rotation.z += 0.044 * Math.sin(t * 4) + 0.36 * dry - 0.2 * shock + 0.11 * close;
+    head.rotation.x += dry * 0.61;
+    const sway = 0.052 * Math.sin(3.4 * t) + 0.24 * shock * Math.sin(22 * t);
+    sunLeaf.rotation.z = leafAt + dry * 0.62 + sway;
+    right.rotation.z = otherAt - dry * 0.56 + sway;
+    petiole.rotation.z = crownStart - 0.72 - dry * 0.31 - sway;
+    petiole.scale.x = 1.81;
+    look.pose(t, shock, dry * 1.05, close * 0.49, good);
+    glasses.position.y = 0.35 + 2.55 * Math.max(dry, shock, good) - 2.49 * smooth(close, 0.73, 1);
+    glasses.rotation.z = 0.068 * Math.sin(t * 2.54) - 0.71 * shock + 0.124 * close;
+    glasses.scale.setScalar(1 + 0.12 * close);
+    natural(pale, soaked, soaked * (f?.reaction ?? 0) * (1 - close), t);
+    return { soil: point(inlet), leaf: point(middle), tip: point(tip), light: point(rightMid).lerp(point(rightTip), 0.36) };
+  }
+  return { act, care };
 }
 
 export function bud(world: Host) {
@@ -187,17 +273,24 @@ export function director(world: Host) {
   horn.rotation.z = -Math.PI / 2;
   hoop(tilt, trim, 4.69, 0, 0, 3.48, 0.29).rotation.y = Math.PI / 2;
   put(tilt, new T.Mesh(new T.CircleGeometry(3.46, 24), flat(0x722315)), 4.69, 0, 0).rotation.y = Math.PI / 2;
-  return (t: number, f?: Frame) => {
-    const good = f?.bloom ?? 0;
+  return (t: number, f?: Frame | CareFrame, live = false) => {
+    const scene = f?.kind === 'double' ? f : undefined;
+    const liveShot = f?.kind === 'care' ? f : undefined;
+    const good = scene?.bloom ?? liveShot?.close ?? 0;
+    const maximum = scene && storm(scene.entry.level) && scene.t < 0.78;
+    const calling = f && f.phase !== 'result' ? Math.abs(Math.sin(t * 9.61)) : 0.12;
+    perch.position.x = live ? -26.61 : maximum ? -16.7 - 3 * Math.sin(scene!.t * 4.02) : -16.7;
+    perch.position.z = live ? 12 : 2.13;
     const sad = f && !f.entry.passed ? f.reaction : 0;
-    const wince = f?.gasp ?? 0;
+    const wince = scene?.gasp ?? (liveShot?.entry.note.wind === 'exposed' ? liveShot.wind : 0);
     duck.body.rotation.y = -0.39 + 0.069 * Math.sin(2.45 * t);
     duck.body.rotation.z = 0.079 - 0.39 * sad + wince * 0.19 + 0.09 * Math.sin(t * 4) * good;
-    const flash = f?.entry.verdict === 'shiny' ? f.light * (1 - sad) : 0;
+    const flash = scene?.entry.verdict === 'shiny' ? scene.light * (1 - sad) : 0;
     duck.body.position.y = (good + flash) * Math.abs(Math.sin(t * 9.3)) * 1.83;
     cap.position.y = 15.43 + wince * 6.41 * (1 - sad) - 2.18 * sad;
     cap.rotation.z = -0.21 - 0.91 * sad;
-    tilt.rotation.z = 0.57 - sad * 1.61;
+    tilt.rotation.z = maximum ? 1.03 : 0.57 - sad * 1.61 + 0.12 * calling;
+    tilt.scale.setScalar(0.97 + 0.12 * calling);
     duck.key.rotation.x = t * 2;
   };
 }

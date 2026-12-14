@@ -4,19 +4,16 @@ import { contactShadow } from '../../kit/props/track';
 import { box, brass, group, oval, put, trim } from '../../kit/props/workshop';
 import type { Stage } from '../../kit/stage';
 import { bud, director, star } from './cast';
-import { front, pocket } from './layout';
-import { mounted, type Board, type Frame, type Part, type Point } from './model';
-import { along, baseY, stock } from './parts';
+import { careSet } from './care-set';
+import type { CareFrame } from './care';
+import { front, pocket, spacing, type Drag, type SetUp, type Item } from './layout';
+import { mounted, storm, type Frame, type Part } from './model';
+import { along, baseY, stock, bottom, span } from './parts';
 import { azure, ink, nut } from './sculpt';
 import { magnifier } from './lens';
 import { waterline } from './trail';
-import { curtain, dayLamp, windMachine } from './weather';
+import { awning, curtain, dayLamp, windMachine } from './weather';
 
-export interface Drag {
-  prop: Part;
-  at: Point;
-  hood?: boolean;
-}
 function growBox(world: T.Group) {
   const pot = group(world);
   contactShadow(pot, 32, 17, 0);
@@ -28,6 +25,21 @@ function growBox(world: T.Group) {
     const s = 1 - (i % 2) * 2;
     oval(pot, i % 2 ? 0x643725 : 0x7e4730, s * ((i * 2.73) % 9.51), 1.96 + ((i * 7.38) % 7.64), 1, 0.55, 0.31, 0.18);
   }
+  const damp = group(pot);
+  box(damp, 0x144761, 0, 1.03, 1.54, 19.56, 2.12, 0.44, 0.19);
+  for (let j = 0; j < 42; j++) {
+    const y = 0.16 + ((j * 0.711) % 1.71);
+    oval(damp, j % 3 ? 0x23435a : 0x356172, -9 + ((j * 7.466) % 18), y, 1.8, 0.57, 0.085, 0.13);
+  }
+  box(damp, azure, 0, 2.05, 1.88, 19.53, 0.19, 0.26, 0.08);
+  const cracks = group(pot);
+  box(cracks, 0x9c5d32, 0, 6.72, 1.57, 19.56, 5.68, 0.4, 0.11);
+  for (const side of [-1, 1])
+    for (let j = 0; j < 4; ++j) {
+      box(cracks, 0x643716, side * (7.81 - j * 1.06), 8.37 - j * 0.94, 1.86, 1.87, 0.19, 0.13).rotation.z =
+        side * (j % 2 ? 0.91 : -0.11);
+    }
+  const drops = group(pot);
   const trimRail = group(pot);
   box(trimRail, 0xb54b2e, 0, 10.26, -1.2, 23.04, 1.5, 6.28, 0.44);
   box(trimRail, brass, 0, 11.08, -1.26, 22.5, 0.29, 6.42, 0.15);
@@ -37,11 +49,19 @@ function growBox(world: T.Group) {
     nut(pot, s * 10.18, 9.62, 4.66, 0.45);
     nut(pot, s * 10.18, 1.89, 4.66, 0.45);
     for (let j = 0; j < 3; j++) {
-      const d = group(pot, s * (6.92 + j * 0.62), 3.06 + j * 1.62, 2.46);
+      const d = group(drops, s * (6.92 + j * 0.62), 3.06 + j * 1.62, 2.46);
       oval(d, azure, 0, 0, 0, 0.48, 0.59, 0.36);
       oval(d, azure, 0, 0.33, 0, 0.34, 0.55, 0.24);
     }
   }
+  return (n: number) => {
+    pot.visible = n !== 7;
+    const dry = n === 6;
+    drops.visible = !dry;
+    cracks.visible = dry;
+    damp.position.y = 1.52;
+    damp.scale.y = dry ? 1 : 3.15;
+  };
 }
 function partsTray(world: T.Group) {
   const tray = group(world);
@@ -59,12 +79,12 @@ function partsTray(world: T.Group) {
     box(v, 0x0c262e, 0, 0.35, -1.76, 9.86, 10.84, 0.44, 0.65);
     return v;
   });
-  return (b: Board) =>
+  return (b: SetUp) =>
     shelves.forEach((s, i) => {
       s.visible = i < b.tray.length;
       if (s.visible) {
         s.position.x = (pocket(b, i).x - 512) / 10;
-        s.scale.x = b.level === 4 ? 1 : 2.29;
+        s.scale.x = Math.min(2.29, (spacing(b) - 9) / 99);
       }
     });
 }
@@ -94,7 +114,9 @@ export async function build(stage: Stage) {
   const fan = windMachine(world),
     sun = dayLamp(world),
     duck = director(world);
-  growBox(world);
+  const boxView = growBox(world),
+    hood = awning(world),
+    studio = careSet(world);
   const rail = partsTray(world),
     iris = magnifier(world);
   const pivot = group(world, 0, 20, 4.53),
@@ -120,56 +142,66 @@ export async function build(stage: Stage) {
     p.traverse(el => {
       if (el instanceof T.Mesh) el.castShadow = true;
     });
-  function draw(b: Board, time: number, f?: Frame, drag?: Drag, pulse = 0, selected?: Part, hide = 0) {
+  function draw(b: SetUp, time: number, frame?: Frame | CareFrame, drag?: Drag, pulse = 0, selected?: Item, hide = 0) {
+    const f = frame?.kind === 'double' ? frame : undefined;
+    const t = frame?.t ?? time;
+    const close = frame?.kind === 'care' ? frame.close : 0;
+    scenery(t, f);
+    sun(t, f);
+    iris(f);
+    rail(b);
+    boxView(b.level);
+    hood(b.level, t, f);
+    fan(t, frame, storm(b.level) || b.level === 7, b.level !== 7 || (b.day === 3 && close < 0.1));
+    duck(t, frame, b.level === 7);
+    pivot.visible = b.level !== 7;
+    if (b.level === 7) {
+      rack.visible = clip.visible = false;
+      for (const p of gear) p.root.visible = false;
+      const shot = frame?.kind === 'care' ? frame : undefined;
+      const anchors = actor.care(t, b, shot);
+      studio.show(b, t, anchors, shot, drag, pulse, selected);
+      return;
+    }
+    studio.hide();
+    actor.act(t, f, hide);
     const bean = b.level === 4;
     if (f || (install && time - install.time > 0.52)) install = undefined;
     const elapsed = install ? time - install.time : 0;
     const kick = install ? Math.exp(-elapsed * 8) * Math.cos(22 * elapsed) : 0;
-    const t = f ? f.t : time;
     const lift = f?.lift ?? 0,
       crash = f?.crash ?? 0,
       fall = f?.fall ?? 0,
       wind = f?.wind ?? 0;
-    scenery(t, f);
-    actor(t, f, hide);
-    sun(t, f);
-    fan(t, f);
-    duck(t, f);
-    rail(b);
+    const height = span(b.fit.trunk, f?.pale);
     rack.visible = !f && (!b.fit.crown || !b.fit.trunk || !b.fit.foot);
     clip.visible = rack.visible;
-    clip.position.set(0, 26.7, 1);
+    clip.position.set(0, bottom + height + 1.1, 1);
+    rack.scale.y = height / 15;
+    rack.position.y = bottom * (1 - rack.scale.y);
     skids.forEach(s => (s.rotation.z = 0.03 * Math.sin(t * 4)));
     const hit = Math.sin(crash * Math.PI * 3) * Math.exp(-crash * 3);
-    pivot.rotation.z = wind * (-0.023 + 0.023 * Math.cos(t * 26)) - 1.41 * lift - 0.27 * crash + hit * 0.41 - 0.041 * kick;
+    pivot.rotation.z =
+      wind * (storm(b.level) ? 2.11 : 1) * (-0.023 + 0.023 * Math.cos(t * 26)) -
+      1.41 * lift -
+      0.27 * crash +
+      hit * 0.41 -
+      0.041 * kick;
     pivot.position.set(
       14.8 * lift - 1.89 * crash,
       20 + Math.sin(lift * Math.PI) * 8.44 - 11 * crash + 4.32 * hit,
       4.53 + 11 * lift
     );
     pivot.scale.set(1 - hit * 0.19, 1 + hit * 0.22, 1);
-    const tip = along(1, fall, bean);
+    const tip = along(1, fall, bean, height);
     head.g.position.set(tip.x, tip.y, 0);
     head.g.rotation.z = tip.angle + kick * 0.23;
     head.pose(t, bean, f);
     route(bean, f);
-    iris(f);
     for (const part of gear) {
       const { id, root, site } = part;
       const i = b.tray.indexOf(id);
-      const held = drag?.prop === id && !drag.hood;
-      const hood = part.hood;
-      if (hood) {
-        if (drag?.hood) {
-          if (hood.parent !== world) world.add(hood);
-          hood.position.copy(front(drag.at.x, drag.at.y + 40, 88));
-          hood.scale.setScalar(0.68);
-        } else if (hood.parent !== root) {
-          root.add(hood);
-          hood.position.set(0, 1.15, -0.43);
-          hood.scale.setScalar(1);
-        }
-      }
+      const held = drag?.prop === id;
       const attached = mounted(b, id) && !held;
       root.visible = attached || i >= 0 || held;
       if (!root.visible) continue;
@@ -180,14 +212,18 @@ export async function build(stage: Stage) {
         if (site === 'crown') {
           root.position.set(tip.x, tip.y, 0);
           root.rotation.z = tip.angle;
-        } else root.position.set(0, baseY[site], 0);
+        } else if (site === 'trunk') {
+          root.position.set(0, bottom + height / 2, 0);
+          root.scale.y *= height / span(id);
+        } else root.position.set(0, baseY.foot, 0);
+        if (i >= 0) root.scale.multiplyScalar(1 + pulse * 0.08);
       } else {
         const { x, y } = held ? drag.at : pocket(b, i);
         const z = held ? 88 : 65;
-        const cell = b.level === 4 ? 0.38 : 0.81;
+        const cell = b.tray.length > 3 ? Math.min(0.81, spacing(b) / 277) : 0.81;
         const factor = site === 'trunk' ? 0.49 : site === 'foot' ? Math.min(cell * 1.52, 0.8) : cell;
-        const lift = held ? 0 : selected === id ? 13 : pulse * 7;
-        const center = site === 'crown' && id === 'shade' ? 1.47 : 0;
+        const lift = held ? 0 : selected === id ? 13 : pulse * 12;
+        const center = id === 'shallow' ? 2.71 : 0;
         root.position.copy(front(x, y - lift + center * factor * 10, z));
         root.scale.setScalar((held ? 0.93 : factor * (1 + lift * 0.009)) * (1 - z / 300));
         root.rotation.y = held ? 0.13 : -0.056;
@@ -202,7 +238,8 @@ export async function build(stage: Stage) {
     if (!slot) return;
     const part = gear.find(a => a.id === f.entry[slot])!;
     const point = new T.Vector3(0, 0, 1.3);
-    if (slot === 'crown') point.set(-7, part.id === 'shade' ? 5.5 : 1.86, 2);
+    if (slot === 'crown') point.set(-7, 1.86, 2);
+    if (part.id === 'shallow') point.y = 2.68;
     if (part.id === 'hose') {
       const p = along(0.52, f.fall, f.entry.level === 4);
       point.set(p.x, p.y - baseY.trunk, 2.14);

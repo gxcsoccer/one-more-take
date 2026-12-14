@@ -6,11 +6,12 @@ import { $, card, chrome, closeCard, confirmRestart, showScenes } from '../../ki
 import { idleCue } from '../../kit/rehearsal';
 import { settings } from '../../kit/save';
 import { Stage } from '../../kit/stage';
-import { say, title } from './copy';
+import { morning, observe, type CareFrame, type CareTake, type Note } from './care';
+import { call, diary, say, title } from './copy';
 import { mount } from './hud';
 import { input } from './input';
-import { grips, mark, screen, seats, view } from './layout';
-import { dayAt, fit, foodAt, open, segment, setup, slots, take, type Frame, type Level, type Take } from './model';
+import { grips, isTool, placeItem, screen, seats, view, type SetUp } from './layout';
+import { dayAt, foodAt, segment, setup, take, type Frame, type Level, type Take } from './model';
 import { opening } from './opening';
 import { build } from './set';
 
@@ -35,10 +36,11 @@ async function start() {
   const set = await build(stage);
   const photos = new Map<Level, string>(),
     signed: number[] = [];
-  const log: Take['entry'][] = [];
+  const log: (Take | CareTake)['entry'][] = [];
+  let journal: Note[] = [];
   const seen = new Set<string>();
-  let b = setup(1),
-    movie: Take | undefined,
+  let b: SetUp = setup(1),
+    movie: Take | CareTake | undefined,
     demo = true,
     replay = false,
     done = false;
@@ -60,8 +62,8 @@ async function start() {
     canvas,
     editable,
     (prop, site) => {
-      const moved = fit(b, prop, site);
-      if (moved && site !== 'tray') set.clickIn(prop, elapsed);
+      const moved = placeItem(b, prop, site);
+      if (moved && site !== 'tray' && !isTool(prop)) set.clickIn(prop, elapsed);
       miss = moved ? undefined : 'wrong';
       play('grip', moved ? 1.21 : 0.67);
       dirty = true;
@@ -87,7 +89,7 @@ async function start() {
     controls.cancel();
     cue.clear();
     cue.quiet();
-    if (!retry || clear) b = setup(n);
+    if (!retry || clear) b = n === 7 ? morning(retry && b.level === 7 ? b.notes : []) : setup(n);
     if (!retry) tries = 0;
     movie = undefined;
     age = idle = 0;
@@ -108,6 +110,7 @@ async function start() {
       log.length = signed.length = 0;
       seen.clear();
       photos.clear();
+      journal = [];
     }
     reset(n ?? 1);
   }
@@ -123,10 +126,16 @@ async function start() {
     else closeCard();
   }
   function menu() {
-    const pane =
-      card(`<h1>${title(b.level)}</h1><p>${say('把零件拖到接口，或先点零件再点接口。', 'Drag a part to a socket, or tap the part and then the socket.')}</p>
-      <p>${say('数字键选零件、选接口，空格开拍，R 回放。', 'Use number keys for part then socket, Space for Action, R to replay.')}</p>
-      <button id="resume">${t('resume')}</button><button id="empty">${say('清空重装', 'Clear parts')}</button>
+    const help =
+      b.level === 7
+        ? say(
+            '把水壶或灯拖到叶片或花盆。挡风板放在花的左边或右边。也可以先点道具再点位置。',
+            'Drag the can or lamp to a leaf or the pot. Place the screen on either side. You can also tap a tool then a spot.'
+          )
+        : say('把零件拖到接口，或先点零件再点接口。', 'Drag a part to a socket, or tap the part and then the socket.');
+    const pane = card(`<h1>${title(b.level)}</h1><p>${help}</p>
+      <p>${say('数字键选道具、选位置，空格开拍，R 回放。', 'Use numbers for item then spot, Space for Action, R to replay.')}</p>
+      <button id="resume">${t('resume')}</button><button id="empty">${b.level === 7 ? say('重摆今天', 'Reset today') : say('清空重装', 'Clear parts')}</button>
       <button id="restart">${t('restart')}</button><button id="lot">${t('scenes')}</button>`);
     pane.classList.add('storm-card');
     $('resume').onclick = () => pause(false);
@@ -142,8 +151,9 @@ async function start() {
 
   // Keep a print of each successful take in this tab only. The frame is
   // sampled from the same take even if the player tapped Skip.
-  function remember(shot: Take) {
-    const at = [0, 1.29, 4.83, 7.38, shot.end][b.level];
+  function remember(shot: Take | CareTake) {
+    if (b.level === 7 && shot.kind === 'care') journal = [...b.notes, shot.entry.note];
+    const at = [0, 1.29, 4.83, 7.21, 1.14, 7.84, 4.13, shot.end][b.level];
     set.draw(b, at, shot.frame(at));
     stage.render(0);
     const image = document.createElement('canvas');
@@ -163,9 +173,10 @@ async function start() {
     cue.keys([]);
     ui.n.hidden = true;
     $('top-right').hidden = $('slate').hidden = true;
-    const el = card(`<h1>${say('收工啦！', 'That’s a wrap!')}　★ ${signed.length} / 4</h1>
+    const el = card(`<h1>${say('收工啦！', 'That’s a wrap!')}　★ ${signed.length} / 7</h1>
       <p>${say('替身是机器。真植物的根、茎、叶长在一起，不能拆下来换。', 'Our double is a machine. A living plant’s roots, stem and leaves grow together. Leave them attached.')}</p>
       <div class="proofs"></div>
+      <div class="diary">${journal.map(n => '<span>' + diary(n) + '</span>').join('')}</div>
       <p>${say('点剧照可以重拍，一次拍成就能补上星星。', 'Tap a print to reshoot. Get it in one take to earn the star.')}</p>
       <footer><button id="restart-all">${say('再玩一次', 'Play again')}</button><button id="lot">${t('scenes')}</button></footer>`);
     el.classList.add('storm-card');
@@ -185,7 +196,8 @@ async function start() {
     if (!movie || done) return;
     done = true;
     age = movie.end;
-    if (!replay && movie.passed && tries === 1 && !signed.includes(b.level)) signed.push(b.level);
+    const earned = movie.kind === 'double' ? movie.passed : movie.entry.day === 3 && movie.entry.clean;
+    if (!replay && earned && tries === 1 && !signed.includes(b.level)) signed.push(b.level);
     speed = 1;
     idle = 0;
     dirty = true;
@@ -199,7 +211,7 @@ async function start() {
     }
     if (!movie) {
       controls.cancel();
-      movie = take(b);
+      movie = b.level === 7 ? observe(b) : take(b);
       if (!movie) {
         miss = 'empty';
         idle = 0;
@@ -215,10 +227,15 @@ async function start() {
       dirty = true;
       play('clap');
     } else if (!done) finish();
-    else if (!movie.passed) reset(b.level, true);
+    else if (movie.kind === 'care' && b.level === 7 && b.day < 3) {
+      const next = morning([...b.notes, movie.entry.note]);
+      reset(7, true);
+      b = next;
+      tries = 0;
+    } else if (!movie.passed) reset(b.level, true);
     else {
       remember(movie);
-      if (reshoot || b.level === 4) {
+      if (reshoot || b.level === 7) {
         play('wrap');
         album();
       } else reset((b.level + 1) as Level);
@@ -258,10 +275,20 @@ async function start() {
     dirty = true;
   });
 
-  function run(shot: Take, dt: number) {
+  function run(shot: Take | CareTake, dt: number) {
+    if (shot.kind === 'care') {
+      const before = age;
+      age += dt;
+      const crossed = (sec: number) => before < sec && age >= sec;
+      if (crossed(0.26) && shot.entry.note.water !== 'moist') play('stir', 1.14);
+      if (crossed(2.41) && shot.entry.day === 3) play('hiss', 0.83);
+      if (crossed(shot.reactAt)) play(shot.passed ? 'hop' : 'quack', shot.passed ? 1.22 : 0.84);
+      if (age >= shot.end) finish();
+      return;
+    }
     const before = age,
       section = segment(shot.frame(age));
-    speed = !replay && seen.has(section) ? 2.85 : 1;
+    speed = !replay && seen.has(section) ? (section.startsWith('leaf') ? 1.87 : 2.85) : 1;
     age += dt * speed;
     const f = shot.frame(age);
     if (segment(f) !== section) seen.add(section);
@@ -275,17 +302,16 @@ async function start() {
     if (at(shot.reactAt + 0.41) && !shot.passed) play('quack', 0.89);
     if (age >= shot.end) finish();
   }
-  function help(f?: Frame) {
+  function help(f?: Frame | CareFrame) {
     if (paused || showing) return;
     const s = controls.status();
     cue.root.classList.toggle('on-part', done);
     if (done && f?.entry.fault && idleCue(idle, tries, true).point) {
-      const at = set.faultPoint(f);
+      const at = f.kind === 'double' ? set.faultPoint(f) : screen(grips(b).find(v => v.prop === f.entry.fault)!.at);
       if (at) cue.point(at);
     }
-    const targets = slots.filter(site => open(b.level, site));
     if (s.keyboard && editable() && s.selected)
-      cue.keys(targets.map((slot, i) => ({ key: String(i + 1), at: screen(mark[slot]) })));
+      cue.keys(seats(b, s.selected).map(({ at }, i) => ({ key: String(i + 1), at: screen(at) })));
     else if (cue.root.querySelector('.guide-key')) cue.keys([]);
   }
   function tick(now: number) {
@@ -313,12 +339,13 @@ async function start() {
       if (!paused && movie && !done) run(movie, dt);
       if (idle > 2.48) miss = undefined;
       const f = movie?.frame(age);
-      const pulse = s.selected || paused ? 0 : idleCue(idle, tries, !!movie).pulse;
+      const pulse = s.active || paused ? 0 : idleCue(idle, tries, !!movie).pulse;
       set.draw(b, elapsed, f, s.drag, pulse, s.selected);
-      hint = ui.render(b, f, { paused, signed, repeat: reshoot, miss, ...s });
-      if (hint !== spoken && !s.active && !paused) {
-        spoken = hint;
-        if ((!f || done) && audible()) cue.read(hint);
+      hint = ui.render(b, f, { paused, signed, repeat: reshoot, miss, pulse, ...s });
+      const words = f && !done ? call(f) : hint;
+      if (words !== spoken && !s.active && !paused) {
+        spoken = words;
+        if (words && audible()) cue.read(words);
       }
       help(f);
     }
@@ -337,12 +364,15 @@ async function start() {
           replay,
           tries,
           speed,
-          ready: !!take(b),
+          ready: b.level === 7 ? !!observe(b) : !!take(b),
+          day: b.level === 7 ? b.day : undefined,
+          notes: b.level === 7 ? b.notes : undefined,
+          journal,
           ...controls.status(),
           at: b.fit,
           tray: b.tray,
           grips: grips(b),
-          slots: seats,
+          slots: seats(b),
           frame: movie?.frame(age),
           log,
           signed,

@@ -1,22 +1,32 @@
-import { onBoard, distance, propAt, seatAt } from './layout';
-import { mounted, open, slots, type Board, type Part, type Point, type Slot } from './model';
-import type { Drag } from './set';
-
+import {
+  onBoard,
+  distance,
+  propAt,
+  seatAt,
+  seats,
+  installed,
+  type SetUp,
+  type Drag,
+  type Item,
+  type Place,
+} from './layout';
+import type { Point } from './model';
 type Key = 'clap' | 'replay' | 'pause' | 'reset';
 export function input(
   canvas: HTMLCanvasElement,
-  editable: () => Board | undefined,
-  place: (p: Part, s?: Slot | 'tray') => void,
+  editable: () => SetUp | undefined,
+  place: (p: Item, s?: Place | 'tray') => void,
   key: (action: Key) => void,
   wake: () => void
 ) {
-  let down: { id: number; start: Point; prop: Part; hood: boolean; dragging: boolean; was?: Part } | undefined;
-  let selected: Part | undefined,
+  let down: { id: number; start: Point; prop: Item; dragging: boolean; was?: Item } | undefined;
+  let selected: Item | undefined,
     drag: Drag | undefined,
     keyboard = false;
   function cancel() {
     const id = down?.id;
     down = selected = drag = undefined;
+    canvas.style.cursor = 'default';
     if (id != null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
   const coord = (e: PointerEvent) => onBoard(e.clientX, e.clientY);
@@ -28,23 +38,22 @@ export function input(
     keyboard = false;
     const start = coord(e);
     const id = propAt(b, start);
-    if (selected && seatAt(start) && (!id || id !== selected)) {
-      place(selected, seatAt(start));
+    if (selected && seatAt(start, b, selected) && id !== selected) {
+      place(selected, seatAt(start, b, selected));
       cancel();
       return;
     }
     if (!id) {
-      if (selected && mounted(b, selected) && start.y >= 530) place(selected, 'tray');
+      if (selected && installed(b, selected) && start.y >= 530) place(selected, 'tray');
       cancel();
       return;
     }
-    if (selected && id !== selected && mounted(b, selected) && !mounted(b, id)) {
+    if (selected && id !== selected && installed(b, selected) && !installed(b, id)) {
       // Selecting a different tray part replaces the pending pick.
       selected = undefined;
     }
     canvas.setPointerCapture(e.pointerId);
-    const hood = id === 'shade' && mounted(b, id) && Math.abs(start.x - 512) > 28 && start.y <= 224;
-    down = { id: e.pointerId, start, prop: id, hood, dragging: false, was: selected };
+    down = { id: e.pointerId, start, prop: id, dragging: false, was: selected };
     selected = id;
   };
   canvas.onpointermove = e => {
@@ -59,27 +68,26 @@ export function input(
     const at = coord(e);
     if (distance(at, down.start) > 7) down.dragging = true;
     if (down.dragging) {
-      drag = { prop: down.prop, at, hood: down.hood };
+      drag = { prop: down.prop, at };
       canvas.style.cursor = 'grabbing';
     }
   };
   canvas.onpointerup = e => {
     if (!down || e.pointerId !== down.id) return;
-    const { start, prop, dragging, was, hood } = down;
+    const { start, prop, dragging, was } = down;
     const at = coord(e);
     down = drag = undefined;
     canvas.style.cursor = 'default';
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-    if (!editable()) {
+    const b = editable();
+    if (!b) {
       cancel();
       return;
     }
     if (dragging || distance(at, start) > 7) {
-      const site = seatAt(at);
+      const site = seatAt(at, b, prop);
       const overTray = at.y >= 530 && at.y < 662 && at.x > 6 && at.x < 1018;
-      if (hood) {
-        if (overTray) place('leaves', 'crown');
-      } else if (site || overTray) place(prop, site ?? 'tray');
+      if (site || (overTray && installed(b, prop))) place(prop, site ?? 'tray');
       selected = undefined;
     } else if (was === prop) selected = undefined;
     wake();
@@ -103,7 +111,7 @@ export function input(
       keyboard = true;
       wake();
       if (selected) {
-        const available = slots.filter(s => open(b.level, s));
+        const available = seats(b, selected).map(s => s.site);
         if (available[n]) {
           place(selected, available[n]);
           selected = undefined;

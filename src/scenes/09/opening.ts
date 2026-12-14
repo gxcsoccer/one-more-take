@@ -1,6 +1,6 @@
 import { mark, pocket } from './layout';
 import { fit, setup, smooth, take, windowed, type Point } from './model';
-import type { Drag } from './set';
+import type { Drag } from './layout';
 
 // Rehearse on a separate double so a skipped or rewound rehearsal never
 // counts as a prediction or changes what is waiting on the child's tray.

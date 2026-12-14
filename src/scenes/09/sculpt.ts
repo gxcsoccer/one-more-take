@@ -32,7 +32,7 @@ export function rim(p: Host, y: number, radius: number, thickness: number, color
 }
 
 // Curved, double-sided leaf blade with raised midrib. The hinge is at the petiole.
-export function blade(p: Host, tint: number, w = 10.8, h = 3.15, veins = true) {
+export function blade(p: Host, tint: number | T.MeshStandardMaterial, w = 10.8, h = 3.15, veins = true) {
   const g = group(p);
   const vertices: number[] = [],
     faces: number[] = [];
@@ -54,7 +54,8 @@ export function blade(p: Host, tint: number, w = 10.8, h = 3.15, veins = true) {
   surface.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
   surface.setIndex(faces);
   surface.computeVertexNormals();
-  const leaf = new T.MeshStandardMaterial({ color: tint, side: T.DoubleSide, roughness: 0.54 });
+  const leaf =
+    typeof tint === 'number' ? new T.MeshStandardMaterial({ color: tint, side: T.DoubleSide, roughness: 0.54 }) : tint;
   put(g, new T.Mesh(surface, leaf), 0, 0, 0);
   if (veins) {
     path(

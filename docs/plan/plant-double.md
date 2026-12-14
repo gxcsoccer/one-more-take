@@ -1,46 +1,62 @@
 # 09 · The Storm Double
 
-The sunflower refuses to muss its petals in the wind machine. The crew has to build a stand-in that can stay planted, get water to its head and open a flower on cue. The living actor ducks behind glass. Its roots, stem and leaves stay attached throughout.
+A sunflower in sunglasses refuses to go near the wind machine. The crew gets six shots to work out how to keep its mechanical stand-in upright, supplied with water and ready to flower. Then the star wants its own close-up. The parts tray goes away. Can the child care for the whole plant as the set changes?
 
-![A tray of bases sits in front of the empty socket.](plant/bases.jpg)
+![The double has a gap at the base. The intact actor waits behind a retractable screen on the right.](plant/bases.jpg)
 
-[Learning objectives](../curriculum/P4-objectives.csv) · [Actual trial rules](../../src/scenes/09/model.ts) · [The moving parts](../../src/scenes/09/parts.ts) · [Checks for all 27 builds](../../src/scenes/09/model.test.ts)
+[Learning objectives](../curriculum/P4-objectives.csv) · [Trial rules](../../src/scenes/09/model.ts) · [All 72 builds](../../src/scenes/09/model.test.ts) · [Three days of care](../../src/scenes/09/care.ts) · [Care checks](../../src/scenes/09/care.test.ts)
 
 ## Playable rehearsal
 
-Open `?scene=plant` in landscape. The first four takes run locally, with no saved scene checkpoint. The opening shows a hand fitting a sponge and the whole double blowing over. The film rewinds. Skipping the demonstration spends no attempt.
+Open `?scene=plant` in landscape. The silent opener fits a sponge, claps, blows the double across the stage and rewinds. Skipping the demonstration spends no attempt. The actor's roots, stem and leaves stay attached. The actor shows off its own roots through glass when the double succeeds.
 
-Drag a part to a socket, or tap a part and then a socket. A replacement sends the displaced part back to its own place. Drag a fitted part to the tray to take it out. The striped shade can also come off the leaves by itself. A cancelled drag leaves the plant unchanged. With a keyboard, use the tray number, then the socket number. Space or Enter claps, R replays and Escape drops a selection or pauses. The pause menu can clear the double.
+Drag a prop to a position, or tap the prop and then the position. A replacement sends the previous part back to its own place. Drag a fitted part back to the tray to take it out. A cancelled drag leaves the current set intact. With a keyboard use number keys for the item and then the spot. Space or Enter claps, R replays and Escape drops a selection or pauses.
 
-| Take | Crew's bet | What the camera proves |
+The first three takes each have one gap. A half-truth gets its own shot. A hose still delivers water round the bend after its head falls out of frame. The wind trial takes the cross. A pole holds the head up, then stops water at its foot. The duck calls the shots. A new effect plays at full speed. Familiar shots speed up and replay always runs at normal speed.
+
+![The hose buckles in the wind. The close-up shows water going round the bend.](plant/hose.jpg)
+
+| Take | What changes | What the camera proves | Passing builds |
+| --- | --- | --- | --- |
+| 1 · Hold on tight | Pick the base. | A wet sponge has no grip. The suction cup holds on its plate but takes in no water. Roots anchor the double and take up water with minerals. | 1 of 3 |
+| 2 · Heads up | Pick the middle. | The stem holds the bud up and transports water and food. | 1 of 3 |
+| 3 · Bloom on cue | Pick the pair below the bud. | Gold fans and green plastic catch the light. Only the green leaf model produces food. | 1 of 3 |
+| 4 · Full blast | The director turns up the fan. Fill three gaps from a shuffled tray. | These short roots hold the low, small-leaf double. Height or a broad pair of leaves pulls that same anchorage loose. Deep roots hold the taller model. | 5 of 27 |
+| 5 · In the shade | A fixed awning casts a shadow. | Under the awning a short stem keeps the leaves in shade. A taller stem gets them into the beam and exposes them to the gust. Now the double needs deeper anchorage. | 2 of 27 |
+| 6 · Parched soil | The damp layer is low. The leaves stay fixed. | The short roots miss the moisture. Deep roots reach it. Either working stem can deliver that water. | 2 of 9 |
+
+Only the first fault is filmed. A line flags additional independent faults. Retakes preserve every fitted part and the tray order, so a child can try changing one thing. At twelve seconds of inactivity the movable props pulse. A second miss points to the failed part on the model.
+
+## Watch the stem
+
+Blue beads carry tiny specks from the soil. Air bubbles labelled CO₂ drift towards the leaf. Light supplies energy for green leaves to make food from water and carbon dioxide. The gold shapes split at the leaf and travel through the stem to the growing bud and to the roots. Both cameras use the same progress and turning points.
+
+![Gold shapes travel through the stem towards two destinations.](plant/leaf.jpg)
+
+The calendar moves through several days before a wilt or a bloom. Shaded leaves get pale and the stem stretches while the water still flows. A single dark interval cannot predict when a living plant will flower. The coloured markers and the timed bloom are conventions of the mechanical model.
+
+![Water and air reach the leaves. Light stops above them.](plant/shade.jpg)
+
+The fan, anchorage and shadow belong to this set. The counts describe these props only. A child's choices and a real plant's root structure need separate observation. A player who always picks the biggest green pieces can still pass. Listen for whether they can explain why the low double from take 4 would struggle in take 5.
+
+![The short roots stop above the damp layer. A second view shows the dry gap.](plant/low.jpg)
+
+## 7 · The star steps in
+
+The child moves the set equipment around a living plant. Each morning starts with the previous evening's record. The first two days allow mistakes and recovery. On the last day a failed take returns to the same morning with the same choices available to adjust.
+
+| Day | Set | What to watch |
 | --- | --- | --- |
-| 1 · Hold on tight | Which base can do two jobs? | A sponge gets wet and tumbles off its mark. A suction cup grips its metal plate, but the water stays below the seal. Roots anchor the plant and take in water and minerals. |
-| 2 · Heads up | What can hold up the bud and carry water? | A steel pole holds the head high. The blue front stops at the foot of the pole. Water reaches the end of a folding hose as the head flops sideways. The stem both supports and transports. |
-| 3 · Bloom on cue | Can the double make new food? | Gold fans reflect light. A cover keeps light off green leaves. In the lit leaf, water and carbon dioxide from air come together with light. Two gold food tokens leave for the bud and roots. |
-| 4 · Storm finale | Fit all three parts from the mixed tray. | A new bud and branched silhouette appear. There is no outcome preview. The first failed trial stops the film. Each retake keeps all three choices and the tray order so a child can change just one part. |
+| 1 | Sunny window | This leaf hangs over the rim. Water rolls off the tip and misses the pot. Pouring on the soil lets the water reach the roots. |
+| 2 | Indoor studio | The window is gone. Aim the lamp at the pot or the leaves. Yesterday's watered soil is still damp. A dry pot gets the can back. |
+| 3 | Wind set | The lamp keeps its aim. Check the soil again. Put the glass screen between the fan and the star. The actor pushes into the camera for its own close-up. |
 
-![The folded hose delivers water to the displaced head. The wide shot and close-up show the same outcome.](plant/hose.jpg)
+![The water drops past the edge of this pot.](plant/spill.jpg)
 
-Each mechanical test has its own visible consequence. A fan tips a loose base. The travelling sun marks a hot day. A wilt follows failed water delivery. A darkened leaf can stay firm while the mechanical bud stays closed. After two misses a hand rests on the part that failed. It never selects the replacement. The first showing of a new effect runs at full speed. Replay runs at full speed and preserves the score.
+The journal records water, light and condition after each day. Here the first pour missed, the second reached the soil, and on day three the soil was still damp. The plant gradually perks up. This pot's moisture schedule belongs to the rehearsal. Real care starts by checking the soil.
 
-The camera keeps the whole machine in view. Blue beads begin at the wet soil and remain legible on the full figure. The magnifier briefly enlarges the boundary where they stop, or follows them around the bend. At the crown it shows the ingredients and the new product. There is no separate pipe-routing task. A child who played Scene 11 should recognise the gesture. Watch whether the wind, collapse and bloom call for different predictions.
+![The star claims the close-up. Its journal keeps the missed pour and subsequent recovery.](plant/close.jpg)
 
-![A green leaf in the model lens makes food. The gold shapes travel towards the growing bud and the roots.](plant/leaf.jpg)
+Seven prints, observations and first-take stamps stay in this tab. Tap a print to reshoot. Three clean days earn the last stamp. Recovering after a miss still earns the close-up. Replaying a film leaves the record and stamps alone.
 
-The four prints show moments from the actual winning takes. Tap one for a fresh first-take star. Replaying a film cannot earn another star. Progress, attempts and photos live only in this tab.
-
-## Science and evidence
-
-P01 asks children to recognise the three parts of a plant and explain their functions. The soil, roots and leaves on the right stay together so children can compare the actor with the stand-in. The iris shows a model. Coloured water, gold food shapes and a bud that pops open on the cue are stage conventions. A real plant can draw on stored food. One dark interval cannot predict when it will flower. Food made in leaves can reach growing tips as well as roots. Light supplies energy. The roots absorb water and minerals. The green leaves make food.
-
-One build in 27 passes the fourth take. Nine lose their footing, nine hold but take in no water, three stop water at the pole, three fold under load, one is shaded and one has reflective fans. Those counts establish the outcomes for uniformly sampled complete builds. A child can still remember the three pieces. The first four takes alone cannot establish transfer to a living plant, responsible care or a fair comparison.
-
-## Later takes
-
-These takes are planned for a later build.
-
-- **5 · Move the set.** Keep a working double fixed. Drag the watering can and the lamp. Show runoff from the canopy landing outside the pot. Move water to the root zone and put light on the leaves.
-- **6 · Care for the actor.** Tend an intact plant across a change of set and an overnight time-lapse. Keep the child's question in their own words with the water, light, time and plant condition in the paired photos. Ask the child to point out the three parts on a different living specimen. This is the transfer check for P01 and the care evidence for P02.
-- **7 · Two stars in a storm.** Film the star and double together. For I01 replay the same morning twice for the same duration. Let the child identify the change and the conditions to keep the same. A changed light and a changed watering treatment together leave the cause in doubt. Preserve the observations and restore good care.
-
-For a fresh player, listen for the difference between holding and absorbing, between holding up and carrying, and between light reaching a surface and food being made. Can the child show where the water stopped in the wide shot? Can they name a reason to change just one part? Record which miss they wanted to see again.
+**Evidence still needed.** P01 calls for recognising parts and functions on a different plant. P02 also calls for preserving the child's own question. The care record provides the observations. The interview round, including the I01 fair comparison, comes after playtesting. This rehearsal has no saved scene checkpoint or production art sign-off.
