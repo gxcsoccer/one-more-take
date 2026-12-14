@@ -18,7 +18,7 @@ function logger(rising: boolean): Card {
   const sequence = readings[id].join('、');
   return {
     id, objectives: ['T04', 'I02'], round: 'meter',
-    ask: text('探头放进水壶，纸带每秒记下 ' + sequence + '°C。把哪个数记作这壶水的温度？',
+    ask: text('温度计的探头放进水壶，纸带每秒记下 ' + sequence + '°C。把哪个数记作这壶水的温度？',
       'A probe goes into the jug. Each second the strip records ' + readings[id].join(', ') + '°C. Which temperature should we write down?'),
     caption: text('等读数停稳', 'A steady reading'),
     options: readings[id].slice(0, 4).reverse().map(c => text(c + '°C', c + '°C')),
@@ -45,7 +45,9 @@ function amount(school: boolean): Card {
       text('一样暖', 'Both end up equally warm'),
       text('都还是 30°C', 'Both stay at 30°C'),
     ],
-    why: text('温度说的是水有多烫。水温相同时，水越多，带给凉水的热就越多。',
+    why: school ? text('温度说的是有多烫。大壶水多，带给浴缸的热更多。',
+      'Temperature tells us how hot the water is. In this test the big jug held more water and brought more heat to the bath.')
+      : text('温度说的是水有多烫。水温相同时，水越多，带给凉水的热就越多。',
       'Temperature tells us how hot water is. At the same temperature, more warm water can transfer more heat to a cooler bath.'),
   };
 }

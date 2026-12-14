@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { afterToe, bathWater, board, cause, corrections, dip, dwell, exchange, farOff, flat, full, heatSpots, initial, inside,
-  isSource, paper, parts, place, rival, runPen, sample, seat, sites, sockets, start, stoneCapacity, stroke,
+import { afterToe, bathWater, board, cause, closeCall, corrections, dip, dwell, exchange, farOff, flat, full, heatSpots, initial, inside,
+  isSource, paper, parts, place, refills, rival, runPen, sample, seat, sites, sockets, start, stoneCapacity, stroke,
   take, tray, waiting, withdraw,
   type Board, type Item, type Source } from './model';
 
@@ -74,10 +74,14 @@ describe('The Star’s Bath · the monster’s contract', () => {
 
   it('shivers or hops through four degrees from either edge, then grows an icicle or flies', () => {
     for (const n of [32, 34, 36, 37, 38.5, 40.5, 42.5]) expect(farOff(n)).toBe(false);
+    expect(closeCall(32.4)).toBe(false);
+    expect(closeCall(34.5)).toBe(true);
+    expect(closeCall(40)).toBe(true);
+    expect(closeCall(40.1)).toBe(false);
     for (const n of [31.99, 42.51]) expect(farOff(n)).toBe(true);
     for (const n of [0, .5, 1.5, 3, 4, 4.5, 6]) {
       expect(farOff(36 - n)).toBe(farOff(38.5 + n));
-      expect(farOff(30 - n, rival.band)).toBe(farOff(32.5 + n, rival.band));
+      expect(farOff(29 - n, rival.band)).toBe(farOff(31.5 + n, rival.band));
     }
   });
 
@@ -110,7 +114,7 @@ describe('The Star’s Bath · the monster’s contract', () => {
       }
     }
   });
-  it('keeps the toe-test column and allows a reasoned recovery from every first pour', () => {
+  it('rejects the coldest big correction and admits exactly one recovery from every first pour', () => {
     const counts = { hot: 0, cold: 0, right: 0 };
     for (const a of tray[3]) {
       const b = board(3);
@@ -120,6 +124,7 @@ describe('The Star’s Bath · the monster’s contract', () => {
       expect(first.passed).toBe(false);
       if (a === 'gold') expect(first.mood).toBe('hot');
       let wins = 0;
+      const coldest = [...corrections].filter(c => parts(c) === 4).sort((x, y) => initial(b, x) - initial(b, y))[0];
       for (const c of corrections) {
         const next = afterToe(b, first);
         expect(bathWater(next).celsius).toBeCloseTo(first.evidence.after);
@@ -132,16 +137,21 @@ describe('The Star’s Bath · the monster’s contract', () => {
         expect(t.toe).toBe(false);
         counts[t.mood]++;
         if (t.passed) wins++;
+        if (c === coldest) {
+          expect(t.passed).toBe(false);
+          expect(t.mood).toBe('cold');
+          expect(t.evidence.after).toBeLessThan(36);
+        }
         if (a === 'gold') {
           expect(first.evidence.after).toBe(40);
-          expect(t.mood).toBe(c === 'cup' ? 'hot' : c === 'sea' ? 'cold' : 'right');
+          expect(t.mood).toBe(c === 'cup' ? 'hot' : c === 'mint' ? 'right' : 'cold');
         }
         if (a === 'red' && c === 'cup') expect(t.far && t.mood === 'hot').toBe(true);
         if (a === 'plain' && c === 'cup') expect(t.passed).toBe(true);
       }
       expect(wins).toBe(1);
     }
-    expect(counts).toEqual({ hot: 3, cold: 3, right: 3 });
+    expect(counts).toEqual({ hot: 3, cold: 6, right: 3 });
   });
 
   it('keeps the first arrangement intact for replay while moving the second jug', () => {
@@ -234,18 +244,21 @@ describe('The Star’s Bath · the monster’s contract', () => {
   });
 
   it('conserves heat in both directions until the bath and the stone meet, with no extra water', () => {
-    for (const spot of ['home' as const, ...sites(5)]) for (const jug of [true, false]) {
+    expect(tray[5]).toEqual(['stone']);
+    for (const spot of ['home' as const, ...sites(5)]) {
       const b = board(5);
       place(b, 'stone', spot);
-      if (jug) place(b, 'short', 'right');
+      place(b, 'short', 'right');
+      expect(b.at.short).toBeUndefined();
       const shot = check(b);
       const { mixed, toy } = shot.evidence;
-      const mass = jug ? 10 : 8;
+      const mass = 8;
       const mid = shot.frame(shot.contactAt + .62);
       expect(mid.stone!.direction).toBe(Math.sign(mixed - toy!.supply));
       expect(shot.frame(shot.contactAt - .01).stone!.direction).toBe(0);
-      expect(shot.passed).toBe(jug !== (spot === 'stove'));
-      expect(shot.pouring).toBe(jug);
+      expect(shot.passed).toBe(spot === 'stove');
+      expect(shot.pouring).toBe(false);
+      expect(shot.frame(shot.contactAt + .4).stone!.direction).toBe(shot.passed ? -1 : 1);
       let diff = Infinity;
       for (let i = 0; i <= 56; i++) {
         const f = shot.frame(shot.contactAt + (shot.meetAt - shot.contactAt) * i / 56);
@@ -300,7 +313,7 @@ describe('The paper strip and the last shot', () => {
       expect(paper(next)!.reading).toBe(actual);
       expect(waiting(next)).toBe(false);
       expect(early.frame(0).reading).toEqual(ink.reading);
-      for (const id of corrections) {
+      for (const id of refills(6)) {
         place(next, id, 'right');
         const shot = check(next);
         expect(shot.evidence.early).toBe(false);
@@ -333,7 +346,7 @@ describe('The paper strip and the last shot', () => {
         expect(film.frame(film.end).wave > 0).toBe(film.passed);
         if (film.passed) {
           expect([a, c]).toEqual(['gold', 'short']);
-          expect(isSource(x) && isSource(y)).toBe(true);
+          expect([x, y]).toEqual(['fire','stove']);
           wins++;
         }
       }
@@ -341,17 +354,23 @@ describe('The paper strip and the last shot', () => {
     expect(outcomes).toContain('coldright');
     expect(outcomes).toContain('rightcold');
     expect(outcomes).toContain('coldhot');
-    expect(wins).toBe(2);
+    expect(wins).toBe(1);
   });
 
   it('carries the rack reservation between heaters, swaps actors, and frees a place when emptied', () => {
     const b = board(7);
     place(b, 'gold', 'fire');
     place(b, 'short', 'stove');
+    expect(b.routes).toEqual({});
+    expect(full(b)).toBe(false);
+    place(b, 'gold', 'left');
+    expect(full(b)).toBe(false);
+    place(b, 'short', 'right');
     expect(full(b)).toBe(true);
+    expect(check(b).passed).toBe(true);
     place(b, 'short', 'fire');
     expect(b.at.gold).toBe('stove');
-    expect(check(b).passed).toBe(true);
+    expect(check(b).passed).toBe(false);
     place(b, 'gold', 'right');
     expect(b.at.gold).toBe('stove');
     expect(b.routes.short).toBe('left');
@@ -361,7 +380,10 @@ describe('The paper strip and the last shot', () => {
     place(b, 'cup', 'home');
     expect(full(b)).toBe(false);
     place(b, 'short', 'fire');
+    expect(full(b)).toBe(false);
+    place(b, 'short', 'left');
     place(b, 'short', 'right');
+    place(b, 'gold', 'fire');
     expect(check(b).passed).toBe(true);
   });
 });

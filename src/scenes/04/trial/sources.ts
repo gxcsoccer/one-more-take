@@ -82,8 +82,8 @@ export function sources(stock: Stock, world: THREE.Group) {
   const places = heatSpots.map((site, i) => {
     const base = modules[i];
     root.add(base);
-    base.position.copy(floor(112 + i * 200, 590));
-    base.scale.setScalar(.86);
+    base.position.copy(floor(112 + i * 200, 598));
+    base.scale.setScalar(.815);
     if (site === 'blanket' || site === 'lamp') {
       const holder = group(base);
       contactShadow(holder, 18, 15, 0);
@@ -104,9 +104,9 @@ export function sources(stock: Stock, world: THREE.Group) {
     if (duet === finale) return;
     finale = duet;
     for (const [i, p] of places.entries()) {
-      const x = duet ? (p.site === 'stove' ? 662 : 888) : 112 + i * 200;
-      p.base.position.copy(floor(x, 590));
-      p.base.scale.setScalar(duet ? .76 : .86);
+      const x = duet ? (p.site === 'stove' ? 610 : 807) : 112 + i * 200;
+      p.base.position.copy(floor(x, duet ? 590 : 598));
+      p.base.scale.setScalar(duet ? .76 : .815);
       p.position.copy(point(p.seat));
       p.at = project(p.position);
     }

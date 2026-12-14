@@ -45,7 +45,6 @@ async function startTrial() {
     reshooting = !!level;
     if (!level) log.length = stamps.length = 0;
     reset(level ?? 1);
-    if (level) tries = Math.max(1, log.filter(t => t.level === level).length);
   });
   const read = (s: string) => { if (allowSound() && !input.active()) cues.read(s); };
   const input = controls(canvas, editable, () => drawn, (prop, dest) => {
@@ -75,7 +74,9 @@ async function startTrial() {
     input.cancel();
     ghost = retry ? movie && finished ? movie.evidence.after : ghost : undefined;
     ghostOther = retry ? movie && finished ? movie.evidence.second?.after : ghostOther : undefined;
-    b = board(n);
+    // A retake keeps both halves of the finale. An album reshoot always
+    // starts with a fresh board and its own first-take opportunity.
+    if (!retry || n !== 7) b = board(n);
     toeTest = queued = undefined;
     set.clear();
     if (!retry) tries = 0;
@@ -93,7 +94,7 @@ async function startTrial() {
       if (!b.first) tries++;
       if (shot.toe) toeTest = { board: b, movie: shot };
       else log.push(shot.evidence);
-      stamped = shot.passed && !reshooting && tries === 1;
+      stamped = shot.passed && tries === 1;
     }
     speed = replaySeconds ? shot.end / replaySeconds : tries > 1 ? shot.end / 2 : 1;
     age = idle = 0;
@@ -236,10 +237,11 @@ async function startTrial() {
   function help() {
     cues.clear();
     const hint = idleCue(idle, tries, !!movie);
+    cues.root.classList.toggle('point-above', b.level === 7 || b.level === 6 && !!movie?.evidence.early);
     ui.frame.style.setProperty('--hint', String(paused || input.selected() ? 0 : hint.pulse));
     if (paused || !movie || !finished || !hint.point || movie.passed) return;
     if (movie.evidence.recorded && movie.evidence.early) {
-      cues.point(onScreen({ x: 146, y: 283 }));
+      cues.point(onScreen({ x: 69 + movie.evidence.recorded.pen * 26.4, y: 143 }));
       return;
     }
     if (movie.mood === 'right' && b.level !== 7) return;
@@ -247,7 +249,11 @@ async function startTrial() {
     if (!spot) return;
     const prop = isSource(spot.site) ? drawn.spots.find(p => p.site === spot.site)
       : drawn.grips.find(p => p.prop === spot.item);
-    if (prop) cues.point(onScreen({ x: prop.at.x - 22, y: prop.at.y + ('prop' in prop ? 34 : -23) }));
+    if (prop) {
+      if (b.level === 7 && 'prop' in prop) {
+        cues.point(onScreen({ x: prop.at.x - 33, y: prop.top.y + 12 }));
+      } else cues.point(onScreen({ x: prop.at.x - 22, y: prop.at.y + ('prop' in prop ? 34 : -23) }));
+    }
   }
   function advanceFilm(dt: number) {
     if (movie) {
@@ -265,10 +271,7 @@ async function startTrial() {
           age = next < 1.07 ? next / 1.07 * held : held + (next - 1.07) / .93 * (duration - held);
         } else age += dt * speed;
       }
-      if (finished) {
-        if (movie.evidence.guessed && movie.mood === 'right' && age - movie.end >= 3.15) reset(1, true);
-        return;
-      }
+      if (finished) return;
       const at = (cue: number) => was < cue && age >= cue;
       if (movie.pouring && at(movie.flowAt)) play('stir', speed > 1 ? 1.56 : .94);
       if (b.level === 5) {
@@ -284,6 +287,7 @@ async function startTrial() {
       }
       if (at(movie.reactAt + 1.44) && movie.far && !movie.toe) play('hit', .74);
       if (b.level === 7) {
+        if (at(movie.reactAt + 1.23) && movie.evidence.second?.mood === 'hot') play('shrink', 1.16);
         if (at(movie.reactAt + .55)) play(movie.evidence.second?.mood === 'hot' ? 'hop'
           : movie.evidence.second?.mood === 'cold' ? 'shrink' : 'stir', 1.58);
         if (movie.passed) {

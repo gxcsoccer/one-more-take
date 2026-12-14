@@ -1,5 +1,5 @@
 import './wrap.css';
-import { lang } from '../../../i18n';
+import { lang, t } from '../../../i18n';
 import { Album } from '../../../kit/album';
 import { $, card, closeCard } from '../../../kit/hud';
 import { interview, nextQuestion } from '../../../kit/quiz';
@@ -26,7 +26,7 @@ const ideas: { levels: Level[]; title: [string, string]; line: [string, string] 
     line: ['热从热的地方传到冷的地方，直到两边一样热。', 'Heat travels from warmer to cooler places until both reach the same temperature.'] },
 ];
 const title = (n: Level) => [
-  say('三壶水的秘密', 'Three mystery jugs'), say('滚烫的小杯', 'The very hot cup'),
+  say('哪一壶水是热的？', 'Which jug is hot?'), say('滚烫的小杯', 'The very hot cup'),
   say('试水温', 'The toe test'), say('窗台的阳光', 'The sunny sill'),
   say('石头鸭', 'The stone duck'), say('泡泡下的秘密', 'Under the foam'), say('海啸！', 'The big wave!'),
 ][n - 1];
@@ -47,7 +47,7 @@ type Collection = Map<Level, { photo: string; reading: number }>;
 export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (sound: string, pitch?: number) => void,
   resume: (level?: Level) => void) {
   let page: Page | undefined, detail: Level = 1;
-  let paper = new TrialPaper(), expanded = false;
+  let paper = new TrialPaper(), expanded = false, editing = false;
   const collection: Collection = new Map();
   const asked: string[] = [];
   let answers: Answer[] = [], news: Insert[] = [];
@@ -82,7 +82,7 @@ export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (s
     news = [];
     caption = draft = '';
     collection.clear();
-    expanded = false;
+    expanded = editing = false;
   }
   function leave(n?: Level) {
     page = undefined;
@@ -121,12 +121,26 @@ export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (s
     } else el.append(title(n));
     return el;
   }
+  function questionBeside(host: HTMLElement) {
+    const text = document.createElement('aside');
+    text.className = 'my-bath-question';
+    const title = document.createElement('b');
+    title.textContent = say('我的问题', 'My question');
+    const own = document.createElement('span');
+    text.append(title, own);
+    host.append(text);
+    const write = () => { own.textContent = caption; text.hidden = !caption; };
+    write();
+    return write;
+  }
   function enlarge(n: Level) {
     switchTo('detail');
     detail = n;
     const idea = ideas.find(i => i.levels.includes(n))!;
+    const finding = n === 7 ? say('两位演员怕冷怕热的程度不同。水量和热源都选对，两缸才刚好。',
+      'The two stars like different temperatures. The amount of water and the heat source both matter.') : say(...idea.line);
     const el = card(`<h1>${n} · ${title(n)}</h1><figure></figure>
-      <p>${say(...idea.line)}</p>
+      <p>${finding}</p>
       <footer><button id="film-back">${say('返回相册', 'Album')}</button>
       <button id="reshoot">${say('再玩这一关', 'Play this take')}</button></footer>`);
     el.classList.add('bath-card', 'bath-print');
@@ -140,7 +154,7 @@ export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (s
     switchTo('album');
     const el = card(`<header><h1>${say('片场相册', 'The set album')}</h1>
       <span>${say('签名', 'Autographs')}　★ ${stamps.length} / 7</span></header>
-      <div class="bath-pages"></div>
+      <div class="album-body"><div class="bath-pages"></div></div>
       <footer><p>${say('点照片放大，还可以再玩那一关。', 'Tap a print to enlarge it or play that take again.')}</p>
       <button id="to-wrap">${say('去庆功会', 'Wrap party')}　›</button></footer>`);
     el.classList.add('bath-card', 'bath-album');
@@ -154,12 +168,51 @@ export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (s
       }
       el.querySelector('.bath-pages')!.append(cell);
     }
+    questionBeside(el.querySelector<HTMLElement>('.album-body')!);
     $('to-wrap').onclick = finish;
+  }
+  function frontPage(el: HTMLElement) {
+    const paperBody = document.createElement('article');
+    paperBody.className = 'newspaper bath-edition';
+    paperBody.innerHTML = `<div class="bath-mast">${t('press.masthead')}</div>
+      <div class="bath-headline">${say('两位主角，掀起大浪！', 'Two stars make a splash!')}</div>
+      <div class="bath-columns"></div>`;
+    const columns = paperBody.querySelector('.bath-columns')!;
+    news.forEach((id, index) => {
+      const question = interviews.find(q => q.id === id)!;
+      const item = document.createElement('article');
+      const title = document.createElement('h3'), text = document.createElement('p');
+      title.textContent = question.caption[lang];
+      text.textContent = question.why[lang];
+      const photo = new Image();
+      photo.alt = title.textContent;
+      if (paper.prints[index]) {
+        photo.src = paper.prints[index];
+        item.append(photo);
+      }
+      item.append(title, text);
+      columns.append(item);
+    });
+    questionBeside(paperBody);
+    const zoom = document.createElement('button');
+    zoom.className = 'read-paper';
+    const display = () => {
+      el.classList.toggle('full', expanded);
+      paperBody.classList.toggle('reading', expanded);
+      zoom.setAttribute('aria-expanded', String(expanded));
+      zoom.setAttribute('aria-label', expanded ? say('缩小报纸', 'Close full page') : say('放大报纸', 'Read full page'));
+      zoom.textContent = expanded ? '×' : '↗';
+    };
+    zoom.onclick = () => { expanded = !expanded; display(); };
+    paperBody.appendChild(zoom);
+    display();
+    return paperBody;
   }
   function finish() {
     const done = news.length === 3;
-    switchTo(done ? 'paper' : 'wrap');
-    const el = card(`<header><h1>${say('杀青啦！', 'That’s a wrap!')}</h1>
+    const reading = done && !editing;
+    switchTo(reading ? 'paper' : 'wrap');
+    const el = card(`<header><h1>${say('收工啦！', 'That’s a wrap!')}</h1>
       <button id="to-album">${say('看相册', 'Album')}　★ ${stamps.length} / 7</button></header>
       <section><div class="bath-cover"></div>
       <form id="ask-own">
@@ -167,29 +220,25 @@ export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (s
         <p>${say('如果只换一样东西，你还想试什么？', 'If you changed just one thing, what would you try?')}</p>
         <textarea id="question" rows="3" maxlength="180" autocomplete="off"></textarea>
         <button id="keep" type="submit"></button>
-        <output></output>
       </form></section>
       <footer><button id="new-shoot">${say('再玩一遍', 'Play again')}</button>
+      <button id="edit-own" ${done ? '' : 'hidden'}>${reading ? say('我的问题', 'My question') : say('返回头版', 'Back to the paper')}</button>
       <button id="press" ${done ? 'hidden' : ''}>${news.length ? say('继续采访', 'Resume interview') : say('接受采访', 'Give an interview')}　›</button>
       </footer>`);
     el.classList.add('bath-card', 'bath-party');
     const cover = el.querySelector<HTMLElement>('.bath-cover')!;
-    if (done) {
-      const captions = news.map(id => interviews.find(q => q.id === id)!.caption[lang]);
-      const front = paper.paper(say('两位主角，掀起大浪！', 'Two stars make a splash!'), captions, expanded);
-      cover.append(front);
-      front.querySelector('button')!.addEventListener('click', () => {
-        expanded = front.classList.contains('reading');
-        el.classList.toggle('full', expanded);
-      });
-      el.classList.toggle('full', expanded);
-    } else {
-      const pic = print(7);
-      pic.onclick = () => enlarge(7);
-      cover.append(pic);
-    }
-    $('to-album').onclick = album;
+    $('to-album').onclick = () => { editing = expanded = false; album(); };
     $('new-shoot').onclick = () => leave();
+    $('edit-own').onclick = () => { editing = !editing; finish(); };
+    if (reading) {
+      el.classList.add('issue');
+      cover.append(frontPage(el));
+      return;
+    }
+    const pic = print(7);
+    pic.onclick = () => { editing = false; enlarge(7); };
+    cover.append(pic);
+    const updateQuestion = questionBeside(cover);
     $('press').onclick = ask;
     const form = $<HTMLFormElement>('ask-own'), field = $<HTMLTextAreaElement>('question');
     const keep = $<HTMLButtonElement>('keep');
@@ -199,15 +248,14 @@ export function wrapParty(stage: Stage, set: SetView, stamps: number[], play: (s
       const same = draft.trim() === caption && !!caption;
       keep.disabled = !draft.trim() || same;
       keep.textContent = same ? say('已记下 ✓', 'Noted ✓') : say('记在照片旁', 'Keep beside the print');
-      const note = form.querySelector('output')!;
-      note.textContent = caption;
-      note.hidden = !caption || same;
+      updateQuestion();
     };
     field.oninput = update;
     form.onsubmit = e => {
       e.preventDefault();
       if (draft.trim()) caption = draft.trim();
-      update();
+      if (done) { editing = false; finish(); }
+      else update();
     };
     update();
   }

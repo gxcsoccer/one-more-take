@@ -160,7 +160,12 @@ export function proof(stage: Stage, stock: Stock) {
       ctx.beginPath();
       ctx.arc(x(i), y(steps[i]), 5, 0, 2 * Math.PI);
       ctx.fill();
-      label(steps[i] + '°C', x(i), y(steps[i]) + (steps[i] > 40 ? -16 : 18), 20, red);
+      const dy = steps[i] > 40 ? -18 : 19;
+      const shift = i === 1 ? id === 'rise' ? 19 : -19 : 0;
+      const tx = x(i) + shift, ty = y(steps[i]) + dy;
+      ctx.fillStyle = cream;
+      ctx.fillRect(tx - 26, ty - 11, 52, 22);
+      label(steps[i] + '°C', tx, ty, 19, red);
     }
     plate(242, 524, 126, 41, navy);
     label(Math.round(value) + '°C', 242, 524, 22, cream);
@@ -187,7 +192,7 @@ export function proof(stage: Stage, stock: Stock) {
       pot.park(p);
       pot.pose(0, null, i ? 6 : 1);
       pin.rotation.z = (i ? -1.41 : -1.62) * tilt;
-      pot.lid.visible = tilt > .01;
+      pot.lid.visible = false;
       pot.surface.visible = !tilt && !portion;
       const a = point(pot.out), sink = point(bath.landing);
       sink.x += 6.31;

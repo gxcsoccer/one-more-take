@@ -33,11 +33,13 @@ export function mount() {
     <div id="frame" hidden>
       <div id="lineup"><b id="level"></b><span id="challenge"></span><span id="stars"></span></div>
       <div id="contract"></div>
+      <div id="wish"></div>
+      <div id="ownership">${['gold','short','cup'].map(id => '<div id="owner-'+id+'"></div>').join('')}</div>
       <button id="strip"><canvas width="590" height="426"></canvas></button>
       <div id="duo"><div></div><div></div></div>
       <div id="slots">${sockets.map(site => '<div class="rest" id="rest-'+site+'"><i>+</i><b></b></div>').join('')}</div>
       <div id="docks">${heatSpots.map(site => '<div id="spot-' + site + '" class="spot"><span></span></div>').join('')}</div>
-      <div id="tags">${['plain','red','mint','cup','probe','gold','sea','short','stone'].map(id => '<div class="tag" id="tag-'+id+'"></div>').join('')}</div>
+      <div id="tags">${['plain','red','mint','deep','cup','probe','gold','sea','short','stone'].map(id => '<div class="tag" id="tag-'+id+'"></div>').join('')}</div>
       <div id="spent"></div>
       <div id="pair"><span></span><i></i><span></span></div>
       <div id="aim"></div>
@@ -83,11 +85,17 @@ export function mount() {
     skip.hidden = !intro;
     skip.setAttribute('aria-label', say('跳过开场', 'Skip opening'));
     $('rewind').hidden = !o.rewind;
+    const wish = $('wish');
+    wish.hidden = !intro || !f?.mood || f.mood === 'right' || o.rewind === true;
+    if (!wish.hidden) put(wish, d.bath.goal, 19);
     const text = intro ? '' : direction(b, tries, o.missed, t, f);
-    if (lastWords !== text) {
-      setHTML(line.querySelector('span')!, text);
-      if (!paused && text) read(text);
-      lastWords = text;
+    const note = result && !win && !stamps.includes(b.level)
+      ? say('相册里重拍还能拿签名', 'Reshoot from the album for a signature.') : '';
+    const words = [text, note].filter(Boolean).join(' ');
+    if (lastWords !== words) {
+      setHTML(line.querySelector('span')!, text + (note ? '<small>' + note + '</small>' : ''));
+      if (!paused && words) read(words);
+      lastWords = words;
     }
     line.hidden = !text;
     $('pause').setAttribute('aria-label', say('暂停', 'Pause'));
@@ -98,7 +106,7 @@ export function mount() {
     setHTML($('stars'), (clean ? '★ ' : '☆ ') + stamps.length);
     $('stars').setAttribute('aria-label', say('签名 ', 'Autographs ') + stamps.length);
     bill.hidden = intro || b.level !== 1 || !!b.probe || !!selected || !!f;
-    if (!bill.hidden) setHTML(bill, !tries ? say('一条过，大明星才给签名', 'First take wins my autograph!') : say('下一关还能拿签名！', 'New autograph next take!'));
+    if (!bill.hidden) setHTML(bill, !tries ? say('一条过，大明星才给签名', 'First take wins my autograph!') : say('相册里重拍还能拿签名', 'Reshoot from the album for a signature.'));
     chart.show(b, f, t);
     duo.hidden = !twins || wave;
     if (!duo.hidden) {
@@ -107,8 +115,11 @@ export function mount() {
         const mark = duo.children[i] as HTMLElement;
         const label = i ? say('小怪兽', 'Little star') : say('大明星', 'Big star');
         mark.dataset.mood = mood || '';
-        const value = mood === 'hot' ? say('太烫！', 'Hot!') : mood === 'cold' ? say('好凉！', 'Cold!')
-          : mood ? say('刚好！', 'Perfect!') : i ? say('要凉些！', 'Cooler!') : say('要暖些！', 'Warmer!');
+        const value = i
+          ? mood === 'hot' ? say('热晕了！', 'I’m melting!') : mood === 'cold' ? say('冻到角啦！', 'My poor horns!')
+            : mood ? say('再泡一会！', 'One more dip!') : say('可别烫我！', 'I hate heat!')
+          : mood === 'hot' ? say('太烫！', 'Hot!') : mood === 'cold' ? say('好凉！', 'Cold!')
+            : mood ? say('刚好！', 'Perfect!') : say('要暖些！', 'Warmer!');
         setHTML(mark, label + ' · ' + value);
       }
     }
@@ -136,10 +147,9 @@ export function mount() {
       rest.classList.toggle('pulse', o.pulse && !filled);
       rest.style.setProperty('--rise', at.y - foot.y + 39 + 'px');
       const plan = twins ? assigned(b, site) : undefined;
-      const dest = plan && b.at[plan];
-      const source = isSource(dest) ? '↑ ' + siteName(dest) : '';
       rest.querySelector('i')!.hidden = filled || busy || !!plan;
-      setHTML(rest.querySelector('b')!, source || (twins ? site === 'left' ? say('大明星', 'Big star') : say('小怪兽', 'Little star') : say('倒水架', 'Rack')));
+      const actor = site === 'left' ? say('大明星', 'Big star') : say('小怪兽', 'Little star');
+      setHTML(rest.querySelector('b')!, twins ? actor + (plan ? ' ✓' : '') : say('倒水架', 'Rack'));
     }
     docks.hidden = !d.spots.length || wave;
     for (const key of heatSpots) $('spot-' + key).hidden = !d.spots.some(p => p.site === key);
@@ -169,9 +179,22 @@ export function mount() {
       const mark = $('spot-' + site);
       mark.classList.toggle('lit', hover === site);
       put(mark, { x: at.x, y: 630 });
-      const route = twins && b.order.find(id => b.at[id] === site);
-      const label = route && b.routes[route] === 'left' ? say('大明星', 'Big star') : say('小怪兽', 'Little star');
-      setHTML(mark.querySelector('span')!, siteName(site) + (route ? ' → ' + label : ''));
+      setHTML(mark.querySelector('span')!, siteName(site));
+    }
+    const ownership = $('ownership');
+    ownership.hidden = !twins || wave || !!f && !result && f.phase !== 'warm';
+    if (!ownership.hidden) {
+      for (const g of d.grips) {
+        if (g.prop === 'probe') continue;
+        const badge = $('owner-' + g.prop);
+        const route = b.routes[g.prop];
+        badge.hidden = !b.at[g.prop];
+        if (badge.hidden) continue;
+        badge.dataset.to = route ?? 'none';
+        put(badge, g.top, 0, -23);
+        const actor = route === 'left' ? say('大明星', 'Big star') : say('小怪兽', 'Little star');
+        setHTML(badge, route ? (route === 'left' ? '★ ' : '◆ ') + actor : say('还没选缸', 'No bath yet'));
+      }
     }
     for (const badge of badges) badge.hidden = true;
     aim.hidden = true;
@@ -225,7 +248,7 @@ export function mount() {
       const now = value + (warmed(b, g.prop) - value) * (f?.heat ?? 0);
       setHTML(badge, b.level === 6 && g.prop === 'gold' ? '? °C' : digit(now) + (b.partial[g.prop] != null ? '…' : ''));
       if (!site) put(badge, g.foot, 0, 32);
-      else if (g.prop === 'cup') put(badge, g.top, 0, -40);
+      else if (g.prop === 'cup') put(badge, twins ? g.at : g.top, 0, twins ? 6 : -40);
       else if (f?.phase === 'warm' && (site === 'fire' || site === 'stove')) put(badge, g.top, 0, 38);
       else put(badge, g.at, 0, 14);
     }

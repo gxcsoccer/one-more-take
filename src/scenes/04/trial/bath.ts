@@ -78,7 +78,7 @@ function bathColumn(parent: THREE.Object3D, zone = band) {
     casework.visible = !covered;
     const high = level === 4;
     toy.visible = level === 5;
-    casework.position.set(high ? 14.51 : toy.visible ? 10.61 : 12.72, high ? 15.38 : 2.42, high ? 9.65 : 10.98);
+    casework.position.set(high ? 14.51 : toy.visible ? 10.61 : 12.72, high ? 17.1 : 2.42, high ? 9.65 : 10.98);
     casework.scale.setScalar(high ? .79 : 1);
     const reading = stone?.reading ?? 20;
     tip.position.y = y(reading);

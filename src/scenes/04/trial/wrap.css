@@ -6,7 +6,12 @@
   width: min(93vw, 121vh); max-height: 90vh; padding: 2.1vh 2.55vw 2.7vh;
   color: #183235; background: #fff4d7; border: 4px solid #c4975b; border-radius: 2.7vh;
 }
-.bath-card header, .bath-card footer { display: flex; align-items: center; justify-content: space-between; gap: 2vw; }
+.bath-card:is(.bath-album, .bath-party) { display: flex; flex-direction: column; }
+.bath-party section, .bath-album .album-body {
+  min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+  padding-inline: 1vw; margin-inline: -1vw;
+}
+.bath-card header, .bath-card footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 2vw; }
 .bath-card header { border-bottom: 3px double #b9935e; padding-bottom: 1.3vh; }
 .bath-card footer { margin-top: 1.65vh; }
 .bath-card h1 { margin: 0; font-size: max(17px, calc(var(--card-u) * 3.14)); text-align: center; }
@@ -49,14 +54,40 @@
   color: #133346; font: 650 max(16px, calc(var(--card-u) * 1.78))/1.32 system-ui;
   background: #fffdf5; border-radius: 1.24vh; user-select: text; -webkit-user-select: text; resize: vertical;
 }
-.bath-party output {
-  display: block; font: 700 max(12px, calc(var(--card-u) * 1.73))/1.33 system-ui;
-  overflow-wrap: anywhere; max-height: 14vh; overflow-y: auto; white-space: pre-wrap; color: #98371a;
+.my-bath-question {
+  display: flex; align-items: baseline; gap: 1em; background: #ffebb7; padding: .66em .85em;
+  margin-top: 1.22vh; font: 740 max(12px, calc(var(--card-u) * 1.71))/1.29 system-ui;
+  border-left: .36em solid #b33928; color: #662217; text-align: left;
 }
+.my-bath-question b { flex: 0 0 auto; }
+.my-bath-question span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bath-party.issue section { display: block; padding-block: 1.6vh .25vh; }
+.bath-party.issue #ask-own { display: none; }
+.bath-card .bath-edition {
+  position: relative; aspect-ratio: auto; transform: none; font-family: Georgia, 'Songti SC', serif;
+  background: #fff9dc; padding: 1.22vh 1.7vw 1.3vh; border: .2vh solid #6b4937;
+}
+.bath-edition .bath-mast {
+  letter-spacing: .16em; border-block: .4vh double #6f3421;
+  color: #241b14; font-size: max(14px, 3.42vh); font-weight: 950; line-height: 1.28;
+}
+.bath-headline { font-size: max(14px, 3.73vh); font-weight: 900; padding: .81vh 0; }
+.bath-columns { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.bath-columns article { padding: .89vh 1vw; }
+.bath-columns article + article { border-left: 1px solid #754d2c; }
+.bath-columns img { position: static; width: 80%; max-height: 18.3vh; object-fit: contain; }
+.bath-columns h3 { margin: .5vh 0; font-size: max(13px, 2.44vh); }
+.bath-columns p { margin: .5vh 0; font-size: max(12px, 2.02vh); line-height: 1.31; text-align: left; }
+.bath-edition .my-bath-question { margin: 1.21vh 0 .59vh; color: #461d14; }
+.bath-edition .read-paper { inset: 2px 2px auto auto; height: 44px; width: 44px; }
+.bath-edition :is(.bath-mast, .bath-headline) { padding-inline: 44px; }
+.bath-finished .sheet.bath-party.issue.full { width: min(97vw, 148vh); padding: 1.22vh; }
+.bath-party.issue.full .newspaper { width: 100%; }
+.bath-party.issue.full .bath-columns img { width: 100%; max-height: 25vh; }
+.bath-party.issue.full .bath-columns p { font-size: max(14px, 2.45vh); }
 .bath-party form { min-width: 0; }
 .bath-party.full form, .bath-party.full header, .bath-party.full footer { display: none; }
-.bath-party.full section { display: block; padding: 0; }
-.bath-party.full .newspaper { width: min(80vw, 103vh); margin: auto; }
+.bath-party.full section { display: block; padding: 0; margin: 0; }
 .bath-trial #proof {
   width: 1024px; height: 768px; position: absolute; left: 50%; top: 50%;
   transform: translate(-50%, -50%) scale(var(--fit)); pointer-events: none;
@@ -79,6 +110,12 @@
   .bath-cover .trial-print { height: auto; }
   .bath-finished #modal { padding-top: 10vh; }
   .bath-finished .sheet.bath-card { padding-block: 1.5vh 2.2vh; }
+  .bath-finished .sheet:is(.bath-album, .bath-party.issue) { width: min(93vw, 163vh); }
+  .bath-finished .sheet.bath-party.issue.full { width: min(97vw, 195vh); }
+  .bath-columns img { width: 65%; max-height: 15vh; }
+  .bath-party.issue section { padding-top: .8vh; }
+  .bath-card.issue .bath-edition { box-shadow: none; }
+  .bath-columns p { line-height: 1.2; }
   .bath-press .speech { max-height: 19vh; }
   .bath-press .press-back { right: 1vw; max-width: 15vw; }
 }

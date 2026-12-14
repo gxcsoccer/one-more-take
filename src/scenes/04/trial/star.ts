@@ -151,13 +151,16 @@ export function celebrity(stock: Stock, parent: THREE.Group, guest = false) {
 
   const teal = new THREE.Color(guest ? 0x754ac8 : 0x198b79);
   const lime = new THREE.Color(guest ? 0xd797ef : 0x6ad6a1);
+  const swoon = group(parent);
+  const dizzyStars = guest ? [0, 1, 2].map(() => medal(swoon)) : [];
   const chill = new THREE.Color(0x76dcff), red = new THREE.Color(0xf12f1e);
   function act(time: number, waterY: number, f?: Frame, froth = 0) {
     const age = f?.reaction ?? 0, mood = f?.mood;
     const testing = !!f?.toe && !!mood;
     const cold = mood === 'cold' && !testing, hot = mood === 'hot' && !testing;
     const right = mood === 'right' && !testing;
-    const fly = hot && !!f?.far;
+    const fly = hot && !!f?.far && !guest;
+    const faint = guest && hot ? smooth((age - .34) / .73) : 0;
     const toe = testing ? smooth(age / .39) * (1 - smooth((age - .8) / .46)) : 0;
     const squint = right && (f?.guessed || f?.early) ? smooth((age - 1.19) / .36) : 0;
     const wave = f?.wave ?? 0;
@@ -174,7 +177,7 @@ export function celebrity(stock: Stock, parent: THREE.Group, guest = false) {
     const chatter = (.5 + .5 * Math.sin(42 * age)) * cover;
     const blast = fly ? smooth((age - .37) / .49) : 0;
     const catchRail = fly ? smooth((age - 1.09) / .47) : 0;
-    const hop = hot && !fly ? Math.sin(Math.PI * smooth((age - .3) / .83)) : 0;
+    const hop = hot && !guest && !fly ? Math.sin(Math.PI * smooth((age - .3) / .83)) : 0;
     const bath = right ? smooth((age - .29) / .89) * (1 - .58 * squint) * (1 - rise) : 0;
     const bounce = Math.sin(Math.PI * smooth((age - 1.45) / .28));
     const flash = hot ? smooth(age / .38) * (fly ? 1 : .55 + hop * .23) : 0;
@@ -192,7 +195,16 @@ export function celebrity(stock: Stock, parent: THREE.Group, guest = false) {
       - 1.68 * Math.sin(Math.PI * smooth((wave - 1.08) / .49));
     if (fly) y += blast * 54 - catchRail * (54 + dip - 34.6 - .61 * bounce);
     foot.position.set(x, y + 1.48 * Math.sin(Math.PI * dive), -.49);
-    foot.rotation.set(0, 0, angle);
+    foot.rotation.set(0, 0, angle - 1.29 * faint);
+    foot.position.x -= 5.73 * faint;
+    foot.position.y += 6.07 * faint;
+    swoon.visible = faint > .55;
+    if (swoon.visible) dizzyStars.forEach((badge, i) => {
+      const a = time * 4.3 + 2 * Math.PI * i / 3;
+      badge.position.set(4.25 + 5.3 * Math.cos(a), waterY + 12.64 + .87 * Math.cos(2 * a), 2 + 3.18 * Math.sin(a));
+      badge.rotation.z = time * 2 + i;
+      badge.scale.setScalar(1.25 * faint);
+    });
     foot.position.z += (guest ? 17 : 7) * ride + jump * 6.53;
     foot.position.x += guest ? -14.81 * ride : 4.87 * jump;
     body.rotation.set(.72 * bow - .28 * jump, (guest ? -.35 : -.35 + .61 * throwFoam)
@@ -218,7 +230,7 @@ export function celebrity(stock: Stock, parent: THREE.Group, guest = false) {
     jade.color.copy(lime).lerp(chill, cover * .6).lerp(red, flash * .79);
     for (const { eye, brow, pupil, sign } of eyes) {
       const blink = !cold && !hot && !squint && (time + .51) % 4.36 < .151;
-      eye.scale.y = blink ? .07 : .86 + .22 * gasp + .16 * cover - bath * .26 - .46 * squint;
+      eye.scale.y = blink || faint > .51 ? .07 : .86 + .22 * gasp + .16 * cover - bath * .26 - .46 * squint;
       pupil.position.x = -.53 + .14 * Math.cos(1.83 * time) + .58 * dive - .31 * squint;
       pupil.position.y = .11 + .37 * gasp + .21 * catchRail - .58 * toe;
       pupil.scale.setScalar(1 - .43 * gasp - .25 * cover);
@@ -228,7 +240,7 @@ export function celebrity(stock: Stock, parent: THREE.Group, guest = false) {
     for (const { arm, fore, sign } of arms) {
       const indignation = sign < 0 ? .27 * frown + .4 * talk : 0;
       const greeting = smooth((wave - 4.89) / .48) * (sign === 1 ? 2.47 + .34 * Math.cos(time * 9) : .22);
-      const alarm = (sign === 1 ? 1.81 * throwFoam : 0) + greeting + 2.71 * swingUp + 2.18 * ride + .61 * bow
+      const alarm = 1.26 * faint + (sign === 1 ? 1.81 * throwFoam : 0) + greeting + 2.71 * swingUp + 2.18 * ride + .61 * bow
         + 1.58 * gasp + .7 * cover + 2.5 * blast + .25 * swing * catchRail + hop * 1.7;
       arm.rotation.z = sign * (-.15 + indignation + alarm + .22 * bath + .17 * shake + toe * .6);
       fore.rotation.set(.23 * frown, -.15 * sign, sign * (-.3 + .58 * indignation + .79 * gasp + .29 * catchRail));

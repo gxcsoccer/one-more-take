@@ -239,3 +239,28 @@
 #frame[data-level="7"] #lineup { gap: 10px; padding-right: 13px; }
 .bath-trial.in-wave #slate { opacity: 0; }
 #frame.en[data-level="7"] #challenge { font-size: 20px; }
+
+.bath-trial .point-above .guide-hand {
+  transform-origin: 27% 11%; transform: translate(-27%, -11%) rotate(174deg);
+}
+.bath-trial .point-above .guide-target { width: 6.2vh; }
+#frame #ownership div {
+  position: absolute; transform: translate(-50%, -50%); width: max-content; font-size: 18px;
+  padding: 3px 12px 4px; background: #993625; color: #fff5c8; border: 2px solid #ffcc70;
+  border-radius: 19px 19px 19px 2px; line-height: 1.2; box-shadow: 0 3px 4px #25170690;
+}
+#frame #ownership [data-to="right"] { background: #542d80; border-color: #e6b6ff; }
+#frame #ownership [data-to="none"] { background: #304246; border: 2px dashed #edd596; }
+#frame #line small { display: block; color: #965117; margin-top: 4px; font-size: 17px; }
+#frame.en #line small { font-size: 15px; }
+#frame.en #line:has(small) { font-size: 18px; }
+#frame #wish {
+  position: absolute; width: 87px; height: 33px; transform: translate(-50%, -50%);
+  border-radius: 7px; border: 4px solid #84ff9b; background: #55f99344;
+  animation: wish-pulse .61s ease-in-out infinite alternate;
+}
+@keyframes wish-pulse {
+  from { box-shadow: 0 0 0 0 #f6ffe1; }
+  to { box-shadow: 0 0 0 7px #f3ffdb, 0 0 28px 11px #00ed7b; }
+}
+@media (prefers-reduced-motion: reduce) { #frame #wish { animation: none; box-shadow: 0 0 0 5px #ffffed; } }

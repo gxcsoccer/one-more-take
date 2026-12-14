@@ -12,16 +12,17 @@ import { sources } from './sources';
 import { stoneDuck } from './stone';
 import { tide } from './tidal';
 import { twins } from './twins';
-import { bathWater, corrections, parts, seat, sites, smooth, tray, type Board, type Frame, type Item, type Jug,
+import { bathWater, refills, parts, seat, sites, smooth, tray, type Board, type Frame, type Item, type Jug,
   type Place, type Point, type Prop } from './model';
 
 export interface Grip { prop: Prop; at: Point; top: Point; foot: Point; w: number; h: number }
 export interface Target { site: Place; at: Point }
 export interface Drag { prop: Prop; at: Point }
-const paint = { plain: 0xfff0c6, red: 0xdc2220, gold: 0xffb62d, sea: 0x68bace, cup: 0xffe7b8, short: 0x83b6f4, mint: 0x78e594 };
-const xs = { 1: [216, 415, 614], 2: [102, 284, 466, 636], 3: [124, 329, 535], 4: [], 5: [0, 715],
+const paint = { plain: 0xfff0c6, red: 0xdc2220, gold: 0xffb62d, sea: 0x68bace, cup: 0xffe7b8, short: 0x83b6f4, mint: 0x78e594, deep: 0x3851a9 };
+const xs = { 1: [216, 415, 614], 2: [102, 284, 466, 636], 3: [124, 329, 535], 4: [], 5: [],
   6: [168], 7: [105, 275, 434] };
 const secondTray = [106, 296, 469, 645];
+const longTray = [88, 253, 418, 568, 730];
 
 export async function build(stage: Stage) {
   const stock = await bathroom(stage);
@@ -68,12 +69,12 @@ export async function build(stage: Stage) {
   function draw(b: Board, t: number, f?: Frame, drag?: Drag, ghost?: number, pulse = 0, sinceReset = 0, ghostOther?: number) {
     const n = b.level, kitchen = n === 4, duet = n === 7;
     if (duet) pair ??= twins(world, stock, master);
-    single.visible = !duet;
+    single.visible = !duet && n !== 5;
     pair?.setup(duet);
     heat.arrange(duet);
     const bath = dress(t, bathWater(b), ghost, f, n, sinceReset);
     const other = duet ? pair!.draw(t, f, ghostOther) : undefined;
-    const slots = duet ? pair!.slots : rack.reset(n, t, f);
+    const slots = duet ? pair!.slots : n === 5 ? [] : rack.reset(n, t, f);
     const flood = tide(f?.wave ?? 0);
     const places = heat.places.filter(p => sites(n).includes(p.site));
     const spots = places.map(({ site, at }) => ({ site, at }));
@@ -90,11 +91,12 @@ export async function build(stage: Stage) {
       pot.root.visible = i !== -1;
       if (i === -1) continue;
       if (!kitchen) {
-        coaster.position.copy(floor((b.first ? secondTray : xs[n])[i], 606));
+        const row = b.first ? n === 3 ? longTray : secondTray : xs[n];
+        coaster.position.copy(floor(row[i], 606));
         homes[id] = locate(upright);
       }
       const beat = b.first?.item === id || b.probe?.item === id ? 0 : pulse;
-      const size = scale * (duet ? .739 : 1);
+      const size = scale * (duet ? .739 : kitchen ? .91 : 1);
       pot.root.scale.setScalar(size * (1 + .082 * beat));
       enamel.emissive.setHex(0xffb42e);
       enamel.emissiveIntensity = .7 * beat;
@@ -112,7 +114,7 @@ export async function build(stage: Stage) {
           base.copy(spot.position).lerp(table.pos, lift);
           base.y += 4.31 * Math.sin(lift * Math.PI);
         } else base.copy(table.pos);
-      }
+      } else if (spot) base.copy(spot.position);
       const was = leaving.get(id);
       if (moving) leaving.delete(id);
       else if (was && was.distanceToSquared(base) > .01) {
@@ -132,7 +134,7 @@ export async function build(stage: Stage) {
       pot.pose(t, null, cup ? 1 : 6);
       pot.root.rotation.y = -.62 * tilt;
       pin.rotation.z = (cup ? -1.69 : -1.33) * tilt + flood.soak * (-.61 + .23 * Math.sin(i + t * 6));
-      pot.lid.visible = tilt > .001;
+      pot.lid.visible = false;
       pot.surface.visible = b.first?.item !== id && tilt < .025 && !(roll && roll.tail > 0);
       if (roll && table) {
         table.support(pot.root);
@@ -152,7 +154,7 @@ export async function build(stage: Stage) {
 
     // Number keys follow the initial left-to-right tray, even after
     // the prop itself has moved to the far end of the rack.
-    const sequence: Item[] = b.first ? corrections : tray[n];
+    const sequence: Item[] = b.first ? refills(n) : tray[n];
     grips.sort((a, b) => sequence.indexOf(a.prop as Item) - sequence.indexOf(b.prop as Item));
     const reading = !f && n === 1 && b.probe && drag?.prop !== b.probe.item;
     const holding = drag?.prop === 'probe';
