@@ -54,10 +54,15 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
   };
   const edit = async n => {
     await page.tap('#action');
-    await mode('edit');
+    // Entering edit resets age before the next draw replaces the old strip.
+    await game(() => window.__omt.mode === 'edit' && window.__omt.age > 0);
     assert.equal(await omt('o.saved.level'), n);
     assert.equal(await page.locator('.stunt-strip i').count(), 7);
-    assert.equal(await page.locator('.beat .stunt-motion').count(), await page.locator('.beat .guide-need').count());
+    const expected = [[1], [1], [1, 2], [1], [1, 1], [1, 1, 1], [2, 1, 2]][n - 1];
+    const strip = await page.locator('#story .beat').evaluateAll(tiles => tiles.map(tile => [
+      tile.querySelectorAll('.stunt-motion').length, tile.querySelectorAll('.guide-need').length,
+    ]));
+    assert.deepEqual(strip, expected.map(count => [count, count]), 'arrows and badges on take ' + n);
     assert(await omt("o.grips.every(p=>p.fixed||document.elementFromPoint(p.x,p.y)?.id==='toy')"));
   };
 
