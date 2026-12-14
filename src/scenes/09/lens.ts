@@ -2,8 +2,8 @@ import * as T from 'three';
 import { box, brass, group, hoop, oval, spool, trim } from '../../kit/props/workshop';
 import { blade, azure, flat, honey, ice, ink, nut, path, red, silver, type Host } from './sculpt';
 import { air, drop, foodStamp, splitFood } from './trail';
-import { front } from './layout';
-import { foodAt, ramp, smooth, type Frame } from './model';
+import { front, lensAt } from './layout';
+import { smooth, type Frame } from './model';
 
 function barrier(p: Host, atRoot: boolean) {
   const rig = group(p);
@@ -197,29 +197,26 @@ function maker(p: Host) {
   return {
     rig,
     pose(f: Frame) {
-      const time = f.t - foodAt;
       const lit = f.entry.lit;
       fake.visible = f.entry.crown === 'fan';
       toy.visible = f.entry.crown === 'plastic';
-      const real = (green.visible = !fake.visible && !toy.visible);
+      green.visible = !fake.visible && !toy.visible;
       blind.visible = !lit;
-      const move = smooth(time, 0.08, 1.31);
+      const u = f.arrive,
+        v = f.bounce;
+      const arc = Math.sin(v * Math.PI);
+      const fold = 1 - f.absorb;
       for (let i = 0; i < 3; i++) {
-        const u = lit ? (time * 0.99 + 0.39 * i + 1) % 1 : 0.19;
-        shafts[i].position.set(-4.01 + i * 1.23 + u * 2.52, 5.41 - 5.75 * u, 1.25);
-        shafts[i].rotation.z = 0.38;
+        const k = lit ? u : 0.23;
+        shafts[i].position.set(-4.88 + i * 1.24 + 3.74 * k - 5.09 * v, 5.4 - 6.62 * k + 5.68 * v, 2.61);
+        shafts[i].rotation.z = 0.42 + v * 3.51;
+        shafts[i].scale.setScalar(lit ? fold : 1);
       }
-      gas.visible = water.visible = real;
-      const fed = f.entry.madeFood ? move : 0;
-      water.position.set(-4.24 + fed * 3.3, -6.63 + fed * 4.68, 2.21);
-      const breeze = smooth(time, -0.13, 0.83);
-      gas.position.set(
-        8.28 - 3.63 * breeze - 3.95 * fed,
-        lit ? 5.4 - 0.92 * breeze - 4.85 * fed : -5.07 + 0.64 * (1 - breeze),
-        3
-      );
-      gas.scale.setScalar(0.65 + 0.35 * breeze);
-      const spread = ramp(time, 1.14, 1.63);
+      water.position.set(-4.51 + u * 3.72 - 4.11 * v, -6.33 + u * 5.04 + 3.49 * arc - 4.47 * v * v, 3.11);
+      water.scale.setScalar(1.51 * fold);
+      gas.position.set(6.31 - 5.38 * u + 4.52 * v, lit ? 4.54 - 5.12 * u + 4.89 * arc : -5.77 + 3.61 * u, 3.21);
+      gas.scale.setScalar(fold * (0.93 - 0.15 * u));
+      const spread = smooth(f.food, 0, 0.11);
       food.visible = f.entry.madeFood && spread > 0;
       food.scale.setScalar(2.05 * Math.max(0.001, spread));
       food.position.set(0.37, 0.26, 4.11);
@@ -229,7 +226,6 @@ function maker(p: Host) {
 
 export function magnifier(world: Host) {
   const holder = group(world);
-  holder.position.copy(front(183, 292, 30));
   const ring = group(holder);
   const handle = group(ring);
   handle.rotation.z = -0.89;
@@ -255,12 +251,14 @@ export function magnifier(world: Host) {
   return (f?: Frame) => {
     holder.visible = !!f && f.lens > 0.003;
     if (!holder.visible || !f) return;
-    holder.scale.setScalar(0.9 * f.lens);
+    const at = lensAt(f);
+    holder.position.copy(front(at.x, at.y, 30));
+    holder.scale.setScalar(0.706 * f.lens);
     for (const [key, scene] of Object.entries(scenes)) {
       scene.rig.visible = key === f.entry.verdict;
       if (scene.rig.visible) scene.pose(f.t);
     }
-    trail.rig.visible = f.food > 0.14;
+    trail.rig.visible = f.food > 0.235;
     if (trail.rig.visible) trail.pose(f.food);
     crown.rig.visible = f.lesson === 'crown' && !trail.rig.visible;
     if (crown.rig.visible) crown.pose(f);

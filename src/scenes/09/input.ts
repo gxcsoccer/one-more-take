@@ -11,7 +11,7 @@ import {
   type Place,
 } from './layout';
 import type { Point } from './model';
-type Key = 'clap' | 'replay' | 'pause' | 'reset';
+type Key = 'clap' | 'replay' | 'pause' | 'reset' | 'prev' | 'next' | 'rest';
 export function input(
   canvas: HTMLCanvasElement,
   editable: () => SetUp | undefined,
@@ -44,6 +44,7 @@ export function input(
       return;
     }
     if (!id) {
+      if (b.level === 7 && selected && start.y < 530) place(selected);
       if (selected && installed(b, selected) && start.y >= 530) place(selected, 'tray');
       cancel();
       return;
@@ -88,6 +89,7 @@ export function input(
       const site = seatAt(at, b, prop);
       const overTray = at.y >= 530 && at.y < 662 && at.x > 6 && at.x < 1018;
       if (site || (overTray && installed(b, prop))) place(prop, site ?? 'tray');
+      else if (b.level === 7 && !overTray) place(prop);
       selected = undefined;
     } else if (was === prop) selected = undefined;
     wake();
@@ -96,15 +98,31 @@ export function input(
     if (down?.id === e.pointerId) cancel();
   };
   window.addEventListener('blur', cancel);
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      keyboard = false;
+    },
+    { capture: true }
+  );
   window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || down) return;
+    if (e.isComposing || !e.code || e.code === 'Unidentified' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || down)
+      return;
     if (
       e.target instanceof HTMLButtonElement &&
       (e.code === 'Space' || e.key === 'Enter') &&
       e.target.matches(':focus-visible')
     )
       return;
+    keyboard = true;
     const b = editable();
+    if (b?.level === 7 && ['ArrowRight', 'ArrowLeft', '0'].includes(e.key)) {
+      e.preventDefault();
+      cancel();
+      wake();
+      key(e.key === 'ArrowRight' ? 'next' : e.key === 'ArrowLeft' ? 'prev' : 'rest');
+      return;
+    }
     if (b && /^[1-9]$/.test(e.key)) {
       const n = Number(e.key) - 1;
       e.preventDefault();

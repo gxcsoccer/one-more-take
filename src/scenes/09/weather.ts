@@ -64,31 +64,33 @@ export function windMachine(world: Host) {
           );
     return { strip, trail };
   });
-  return (time: number, f?: Frame | CareFrame, strong = false, show = true) => {
+  return (time: number, f?: Frame | CareFrame, strong = false, show = true, power = 1, studio = false, enter = 1) => {
     const wind = f?.wind ?? 0;
     const t = f?.t ?? 0;
     const wet = f?.kind === 'care';
-    const block = wet && f.entry.note.wind === 'sheltered';
-    const gone = f && !wet && f.entry.held ? smooth(t, dayAt - 0.3, dayAt + 0.58) : 0;
-    rig.visible = show && gone < 0.995;
+    const block = wet && f.note.wind === 'sheltered';
+    const gone = f && !wet && f.entry.held ? smooth(t, dayAt, dayAt + 0.42) : 0;
+    rig.visible = show && gone < 0.995 && enter > 0.001;
     const high = strong || (!wet && f && storm(f.entry.level));
     const speed = high ? 1.46 : 1;
-    lights.forEach((l, i) => (l.material = high || i === 0 ? signal : dark));
-    lever.rotation.z = high ? -0.25 - 0.82 * (f ? smooth(t, 0, 0.38) : 0) : 0.74;
-    rig.position.y = wet ? 1.43 : 0;
-    rig.position.x = -34.2 + Math.sin(t * 91) * 0.22 * wind - 32 * gone;
+    lights.forEach((l, i) => (l.material = (high && power >= i * 0.4) || i === 0 ? signal : dark));
+    lever.rotation.z = high ? 0.74 - 1.8 * power : 0.74;
+    rig.position.y = studio ? 1 : 0;
+    rig.scale.setScalar(studio ? 0.79 : enter);
+    rig.position.x = (studio ? -38.86 : -34.2) + Math.sin(t * 91) * 0.22 * wind - 32 * gone;
     fan.rotation.y = 0.71 + wind * 0.25 + 0.023 * Math.sin(time * 2);
     signal.color.setHex(high ? 0xff5431 : wind > 0 ? 0x62ffbe : 0xffaf50);
-    blades.rotation.z = f ? -t * speed * (1.43 + 11.37 * Math.min(1, t)) : -0.35 * time;
+    const spin = wet ? Math.max(0, f.local - 2.81) : t;
+    blades.rotation.z = f ? -spin * speed * (1.43 + 11.37 * Math.min(1, spin)) : -0.35 * time;
     streams.forEach(({ strip, trail }, i) => {
       const x = (i * 0.3339 + t * speed * (1.36 + (i % 5) * 0.16)) % 1;
       const gain = wind * Math.sin(x * Math.PI) * (high ? 1.18 : 0.91);
       strip.visible = show && gain > 0.08 && (high || i < 16);
       if (!strip.visible) return;
       strip.position.set(
-        block ? -30 + x * 7 : -23 + x * (wet ? 41 : 50),
+        block ? -35 + x * 6 : wet ? -31 + x * 49 : -23 + x * 50,
         11 + ((i * 47) % 23) + Math.sin(x * 11 + i) * 1.19 + (block ? x * x * 7 : 0),
-        i % 3 === 0 ? 9.56 : -4.6
+        wet ? 3 : i % 3 === 0 ? 9.56 : -4.6
       );
       strip.scale.setScalar(gain * (1 + (i % 3) * 0.24));
       trail.rotation.z = i % 4 === 0 ? t * 14 : block ? x * 1.44 : 0.1 * Math.sin(x * 5 + i);
@@ -214,9 +216,11 @@ export function awning(world: Host) {
     const point = oval(p, flat(0xffe86a), 0, 0, 0, 0.72, 0.15, 0.17);
     return { beam, point };
   });
-  return (n: DoubleLevel | 7, time: number, f?: Frame) => {
+  return (n: DoubleLevel | 7, time: number, f?: Frame, roll = 1) => {
     rig.visible = n === 5;
     if (!rig.visible) return;
+    rig.position.y = (1 - roll) * 13;
+    shade.opacity = 0.41 * roll;
     const len = f?.entry.lit ? 9 : 29;
     for (const [i, { beam, point }] of rays.entries()) {
       beam.position.x = len * 0.5;

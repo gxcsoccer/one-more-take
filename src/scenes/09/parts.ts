@@ -17,7 +17,16 @@ function foot(parent: Host, id: Part) {
   p.scale.y = depth(id);
   spool(p, 0x23695b, 0, 4.27, 0, 1.68, 1.28);
   rim(p, 4.76, 1.7, 0.29, brass);
-  if (id === 'cup') {
+  if (id === 'skate') {
+    box(p, 0xef5e31, 0, 1.62, 0, 12.2, 3.04, 5.56, 0.78);
+    box(p, brass, 0, 0.03, 0, 13.63, 0.72, 6.15, 0.33);
+    for (const sign of [-1, 1]) {
+      const wheel = group(p, sign * 4.14, -1.87, 2.12);
+      hoop(wheel, ink, 0, 0, 0, 1.59, 0.66);
+      spool(wheel, 0x2687b6, 0, 0, 0, 1.44, 0.88).rotation.x = Math.PI / 2;
+      nut(wheel, 0, 0, 0.57, 0.75);
+    }
+  } else if (id === 'cup') {
     spool(p, silver, 0, 2, 0, 0.78, 4.6);
     spool(p, red, 0, 0.43, 0, 2.22, 2.9, 0.6);
     rim(p, 0.9, 1.97, 0.25, 0xf87449);
@@ -171,15 +180,15 @@ function crown(p: Host, id: Part) {
       extra.visible = bean && !golden && !plastic;
       g.rotation.z =
         s * ((golden ? 0.03 : plastic ? 0.11 : 0.13) - dry * 1.04 + Math.sin(3.5 * t + s * 1.42) * 0.029) +
-        wind * Math.sin(21 * t + s) * 0.19;
+        wind * Math.sin(21 * t + s) * (bean && id === 'leaves' ? 0.48 : 0.19);
       g.rotation.y = s * 0.11;
       g.scale.y = (bean ? 0.86 : 1) * breadth(id);
     }
   };
 }
 
-export function stock(world: Host) {
-  return all.map(id => {
+export function stock(world: Host, ids: Part[] = all) {
+  return ids.map(id => {
     const root = group(world),
       site = parts[id];
     if (site === 'foot') foot(root, id);

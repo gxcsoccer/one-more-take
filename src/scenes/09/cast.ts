@@ -4,7 +4,7 @@ import { windUpDuck } from '../../kit/props/duck';
 import { contactShadow } from '../../kit/props/track';
 import { hook, mount, point, tint } from '../../kit/props/rig';
 import { blade, face, flat, ink, nut, path, red, rim, type Host } from './sculpt';
-import type { Care, CareFrame } from './care';
+import type { CareFrame } from './care';
 import { smooth, storm, type Frame } from './model';
 
 export function star(world: Host, get: (name: string) => T.Group) {
@@ -112,12 +112,14 @@ export function star(world: Host, get: (name: string) => T.Group) {
       g.rotation.z = t * 0.62;
     });
   }
-  function act(t: number, f?: Frame, hide = 0) {
+  function act(t: number, f?: Frame, hide = 0, enter = 1) {
+    base.visible = enter > 0.001;
+    base.scale.setScalar(enter);
     base.position.set(32.5, 0, -1.8);
     screen.visible = true;
     actor.scale.setScalar(0.85);
     plant.scale.y = 1;
-    plant.rotation.z = 0;
+    plant.rotation.set(0, 0, 0);
     petiole.rotation.z = crownStart;
     petiole.scale.x = 1;
     natural(0, 0.8, f?.bloom ?? 0, t);
@@ -137,35 +139,45 @@ export function star(world: Host, get: (name: string) => T.Group) {
     right.rotation.z = otherAt + afraid * 0.9 + 0.068 * Math.cos(3 * t);
     pane.scale.y = 0.093 + 0.907 * (f ? smooth(f.t, 0, 0.51) : hide);
   }
-  function care(t: number, c: Care, f?: CareFrame) {
-    const previous = c.notes.at(-1);
-    const dry = f?.dry ?? (previous?.dry ?? 1) / 4,
-      pale = f?.pale ?? (previous?.dim ?? 0) / 2;
-    const soaked = f?.soak ?? Number(previous?.water === 'soil');
-    const close = f?.close ?? 0;
-    const shock = f?.entry.note.wind === 'exposed' ? Math.max(f.wind, f.reaction) : 0;
+  function care(t: number, f?: CareFrame) {
+    base.visible = true;
+    base.scale.setScalar(1);
+    const dry = f?.dry ?? 0,
+      pale = f?.pale ?? 0,
+      soaked = f?.soak ?? 0;
+    const close = f?.close ?? 0,
+      bow = f?.bow ?? 0;
+    const shock = f?.note.wind === 'exposed' ? Math.max(f.wind, f.entry.verdict === 'gust' ? f.reaction : 0) : 0;
     const good = f?.entry.passed ? f.reaction : 0;
+    const tired = Math.min(1, Math.max(dry, pale * 1.07)) * (1 - good * 0.89);
     screen.visible = false;
-    base.position.set(-close * 2.36, -close * 48.36, 0.15 + close * 3.61);
-    actor.scale.setScalar(1.01 + close * 1.21);
+    base.position.set(-close * 2.25, -close * 45.12, 0.15 + close * 3.61);
+    actor.scale.setScalar(0.888 + close * 1.29);
     actor.rotation.z = 0.012 * Math.sin(t * 2.35) * (1 - close);
-    plant.rotation.z = -shock * 0.147 - dry * 0.061;
-    plant.scale.y = 1 + 0.03 * pale;
+    plant.rotation.z = -shock * 0.256 - dry * 0.091 + 0.18 * pale * (1 - good) - 0.18 * bow;
+    plant.rotation.x = 0.94 * bow;
+    plant.scale.y = 1 + 0.054 * pale - 0.25 * dry;
     head.rotation.copy(neutral);
     head.rotation.y -= 0.068 + 0.16 * shock;
-    head.rotation.z += 0.044 * Math.sin(t * 4) + 0.36 * dry - 0.2 * shock + 0.11 * close;
-    head.rotation.x += dry * 0.61;
+    head.rotation.z += 0.044 * Math.sin(t * 4) + 0.38 * dry - 0.2 * shock + 0.11 * close - 0.23 * pale * (1 - good);
+    head.rotation.x += dry * 0.61 + 0.16 * pale + bow * 0.14;
     const sway = 0.052 * Math.sin(3.4 * t) + 0.24 * shock * Math.sin(22 * t);
-    sunLeaf.rotation.z = leafAt + dry * 0.62 + sway;
-    right.rotation.z = otherAt - dry * 0.56 + sway;
-    petiole.rotation.z = crownStart - 0.72 - dry * 0.31 - sway;
+    sunLeaf.rotation.z = leafAt + dry * 0.81 + sway + 0.25 * tired - 0.37 * bow;
+    right.rotation.z = otherAt - dry * 0.7 + sway - 0.27 * tired + 0.32 * bow;
+    petiole.rotation.z = crownStart - 0.72 - dry * 0.4 - sway - 0.15 * tired;
     petiole.scale.x = 1.81;
-    look.pose(t, shock, dry * 1.05, close * 0.49, good);
-    glasses.position.y = 0.35 + 2.55 * Math.max(dry, shock, good) - 2.49 * smooth(close, 0.73, 1);
-    glasses.rotation.z = 0.068 * Math.sin(t * 2.54) - 0.71 * shock + 0.124 * close;
+    look.pose(t, shock, tired, close * 0.49, good);
+    glasses.position.y = 0.35 + 2.67 * Math.max(tired, shock, good) - 2.49 * smooth(close, 0.73, 1);
+    glasses.rotation.z = 0.068 * Math.sin(t * 2.54) - 0.71 * shock + 0.124 * close - 0.25 * tired;
     glasses.scale.setScalar(1 + 0.12 * close);
-    natural(pale, soaked, soaked * (f?.reaction ?? 0) * (1 - close), t);
-    return { soil: point(inlet), leaf: point(middle), tip: point(tip), light: point(rightMid).lerp(point(rightTip), 0.36) };
+    natural(pale, soaked, soaked * (1 - close) * 0.43, t);
+    return {
+      soil: point(inlet),
+      leaf: point(middle),
+      tip: point(tip),
+      face: point(mug),
+      light: point(rightMid).lerp(point(rightTip), 0.36),
+    };
   }
   return { act, care };
 }
@@ -273,23 +285,36 @@ export function director(world: Host) {
   horn.rotation.z = -Math.PI / 2;
   hoop(tilt, trim, 4.69, 0, 0, 3.48, 0.29).rotation.y = Math.PI / 2;
   put(tilt, new T.Mesh(new T.CircleGeometry(3.46, 24), flat(0x722315)), 4.69, 0, 0).rotation.y = Math.PI / 2;
-  return (t: number, f?: Frame | CareFrame, live = false) => {
+  return (t: number, f?: Frame | CareFrame, live = false, lever?: number, roll = 1) => {
+    perch.visible = roll > 0.62;
+    perch.scale.setScalar(smooth(roll, 0.62, 1));
     const scene = f?.kind === 'double' ? f : undefined;
     const liveShot = f?.kind === 'care' ? f : undefined;
-    const good = scene?.bloom ?? liveShot?.close ?? 0;
+    const encore = liveShot?.parade ?? 0;
+    const capFlight = liveShot?.curtain ?? 0;
+    const good = scene?.bloom ?? (liveShot?.entry.passed ? Math.max(liveShot.close, encore) : 0);
+    const strain = lever === undefined ? 0 : Math.sin(lever * Math.PI);
     const maximum = scene && storm(scene.entry.level) && scene.t < 0.78;
     const calling = f && f.phase !== 'result' ? Math.abs(Math.sin(t * 9.61)) : 0.12;
-    perch.position.x = live ? -26.61 : maximum ? -16.7 - 3 * Math.sin(scene!.t * 4.02) : -16.7;
-    perch.position.z = live ? 12 : 2.13;
+    perch.position.x = live
+      ? -17.04 - encore * 22.7
+      : lever !== undefined
+        ? -23.53 + 6.83 * lever
+        : maximum
+          ? -16.7 - 3 * Math.sin(scene!.t * 4.02)
+          : -16.7;
+    perch.position.z = live ? 12 : lever !== undefined ? 5.62 : 2.13;
     const sad = f && !f.entry.passed ? f.reaction : 0;
-    const wince = scene?.gasp ?? (liveShot?.entry.note.wind === 'exposed' ? liveShot.wind : 0);
-    duck.body.rotation.y = -0.39 + 0.069 * Math.sin(2.45 * t);
-    duck.body.rotation.z = 0.079 - 0.39 * sad + wince * 0.19 + 0.09 * Math.sin(t * 4) * good;
+    const wince = scene?.gasp ?? (liveShot?.note.wind === 'exposed' ? liveShot.wind : 0);
+    duck.body.rotation.y = -0.39 - 2.68 * strain + 0.069 * Math.sin(2.45 * t);
+    duck.body.rotation.z = 0.079 - 0.27 * strain - 0.39 * sad + wince * 0.19 + 0.09 * Math.sin(t * 4) * good;
     const flash = scene?.entry.verdict === 'shiny' ? scene.light * (1 - sad) : 0;
     duck.body.position.y = (good + flash) * Math.abs(Math.sin(t * 9.3)) * 1.83;
-    cap.position.y = 15.43 + wince * 6.41 * (1 - sad) - 2.18 * sad;
-    cap.rotation.z = -0.21 - 0.91 * sad;
-    tilt.rotation.z = maximum ? 1.03 : 0.57 - sad * 1.61 + 0.12 * calling;
+    cap.position.x = 2.44 + capFlight * 7.3;
+    cap.position.y =
+      15.43 + wince * 6.41 * (1 - sad) - 2.18 * sad + 25.2 * Math.sin(capFlight * Math.PI) - capFlight * 4.31;
+    cap.rotation.z = -0.21 - 0.91 * sad + capFlight * 9.72;
+    tilt.rotation.z = maximum ? 1.03 : 0.57 - sad * 1.61 + 0.12 * calling - 0.43 * strain;
     tilt.scale.setScalar(0.97 + 0.12 * calling);
     duck.key.rotation.x = t * 2;
   };

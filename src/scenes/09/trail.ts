@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { canvasTexture } from '../../kit/assets';
 import { glow, group, hoop, oval, put, spool, plaque } from '../../kit/props/workshop';
-import { dayAt, foodAt, ramp, smooth, green, windowed, type Frame } from './model';
+import { dayAt, foodAt, ramp, smooth, type Frame } from './model';
 import { along, bottom, span, depth, breadth } from './parts';
 import { amber, azure, flat, ice, path, type Host } from './sculpt';
 
@@ -80,8 +80,14 @@ export function waterline(p: Host) {
     return g;
   });
   const drops = [1.11, 0.91, 0.87, 0.8].map(n => drop(root, n));
-  const fork = [-1, 1].map(s => ({ s, g: group(root) }));
-  for (const { g, s } of fork) {
+  const fork = [-1, 1].map(s => ({
+    s,
+    g: group(root),
+    bead: drop(root),
+    ray: group(root),
+    flash: hoop(root, flat(0xffed95), 0, 0, 0, 1.11, 0.18),
+  }));
+  for (const { g, s, ray } of fork) {
     path(
       g,
       deep,
@@ -102,7 +108,8 @@ export function waterline(p: Host) {
       ],
       0.34
     );
-    drop(g, 0.92).position.set(s * 5, 1.69, 1.12);
+    oval(ray, flat(0xffec43), 0, 0, 0, 0.57, 1.62, 0.35);
+    oval(ray, ice, 0, 0, 0.32, 0.19, 1.27, 0.11);
   }
   const medals = [-1, 1].map(s => ({ s, stamp: foodStamp(root) }));
   const cargo = Array.from({ length: 9 }, (_, i) =>
@@ -189,12 +196,34 @@ export function waterline(p: Host) {
       bead.rotation.z = here.angle;
     });
     const top = pos(1);
-    for (const { g, s } of fork) {
+    for (const { g, s, bead, ray, flash } of fork) {
       const go = smooth(elapsed, 2.42, 2.89);
-      g.visible = high === 1 && green(entry.crown);
+      // Water, a ray and a CO₂ bead meet on the same blade. A fake
+      // surface sheds them. A real one takes them in before gold appears.
+      g.visible = bead.visible = high === 1 && go > 0;
       g.position.set(top.x, top.y, 2.61);
       g.rotation.z = top.angle + 0.12 * s;
-      g.scale.setScalar(Math.max(0.001, go * size));
+      g.scale.setScalar(Math.max(0.001, go * size * (1 - f.absorb) * (1 - f.bounce)));
+      const x = top.x + s * 5.41 * size,
+        y = top.y + 1.67 * size;
+      const u = f.arrive,
+        v = f.bounce,
+        fold = 1 - f.absorb;
+      const arc = Math.sin(v * Math.PI);
+      bead.position.set(
+        top.x + (x - top.x) * go + s * (v * 9.21 - 1.18 * (1 - u)),
+        top.y + (y - top.y) * go + arc * 2.21 - v * v * 10.43,
+        4.42
+      );
+      bead.scale.setScalar(go * 1.24 * fold * (1 - v * 0.63));
+      ray.visible = f.entry.lit && f.light > 0.01 && fold > 0;
+      ray.position.set(x + (1 - u) * 7.82 + s * 8.36 * v, y + (1 - u) * 9.78 + v * 9.33, 4.6);
+      ray.rotation.z = v * (s * 1.34 + 2.23) - 0.63;
+      ray.scale.setScalar(f.light * fold * (1 - v * 0.75));
+      const burst = Math.max(f.absorb, v);
+      flash.visible = burst > 0 && burst < 0.92;
+      flash.position.set(x, y, 4.91);
+      flash.scale.setScalar(Math.sin(burst * 3.41) * 2.68);
     }
     hit.visible = (!entry.absorbed || reach === 1) && !f.food;
     const point = pos(high);
@@ -202,18 +231,17 @@ export function waterline(p: Host) {
     hit.scale.setScalar(1 + 0.21 * Math.sin(t * 8));
     aura.material.opacity = 0.59;
     bubbles.forEach((g, i) => {
-      const time = t - foodAt + 0.34 - i * 0.36;
-      const u = smooth(time, 0, 1.59);
-      const fade = windowed(time, 0, 2.12, 0.45);
-      g.visible = green(entry.crown) && f.light > 0 && fade > 0;
-      if (!g.visible) return;
       const sign = i === 0 ? -1 : 1;
+      const u = f.arrive,
+        v = f.bounce;
+      g.visible = f.light > 0.01 && f.absorb < 1;
+      if (!g.visible) return;
       g.position.set(
-        sign * ((1 - u) * 14.7 + u * 6.5 * size),
-        top.y + (entry.lit ? (1 - u) * (8.72 + i * 1.4) + 1.5 * u : -2.3 + 0.94 * (1 - u) * i),
-        4.82
+        top.x + sign * ((1 - u) * 14.91 + u * 5.41 * size + 10.56 * v),
+        top.y + 1.67 * size + (entry.lit ? 3.22 : -4.3) * (1 - u) + 3.86 * Math.sin(v * 2.41) - 3.12 * v * v,
+        5.65
       );
-      g.scale.setScalar((1 - u * 0.22) * fade);
+      g.scale.setScalar(f.light * (1 - 0.37 * u) * (1 - f.absorb) * (1 - v * 0.36));
     });
     thread.visible = food.up > 0;
     thread.position.set(0, top.y + 2.69 * food.up, 3.29);

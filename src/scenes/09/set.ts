@@ -1,19 +1,38 @@
 import * as T from 'three';
 import { stockroom, studioLight } from '../../kit/props/rig';
 import { contactShadow } from '../../kit/props/track';
-import { box, brass, group, oval, put, trim } from '../../kit/props/workshop';
+import { box, brass, group, hoop, oval, put, trim } from '../../kit/props/workshop';
 import type { Stage } from '../../kit/stage';
 import { bud, director, star } from './cast';
 import { careSet } from './care-set';
-import type { CareFrame } from './care';
-import { front, pocket, spacing, type Drag, type SetUp, type Item } from './layout';
-import { mounted, storm, type Frame, type Part } from './model';
+import { verdictAt, type CareFrame } from './care';
+import { arrival, front, pocket, spacing, type Drag, type SetUp, type Item } from './layout';
+import { mounted, smooth, setup, take, storm, type Frame, type Part } from './model';
 import { along, baseY, stock, bottom, span } from './parts';
 import { azure, ink, nut } from './sculpt';
 import { magnifier } from './lens';
 import { waterline } from './trail';
 import { awning, curtain, dayLamp, windMachine } from './weather';
 
+// Wheels tie the littlest winning double to the following setup.
+function trolley(world: T.Group) {
+  const cart = group(world);
+  box(cart, ink, 0, 2.75, 0, 23, 1.03, 8.92, 0.42);
+  box(cart, brass, 0, 3.41, 0, 22, 0.38, 8.33, 0.18);
+  const wheels = [-1, 1].map(s => {
+    const wheel = group(cart, s * 7.51, 1.48, 4.26);
+    hoop(wheel, ink, 0, 0, 0, 1.19, 0.38);
+    nut(wheel, 0, 0, 0, 0.79);
+    return wheel;
+  });
+  return {
+    cart,
+    roll: (x: number) => {
+      cart.position.x = x;
+      for (const w of wheels) w.rotation.z = -x * 0.61;
+    },
+  };
+}
 function growBox(world: T.Group) {
   const pot = group(world);
   contactShadow(pot, 32, 17, 0);
@@ -54,8 +73,31 @@ function growBox(world: T.Group) {
       oval(d, azure, 0, 0.33, 0, 0.34, 0.55, 0.24);
     }
   }
-  return (n: number) => {
-    pot.visible = n !== 7;
+  const { cart, roll } = trolley(world);
+  const shallow = group(cart);
+  box(shallow, 0xaa4d2a, 0, 7.44, -1.44, 22, 6.96, 6.49, 0.48);
+  box(shallow, 0x113f5c, 0, 7.62, 1.84, 20.21, 5.97, 0.56, 0.3);
+  box(shallow, brass, 0, 4.62, 2.12, 21, 0.62, 2.41, 0.26);
+  box(shallow, 0x583323, 0, 9.39, 2.22, 20, 2.47, 0.71, 0.12);
+  for (let i = 0; i < 28; i++)
+    oval(shallow, i % 2 ? 0x674020 : 0x985a2d, 9.48 - ((i * 4.32) % 19), 9.11 + Math.sin(i) * 0.72, 2.6, 0.67, 0.33, 0.26);
+  for (const s of [-1, 1]) {
+    box(shallow, 0xab421a, 10.51 * s, 7.72, 2.44, 1.12, 6.63, 4.27, 0.27);
+    nut(shallow, 10.51 * s, 9.77, 4.76, 0.41);
+    for (let i = 0; i < 3; i++) oval(shallow, azure, s * (6.89 + 0.78 * i), 5.73 + i * 0.86, 2.6, 0.41, 0.58, 0.26);
+  }
+  contactShadow(cart, 32, 15, 0);
+  return (n: number, x: number, travel = 1) => {
+    const extend = n === 5 ? smooth(travel, 0.51, 0.98) : n === 4 ? 0 : 1;
+    cart.visible = extend < 1;
+    cart.scale.y = 1 - extend;
+    shallow.visible = extend === 0;
+    pot.visible = n !== 7 && extend > 0;
+    // As the dolly rolls away, the deeper soil tray rises around the
+    // same short roots. Its lip stays at the stem socket throughout.
+    pot.scale.y = 0.64 + 0.36 * extend;
+    pot.position.set(x, 11 * (1 - pot.scale.y), 0);
+    roll(x);
     const dry = n === 6;
     drops.visible = !dry;
     cracks.visible = dry;
@@ -74,12 +116,19 @@ function partsTray(world: T.Group) {
     box(tray, brass, 0, s * 6 - 0.32, -1.55, 98.28, 0.24, 0.38, 0.12);
     for (const y of [-5, 4]) nut(tray, s * 48.2, y, -1.45, 0.34);
   }
-  const shelves = Array.from({ length: 9 }, () => {
+  const shelves = Array.from({ length: 6 }, () => {
     const v = group(tray);
     box(v, 0x0c262e, 0, 0.35, -1.76, 9.86, 10.84, 0.44, 0.65);
     return v;
   });
-  return (b: SetUp) =>
+  const bars = [-1, 1].map(() => box(tray, brass, 0, -0.12, -1.22, 0.29, 11.64, 0.25));
+  return (b: SetUp, hide: boolean) => {
+    tray.visible = !hide;
+    if (hide) return;
+    bars.forEach((bar, i) => {
+      bar.visible = b.level === 5 || (i === 0 && (b.level === 4 || b.level === 6));
+      bar.position.x = b.level === 5 ? (i === 0 ? -1 : 1) * 16.42 : 0;
+    });
     shelves.forEach((s, i) => {
       s.visible = i < b.tray.length;
       if (s.visible) {
@@ -87,6 +136,40 @@ function partsTray(world: T.Group) {
         s.scale.x = Math.min(2.29, (spacing(b) - 9) / 99);
       }
     });
+  };
+}
+
+function curtainCall(world: T.Group) {
+  const cast = [-1, 1].map(sign => {
+    const bean = sign > 0;
+    const { cart, roll } = trolley(world);
+    cart.scale.setScalar(bean ? 0.79 : 0.71);
+    cart.position.z = 1.84;
+    const live = group(cart, 0, 3.12, 0);
+    const rig = setup(bean ? 4 : 1);
+    rig.fit = bean
+      ? { foot: 'shallow', trunk: 'short', crown: 'small' }
+      : { foot: 'roots', trunk: 'stem', crown: 'leaves' };
+    const shot = take(rig)!;
+    const s = span(rig.fit.trunk);
+    const head = bud(live);
+    head.g.position.set(0, bottom + s, 0);
+    box(live, 0xb45c34, 0, 5, -2.16, 20.6, 9.65, 3.63, 0.51);
+    box(live, brass, 0, 9.59, -1.85, 21.13, 1.38, 3.64, 0.39);
+    const parts = stock(live, Object.values(rig.fit));
+    for (const part of parts)
+      part.root.position.set(0, part.site === 'foot' ? baseY.foot : part.site === 'trunk' ? bottom + s / 2 : bottom + s, 0);
+    return (f?: CareFrame) => {
+      cart.visible = !!f?.parade;
+      if (!cart.visible || !f) return;
+      roll(sign * (65 - 42 * f.parade));
+      const frame = shot.frame(shot.reactAt + 1.18 * f.curtain);
+      head.g.rotation.z = 0.03 * Math.sin(f.t * 5);
+      head.pose(f.t, bean, frame);
+      parts.forEach(p => p.pose(f.t, bean, frame));
+    };
+  });
+  return (f?: CareFrame) => cast.forEach(show => show(f));
 }
 
 function lighting(stage: Stage) {
@@ -117,7 +200,8 @@ export async function build(stage: Stage) {
   const boxView = growBox(world),
     hood = awning(world),
     studio = careSet(world);
-  const rail = partsTray(world),
+  const finale = curtainCall(world),
+    rail = partsTray(world),
     iris = magnifier(world);
   const pivot = group(world, 0, 20, 4.53),
     live = group(pivot, 0, -20);
@@ -142,30 +226,50 @@ export async function build(stage: Stage) {
     p.traverse(el => {
       if (el instanceof T.Mesh) el.castShadow = true;
     });
-  function draw(b: SetUp, time: number, frame?: Frame | CareFrame, drag?: Drag, pulse = 0, selected?: Item, hide = 0) {
+  function draw(
+    b: SetUp,
+    time: number,
+    frame?: Frame | CareFrame,
+    drag?: Drag,
+    pulse = 0,
+    selected?: Item,
+    hide = 0,
+    change?: ReturnType<typeof arrival>
+  ) {
     const f = frame?.kind === 'double' ? frame : undefined;
     const t = frame?.t ?? time;
-    const close = frame?.kind === 'care' ? frame.close : 0;
+    const shot = frame?.kind === 'care' ? frame : undefined;
+    const x = -18 * (1 - (change?.roll ?? 1));
+    finale(shot);
     scenery(t, f);
     sun(t, f);
     iris(f);
-    rail(b);
-    boxView(b.level);
-    hood(b.level, t, f);
-    fan(t, frame, storm(b.level) || b.level === 7, b.level !== 7 || (b.day === 3 && close < 0.1));
-    duck(t, frame, b.level === 7);
+    rail(b, !!change || !!shot);
+    boxView(b.level, x, change?.roll);
+    hood(b.level, t, f, change?.roll);
+    const liveDay = b.level === 7;
+    const show = !liveDay || ((shot?.day ?? b.day) === 3 && (!shot || shot.t < verdictAt));
+    fan(
+      t,
+      frame,
+      storm(b.level) || liveDay,
+      show,
+      b.level === 4 ? change?.lever : undefined,
+      liveDay,
+      b.level === 4 ? 1 : change?.sides
+    );
+    duck(t, frame, liveDay, b.level === 4 ? change?.lever : undefined, b.level === 5 ? change?.roll : undefined);
     pivot.visible = b.level !== 7;
     if (b.level === 7) {
       rack.visible = clip.visible = false;
       for (const p of gear) p.root.visible = false;
-      const shot = frame?.kind === 'care' ? frame : undefined;
-      const anchors = actor.care(t, b, shot);
+      const anchors = actor.care(t, shot);
       studio.show(b, t, anchors, shot, drag, pulse, selected);
       return;
     }
     studio.hide();
-    actor.act(t, f, hide);
-    const bean = b.level === 4;
+    actor.act(t, f, hide, change?.sides);
+    const bean = b.level === 4 || b.level === 5;
     if (f || (install && time - install.time > 0.52)) install = undefined;
     const elapsed = install ? time - install.time : 0;
     const kick = install ? Math.exp(-elapsed * 8) * Math.cos(22 * elapsed) : 0;
@@ -188,7 +292,7 @@ export async function build(stage: Stage) {
       hit * 0.41 -
       0.041 * kick;
     pivot.position.set(
-      14.8 * lift - 1.89 * crash,
+      x + 14.8 * lift - 1.89 * crash,
       20 + Math.sin(lift * Math.PI) * 8.44 - 11 * crash + 4.32 * hit,
       4.53 + 11 * lift
     );
@@ -203,7 +307,7 @@ export async function build(stage: Stage) {
       const i = b.tray.indexOf(id);
       const held = drag?.prop === id;
       const attached = mounted(b, id) && !held;
-      root.visible = attached || i >= 0 || held;
+      root.visible = attached || (!change && (i >= 0 || held));
       if (!root.visible) continue;
       if (root.parent !== (attached ? live : world)) (attached ? live : world).add(root);
       root.rotation.set(0, 0, 0);
@@ -236,6 +340,7 @@ export async function build(stage: Stage) {
   function faultPoint(f: Frame) {
     const slot = f.entry.fault;
     if (!slot) return;
+    if (f.entry.verdict === 'covered') return stage.toClient(-6, 23.4, 6.36);
     const part = gear.find(a => a.id === f.entry[slot])!;
     const point = new T.Vector3(0, 0, 1.3);
     if (slot === 'crown') point.set(-7, 1.86, 2);

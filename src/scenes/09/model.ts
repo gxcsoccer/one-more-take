@@ -5,6 +5,7 @@ export type Level = DoubleLevel | 7;
 export const slots = ['foot', 'trunk', 'crown'] as const;
 export type Slot = (typeof slots)[number];
 export const parts = {
+  skate: 'foot', // Silent opener only.
   cup: 'foot',
   roots: 'foot',
   sponge: 'foot',
@@ -31,31 +32,47 @@ export interface Point {
 }
 export const all = Object.keys(parts) as Part[];
 const fixture = { foot: 'roots', trunk: 'stem', crown: 'leaves' } as const;
-const sizes: Part[] = ['shallow', 'roots', 'short', 'stem', 'small', 'leaves'];
+export const smallRig = { foot: 'shallow', trunk: 'short', crown: 'small' } as const;
 const trays: Record<DoubleLevel, Part[]> = {
   1: ['cup', 'roots', 'sponge'],
   2: ['steel', 'hose', 'stem'],
   3: ['plastic', 'leaves', 'fan'],
-  4: [...sizes, 'sponge', 'hose', 'plastic'],
-  5: [...sizes, 'cup', 'steel', 'fan'],
+  4: ['short', 'stem', 'small', 'leaves'],
+  5: ['shallow', 'roots', 'short', 'stem', 'small', 'leaves'],
   6: ['cup', 'shallow', 'roots', 'steel', 'short', 'stem'],
 };
 export const open = (level: DoubleLevel, slot: Slot) => trays[level].some(id => parts[id] === slot);
 export const complete = (b: Board) => slots.every(s => b.fit[s] && parts[b.fit[s]!] === s);
 export const mounted = (b: Board, id: Part) => b.fit[parts[id]] === id;
 
+// On the mixed trays each socket has its own group. Shuffle within a
+// group, then check that taking the first prop from each isn't a solution.
 export function setup(level: DoubleLevel, random: () => number = Math.random): Board {
-  const fit: Build = {};
-  for (const s of slots) if (!open(level, s)) fit[s] = fixture[s];
-  const tray = trays[level].slice();
-  if (level >= 4)
-    for (let i = tray.length - 1; i > 0; --i) {
-      const j = Math.floor(random() * (i + 1));
-      [tray[i], tray[j]] = [tray[j], tray[i]];
+  const fit: Build = level === 5 ? { ...smallRig } : {};
+  const groups: Part[][] = [];
+  for (const s of slots) {
+    const row = trays[level].filter(id => parts[id] === s);
+    if (!row.length) {
+      fit[s] = level === 4 ? smallRig[s] : fixture[s];
+      continue;
     }
-  return { level, fit, tray };
+    if (level >= 4)
+      for (let i = row.length - 1; i > 0; --i) {
+        const j = Math.floor(random() * (i + 1));
+        [row[i], row[j]] = [row[j], row[i]];
+      }
+    groups.push(row);
+  }
+  if (level >= 4) {
+    const first = { ...fit };
+    for (const row of groups) first[parts[row[0]]] = row[0];
+    if (!diagnose(level, first as Required<Build>).length) {
+      const row = groups[level === 4 ? Math.floor(random() * 2) : 0];
+      row.push(row.shift()!);
+    }
+  }
+  return { level, fit, tray: groups.flat() };
 }
-
 export function fit(b: Board, id: Part, site?: Slot | 'tray') {
   const slot = parts[id];
   if (!b.tray.includes(id)) return false;
@@ -87,8 +104,9 @@ export type Miss =
   | 'counterfeit';
 export type Verdict = Miss | 'bloom';
 export type Phase = 'wind' | 'day' | 'food' | 'react' | 'result';
-export const dayAt = 2.22,
-  foodAt = 5.52;
+export const dayAt = 2.62,
+  foodAt = 6.76,
+  splitAt = foodAt + 2.16;
 export const storm = (level: Level) => level === 4 || level === 5;
 export const green = (id: Part) => id === 'leaves' || id === 'small';
 
@@ -96,10 +114,10 @@ export const green = (id: Part) => id === 'leaves' || id === 'small';
 // Losing the anchor doesn't also count as losing delivery and making food.
 function diagnose(level: DoubleLevel, { foot, trunk, crown }: Required<Build>) {
   const faults: { reason: Miss; site: Slot; test: 0 | 1 | 2 }[] = [];
-  if (foot === 'sponge') faults.push({ reason: 'loose', site: 'foot', test: 0 });
+  if (foot === 'sponge' || foot === 'skate') faults.push({ reason: 'loose', site: 'foot', test: 0 });
   if (foot === 'shallow' && storm(level)) {
     if (trunk === 'stem' || trunk === 'steel') faults.push({ reason: 'toppled', site: 'foot', test: 0 });
-    else if (level === 4 && trunk === 'short' && crown === 'leaves') faults.push({ reason: 'sail', site: 'foot', test: 0 });
+    if (level === 4 && crown === 'leaves') faults.push({ reason: 'sail', site: 'foot', test: 0 });
   }
   if (trunk === 'hose') faults.push({ reason: 'floppy', site: 'trunk', test: 0 });
   if (foot === 'cup') faults.push({ reason: 'sealed', site: 'foot', test: 1 });
@@ -140,7 +158,7 @@ export function take(b: Board) {
     more: faults.length > 1,
     passed,
   };
-  const reactAt = !held ? 1.06 : !carried ? 5.1 : !supported ? 5.04 : passed ? 9.12 : 7.65;
+  const reactAt = !held ? 1.06 : !carried || !supported ? 6.41 : passed ? 11.81 : 10.79;
   const end = reactAt + (passed ? 1.52 : held ? 1.55 : 2.18);
   const stop = !absorbed ? 0 : !carried ? 0.33 : 1;
 
@@ -149,20 +167,25 @@ export function take(b: Board) {
     const phase: Phase = t >= end ? 'result' : t >= reactAt ? 'react' : t >= foodAt ? 'food' : t >= dayAt ? 'day' : 'wind';
     const wind = windowed(t, 0.15, dayAt, 0.56);
     const day = held ? smooth(t, dayAt, dayAt + 0.49) : 0;
-    const date = !held || t < dayAt ? 0 : t < 3.49 ? 1 : t < 4.67 ? 2 : t < 7.24 ? 3 : 4;
+    const date = !held || t < dayAt ? 0 : t < 3.95 ? 1 : t < 5.37 ? 2 : t < 9.51 ? 3 : 4;
     const lift = held ? 0 : smooth(t, 1.05, 1.98);
     const crash = held ? 0 : ramp(t, 1.87, 3.11);
-    const fall = held && !supported ? smooth(t, 0.81, 2.14) : 0;
+    const fall = held && !supported ? smooth(t, 0.89, 2.31) : 0;
     const water = Math.min(stop, ramp(t, dayAt + 0.27, dayAt + 2.48));
     const reaction = smooth(t, reactAt, reactAt + 1.13);
-    const dry = held && !carried ? smooth(t, 4.67, reactAt + 1.14) : 0;
+    const dry = held && !carried ? smooth(t, 5.42, reactAt + 1.14) : 0;
     const pale = verdict === 'covered' ? smooth(t, foodAt, reactAt + 1.14) : 0;
     const leaves = carried && supported;
     const lesson: Slot | undefined = !held ? undefined : leaves ? 'crown' : first?.site;
-    const lensStart = lesson === 'foot' ? 2.65 : lesson === 'trunk' ? 3.02 : 5.29;
-    const lens = lesson ? windowed(t, lensStart, reactAt + 0.67, 0.38) : 0;
+    const lensStart = lesson === 'crown' ? foodAt - 0.11 : dayAt;
+    const lens = lesson ? windowed(t, lensStart, end - 0.13, 0.39) : 0;
     const light = leaves ? smooth(t, foodAt - 0.18, foodAt + 0.35) : 0;
-    const food = passed ? ramp(t, foodAt + 1.19, reactAt) : 0;
+    // Same arrivals in the model and its close-up. In shade the light is
+    // intercepted. A metal or plastic surface sheds the drops and bubbles.
+    const arrive = smooth(t, foodAt + 0.21, splitAt - 0.22);
+    const absorb = passed ? smooth(t, splitAt - 0.51, splitAt + 0.19) : 0;
+    const bounce = leaves && lit && !green(crown) ? smooth(t, splitAt - 0.12, splitAt + 1.28) : 0;
+    const food = passed ? ramp(t, splitAt, reactAt) : 0;
     const bloom = passed ? reaction : 0;
     const gasp = !held ? windowed(t, 0.86, end, 0.3) : !passed ? smooth(t, reactAt - 0.22, reactAt + 0.16) : 0;
     return {
@@ -182,6 +205,9 @@ export function take(b: Board) {
       lesson,
       lens,
       light,
+      arrive,
+      absorb,
+      bounce,
       food,
       bloom,
       gasp,
@@ -196,8 +222,13 @@ export type Frame = ReturnType<Take['frame']>;
 // The new hazard gets a full screening even if the verdict repeats.
 export function segment(f: Frame) {
   const e = f.entry;
-  if (f.phase === 'wind') return !e.held || !e.supported ? e.verdict : storm(e.level) ? 'storm' : 'wind';
+  if (f.phase === 'wind') return !e.held || !e.supported ? e.verdict : storm(e.level) ? 'storm' + e.level : 'wind';
   if (f.phase === 'day') return !e.carried || !e.supported ? 'day-' + e.verdict : e.level === 6 ? 'deep' : 'day';
   if (f.phase === 'food') return e.level === 3 || e.level === 5 ? 'leaf-' + e.level + '-' + e.verdict : 'leaf-' + e.verdict;
   return f.phase + '-' + e.verdict;
+}
+
+export function playbackRate(section: string, seen: ReadonlySet<string>, replay: boolean) {
+  if (replay || !seen.has(section)) return 1;
+  return section.startsWith('leaf') ? 1.52 : section === 'wind' ? 2.37 : 1.95;
 }

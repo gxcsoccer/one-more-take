@@ -1,6 +1,21 @@
 import { Vector3 } from 'three';
 import { aim, choices, targets, tools, type Care, type Target, type Tool } from './care';
-import { all, fit, mounted, open, parts, slots, type Board, type Part, type Point, type Slot } from './model';
+import {
+  all,
+  fit,
+  mounted,
+  open,
+  parts,
+  slots,
+  smooth,
+  windowed,
+  type Frame,
+  type Level,
+  type Board,
+  type Part,
+  type Point,
+  type Slot,
+} from './model';
 export type SetUp = Board | Care;
 export type Item = Part | Tool;
 export type Place = Slot | Target;
@@ -41,6 +56,11 @@ export function front(x: number, y: number, z: number) {
   return new Vector3(((x - 512) * k) / 10, eye.y + (cy + (384 - y) / 10 - eye.y) * k, z);
 }
 
+export function lensAt(f: Frame) {
+  if (f.lesson === 'foot') return { x: 264, y: 321 };
+  if (f.entry.level === 5) return { x: 230, y: 322 };
+  return { x: 252, y: f.lesson === 'trunk' || f.entry.trunk === 'short' ? 292 : 261 };
+}
 export const mark: Record<Slot, Point> = {
   foot: { x: 512, y: 462 },
   trunk: { x: 512, y: 344 },
@@ -50,26 +70,32 @@ export const mark: Record<Slot, Point> = {
 const low = { foot: mark.foot, trunk: { x: 512, y: 373 }, crown: { x: 512, y: 287 } };
 export const centre = (b: Board) => (b.fit.trunk === 'short' ? low : mark);
 export const targetAt: Record<Target, Point> = {
-  leaf: { x: 428, y: 283 },
-  soil: { x: 512, y: 425 },
-  left: { x: 294, y: 322 },
-  right: { x: 700, y: 322 },
+  leaf: { x: 429, y: 328 },
+  soil: { x: 512, y: 448 },
+  floor: { x: 886, y: 472 },
+  face: { x: 514, y: 229 },
+  left: { x: 248, y: 343 },
+  right: { x: 774, y: 343 },
+  off: { x: 903, y: 340 },
 };
+export const aimAt = (site: Target, tool?: Item) =>
+  tool === 'lamp' && site === 'leaf' ? { x: 609, y: 326 } : targetAt[site];
 export function seats(b: SetUp, id?: Item): { site: Place; at: Point }[] {
-  if (b.level === 7)
-    return (id && isTool(id) ? choices(id) : targets).map(site => ({
-      site,
-      at: id === 'lamp' && site === 'leaf' ? { x: 621, y: 287 } : targetAt[site],
-    }));
+  if (b.level === 7) return (id && isTool(id) ? choices(id) : targets).map(site => ({ site, at: aimAt(site, id) }));
   return slots.filter(site => open(b.level, site)).map(site => ({ site, at: centre(b)[site] }));
 }
 export function toolAt(tool: Tool, site: Target): Point {
   if (tool === 'screen') return targetAt[site];
-  if (tool === 'lamp') return { x: 799, y: site === 'soil' ? 426 : 267 };
-  return site === 'soil' ? { x: 373, y: 329 } : { x: 331, y: 223 };
+  if (tool === 'lamp') return { x: 688, y: site === 'face' ? 218 : site === 'soil' ? 354 : 247 };
+  return site === 'soil' ? { x: 393, y: 365 } : site === 'floor' ? { x: 951, y: 419 } : { x: 351, y: 247 };
 }
-export const spacing = (b: SetUp) => Math.min(253, 972 / b.tray.length);
-export const pocket = (b: SetUp, i: number) => ({ x: 512 + (i - (b.tray.length - 1) / 2) * spacing(b), y: 582 });
+export const spacing = (b: SetUp) => (b.level === 4 ? 214 : b.tray.length === 6 ? 148 : 253);
+export function pocket(b: SetUp, i: number) {
+  const gap = b.level === 4 ? 60 : b.level === 5 ? 32 : b.level === 6 ? 42 : 0;
+  const size = b.level === 5 ? 2 : b.level === 4 ? 2 : 3;
+  const offset = Math.floor(i / size) - (b.tray.length / size - 1) / 2;
+  return { x: 512 + (i - (b.tray.length - 1) / 2) * spacing(b) + offset * gap, y: 582 };
+}
 export const grips = (b: SetUp) =>
   b.tray.map((prop, i) => ({
     prop,
@@ -82,10 +108,15 @@ export const grips = (b: SetUp) =>
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export function seatAt(p: Point, b: SetUp, id?: Item): Place | undefined {
   if (b.level === 7) {
-    if (p.y < 95 || p.y >= 530 || p.x < 12 || p.x > 1012) return;
-    if (id === 'screen') return p.x < 450 ? 'left' : p.x > 574 ? 'right' : undefined;
-    if (Math.abs(p.x - 512) > 192) return;
-    return p.y >= 374 ? (Math.abs(p.x - 512) < 136 ? 'soil' : undefined) : 'leaf';
+    if (p.y < 152 || p.y >= 530 || p.x < 8 || p.x > 1016) return;
+    if (id === 'screen') return p.x < 397 ? 'left' : p.x > 641 ? 'right' : undefined;
+    if (id === 'lamp' && Math.abs(p.x - 903) < 78 && Math.abs(p.y - 340) < 60) return 'off';
+    if (id === 'can' && p.y >= 405 && (p.x > 665 || p.x < 355)) return 'floor';
+    if (Math.abs(p.x - 512) > 174) return;
+    if (p.y >= 389 && Math.abs(p.x - 512) < 127) return 'soil';
+    if (p.y < 278 && Math.abs(p.x - 514) < 97) return id === 'lamp' ? 'face' : undefined;
+    if (p.y >= 274 && p.y < 393) return 'leaf';
+    return;
   }
   const split = b.fit.trunk === 'short' ? 331 : 293;
   const slot = p.y >= 414 ? 'foot' : p.y >= split ? 'trunk' : 'crown';
@@ -107,4 +138,34 @@ export function propAt(b: SetUp, p: Point): Item | undefined {
   }
   const slot = seatAt(p, b) as Slot | undefined;
   if (slot && b.fit[slot] && b.tray.includes(b.fit[slot]!)) return b.fit[slot];
+}
+
+// Frame only the set during a change of location. The camera always
+// settles into its original projection before the child can pick up a prop.
+export const changeTime = 2.26;
+export function arrival(level: Level, t: number) {
+  const zoom = windowed(t, 0, changeTime, 0.68);
+  const focus =
+    level === 4
+      ? { x: -32, y: 12, power: 0.21 }
+      : level === 5
+        ? { x: -2, y: 23, power: 0.55 }
+        : { x: 0, y: 7, power: 0.88 };
+  const k = 1 / (1 + focus.power * zoom);
+  return {
+    roll: level === 5 ? smooth(t, 0, 1.28) : 1,
+    lever: smooth(t, 0.21, 1.55),
+    sides: smooth(t, 1.96, changeTime),
+    zoom,
+    view: (aspect: number) => {
+      const rest = view(aspect);
+      return {
+        ...rest,
+        width: rest.width * k,
+        height: rest.height * k,
+        centreX: focus.x * (1 - k),
+        centreY: cy + (focus.y - cy) * (1 - k),
+      };
+    },
+  };
 }
