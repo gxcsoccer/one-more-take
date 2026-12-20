@@ -15,3 +15,9 @@
 .world:is(.matter, .heat) dialog.challenge .answers + footer p {
   margin-right: auto;
 }
+
+.world:is(.matter, .heat) dialog.challenge .answers + footer .go {
+  align-self: flex-end;
+  margin-bottom: 0.5em;
+  scroll-margin-bottom: 5em;
+}
