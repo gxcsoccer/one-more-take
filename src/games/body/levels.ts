@@ -1,3 +1,4 @@
+import type { StomachLevel } from '../../sim/body/stomach';
 import type { GulletLevel } from '../../sim/body/gullet';
 import type { MouthLevel } from '../../sim/body/digest';
 
@@ -26,4 +27,16 @@ export const squeezing: GulletLevel = {
   exit: 480,
   bands: [185, 295, 405],
 };
-export const levels = [chewing, squeezing];
+export const churning: StomachLevel = {
+  id: 3,
+  region: 'stomach',
+  objectives: ['H02'],
+  goal: 'mash',
+  origin: { x: 622, y: 367 },
+  zoom: 1.44,
+  axis: { x: 64, y: -45 },
+  radius: 76,
+  turns: 3,
+  pockets: [0.74, 2.84, 4.94],
+};
+export const levels = [chewing, squeezing, churning];

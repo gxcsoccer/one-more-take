@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { dt, type Organ } from '../body';
 import { Gullet } from './gullet';
-import { squeezing } from '../../games/body/levels';
+import { toWorld } from './digest';
+import { Stomach } from './stomach';
+import { squeezing, churning } from '../../games/body/levels';
 import { Demonstration } from '../../games/body/demonstrate';
 
 function run(p: Organ, seconds: number) {
@@ -72,5 +74,69 @@ describe('Gullet', () => {
     const at = p.distance;
     run(p, 6);
     expect(p.distance).toBe(at);
+  });
+});
+
+describe('Stomach', () => {
+  function circle(p: Stomach, dir = 1, r = 1) {
+    const at = (i: number) => toWorld(churning, p.orbit((dir * i * Math.PI) / 16, r));
+    p.down(at(0));
+    for (let i = 1; i <= 32 * 3; i++) {
+      p.move(at(i));
+      p.step();
+    }
+  }
+  it.each([1, -1])(
+    'mixes juice along a complete stroke in direction %i and releases mush before the ring closes',
+    (dir) => {
+      const p = new Stomach(churning);
+      circle(p, dir);
+      expect(p.dissolved.size).toEqual(3);
+      expect(p.smooth).toBe(true);
+      run(p, 3);
+      expect(p.opening).toBe(0);
+      expect(p.won).toBeUndefined();
+      p.up();
+      run(p, 0.25);
+      expect(p.opening).toBeCloseTo(1);
+      expect(p.out).toBeLessThan(0.04);
+      run(p, 1.37);
+      expect(p.out).toBe(1);
+      expect(p.opening).toBe(1);
+      run(p, 0.7);
+      expect(p.opening).toBe(0);
+      expect(p.won?.stars).toEqual([true, true, true]);
+    }
+  );
+  it('allows partial circles but a diameter, a short repeated arc and a long wait cannot turn food into mush', () => {
+    const p = new Stomach(churning);
+    const q = (u: number) => toWorld(churning, p.orbit(u));
+    for (let i = 0; i < 30; i++) {
+      p.down(q(0));
+      p.move(q(Math.PI));
+      p.up();
+      p.down(q(0));
+      p.move(q(0.75));
+      p.move(q(0));
+      p.up();
+    }
+    run(p, 37);
+    expect(p.progress).toBeLessThan(0.12);
+    expect(p.opening).toBe(0);
+    expect(p.dissolved.size).toBeLessThan(3);
+    for (let i = 0; i < 12; i++) {
+      p.down(q((i * Math.PI) / 2));
+      for (let j = 1; j <= 8; j++) p.move(q((i * Math.PI) / 2 + (j * Math.PI) / 16));
+      p.up();
+    }
+    run(p, 2.65);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
+  it('only mixes the pictured juice pockets touched by the hand', () => {
+    const p = new Stomach(churning);
+    circle(p, 1, 1.55);
+    p.up();
+    run(p, 2.65);
+    expect(p.won?.stars).toEqual([true, false, true]);
   });
 });

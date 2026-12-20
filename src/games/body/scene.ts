@@ -3,6 +3,8 @@ import { dt, type Organ } from '../../sim/body';
 import { Mouth } from '../../sim/body/digest';
 import { atlas, bodyArt, layer, type Brush } from './art';
 import { Gullet } from '../../sim/body/gullet';
+import { Stomach } from '../../sim/body/stomach';
+import { chamber } from './stomach';
 import { gullet } from './gullet';
 import { levels } from './levels';
 import { mouth } from './digest';
@@ -12,16 +14,25 @@ import { Demonstration, guidance } from './demonstrate';
 worldScene('body', levels.length, dt, async (initial, choose) => {
   const art = await bodyArt(initial),
     field = atlas(art),
-    hud = controls(art, choose);
+    hud = controls(art, choose),
+    stomach = chamber(art);
   function create(id: number): Organ {
     const l = levels[id - 1];
-    return l.region === 'mouth' ? new Mouth(l) : new Gullet(l);
+    switch (l.region) {
+      case 'mouth':
+        return new Mouth(l);
+      case 'gullet':
+        return new Gullet(l);
+      case 'stomach':
+        return new Stomach(l);
+    }
   }
   let game: Organ, guide: Demonstration | undefined, overlay: Brush | undefined;
   function draw(c: Brush, v: View, p: Organ) {
     field(c, v, p.level.region, p instanceof Gullet ? p.turn : 0);
     if (p instanceof Gullet) gullet(c, art, p);
     if (p instanceof Mouth) mouth(c, art, p);
+    if (p instanceof Stomach) stomach(c, p);
   }
   return {
     select: art.select,

@@ -22,6 +22,13 @@ function icon(c: Brush, art: Art, m: Mark) {
     c.lineTo(6, 0);
     c.lineTo(1, 5);
     c.stroke();
+  } else if (m.icon === 'loop') {
+    arc(c, 0, 0, 8, colour, 2.2, 0.83, -0.11);
+    c.beginPath();
+    c.moveTo(1, -11);
+    c.lineTo(-2, -7);
+    c.lineTo(2, -4);
+    c.stroke();
   } else art.icon(c, m.icon, 0, 0, 24);
   arc(c, 0, 0, 15, '#bce7d548', 1.6);
   arc(c, 0, 0, 15, colour, 2.6, part);
