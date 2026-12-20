@@ -7,6 +7,7 @@ export interface SolidsLevel extends Level {
   blocks: { id: Cut; at: Point }[];
   slots: { id: Cut; at: Point }[];
   plate: Point;
+  water: Point;
 }
 
 export class Solids extends Lab<SolidsLevel> {
@@ -17,7 +18,20 @@ export class Solids extends Lab<SolidsLevel> {
   readonly where = [-1, -1, -1];
   readonly masses: number[];
   readonly pressedAt = [-Infinity, -Infinity, -Infinity];
-  readonly missed = new Set<number>();
+  private pouredAt = -Infinity;
+  outlet = -1;
+  get phase() {
+    return (this.age - this.pouredAt) / 1.24;
+  }
+  get flowing() {
+    return this.phase < 1;
+  }
+  get water() {
+    return this.follow('water', this.level.water);
+  }
+  get ready() {
+    return this.observedSites.size > 0 && !this.flowing;
+  }
   readonly pipeRadius: number;
   constructor(l: SolidsLevel, g: Geometry) {
     super(l);
@@ -30,10 +44,10 @@ export class Solids extends Lab<SolidsLevel> {
     return this.comparison[0] === this.level.blocks.length;
   }
   get comparison(): [number, number] {
-    return [this.where.filter((j, i) => j >= 0 && !this.missed.has(i)).length, this.level.blocks.length];
+    return [this.tried.size, this.level.blocks.length];
   }
   get observation(): [number, number] {
-    return [this.observedSites.size, this.level.blocks.length];
+    return [this.observedSites.size, this.level.slots.length];
   }
   get load() {
     const total = this.masses.reduce((a, b) => a + b, 0);
@@ -81,14 +95,16 @@ export class Solids extends Lab<SolidsLevel> {
   }
   guide() {
     const i = this.where.indexOf(-1);
-    return i < 0 ? [] : [this.level.blocks[i].at, this.pipe(i)];
+    if (i < 0) return this.flowing ? [] : [this.water, this.level.slots[1].at];
+    if (!this.tried.has(i)) return [this.level.blocks[i].at, this.pipe(i)];
+    return [this.level.blocks[i].at];
   }
   protected press(g: Grip) {
-    const i = Number(g.part);
     this.started = true;
-    if (!this.observedSites.has(i)) this.pressedAt[i] = this.age;
+    if (typeof g.part === 'number' && !this.tried.has(g.part)) this.pressedAt[g.part] = this.age;
   }
   pick(q: Point): Handle | undefined {
+    if (!this.flowing && near(q, this.water, 64)) return ['water', this.water];
     for (const [i, b] of this.level.blocks.entries())
       if (this.where[i] === -1 && (near(q, this.position(i), 89) || near(q, this.pipe(i), 51))) return [i, b.at];
   }
@@ -98,13 +114,21 @@ export class Solids extends Lab<SolidsLevel> {
   drop(g: Grip) {
     const i = Number(g.part),
       j = this.hover;
+    if (g.part === 'water') {
+      if (j < 0) {
+        this.reject(g.point, 'gap-tile');
+        return;
+      }
+      this.pouredAt = this.age;
+      this.outlet = j;
+      return;
+    }
     if (!g.lifted || near(g.point, this.pipe(i), 61)) {
-      if (!this.clearsPipe(i, this.angle(i))) this.observedSites.add(i);
+      if (!this.clearsPipe(i, this.angle(i))) this.tried.add(i);
       this.pressedAt[i] = Math.max(this.pressedAt[i], this.age - 0.24);
       return;
     }
     if (!this.match(i, j)) {
-      if (j !== -1) this.missed.add(i);
       this.reject(g.point, 'gap-' + this.level.blocks[i].id);
       return;
     }
@@ -112,6 +136,7 @@ export class Solids extends Lab<SolidsLevel> {
     this.entered[i] = Math.max(this.age, this.pressedAt[i] + 0.76);
   }
   advance() {
-    return this.load === 1;
+    if (this.outlet >= 0 && this.phase > 0.32) this.observedSites.add(this.outlet);
+    return this.load === 1 && this.ready;
   }
 }

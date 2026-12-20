@@ -4,6 +4,14 @@ import { Solids } from './solids';
 import { solids } from '../../games/elements/levels/matter';
 import { area, profile, below, surface, rotate } from './geometry';
 
+function water(p: Solids, j: number) {
+  expect(p.down(p.level.water)).toBe(true);
+  p.move(p.level.slots[j].at);
+  p.up();
+  expect(p.outlet).toBe(j);
+  expect(p.down(p.level.water)).toBe(false);
+  for (let k = 0; k < 79; k++) p.step();
+}
 describe('Rigid shapes', () => {
   it('tips all three solids against the same pipe without deforming them, then accepts the first correct fit', () => {
     const p = new Solids(solids, kit.assets);
@@ -29,7 +37,9 @@ describe('Rigid shapes', () => {
       for (let k = 0; k < 56; k++) p.step();
       expect(p.load).toBeGreaterThan(load);
     }
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.won).toBeUndefined();
+    water(p, 1);
+    expect(p.won?.stars).toEqual([true, true, false]);
   });
   it('shows the mismatch under the finger indefinitely and does not reward a rejected slot', () => {
     const p = new Solids(solids, kit.assets);
@@ -42,6 +52,7 @@ describe('Rigid shapes', () => {
     expect(p.where[0]).toBe(-1);
     expect(p.load).toBe(0);
     expect(p.stars()).toEqual([false, false, false]);
+    water(p, 0);
     for (const b of solids.blocks) {
       p.down(b.at);
       p.move(solids.slots.find((s) => s.id === b.id)!.at);
@@ -50,6 +61,24 @@ describe('Rigid shapes', () => {
     for (let k = 0; k < 110; k++) p.step();
     expect(p.won?.stars).toEqual([true, false, false]);
   });
+});
+it.each([true, false])('passes water through every shape independently of the solid tests (%s)', (press) => {
+  const p = new Solids(solids, kit.assets);
+  for (let j = 0; j < 3; j++) water(p, j);
+  expect(p.observation).toEqual([3, 3]);
+  expect(p.load).toBe(0);
+  for (const block of solids.blocks) {
+    if (press) {
+      p.down(block.at);
+      p.up();
+      for (let f = 0; f < 55; f++) p.step();
+    }
+    p.down(block.at);
+    p.move(solids.slots.find((s) => s.id === block.id)!.at);
+    p.up();
+  }
+  for (let i = 0; i < 120; i++) p.step();
+  expect(p.won?.stars).toEqual([true, press, true]);
 });
 describe('Horizontal free surfaces', () => {
   it.each(['bowl', 'flask', 'cylinder', 'bottle', 'stepped', 'cup'])(

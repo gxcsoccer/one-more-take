@@ -51,6 +51,7 @@ describe('First gestures', () => {
       }
       if (p instanceof Solids) {
         expect(p.observation).toEqual([1, 3]);
+        expect(p.comparison).toEqual([1, 3]);
         expect(p.load).toBe(0);
       }
       if (p instanceof Air) {

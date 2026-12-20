@@ -1,3 +1,4 @@
+import { smooth } from '../../sim/elements/lab';
 import { type Solids } from '../../sim/elements/solids';
 import { pipeRim } from './instruments';
 import { dot, glow, type Brush, type Art } from './art';
@@ -31,7 +32,7 @@ export function shapes(c: Brush, art: Art, p: Solids) {
   const { draw } = art;
   for (const [i, b] of blocks.entries()) {
     const { x, y } = p.pipe(i);
-    const ready = p.observedSites.has(i),
+    const ready = p.tried.has(i),
       u = p.squeeze(i);
     const r = p.pipeRadius;
     if (p.where[i] === -1 && !ready) glow(c, x, y, 82, '255,229,134', 0.35, 0.4);
@@ -107,12 +108,15 @@ export function shapes(c: Brush, art: Art, p: Solids) {
     const { x, y } = slot.at;
     const i = p.where.indexOf(j);
     const over = p.hover === j;
-    const good = over && p.match(Number(p.grip?.part), j);
+    const good = over && (p.grip?.part === 'water' || p.match(Number(p.grip?.part), j));
     if (over || i >= 0) glow(c, x, y, 96, good || i >= 0 ? '114,244,174' : '255,120,59', 0.45);
     draw(c, 'gap-' + slot.id, x, y, 1.38, 1.38, i < 0 ? 1 : 0.4);
     if (i >= 0 && p.fall(i) === 1) dot(c, '#bff893', x, 431, 5);
+    if (p.observedSites.has(j)) droplet(c, x + 23, 430, 8);
+    if (p.grip?.part === 'water') outline(c, p.holes[j], x, y, p.scale, over ? '#81ffff' : '#a9fdffb8', !over);
   }
   c.restore();
+  if (p.flowing) pour(c, p);
   const piece = (i: number) => {
     const q = p.position(i);
     if (p.grip?.part === i) glow(c, q.x, q.y, 116, '255,224,135', 0.38);
@@ -131,4 +135,83 @@ export function shapes(c: Brush, art: Art, p: Solids) {
   };
   for (let i = 0; i < blocks.length; i++) if (p.grip?.part !== i) piece(i);
   if (typeof p.grip?.part === 'number') piece(p.grip.part);
+  if (!p.flowing) {
+    const q = p.water;
+    const lift = p.grip?.part === 'water';
+    if (lift || p.load === 1) glow(c, q.x, q.y, 89, '118,244,255', 0.65);
+    droplet(c, q.x, q.y, lift ? 48 : 42);
+  }
+}
+
+function droplet(c: Brush, x: number, y: number, r: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(r, r);
+  c.beginPath();
+  c.moveTo(0, -1.36);
+  c.bezierCurveTo(0.17, -0.9, 0.9, -0.43, 0.9, 0.19);
+  c.bezierCurveTo(0.9, 1.35, -0.9, 1.35, -0.9, 0.19);
+  c.bezierCurveTo(-0.9, -0.43, -0.18, -0.9, 0, -1.36);
+  const g = c.createRadialGradient(-0.36, -0.54, 0.1, 0, 0.26, 1.32);
+  g.addColorStop(0, '#cbffff');
+  g.addColorStop(0.38, '#62eff7');
+  g.addColorStop(0.68, '#078edf');
+  g.addColorStop(1, '#044ba8');
+  c.fillStyle = g;
+  c.fill();
+  c.strokeStyle = '#b9fcff';
+  c.lineWidth = 0.064;
+  c.stroke();
+  dot(c, '#ffffffbd', -0.31, -0.17, 0.16);
+  c.restore();
+}
+// The same water sample collects behind each aperture and drains to
+// the side. The clip comes straight from the rigid fit test.
+function pour(c: Brush, p: Solids) {
+  const q = p.level.slots[p.outlet].at,
+    t = p.phase;
+  const { x, y } = q;
+  const filled = smooth(t / 0.19) - smooth((t - 0.45) / 0.28);
+  if (filled > 0) {
+    c.save();
+    c.beginPath();
+    for (const a of p.holes[p.outlet]) c.lineTo(x + a.x * p.scale, y + a.y * p.scale);
+    c.closePath();
+    c.clip();
+    const g = c.createLinearGradient(x, y - 65, x, y + 65);
+    g.addColorStop(0, '#8ffbff');
+    g.addColorStop(1, '#088ddd');
+    c.fillStyle = g;
+    c.fillRect(x - 78, y + 65 - 130 * filled, 156, 132 * filled);
+    c.fillStyle = '#e4ffff';
+    c.fillRect(x - 78, y + 65 - 130 * filled, 156, 4);
+    c.restore();
+  }
+  if (t < 0.2) droplet(c, x, y - 43 + 50 * t, 42 * (1 - smooth(t / 0.2)));
+  // A continuous stream follows the return pipe, behind the weights.
+  const home = p.level.water;
+  c.save();
+  c.lineJoin = c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x, y + 28);
+  c.lineTo(x, 465);
+  c.lineTo(home.x, 465);
+  c.lineTo(home.x, home.y + 21);
+  const length = 465 - y - 28 + home.x - x + 465 - home.y - 21;
+  c.strokeStyle = '#173e4e77';
+  c.lineWidth = 16;
+  c.stroke();
+  const a = length * smooth((t - 0.57) / 0.42),
+    b = length * smooth((t - 0.31) / 0.48);
+  if (b > a) {
+    c.setLineDash([0, a, b - a, length + 1]);
+    c.lineWidth = 10;
+    c.strokeStyle = '#4de5ff';
+    c.stroke();
+    c.lineWidth = 2;
+    c.strokeStyle = '#e2feff';
+    c.stroke();
+  }
+  c.restore();
+  if (t > 0.76) droplet(c, home.x, home.y, 42 * smooth((t - 0.76) / 0.24));
 }

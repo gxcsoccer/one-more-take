@@ -288,6 +288,12 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     for (const x of [231, 512, 793]) await hold(x, 151, 313, 'm1press' + x);
     await wait(760);
     await capture('m1compared');
+    for (const x of [307, 512, 717]) {
+      await sw([936, 154], [x, 364], 550);
+      await wait(380);
+      await capture('m1liquid' + x);
+      await wait(976);
+    }
     await sw([231, 151], [512, 364], 750, false);
     await wait(920);
     await capture('m1first');

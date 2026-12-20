@@ -9,8 +9,9 @@ export const solids: SolidsLevel = {
   id: 1,
   kind: 'solids',
   goalIcon: 'plate-down',
-  bonusIcon: 'gap-hex',
-  observationIcon: 'tile',
+  bonusIcon: 'tile',
+  observationIcon: 'gap-hex',
+  water: { x: 936, y: 154 },
   blocks: [
     { id: 'tile', at: { x: 231, y: 151 } },
     { id: 'wedge', at: { x: 512, y: 151 } },
