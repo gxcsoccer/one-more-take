@@ -1,19 +1,30 @@
 import { type Field, type Box } from '../../sim/elements';
-import { type Expand, ringZoom, tubeZoom } from '../../sim/elements/expand';
+import { type Expand, flaskZoom, ringZoom, tubeZoom } from '../../sim/elements/expand';
 import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, glow, dot, type Brush, type Art } from './art';
-import { halo, logger, probe, sequence } from './instruments';
+import { halo, meter, sequence } from './instruments';
 
 export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field, b: Box) => void) {
   const { draw } = art;
   const { deck, ring, bulb, gap } = p.level;
   const plate = p.hotPlate;
-  logger(c, art, p, 10, 180);
-  sequence(c, art, ['metal', 'ball', 'tube'], p.won ? 3 : p.stage);
+
+  sequence(c, art, ['metal', 'ball', 'tube', 'flask'], p.won ? 4 : p.stage);
   function burn() {
     const on = p.pressure === 0;
     if (on) glow(c, plate.x, plate.y - 12, 170, '255,126,35', 0.78, 0.72);
-    draw(c, 'hot-plate', plate.x, plate.y + (on ? 3 : 0), 1, 1, on ? 1 : 0.9);
+    draw(c, 'hot-plate', plate.x, plate.y + (on ? 3 : 0));
+    if (!on) {
+      c.save();
+      c.beginPath();
+      c.roundRect(plate.x - 100, plate.y - 7, 200, 37, 10);
+      c.fillStyle = '#1c354ac9';
+      c.fill();
+      c.restore();
+      if (!p.pastMark && !p.crossed && !p.through && (p.stage !== 2 || p.attached)) {
+        arc(c, plate.x, plate.y + 9, 23 + 4 * Math.sin(4 * p.age), '#ffe794', 2.4);
+      }
+    }
   }
   if (p.stage === 0) {
     const pin = deck.x + 424 + gap;
@@ -44,7 +55,7 @@ export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field,
     c.restore();
     draw(c, p.crossed ? 'lamp-on' : 'lamp-off', 844, 253, 1.24);
     if (p.crossed) glow(c, 844, 212, 165, '255,222,118', 0.65);
-    if (!p.crossed) probe(c, art, { x: deck.x + (p.length * 32) / 55, y: deck.y - 3 }, p.reading(), -0.36);
+    meter(c, art, p, p.gauges[0], p.reading(), -0.35, 1.35);
     return;
   }
   if (p.stage === 1) {
@@ -57,8 +68,7 @@ export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field,
     draw(c, 'ring-back', x, y, size);
     if (hot) arc(c, x, y, 46 * size, 'rgba(255,165,68,' + hot * 0.5 + ')', 18 * size);
     // As it clears the ring, the ball falls away behind the rim.
-    const bx = x + 263 * smooth((p.through - 0.24) / 1.22);
-    const by = y + 199 * Math.min(1, slip * slip * 1.8) - 34 * Math.sin(Math.PI * clamp((p.through - 0.66) / 0.81));
+    const { x: bx, y: by } = p.ball;
     c.save();
     c.translate(bx, by);
     c.rotate((bx - x) / 60);
@@ -69,12 +79,25 @@ export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field,
     draw(c, 'ring-front', x, y, size);
     if (hot) arc(c, x, y, 36 * size, 'rgba(255,239,145,' + hot * 0.9 + ')', 5);
     if (!p.through) {
-      probe(c, art, { x: x - 48 * size, y: y - 3 }, p.bodies.temperature[0], -0.94);
-      probe(c, art, { x: x + 37, y: y - 30 }, p.bodies.temperature[1], 1.17, 0.9);
+      // A fixed outline makes the small change in radius readable.
+      c.save();
+      c.setLineDash([6, 5]);
+      arc(c, x, y, ringZoom * 36, '#f5f6d7b0', 2);
+      c.restore();
+      if (ballHot > 0.1) {
+        for (const dx of [-1, 1]) glow(c, x + dx * 36 * size, y, 45, '255,72,40', 0.72 * ballHot);
+      }
     }
+    const [ringMeter, ballMeter] = p.gauges;
+    meter(c, art, p, ringMeter, p.bodies.temperature[0], -0.83, 1.15);
+    meter(c, art, p, ballMeter, p.bodies.temperature[1], 0.84, 1.16);
     return;
   }
   burn();
+  if (p.stage === 3) {
+    flask(c, art, p);
+    return;
+  }
   const { joint, tip, attached } = p;
   const scale = tubeZoom;
   const s = { x: tip.x, y: tip.y + 112 * scale };
@@ -101,12 +124,77 @@ export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field,
   c.stroke();
   c.restore();
   const ty = joint.y - (p.pastMark ? 78 : 162) * scale;
-  const color = p.pastMark ? '#96f0ff' : '#ffdf74';
-  c.fillStyle = color;
-  c.fillRect(bulb.x - 55, ty - 2, 109, 4);
-  dot(c, color, bulb.x - 55, ty, 6);
-  if (p.pastMark && p.pressure === 0)
-    draw(c, 'hand', plate.x, plate.y + 12 - 85 * ((p.age * 0.72) % 1), 0.8, 0.8, 0.82);
+  mark(c, bulb.x, ty, p.pastMark);
   if (p.pressure === 0) glow(c, bulb.x, bulb.y, 113, '255,103,47', 0.42);
-  probe(c, art, { x: bulb.x + 21, y: bulb.y - 9 }, p.reading(), 1, 1.13);
+  meter(c, art, p, p.gauges[0], p.reading(), 1.01, 1.32);
+}
+// The same air stays inside the flask and its flexible film. Trace the
+// circular cross section through both lips and the computed height.
+function flask(c: Brush, art: Art, p: Expand) {
+  const { x, y } = p.level.flask;
+  const h = p.film,
+    lip = -224,
+    r = 35;
+  const radius = h > 0.01 ? (h * h + r * r) / (2 * h) : 0;
+  const cy = lip - h + radius;
+  const hot = clamp((p.reading() - 20) / 70);
+  c.save();
+  c.translate(x, y);
+  c.scale(flaskZoom, flaskZoom);
+  glow(c, 0, -80, 135, '255,158,34', 0.52 * hot);
+  if (radius) {
+    const theta = Math.atan2(h - radius, r);
+    c.beginPath();
+    c.arc(0, cy, radius, Math.PI - theta, Math.PI * 2 + theta);
+    const film = c.createLinearGradient(-r, lip - h, r, lip);
+    film.addColorStop(0, '#acf7ffb0');
+    film.addColorStop(0.35, '#abebff50');
+    film.addColorStop(0.64, '#df9cff32');
+    film.addColorStop(1, '#ffdc7b95');
+    c.fillStyle = film;
+    c.fill();
+    c.strokeStyle = '#ccfffe';
+    c.lineWidth = 2.5;
+    c.stroke();
+    if (h > 8) arc(c, 0, cy, radius * 0.9, '#ffffefe0', 3, 0.09, -0.39);
+  } else {
+    c.fillStyle = '#d6faff';
+    c.fillRect(-35, lip - 1, 70, 3);
+  }
+  art.draw(c, 'flask');
+  const ceiling = lip - h;
+  for (let i = 0; i < 52; i++) {
+    const phase = p.age * (0.72 + 0.18 * (i % 4)) + i * 5.68;
+    const u = 0.5 + 0.5 * Math.sin(phase);
+    const py = -14 + (ceiling + 19) * u;
+    let width = 35 + 53 * clamp((py + 159) / 105);
+    if (py < lip && radius) width = Math.sqrt(Math.max(0, radius * radius - (py - cy) ** 2));
+    const px = (width - 6) * Math.sin(phase * 0.74 + i * 4.7);
+    dot(c, i % 3 ? '#bff8ffcc' : '#fffbe3', px, py, 1.8 + (i % 3) * 0.46);
+  }
+  c.fillStyle = '#c6fbff';
+  c.fillRect(-35, lip - 1, 70, 2);
+  mark(c, 0, lip - (p.pastMark ? 16 : 84), p.pastMark);
+  c.restore();
+  meter(c, art, p, p.gauges[0], p.reading(), 0.88, 1.18);
+}
+
+function mark(c: Brush, x: number, y: number, cooling: boolean) {
+  const color = cooling ? '#99f3ff' : '#ffe080';
+  c.save();
+  c.translate(x, y);
+  c.fillStyle = color;
+  c.fillRect(-56, -2, 112, 4);
+  dot(c, color, -56, 0, 5);
+  c.translate(-73, 0);
+  if (cooling) c.scale(1, -1);
+  c.beginPath();
+  c.moveTo(-8, 0);
+  c.lineTo(0, -10);
+  c.lineTo(8, 0);
+  c.strokeStyle = color;
+  c.lineWidth = 4;
+  c.stroke();
+  c.fillRect(-2, -7, 4, 19);
+  c.restore();
 }

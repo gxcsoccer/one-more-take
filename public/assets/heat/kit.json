@@ -11,7 +11,7 @@
     "4": ["high-clouds","alpine","pines","bench","ice","ice-face","melt","droplet","probe","logger","blanket","hot-plate","blanket-wrap"],
     "5": ["high-clouds","alpine","pines","bench","droplet","probe","logger","copper-block","nail","cup","cup-mask","target-band"],
     "6": ["high-clouds","alpine","pines","bench","droplet","probe","logger","tank","tank-mask","gate","gate-open","target-band","sluice","mix-cylinder","mix-cylinder-mask"],
-    "7": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","flame-0","flame-1","flame-2","heat-halo","burner","metal","metal-mask","probe","logger","hot-plate","ball","ring-back","ring-front","lamp-off","lamp-on","contact","tube","bulb-fluid","tube-stem","tube-bulb"],
+    "7": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","flame-0","flame-1","flame-2","heat-halo","burner","metal","metal-mask","probe","logger","hot-plate","ball","ring-back","ring-front","lamp-off","lamp-on","contact","tube","bulb-fluid","tube-stem","tube-bulb","flask"],
     "8": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","ice","ice-face","melt","droplet","probe","logger","stone-block","rubber-block","plastic-block","copper-cell","rubber-mat","hot-plate","cold-plate","tank","tank-mask","float","wheel","steam","bubble","mould","target-band","plastic-mat","mould-mask","ice-bridge"]
   },
   "compact": {"high-clouds":"high-clouds-1x.webp","alpine":"alpine-1x.webp","pines":"pines-1x.webp","bench":"bench-1x.webp"},
@@ -27,6 +27,7 @@
   },
   "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
+    "flask": {"file": "../matter/flask.webp","w": 216,"h": 252,"ax": 108,"ay": 237},
     "high-clouds": {"file": "high-clouds.webp","w": 1360,"h": 332,"ax": 680,"ay": 0,"edge": "lr"},
     "alpine": {"file": "alpine.webp","w": 1360,"h": 326,"ax": 680,"ay": -144,"edge": "lrb"},
     "pines": {"file": "pines.webp","w": 1360,"h": 510,"ax": 680,"ay": -264,"edge": "lrb"},

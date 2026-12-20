@@ -1,5 +1,5 @@
-import { Elements, M, ambient, dt } from '../elements';
-import { GridLab, clamp, near, rect, type Level, type Handle, type Point, type Grip } from './lab';
+import { Elements, M, ambient, dt, pressure } from '../elements';
+import { GridLab, clamp, near, rect, smooth, type Level, type Handle, type Point, type Grip } from './lab';
 
 export interface ExpandLevel extends Level {
   kind: 'expand';
@@ -9,28 +9,59 @@ export interface ExpandLevel extends Level {
   ring: Point;
   bulb: Point;
   stem: Point;
+  flask: Point;
 }
 export const expanded = (t: number) => 1 + 0.08 * clamp((t - ambient) / 150);
 export const ringZoom = 2.96,
-  tubeZoom = 1.53;
+  tubeZoom = 1.53,
+  flaskZoom = 1.34;
 export class Expand extends GridLab<ExpandLevel> {
-  readonly bodies = new Elements(3, 1, M.Metal);
+  readonly bodies = new Elements(4, 1, M.Metal);
   stage = 0;
   attached = false;
   pastMark = false;
   crossed = 0;
   through = 0;
-  cooled = false;
+  private ballHeated = false;
   constructor(l: ExpandLevel) {
     super(l, new Elements(55, 7, M.Metal));
     this.bodies.put(2, M.Water, ambient);
+    this.bodies.put(3, M.Air, ambient);
     this.field.fill({ x: 0, y: 6, w: 55, h: 1 }, M.Room);
   }
-  get channel() {
-    return this.stage === 1 ? -1 : 0;
-  }
   get bonus() {
-    return this.cooled || this.tried.has(2);
+    return (this.through > 0 || this.stage > 1) && !this.ballHeated;
+  }
+  get observation(): [number, number] {
+    return [Math.min(2, this.observedSites.size), 2];
+  }
+  get ball() {
+    const { ring } = this.level;
+    const slip = smooth(this.through / 0.88);
+    return {
+      x: ring.x + 263 * smooth((this.through - 0.24) / 1.22),
+      y: ring.y + 199 * Math.min(1, slip * slip * 1.8) - 34 * Math.sin(Math.PI * clamp((this.through - 0.66) / 0.81)),
+    };
+  }
+  get gauges() {
+    const { deck, ring, bulb, flask } = this.level;
+    if (this.stage === 0) return [{ x: deck.x + 195, y: 223, id: 0 }];
+    if (this.stage === 1)
+      return [
+        { x: ring.x - 270, y: ring.y - 112, id: 1 },
+        { x: this.ball.x + 222 - 80 * smooth(this.through), y: this.ball.y - 134, id: 2 },
+      ];
+    if (this.stage === 2) return this.attached ? [{ x: bulb.x + 187, y: bulb.y - 108, id: 3 }] : [];
+    return [{ x: flask.x + 206, y: flask.y - 158, id: 4 }];
+  }
+  get film() {
+    // Air under a light soap film expands at ambient pressure. For a
+    // fixed mass, the volume ratio equals the pressure ratio at fixed
+    // volume. Solve the spherical cap V = π h (3r² + h²)/6 for height.
+    const r = 35;
+    const flaskVolumeOverPi = 847960; // Revolve the four sections of the flask profile.
+    const increase = flaskVolumeOverPi * Math.max(0, pressure(this.bodies, 3) - 1);
+    return 2 * r * Math.sinh(Math.asinh((3 * increase) / r ** 3) / 3);
   }
   get length() {
     // Each slice expands by its own temperature, with the left end clamped.
@@ -63,7 +94,8 @@ export class Expand extends GridLab<ExpandLevel> {
     const { plate, ring, bulb } = this.level;
     if (this.stage === 0) return plate;
     if (this.stage === 1) return { x: ring.x, y: ring.y + 60 * ringZoom * this.ringSize + 12 };
-    return { x: bulb.x, y: bulb.y + 59 };
+    if (this.stage === 2) return { x: bulb.x, y: bulb.y + 59 };
+    return this.level.flask;
   }
   get joint() {
     return { x: this.level.bulb.x, y: this.level.bulb.y - 32 * tubeZoom };
@@ -73,11 +105,11 @@ export class Expand extends GridLab<ExpandLevel> {
   }
   get tip() {
     if (this.attached) return this.target;
-    return this.grip?.part === 'stem' ? this.grip.point : this.level.stem;
+    return this.follow('stem', this.level.stem);
   }
   reading() {
     if (this.stage === 0) return this.field.temperature[this.field.at(32, 3)];
-    return this.bodies.temperature[this.stage === 1 ? (this.pressure === 1 ? 1 : 0) : 2];
+    return this.bodies.temperature[this.stage === 1 ? (this.pressure === 1 ? 1 : 0) : this.stage];
   }
   get hintIcon() {
     return this.stage === 2 && !this.attached ? 'tube-stem' : 'hot-plate';
@@ -100,7 +132,8 @@ export class Expand extends GridLab<ExpandLevel> {
       rect(p, this.hotPlate, 245, 128) ||
       (this.stage === 0 && rect(p, { x: deck.x + 212, y: deck.y }, 452, 92)) ||
       (this.stage === 1 && near(p, ring, 203)) ||
-      (this.stage === 2 && near(p, bulb, 73))
+      (this.stage === 2 && near(p, bulb, 73)) ||
+      (this.stage === 3 && rect(p, { x: this.level.flask.x, y: this.level.flask.y - 122 }, 229, 240))
     )
       return ['plate', p];
   }
@@ -121,47 +154,49 @@ export class Expand extends GridLab<ExpandLevel> {
       (g.part === 'bulb' && rect(g.point, this.level.stem, 155, 410))
     ) {
       this.attached = true;
-      this.demonstrate();
+      this.idle = 0;
     } else this.reject(g.point, 'tube');
   }
   private next() {
+    if (this.grip) return;
     this.stage++;
     this.crossed = this.through = 0;
-    this.runs[0] = [];
-    this.runs[1] = [];
-    this.counts.fill(0);
-    this.demonstrate();
+    this.pastMark = false;
+    this.idle = 0;
+    this.refusal = undefined;
+    if (this.stage === 2) this.demonstrate();
   }
   advance() {
+    if (this.won) return true;
     const on = this.pressure;
     if (this.stage === 0) {
       const f = this.field;
-      const hot = on === 0 && !this.crossed;
-      const target = hot ? M.Plate : M.Room;
+      const target = on === 0 ? M.Plate : M.Room;
       if (f.material[f.at(12, 6)] !== target) f.fill({ x: 7, y: 6, w: 9, h: 1 }, target, 149);
       f.step();
       if (this.contact || this.crossed) {
-        this.tried.add(0);
         this.crossed += dt;
         if (this.crossed > 2.25) this.next();
       }
     } else if (this.stage === 1) {
       const f = this.bodies;
-      for (let i = 0; i < 2; i++) f.exchange(i, i === on ? 175 : ambient, i === on ? 0.31 : 0.24);
-      this.record(0, f.temperature[0]);
-      this.record(1, f.temperature[1]);
-      if (on === 1 && f.temperature[1] > 45) this.tried.add(2);
+      f.exchange(0, on === 0 ? 175 : ambient, on === 0 ? 0.148 : 0.14);
+      f.exchange(1, on === 1 ? 175 : ambient, on === 1 ? 0.34 : 0.36);
+      if (on === 1 && f.temperature[1] > 45) this.ballHeated = true;
       if (this.free || this.through) {
-        this.tried.add(1);
         this.through += dt;
-        if (this.through > 1.8) this.next();
+        if (this.through > 1.9) this.next();
       }
-    } else if (this.attached) {
+    } else if (this.stage === 2 && this.attached) {
       const hot = on === 0;
       this.bodies.exchange(2, hot ? 92 : ambient, hot ? 0.34 : 0.22);
       if (this.column >= 162) this.pastMark = true;
-      if (this.column >= 103 && !hot && !this.pastMark) this.cooled = true;
-      if (this.pastMark && this.column <= 78) return true;
+      if (this.pastMark && this.column <= 78) this.next();
+    } else if (this.stage === 3) {
+      const hot = on === 0;
+      this.bodies.exchange(3, hot ? 95 : ambient, hot ? 0.295 : 0.56);
+      if (this.film >= 84) this.pastMark = true;
+      return this.pastMark && this.film <= 16;
     }
     return false;
   }

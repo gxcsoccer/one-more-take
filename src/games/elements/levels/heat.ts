@@ -122,7 +122,7 @@ export const mixLevel: MixLevel = {
 export const expansion: ExpandLevel = {
   id: 7,
   kind: 'expand',
-  goalIcon: 'tube',
+  goalIcon: 'flask',
   bonusIcon: 'ball',
   deck: { x: 201, y: 402 },
   gap: 25,
@@ -130,6 +130,7 @@ export const expansion: ExpandLevel = {
   ring: { x: 513, y: 356 },
   bulb: { x: 443, y: 521 },
   stem: { x: 762, y: 316 },
+  flask: { x: 512, y: 594 },
 };
 
 export const states: StatesLevel = {
