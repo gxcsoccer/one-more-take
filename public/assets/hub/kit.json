@@ -9,14 +9,21 @@
   "tiles": {"x":[132,322,512,702,892],"y":[322,310,306,310,322],"raise":21,"scale":1.095},
   "nodes": {"cx":512,"y":608,"gap":110,"bend":2.3,"stars":[[-16,-37],[0,-42],[16,-37]]},
   "controls": {"language":[917,50],"sound":[976,50]},
+  "title": {"field":[512,0],"mark":[512,238],"name":[512,521],"bar":[512,625],"fill":[-145,-4,290,8],"labels":{"zh":"title-name-zh","en":"title-name-en"},"icons":{"32":"icon-32.png","76":"icon-76.png","152":"icon-152.png","167":"icon-167.png","180":"icon-180.png","192":"icon-192.png","512":"icon-512.png","1024":"icon-1024.png"}},
   "levels": {
     "challenge": ["language","sound-on","sound-off","worlds","continue","challenge","note"],
-    "hub": ["twilight","shoreline","ripples","reeds-left","reeds-right","grow-land","grow-hero","heat-land","heat-hero","matter-land","matter-hero","light-land","light-hero","body-land","body-hero","arch-shade","arch-halo","arch","arch-active","pointer","level-idle","level-done","level-current","earned","unearned","language","sound-on","sound-off"]
+    "hub": ["twilight","shoreline","ripples","reeds-left","reeds-right","grow-land","grow-hero","heat-land","heat-hero","matter-land","matter-hero","light-land","light-hero","body-land","body-hero","arch-shade","arch-halo","arch","arch-active","pointer","level-idle","level-done","level-current","earned","unearned","language","sound-on","sound-off"],
+    "title": ["title-field","title-mark","loading-rail","loading-light","loading-tip"],
+    "title-zh": ["title-field","title-mark","title-name-zh","loading-rail","loading-light","loading-tip"],
+    "title-en": ["title-field","title-mark","title-name-en","loading-rail","loading-light","loading-tip"]
   },
-  "compact": {"twilight":"twilight-1x.webp","shoreline":"shoreline-1x.webp","ripples":"ripples-1x.webp"},
+  "compact": {"twilight":"twilight-1x.webp","shoreline":"shoreline-1x.webp","ripples":"ripples-1x.webp","title-field":"title-field-1x.webp"},
   "decodedKiB": {
     "challenge": {"full": 367,"compact": 367},
-    "hub": {"full": 37640,"compact": 22021}
+    "hub": {"full": 37640,"compact": 22021},
+    "title": {"full": 18720,"compact": 6480},
+    "title-zh": {"full": 19604,"compact": 7364},
+    "title-en": {"full": 19770,"compact": 7530}
   },
   "assets": {
     "twilight": {"file": "twilight.webp","w": 1360,"h": 362,"ax": 680,"ay": 0,"edge": "lr"},
@@ -50,6 +57,13 @@
     "worlds": {"file": "worlds.webp","w": 56,"h": 56,"ax": 28,"ay": 28},
     "continue": {"file": "continue.webp","w": 68,"h": 68,"ax": 34,"ay": 34},
     "challenge": {"file": "challenge.webp","w": 56,"h": 56,"ax": 28,"ay": 28},
-    "note": {"file": "note.webp","w": 56,"h": 56,"ax": 28,"ay": 28}
+    "note": {"file": "note.webp","w": 56,"h": 56,"ax": 28,"ay": 28},
+    "title-field": {"file": "title-field.webp","w": 1360,"h": 768,"ax": 680,"ay": 0,"edge": "ltrb","opaque": true},
+    "title-mark": {"file": "title-mark.webp","w": 344,"h": 366,"ax": 172,"ay": 183},
+    "title-name-zh": {"file": "title-name-zh.webp","w": 464,"h": 122,"ax": 232,"ay": 61},
+    "title-name-en": {"file": "title-name-en.webp","w": 560,"h": 120,"ax": 280,"ay": 60},
+    "loading-rail": {"file": "loading-rail.webp","w": 332,"h": 42,"ax": 166,"ay": 21,"inner": [-145,-4,290,8]},
+    "loading-light": {"file": "loading-light.webp","w": 316,"h": 32,"ax": 158,"ay": 16},
+    "loading-tip": {"file": "loading-tip.webp","w": 60,"h": 60,"ax": 30,"ay": 30,"blend": "screen"}
   }
 }
