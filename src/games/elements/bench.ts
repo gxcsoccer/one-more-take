@@ -132,59 +132,6 @@ export function bench(art: Art) {
   };
 }
 
-export function instrument(c: Brush, art: Art, p: Lab) {
-  const here = p.probe;
-  c.save();
-  c.translate(here.x, here.y);
-  c.rotate(0.31);
-  art.draw(c, 'probe');
-  c.restore();
-  const dial = p.dial;
-  c.save();
-  c.font = '650 26px ui-rounded, system-ui, sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillStyle = '#ffe490';
-  c.fillText(String(Math.round(p.reading())), dial.x, dial.y - 2);
-  c.restore();
-  // Draw both trials on the same time and temperature axes, even after
-  // the player switches materials. The two clocks start on contact.
-  c.save();
-  c.translate(-75, 0);
-  art.draw(c, 'logger', 512, 47, 1.23, 1.18);
-  const span = Math.max(75, ...p.runs.map((r) => r.length - 1));
-  const heatY = (t: number) => 65 - 36 * clamp((t + 10) / 210);
-  for (const index of [1, 0]) {
-    const color = index === 0 ? '#ffdc80' : '#6ee5fb';
-    const values = p.runs[index];
-    const row = index === 0 ? 36 : 57;
-    if (p instanceof Bridge)
-      art.draw(c, index === 0 ? 'metal' : 'wood', 362, row, 0.088, 0.26, values.length ? 1 : 0.42);
-    if (p instanceof Bridge || values.length) dot(c, values.length ? color : '#638290', 387, row, 3.7);
-    if (!values.length) continue;
-    c.beginPath();
-    let x = 415,
-      y = heatY(values[0]);
-    for (let i = 0; i < values.length; i++) {
-      x = 415 + (194 * i) / span;
-      y = heatY(values[i]);
-      c.lineTo(x, y);
-    }
-    if (index === p.channel) {
-      x = Math.min(609, x + (194 * ((p.counts[index] % 8) / 8)) / span);
-      y = heatY(p.reading());
-      c.lineTo(x, y);
-    }
-    c.strokeStyle = color;
-    c.lineWidth = 2.2;
-    c.stroke();
-    if (p.channel === index) glow(c, x, y, 11, index === 0 ? '255,211,87' : '58,207,255', 0.72);
-    dot(c, color, x, y, 3.3);
-  }
-  c.restore();
-  if (p.grip?.part === 'probe') arc(c, dial.x, dial.y, 44, '#fff7c9c9', 2);
-}
-
 export function tutorial(c: Brush, art: Art, p: Lab, show: boolean) {
   if (!(p instanceof Bridge)) {
     if (p.won || p.grip) return;

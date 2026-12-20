@@ -2,11 +2,14 @@ import './style.css';
 import { dt } from '../../sim/elements';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
+import { Sources, Cups, Mixing } from '../../sim/elements/compare';
+import { comparisons } from './compare';
 import { forge } from './forge';
 import { heat, createHeat } from './world';
 import { artFor } from './art';
-import { bench, instrument, tutorial, type View } from './bench';
+import { bench, tutorial, type View } from './bench';
 import { painting } from './paint';
+import { instrument } from './instruments';
 import { input } from './input';
 import { controls } from './display';
 
@@ -33,7 +36,8 @@ async function run() {
     }
   );
   const ground = bench(art),
-    objects = painting(art);
+    objects = painting(art),
+    tests = comparisons(art);
   let change = 0;
   const visited = new Set([first.id]);
   const hud = controls(art, 'heat', heat.length, select);
@@ -106,7 +110,9 @@ async function run() {
     else if (game instanceof Forge) {
       forge(c, art, game);
       objects.frozen(c, game);
-    }
+    } else if (game instanceof Sources) tests.sources(c, game);
+    else if (game instanceof Cups) tests.cups(c, game);
+    else if (game instanceof Mixing) tests.mixing(c, game);
     if (game.level.probe) instrument(c, art, game);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);

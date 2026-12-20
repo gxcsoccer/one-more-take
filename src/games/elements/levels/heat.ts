@@ -1,3 +1,4 @@
+import type { SourceLevel, CupLevel, MixLevel } from '../../../sim/elements/compare';
 import type { ForgeLevel } from '../../../sim/elements/forge';
 import { M } from '../../../sim/elements';
 import type { BridgeLevel } from '../../../sim/elements/bridge';
@@ -66,5 +67,57 @@ export const guard: ForgeLevel = {
   mats: [
     { x: 325, y: 642 },
     { x: 656, y: 642 },
+  ],
+};
+
+export const sources: SourceLevel = {
+  id: 4,
+  kind: 'sources',
+  par: 112,
+  objectives: ['T01', 'T07'],
+  goalIcon: 'droplet',
+  bonusIcon: 'blanket',
+  home: { x: 312, y: 244 },
+  probe: { x: 355, y: 263 },
+  blanket: { x: 891, y: 494 },
+  burner: { x: 118, y: 624 },
+  stations: [
+    { x: 118, material: M.Flame, temp: 186 },
+    { x: 309, material: M.Plate, temp: 106 },
+    { x: 508, material: M.Sun, temp: 51 },
+    { x: 701, material: M.Mirror, temp: 20 },
+  ],
+};
+export const cups: CupLevel = {
+  id: 5,
+  kind: 'cups',
+  par: 96,
+  objectives: ['T02', 'T04'],
+  goalIcon: 'target-band',
+  bonusIcon: 'cup',
+  cups: [
+    { x: 271, y: 500 },
+    { x: 754, y: 500 },
+  ],
+  items: [
+    { id: 'nail', w: 1, h: 12, temp: 94, at: { x: 270, y: 218 } },
+    { id: 'copper-block', w: 12, h: 7, temp: 48, at: { x: 745, y: 218 } },
+  ],
+  cold: 12,
+  mark: [25, 29],
+};
+export const mixLevel: MixLevel = {
+  id: 6,
+  kind: 'mix',
+  par: 108,
+  objectives: ['T03', 'T04', 'I02'],
+  goalIcon: 'mix-cylinder',
+  bonusIcon: 'gate-open',
+  cold: 10,
+  mark: [32, 36],
+  feeds: [
+    { temp: 38, valve: { x: 238, y: 224 } },
+    { temp: 58, valve: { x: 471, y: 224 } },
+    { temp: 86, valve: { x: 704, y: 224 } },
   ],
 };

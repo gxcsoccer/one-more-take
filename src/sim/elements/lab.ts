@@ -36,11 +36,12 @@ export const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 // optional comparisons and the three decisions live here.
 export abstract class Lab<L extends Level = Level> {
   boost = 0;
-  readonly field = new Elements();
+  readonly field: Elements;
   readonly tried = new Set<number>();
   readonly runs: number[][] = [[], []];
   readonly counts = [0, 0];
   readonly probe: Point;
+  probeMoved = false;
   grip?: Grip;
   won?: { stars: Stars; at: number };
   elapsed = 0;
@@ -48,7 +49,11 @@ export abstract class Lab<L extends Level = Level> {
   started = false;
   idle = 0;
   hint = 0;
-  constructor(readonly level: L) {
+  constructor(
+    readonly level: L,
+    field = new Elements()
+  ) {
+    this.field = field;
     this.probe = { ...(level.probe ?? { x: 512, y: 386 }) };
   }
   get dial() {
@@ -111,6 +116,7 @@ export abstract class Lab<L extends Level = Level> {
     const x = g.from.x + p.x - g.start.x,
       y = g.from.y + p.y - g.start.y;
     if (g.part === 'probe') {
+      this.probeMoved = true;
       this.probe.x = clamp(x, 18, 929);
       this.probe.y = clamp(y, 190, 739);
     } else {

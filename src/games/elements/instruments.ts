@@ -1,0 +1,142 @@
+import { Bridge } from '../../sim/elements/bridge';
+import { clamp, type Lab, type Point } from '../../sim/elements/lab';
+import { arc, dot, glow, layer, type Brush, type Art } from './art';
+
+export function number(c: Brush, x: number, y: number, t: number, size = 26, color = '#ffe490') {
+  c.save();
+  c.font = '650 ' + size + 'px ui-rounded, system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = color;
+  c.fillText(String(Math.round(t)), x, y);
+  c.restore();
+}
+export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, size = 1) {
+  c.save();
+  c.translate(here.x, here.y);
+  c.rotate(angle);
+  art.draw(c, 'probe', 0, 0, size);
+  c.restore();
+  const r = 139 * size;
+  number(c, here.x + r * Math.sin(angle), here.y - r * Math.cos(angle) - 2 * size, t, 26 * size);
+}
+export function instrument(c: Brush, art: Art, p: Lab) {
+  probe(c, art, p.probe, p.reading());
+  if (p.grip?.part === 'probe') arc(c, p.dial.x, p.dial.y, 44, '#fff7c9c9', 2);
+  logger(c, art, p);
+}
+export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?: [number, number]) {
+  // Draw both trials on the same time and temperature axes, even after
+  // the player switches materials. The two clocks start on contact.
+  c.save();
+  c.translate(-75, 0);
+  art.draw(c, 'logger', 512, 47, 1.23, 1.18);
+  const span = Math.max(75, ...p.runs.map((r) => r.length - 1));
+  const heatY = (t: number) => 65 - 36 * clamp((t - low) / (high - low));
+  if (band) {
+    c.fillStyle = '#a9ffb13d';
+    const y = heatY(band[1]);
+    c.fillRect(415, y, 194, Math.max(3, heatY(band[0]) - y));
+  }
+  for (const index of [1, 0]) {
+    const color = index === 0 ? '#ffdc80' : '#6ee5fb';
+    const values = p.runs[index];
+    const row = index === 0 ? 36 : 57;
+    if (p instanceof Bridge)
+      art.draw(c, index === 0 ? 'metal' : 'wood', 362, row, 0.088, 0.26, values.length ? 1 : 0.42);
+    if (p instanceof Bridge || values.length) dot(c, values.length ? color : '#638290', 387, row, 3.7);
+    if (!values.length) continue;
+    c.beginPath();
+    let x = 415,
+      y = heatY(values[0]);
+    for (let i = 0; i < values.length; i++) {
+      x = 415 + (194 * i) / span;
+      y = heatY(values[i]);
+      c.lineTo(x, y);
+    }
+    if (index === p.channel) {
+      x = Math.min(609, x + (194 * ((p.counts[index] % 8) / 8)) / span);
+      y = heatY(p.reading());
+      c.lineTo(x, y);
+    }
+    c.strokeStyle = color;
+    c.lineWidth = 2.2;
+    c.stroke();
+    if (p.channel === index) glow(c, x, y, 11, index === 0 ? '255,211,87' : '58,207,255', 0.72);
+    dot(c, color, x, y, 3.3);
+  }
+  c.restore();
+}
+export function halo(c: Brush, x: number, y: number, w: number, h: number, hot: boolean) {
+  c.save();
+  c.beginPath();
+  c.roundRect(x - w / 2, y - h / 2, w, h, 14);
+  c.strokeStyle = hot ? '#fff1a4' : '#ffeebe9e';
+  if (!hot) c.setLineDash([8, 7]);
+  c.lineWidth = hot ? 3.5 : 2;
+  c.fillStyle = hot ? '#fff09636' : '#ffefaf0b';
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+export function temperature(t: number) {
+  const colors = [
+    [0, 32, 101, 199],
+    [14, 27, 164, 216],
+    [26, 47, 192, 164],
+    [39, 246, 168, 50],
+    [60, 254, 98, 39],
+    [90, 229, 45, 32],
+  ];
+  let i = 1;
+  while (i < colors.length - 1 && t > colors[i][0]) i++;
+  const a = colors[i - 1],
+    b = colors[i],
+    u = clamp((t - a[0]) / (b[0] - a[0]));
+  return [1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * u)).join(',') + ',0.84';
+}
+
+// Copy the liquid into a shared transparent tile. Only the inside of
+// the selected vessel is painted. Depth is in its native coordinates.
+export function liquidGlass(art: Art) {
+  const b = layer(654, 620);
+  return (
+    c: Brush,
+    id: string,
+    x: number,
+    y: number,
+    scale: number,
+    depth: number,
+    t: number,
+    age: number,
+    extra?: (q: Brush) => void
+  ) => {
+    const { ax, ay, w, h } = art.assets[id];
+    b.setTransform(2, 0, 0, 2, ax * 2, ay * 2);
+    b.clearRect(-ax, -ay, w, h);
+    if (depth > 0) {
+      const top = -depth,
+        rise = Math.min(2.5, depth / 5);
+      const g = b.createLinearGradient(0, top, 0, 0);
+      g.addColorStop(0, 'rgba(' + temperature(t) + ')');
+      g.addColorStop(1, 'rgba(' + temperature(t - 6) + ')');
+      b.beginPath();
+      for (let k = -ax; k <= w - ax + 3; k += 3)
+        b.lineTo(k, top + rise * (0.6 * Math.sin(age * 2.6 + k / 21) + 0.4 * Math.cos(age * 4.9 + k / 16)));
+      b.lineTo(w - ax, 0);
+      b.lineTo(-ax, 0);
+      b.closePath();
+      b.fillStyle = g;
+      b.fill();
+      b.strokeStyle = '#e2fcffeb';
+      b.lineWidth = 2.3;
+      b.stroke();
+      extra?.(b);
+      b.globalCompositeOperation = 'destination-in';
+      art.draw(b, id + '-mask');
+      b.globalCompositeOperation = 'source-over';
+      c.drawImage(b.canvas, 0, 0, w * 2, h * 2, x - ax * scale, y - ay * scale, w * scale, h * scale);
+    }
+    art.draw(c, id, x, y, scale);
+  };
+}
