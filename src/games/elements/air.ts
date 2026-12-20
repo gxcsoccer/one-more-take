@@ -2,7 +2,7 @@ import type { Air } from '../../sim/elements/air';
 import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, glow, layer, type Art, type Brush } from './art';
 import { jet, pourGlass } from './pour';
-import { readingCue } from './instruments';
+import { number } from './instruments';
 
 export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
   const { draw } = art;
@@ -14,7 +14,7 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     const { landing, outside } = p.level;
     draw(c, 'landing', landing.x, landing.y);
     if (!p.docked && !p.wet) {
-      const ready = p.lightEnough;
+      const ready = p.tilt === 0;
       c.save();
       c.translate(landing.x, landing.y);
       c.setLineDash([9, 9]);
@@ -80,6 +80,11 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
       c.restore();
     }
     draw(c, 'bell-front');
+    // The trapped air is the resource to keep. Emptying the bell on a
+    // prior dive has no bearing on the next dry landing.
+    const [kept, target] = p.comparison;
+    draw(c, 'bubble', -52, -261, 1.28);
+    number(c, 7, -260, kept, 21, kept >= target ? '#faffd7' : '#ffcd80', '%');
     if (!p.wet && !p.docked) {
       glow(c, 0, -376, 42, '255,225,143', p.grip ? 0.38 : 0.24);
       arc(c, 0, -376, 18, '#fff5abde', 2.4);
@@ -87,8 +92,7 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     }
     c.restore();
     if (!p.docked && !p.wet) {
-      // A sideways sweep releases air. Once the base is lit the arrow
-      // leads the crown back to level, leaving the waterline unobscured.
+      // Trace the direct route to the seat, also after a tilted try.
       const [from, to] = p.guide();
       const d = Math.hypot(to.x - from.x, to.y - from.y);
       if (d > 27) {
@@ -148,6 +152,41 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
       { stopper, inlet, vent } = p;
     const left = stopper.x + 26;
     const surface = p.waterline;
+    c.save();
+    const { nozzle, tap } = p;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(222, tap.y);
+    c.lineTo(nozzle.x, tap.y);
+    c.lineTo(nozzle.x, nozzle.y);
+    c.strokeStyle = '#154759';
+    c.lineWidth = 26;
+    c.stroke();
+    c.strokeStyle = p.reservoir ? '#71eaff' : '#97c8cb';
+    c.lineWidth = 16;
+    c.stroke();
+    c.beginPath();
+    c.roundRect(134, 82, 116, 110, 18);
+    c.fillStyle = '#163f4fd9';
+    c.fill();
+    c.strokeStyle = '#cdffff';
+    c.lineWidth = 4;
+    c.stroke();
+    const h = (96 * p.reservoir) / p.level.sample;
+    if (h > 0) {
+      const water = c.createLinearGradient(0, 89, 0, 185);
+      water.addColorStop(0, '#72faff');
+      water.addColorStop(1, '#087eba');
+      c.fillStyle = water;
+      c.beginPath();
+      c.roundRect(141, 185 - h, 102, h, 11);
+      c.fill();
+    }
+    if (!p.pouring) glow(c, tap.x, tap.y, 77, '255,202,89', 0.62);
+    draw(c, p.pouring ? 'open' : 'hatch', tap.x, tap.y, 1.08);
+    c.restore();
+    jet(c, p.incoming, p.age, stopper.y + (p.funnelLine - 50) * p.funnelScale);
     // Every marker removed here is drawn travelling through the vent.
     for (let i = p.escaped.length; i < p.specks; i++) {
       const x = pos.x + ((i * 59) % 170) - 85;
@@ -184,21 +223,36 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     c.restore();
     draw(c, 'vent', left + 64, stopper.y - 85);
     draw(c, 'stopper', stopper.x, stopper.y, 1.3);
-    if (!p.open) glow(c, vent.x, vent.y, 71, '255,205,87', 0.38);
+    if (p.canVent && !p.open) glow(c, vent.x, vent.y, 88, '255,205,87', 0.62);
     draw(c, p.open ? 'open' : 'hatch', vent.x, vent.y, 1.1);
-    for (const g of p.gauges) {
-      if (p.grip?.gaugeId === g.id || p.observedSites.has(g.id))
-        glow(c, g.x, g.y, 95, g.id ? '255,211,115' : '149,249,255', p.grip?.gaugeId === g.id ? 0.54 : 0.18);
-      readingCue(c, p, g);
-    }
-    if (p.open) {
-      for (const time of p.escaped) {
-        const k = (p.age - time) * 309;
-        if (k <= 0 || k > 394) continue;
-        const x = left + clamp(k - 138, 0, 125);
-        const y = stopper.y - Math.min(138, k) - Math.max(0, k - 263);
-        draw(c, 'gas-speck', x, y, 1.16, 1.16, 1 - smooth((k - 318) / 76));
+    if (p.blocked) {
+      c.save();
+      c.translate(inlet.x, stopper.y + 43);
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      for (let i = 0; i < 3; i++) {
+        const u = reduced.matches ? i / 3 : (p.age * 1.35 + i / 3) % 1;
+        c.globalAlpha *= 0.98;
+        c.strokeStyle = '#ffe382';
+        c.lineWidth = 5.8;
+        const y = 38 - u * 55;
+        c.beginPath();
+        c.moveTo(-11, y + 8);
+        c.lineTo(0, y);
+        c.lineTo(11, y + 8);
+        c.stroke();
       }
+      c.restore();
+    }
+    for (const time of p.escaped) {
+      const k = (p.age - time) * 309;
+      if (k <= 0 || k > 394) continue;
+      const x = left + clamp(k - 138, 0, 125);
+      const y = stopper.y - Math.min(138, k) - Math.max(0, k - 263);
+      const fade = 1 - smooth((k - 318) / 76);
+      glow(c, x, y, 21, '255,203,78', 0.6 * fade);
+      draw(c, 'gas-speck', x, y, 2.2, 2.2, fade);
+      arc(c, x, y, 9, 'rgba(255,227,118,' + fade + ')', 2.5);
     }
   }
   return (c: Brush, p: Air) => {

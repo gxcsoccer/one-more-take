@@ -39,9 +39,9 @@ describe('An upside down glass', () => {
     expect(((p.capacity - area(below(poly, p.line))) * p.pressure) / p.air).toBeCloseTo(1, 4);
     p.up();
     hold(p, 1.5);
-    expect(p.funnel || p.docked).toBe(false);
-    expect(p.centre.y).toBeLessThan(diving.landing.y - 40);
-    expect(p.bonus).toBe(false);
+    expect(p.docked).toBe(true);
+    expect(p.centre.y).toBe(diving.landing.y);
+    expect(p.bonus).toBe(true);
   });
   it.each([1, -1])('releases air from the higher lip only after sufficient tilt (%s)', (sign) => {
     const p = lab();
@@ -73,7 +73,7 @@ describe('An upside down glass', () => {
     right(p);
     expect(p.docked).toBe(true);
     expect(p.air).toBeCloseTo(left, 4);
-    expect(p.bonus).toBe(true);
+    expect(p.bonus).toBe(false);
     hold(p, 1.03);
     expect(p.blend).toBeGreaterThan(0.1);
     expect(p.blend).toBeLessThan(1);
@@ -101,43 +101,67 @@ describe('An upside down glass', () => {
     expect(p.air).toBeCloseTo(p.capacity, 4);
     expect(p.centre).toEqual(diving.start);
     expect(p.bonus).toBe(false);
-    dive(p, -127);
-    hold(p, 0.5);
-    p.up();
     right(p);
     expect(p.docked).toBe(true);
-    expect(p.bonus).toBe(false);
-  });
-  it('keeps a blocked funnel full until vented and tracks both water and displaced air', () => {
-    const p = lab();
-    dive(p, 127);
-    hold(p, 0.4);
-    p.up();
-    right(p);
-    hold(p, 6);
-    expect(p.funnel).toBe(true);
-    expect(p.sample).toBe(diving.sample);
-    expect(p.volume + p.transit).toBe(0);
-    expect(p.escaped).toHaveLength(0);
-    expect(p.down(p.inlet)).toBe(true);
-    p.up(true);
-    expect(p.observation).toEqual([0, 2]);
-    for (const point of [p.inlet, { x: 500, y: 646 }]) {
-      expect(p.down(point)).toBe(true);
-      hold(p, 0.24);
-      p.up();
-    }
-    expect(p.observation).toEqual([2, 2]);
-    expect(p.volume).toBe(0);
-    expect(p.down(p.vent)).toBe(true);
-    p.up();
-    for (let k = 0; k < 260; k++) {
-      p.step();
-      expect(p.volume + p.sample + p.transit).toBeCloseTo(diving.sample, 7);
-      expect(p.escaped.length).toBe(Math.floor((p.volume * p.specks) / p.bottle.capacity));
-    }
-    expect(p.volume).toBeCloseTo(diving.sample);
-    expect(p.escaped.length).toBeGreaterThan(5);
+    expect(p.bonus).toBe(true);
+    hold(p, 2);
+    pour(p, true);
     expect(p.won?.stars).toEqual([true, true, true]);
   });
+  function tap(p: Air, q: { x: number; y: number }) {
+    expect(p.down(q)).toBe(true);
+    p.up();
+  }
+  function pour(p: Air, interrupt: boolean) {
+    expect(p.funnel).toBe(true);
+    expect(p.down(p.vent)).toBe(false);
+    expect(p.sample + p.transit + p.volume).toBe(0);
+    tap(p, p.tap);
+    const run = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        p.step();
+        expect(p.reservoir + p.inputWater + p.sample + p.transit + p.volume).toBeCloseTo(diving.sample, 7);
+        expect(p.escaped.length).toBe(Math.floor((p.volume * p.specks) / p.bottle.capacity));
+      }
+    };
+    run(92);
+    expect(p.sample).toBeCloseTo(diving.sample, 7);
+    expect(p.blocked).toBe(true);
+    expect(p.volume + p.transit).toBe(0);
+    tap(p, p.vent);
+    run(48);
+    if (interrupt) {
+      tap(p, p.vent);
+      run(40);
+      const stopped = p.volume;
+      expect(stopped).toBeGreaterThan(0);
+      expect(stopped).toBeLessThan(diving.sample);
+      run(10);
+      expect(p.volume).toBe(stopped);
+      tap(p, p.vent);
+    }
+    run(211);
+    expect(p.volume).toBeCloseTo(diving.sample);
+    expect(p.escaped.length).toBeGreaterThan(5);
+  }
+  it.each([
+    [0, false, true, false],
+    [128, true, false, true],
+    [106, true, true, true],
+  ] as const)(
+    'lets a sealed bell arrive and separates saved air from discoveries (%i)',
+    (dx, interrupt, bonus, finds) => {
+      const p = lab();
+      if (dx) {
+        dive(p, dx);
+        hold(p, 0.46);
+        p.up();
+        expect(p.wet).toBe(false);
+      }
+      right(p);
+      hold(p, 2);
+      pour(p, interrupt);
+      expect(p.won?.stars).toEqual([true, bonus, finds]);
+    }
+  );
 });

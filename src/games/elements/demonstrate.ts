@@ -43,7 +43,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'pour':
       return p instanceof Pour ? [drag(p.handle(), at(535, 196), 0.58, 0.86, 1.06)] : [];
     case 'air':
-      return [drag(at(512, 105), at(633, 305), 0.4, 1.09, 1.14)];
+      return [drag(at(512, 105), at(512, 346), 0.13, 0.74, 1.05)];
     case 'pressure':
       return [drag(at(l.chambers[0], 185), at(l.chambers[0], 305), 0.46, 1.03, 0.96)];
     case 'balance':

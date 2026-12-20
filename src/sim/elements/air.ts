@@ -22,9 +22,6 @@ interface Bubble {
 // Water height in picture units giving one atmosphere of pressure.
 // The visual depth is exaggerated so compression is visible in a short dive.
 const head = 1750;
-// The downward force on the rail cannot seat a full bell. As air escapes,
-// the lift falls until both contacts can reach the base.
-const seatFraction = 0.935;
 export class Air extends Lab<AirLevel> {
   readonly inside: Profile;
   readonly lip: number;
@@ -54,7 +51,12 @@ export class Air extends Lab<AirLevel> {
   air: number;
   line: number;
   wetAt = -1;
-  private soaked = false;
+  readonly tap = { x: 304, y: 137 };
+  readonly nozzle = { x: 450, y: 164 };
+  readonly incoming: Drop[] = [];
+  pouring = false;
+  reservoir: number;
+  filledAt = -1;
   private settling = false;
   dockedAt = -1;
   funnelAt = -1;
@@ -62,7 +64,7 @@ export class Air extends Lab<AirLevel> {
   landedAt = -1;
   entry = [-1, -1];
   spill = 0;
-  sample: number;
+  sample = 0;
   volume = 0;
 
   constructor(l: AirLevel, g: Geometry) {
@@ -83,30 +85,26 @@ export class Air extends Lab<AirLevel> {
     this.air = this.capacity;
     this.line = this.centre.y;
     this.bottle = new Vessel(g, 'bottle', 430);
-    this.sample = l.sample;
+    this.reservoir = l.sample;
     this.equilibrium(false);
   }
   get bonus() {
-    return this.docked && !this.soaked;
+    return this.docked && this.comparison[0] >= this.comparison[1];
   }
-  get lightEnough() {
-    return this.air <= this.capacity * seatFraction;
+  get comparison(): [number, number] {
+    return [Math.floor((100 * this.air) / this.capacity), 90];
   }
   get blend() {
     return this.funnel ? 1 : this.docked ? smooth((this.age - this.dockedAt - 0.76) / 1.04) : 0;
   }
-  get gauges() {
-    if (!this.funnel) return [];
-    return [
-      { id: 0, x: this.inlet.x, y: this.stopper.y - 137 },
-      { id: 1, x: this.stopper.x, y: this.level.bottle.y - 116 },
-    ];
+  get blocked() {
+    return this.sample > 0 && !this.open;
   }
-  protected gaugeAt(p: Point) {
-    if (!this.funnel || near(p, this.vent, 74)) return;
-    const [liquid, air] = this.gauges;
-    if (rect(p, { x: liquid.x, y: this.stopper.y - 83 }, 267, 214)) return liquid;
-    if (rect(p, { x: air.x, y: this.stopper.y + 158 }, 246, 322)) return air;
+  get canVent() {
+    return this.filledAt >= 0 && this.age - this.filledAt >= 0.26 && this.sample > 0;
+  }
+  get inputWater() {
+    return this.incoming.reduce((a, d) => a + d.amount, 0);
   }
   get funnel() {
     return this.funnelAt >= 0;
@@ -153,18 +151,17 @@ export class Air extends Lab<AirLevel> {
     return 1 + Math.max(0, this.line - this.level.outside) / head;
   }
   guide() {
-    if (this.funnel) return this.open ? [] : [this.vent];
+    if (this.funnel) return !this.pouring ? [this.tap] : this.canVent && !this.open ? [this.vent] : [];
     if (this.docked || this.wet) return [];
     const start = this.local({ x: 0, y: -317 });
-    const target = this.lightEnough ? 0 : this.tilt < 0 ? -0.46 : 0.46;
-    const d = target - this.tilt;
+    const d = -this.tilt;
     return [start, { x: start.x + d * 224 + Math.sign(d) * 18, y: start.y + this.level.landing.y - this.centre.y }];
   }
   pick(p: Point): Handle | undefined {
     if (this.funnel) {
-      if (!this.open && (near(p, this.vent, 74) || near(p, { x: this.vent.x, y: this.vent.y + 29 }, 51)))
-        return ['vent', p];
-      if (!this.open) this.reject(p, 'hatch');
+      if (!this.pouring && (near(p, this.tap, 76) || rect(p, { x: 199, y: 147 }, 173, 136))) return ['tap', p];
+      if (this.canVent && near(p, this.vent, 72)) return ['vent', p];
+      if (!this.open) this.reject(p, this.pouring ? 'hatch' : 'funnel');
       return;
     }
     if (this.wet || this.docked) return;
@@ -187,19 +184,27 @@ export class Air extends Lab<AirLevel> {
     this.centre = { x: this.level.landing.x, y: this.safeDepth() };
   }
   private safeDepth() {
-    const lift = 78 * clamp((this.air / this.capacity - seatFraction) / (1 - seatFraction));
-    const room = this.level.landing.y - Math.max(lift, this.lip * Math.abs(Math.sin(this.tilt)));
+    // A vertical push can reach the bottom at full pressure. The lower
+    // lip of a tilted bell, not its centre, stops at the landing.
+    const room = this.level.landing.y - this.lip * Math.abs(Math.sin(this.tilt));
     return Math.min(this.depth, room);
   }
   drop(g: Grip) {
+    if (g.part === 'tap') {
+      if (near(g.point, g.start, 68)) this.pouring = true;
+      return;
+    }
     if (g.part === 'vent') {
-      if (near(g.point, this.vent, 85)) {
-        this.ventAt = this.age;
+      if (this.canVent && near(g.point, this.vent, 85)) {
+        if (this.open) {
+          if (this.volume > 0) this.observedSites.add(1);
+          this.ventAt = -1;
+        } else this.ventAt = this.age;
       } else this.reject(g.point, 'hatch');
       return;
     }
     if (this.wet) return;
-    this.settling = g.lifted && this.tilt === 0 && this.lightEnough;
+    this.settling = g.lifted && this.tilt === 0;
     if (!this.settling || !near(this.centre, this.level.landing, 24)) this.demonstrate();
     if (!g.lifted) this.reject(g.start, 'landing');
   }
@@ -208,6 +213,7 @@ export class Air extends Lab<AirLevel> {
     this.spill += n;
     while (this.spill > this.capacity * 0.011) {
       this.spill -= this.capacity * 0.011;
+      this.observedSites.add(0);
       const k = this.bubbles.length;
       this.bubbles.push({
         origin: from,
@@ -242,8 +248,18 @@ export class Air extends Lab<AirLevel> {
     this.line = (lo + hi) / 2;
   }
   private fill() {
-    if (!this.open) return false;
-    const amount = Math.min(this.sample, dt * (39 + 25 * Math.sqrt(this.sample / this.level.sample)));
+    if (this.pouring && this.reservoir > 0) {
+      const amount = Math.min(this.reservoir, dt * 144);
+      this.reservoir -= amount;
+      this.incoming.push({ from: this.nozzle, start: this.age, amount });
+    }
+    if (this.incoming.length) {
+      const line = this.stopper.y + (this.funnelLine - 50) * this.funnelScale;
+      while (this.incoming.length && dropY(this.incoming[0], this.age) >= line)
+        this.sample += this.incoming.shift()!.amount;
+      if (!this.incoming.length && !this.reservoir) this.filledAt = this.age;
+    }
+    const amount = this.open ? Math.min(this.sample, dt * (44 + 25 * Math.sqrt(this.sample / this.level.sample))) : 0;
     if (amount > 0) {
       this.sample -= amount;
       this.stream.push({ from: this.inlet, start: this.age, amount });
@@ -308,7 +324,6 @@ export class Air extends Lab<AirLevel> {
     if (this.line <= keel) {
       this.wetAt = this.age;
       this.reject(this.boat, 'paper-boat');
-      this.soaked = true;
     } else if (this.settling && !this.holding && near(this.centre, this.level.landing, 24)) {
       this.centre = { ...this.level.landing };
       this.tilt = 0;

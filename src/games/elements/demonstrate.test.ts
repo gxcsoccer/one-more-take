@@ -54,9 +54,9 @@ describe('First gestures', () => {
         expect(p.load).toBe(0);
       }
       if (p instanceof Air) {
-        expect(p.lightEnough).toBe(true);
-        expect(p.docked || p.wet).toBe(false);
-        expect(p.tilt).toBeGreaterThan(0.25);
+        expect(p.docked).toBe(true);
+        expect(p.wet).toBe(false);
+        expect(p.air).toBe(p.capacity);
       }
       if (p instanceof Pressure) {
         expect(p.open || p.latched).toBe(false);
