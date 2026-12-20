@@ -118,6 +118,23 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
         .locator('body>canvas')
         .evaluate((el) => Array.from(el.getContext('2d').getImageData(38, 100, 1, 1).data));
       assert(pixel[1] > 30, 'End frame was cleared');
+      // Grow keeps its seed anchor and full play area when the tabs move.
+      for (const [w, h] of [
+        [568, 320],
+        [844, 390],
+      ]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        const anchored = await page.locator('body>canvas').evaluate((canvas) => {
+          const { a, e, f } = canvas.getContext('2d').getTransform();
+          return (
+            Math.abs(a * 720 - canvas.height) < 0.01 &&
+            Math.abs(e - canvas.width / 2) < 0.01 &&
+            Math.abs(f - (canvas.height * 2) / 3) < 0.01
+          );
+        });
+        assert(anchored, 'Grow shifted at ' + w + ' × ' + h);
+      }
       await page.setViewportSize({ width, height });
       await page.evaluate(() => window.dispatchEvent(new Event('resize')));
       await wait(0.25);

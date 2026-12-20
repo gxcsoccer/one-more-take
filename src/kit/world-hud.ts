@@ -163,5 +163,12 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
       buttons.style.top = (((y + 86 * size) * v.scale + v.top) / v.height) * 100 + '%';
     }
   }
-  return { reset, refresh, draw };
+  // Include the gap at the occupied edge. Read during frame(), when
+  // the tabs may have moved from top to bottom or wrapped to two rows.
+  function height() {
+    const r = row.getBoundingClientRect();
+    const h = document.documentElement.clientHeight;
+    return r.top < h - r.bottom ? { top: r.bottom, bottom: 0 } : { top: 0, bottom: h - r.top };
+  }
+  return { reset, refresh, draw, height };
 }

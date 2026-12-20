@@ -15,10 +15,24 @@ export interface View {
 interface Frame {
   width: number;
   height: number;
+  // Reserve space at the canvas edges in CSS pixels before fitting.
+  inset?: { top: number; bottom: number };
   // Grow anchors the seed at a fraction of the screen. Other worlds
   // centre a rectangle with its origin at the upper left.
   anchor?: { x: number; y: number };
 }
+type Size = Pick<HTMLCanvasElement, 'width' | 'height' | 'clientWidth' | 'clientHeight'>;
+
+export function worldView(frame: Frame, { width, height, clientWidth: w, clientHeight: h }: Size): View {
+  const edge = Math.min(h - 1, Math.max(0, frame.inset?.top ?? 0));
+  const available = Math.max(1, h - edge - Math.max(0, frame.inset?.bottom ?? 0));
+  const box = (available * height) / h;
+  const scale = Math.min(width / frame.width, box / frame.height);
+  const left = frame.anchor ? width * frame.anchor.x : (width - frame.width * scale) / 2;
+  const top = (edge * height) / h + (frame.anchor ? box * frame.anchor.y : (box - frame.height * scale) / 2);
+  return { width, height, left, top, scale, unit: (scale * w) / width };
+}
+
 interface World {
   select(id: number): Promise<boolean>;
   start(id: number, intro: boolean, fromTab: boolean): void;
@@ -76,14 +90,10 @@ export function worldScene(
         return;
       }
       const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3300000 / (w * h)));
-      const width = (canvas.width = Math.round(w * density)),
-        height = (canvas.height = Math.round(h * density));
-      const frame = world.frame?.() ?? { width: 1024, height: 768 };
-      const scale = Math.min(width / frame.width, height / frame.height);
-      const left = frame.anchor ? width * frame.anchor.x : (width - frame.width * scale) / 2;
-      const top = frame.anchor ? height * frame.anchor.y : (height - frame.height * scale) / 2;
-      v = { width, height, left, top, scale, unit: (scale * w) / width };
-      c.setTransform(scale, 0, 0, scale, left, top);
+      canvas.width = Math.round(w * density);
+      canvas.height = Math.round(h * density);
+      v = worldView(world.frame?.() ?? { width: 1024, height: 768 }, canvas);
+      c.setTransform(v.scale, 0, 0, v.scale, v.left, v.top);
       // A completed world has no animation frames left to repaint it.
       world.draw(c, v);
       queue();
