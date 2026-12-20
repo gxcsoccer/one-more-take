@@ -52,6 +52,9 @@ async function run() {
     // landscapes every frame and dropped the tablet viewport below 30 fps.
     c.imageSmoothingQuality = 'low';
     last = 0;
+    // Resizing clears the bitmap. Restore it before the next paint even
+    // when the browser is suspending the animation clock.
+    draw();
     queue();
   }
   let ticket = 0;
@@ -85,6 +88,18 @@ async function run() {
     carry = 0;
     resize();
   }
+  function draw() {
+    ground(c, p, v);
+    if (guide && guide.alpha > 0) {
+      c.save();
+      c.globalAlpha = guide.alpha;
+      paint(c, art, guide.p, true);
+      c.restore();
+    }
+    paint(c, art, p);
+    if (guide?.hand.alpha) art.draw(c, 'hand', guide.hand.x, guide.hand.y, 1, 1, guide.hand.alpha);
+    hud.draw(c, p, v);
+  }
   function tick(now: number) {
     raf = 0;
     if (document.hidden) return;
@@ -100,16 +115,7 @@ async function run() {
         if (guide.done) guide = undefined;
       }
     }
-    ground(c, p, v);
-    if (guide && guide.alpha > 0) {
-      c.save();
-      c.globalAlpha = guide.alpha;
-      paint(c, art, guide.p, true);
-      c.restore();
-    }
-    paint(c, art, p);
-    if (guide?.hand.alpha) art.draw(c, 'hand', guide.hand.x, guide.hand.y, 1, 1, guide.hand.alpha);
-    hud.draw(c, p, v);
+    draw();
     if (!p.won || p.age - p.won.age < 2.1) queue();
   }
   window.addEventListener('resize', resize);

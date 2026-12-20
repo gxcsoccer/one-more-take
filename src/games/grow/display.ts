@@ -76,7 +76,7 @@ function icon(c: Brush, art: Art, n: number, p: Plant) {
   }
 }
 function badge(c: Brush, art: Art, p: Plant, x: number, y: number, scale: number, i: number, at?: number) {
-  const on = scores(p)[i];
+  const on = !!p.won && scores(p)[i];
   const k = at === undefined ? 1 : smooth(at / 0.24);
   c.save();
   c.translate(x, y);

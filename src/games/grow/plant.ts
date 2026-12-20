@@ -121,7 +121,8 @@ function roots(c: Brush, p: Plant, art: Art) {
     if (y > a.y) filled.push({ x: w.x, y: Math.min(y + 3, w.y + w.ry) });
     vein(c, filled);
     const wave = (p.age - w.since) / 0.16;
-    if (wave <= 1) arc(c, a.x, a.y, 6 + 11 * smooth(wave), 'rgba(134,245,255,' + (1 - smooth(wave)) + ')', 2);
+    if (wave <= 1 && w.contact)
+      arc(c, w.contact.x, w.contact.y, 6 + 11 * smooth(wave), 'rgba(134,245,255,' + (1 - smooth(wave)) + ')', 2);
     for (let s = marched % 41; s < Math.min(marched + 0.01, len); s += 41) {
       drop(c, soil(along(w.route, len - s)), false, soil(along(w.route, len - s + 12)));
     }
@@ -156,8 +157,8 @@ function leafImage(c: Brush, art: Art, p: Plant, l: Leaf) {
     drop(c, at(u * 0.83), false, at(u * 0.83 - 0.1), 0.74 * Math.sin(u * Math.PI));
   }
   if (l.lit && l.wet && l.open >= 1) {
-    const a = { x: b.x + b.reach * 0.07 * l.side, y: b.y - b.reach * 0.14 };
-    drop(c, a, true, { x: a.x + 2, y: a.y - 9 }, 0.39 + smooth(l.made) * 0.85);
+    const a = { x: b.x, y: b.y };
+    drop(c, a, true, { x: a.x + 2, y: a.y - 9 }, smooth(l.made));
     for (let i = 0; i < 4; i++) {
       const k = (p.age * 0.51 + i * 0.25) % 1;
       const x = b.x + Math.sin(i * 9) * b.reach * 0.28;
@@ -248,11 +249,7 @@ function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
     const light = sun(p);
     const backlit = 1 - smooth((Math.hypot(goal.x - light.x, goal.y - light.y) - 67) / 97);
     if (backlit > 0) {
-      const shade = c.createRadialGradient(goal.x, goal.y, 40, goal.x, goal.y, 82);
-      shade.addColorStop(0, 'rgba(23,52,65,' + 0.61 * backlit + ')');
-      shade.addColorStop(1, '#17344100');
-      c.fillStyle = shade;
-      c.fillRect(goal.x - 82, goal.y - 82, 164, 164);
+      art.rim(c, goal.x, goal.y, backlit);
     }
     art.draw(c, 'flower-0', goal.x, goal.y);
     return;
@@ -359,7 +356,7 @@ export function paint(c: Brush, art: Art, p: Plant, ghost = false) {
   for (const g of p.gold) {
     const d = ((p.age - g.start) / g.duration) * (g.leaf.joint.s + g.reach);
     if (d < g.reach) vein(c, [goldAt(p, g, 0), goldAt(p, g, g.reach * 0.52), goldAt(p, g, g.reach)], true);
-    drop(c, goldAt(p, g, d), true, goldAt(p, g, d - 14));
+    drop(c, goldAt(p, g, d), true, goldAt(p, g, Math.max(0, d - 14)));
   }
   if (ghost) return;
   for (let i = 0; i < p.level.goals.length; i++) bloom(c, art, p, p.level.goals[i], p.shoots[i]);

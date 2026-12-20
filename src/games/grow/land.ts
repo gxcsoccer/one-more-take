@@ -37,8 +37,9 @@ export function landscape(art: Art) {
       { wall, scale, rocks } = p.level;
     const k = phase(p),
       t = p.age,
-      light = sun(p);
-    const dusk = smooth((k / p.level.day - 0.76) / 0.24);
+      dawn = k - p.level.day - p.level.night,
+      light = dawn >= -0.91 ? sun({ ...p, time: 0 }) : sun(p);
+    const dusk = smooth((k / p.level.day - 0.76) / 0.24) * (1 - smooth((dawn + 1.66) / 1.06));
     const night = smooth((k - p.level.day + 0.6) / 0.6) * (1 - smooth((k - p.level.day - p.level.night + 0.6) / 0.6));
     c.fillStyle = art.gradient(c, dusk, scale);
     c.fillRect(-half, top, half * 2, h);
@@ -57,6 +58,8 @@ export function landscape(art: Art) {
     let shadow = wall.x;
     if (light.x > wall.x && light.y < wall.y) {
       shadow = wall.x + (wall.y * (light.x - wall.x)) / (wall.y - light.y);
+      c.save();
+      c.globalAlpha = 1 - night;
       const shade = c.createLinearGradient(wall.x, wall.y, shadow, 0);
       shade.addColorStop(0, '#1e3458da');
       shade.addColorStop(0.5, '#152d4ab8');
@@ -70,6 +73,7 @@ export function landscape(art: Art) {
       c.lineTo(wall.x, 0);
       c.fillStyle = shade;
       c.fill();
+      c.restore();
     }
     const wallScale = -wall.y / 211;
     draw(c, 'wall', wall.x, wall.y, wallScale);
@@ -94,6 +98,7 @@ export function landscape(art: Art) {
       c.beginPath();
       c.rect(shadow, -30, wall.x - shadow, 50);
       c.clip();
+      c.globalAlpha = 1 - night;
       tileRow('grass-shade');
       c.restore();
     }

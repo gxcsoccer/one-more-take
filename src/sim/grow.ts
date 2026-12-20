@@ -60,7 +60,7 @@ export interface Level {
 }
 type Axis = { path: Path; start: number };
 export type Shoot = Axis & { goal: Point; opened?: number };
-export type Pocket = Source & { stock: number; route?: Path; since: number };
+export type Pocket = Source & { stock: number; route?: Path; contact?: Point; since: number };
 export type Leaf = {
   joint: Node;
   shoot: Shoot;
@@ -178,7 +178,9 @@ export function world(p: Plant, q: Point): Point {
 }
 export function blade(p: Plant, leaf: Leaf) {
   const anchor = world(p, leaf.joint);
-  const flutter = warning(p) * (0.13 * Math.sin(39 * p.age) - 0.09 * leaf.side);
+  // Keep the warning at the tip to three picture units at most.
+  const w = warning(p);
+  const flutter = (w * (1 + 2 * w) * Math.sin(39 * p.age)) / leaf.length;
   const angle =
     -0.35 + leaf.droop * 1.04 + flutter + 0.04 * Math.sin(3.08 * p.age + leaf.joint.s) - p.wind * leaf.side * 0.46;
   const reach = (0.28 + smooth(leaf.open) * 0.72) * leaf.length;
@@ -315,7 +317,10 @@ function rootStep(p: Plant, d: Drag) {
   p.support = clamp(Math.max((span.right - span.left) / 182, span.depth / 164));
   for (const w of p.water)
     if (inside(q, w, 0)) {
-      if (!w.route) w.since = p.age;
+      if (!w.route) {
+        w.since = p.age;
+        w.contact = { ...q };
+      }
       if (!w.route || dist(w, q) < dist(w, tip(w.route))) w.route = root.path.slice();
     }
 }
@@ -426,7 +431,7 @@ function supply(p: Plant) {
     leaf.made += dt * rate;
     if (leaf.made >= 1) {
       leaf.made -= 1;
-      const reach = 0.68 * leaf.length;
+      const reach = 0.62 * leaf.length;
       p.gold.push({ leaf, start: p.age, reach, duration: (leaf.joint.s + reach) / 268 });
     }
   }

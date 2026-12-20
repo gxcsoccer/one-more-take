@@ -37,6 +37,34 @@ export async function loadArt(level: number) {
     }
     return color;
   }
-  return { assets, images, draw, gradient, select };
+  // A small dilation of the actual outline gives the petals contrast
+  // when backlit without dimming the sun inside the outline.
+  const edge = document.createElement('canvas');
+  const flower = assets['flower-0'];
+  edge.width = 2 * flower.w + 8;
+  edge.height = 2 * flower.h + 8;
+  const g = edge.getContext('2d')!;
+  // Keep the diffuse glow out of the silhouette. Repeatedly blending
+  // its faint alpha would otherwise leave a dark disc across the sun.
+  const outline = document.createElement('canvas');
+  outline.width = flower.w * 2;
+  outline.height = flower.h * 2;
+  const ink = outline.getContext('2d')!;
+  ink.drawImage(images['flower-0'], 0, 0);
+  const mask = ink.getImageData(0, 0, outline.width, outline.height);
+  for (let i = 3; i < mask.data.length; i += 4) mask.data[i] = (mask.data[i] - 166) * 3;
+  ink.putImageData(mask, 0, 0);
+  for (const dx of [-3, 0, 3])
+    for (const dy of [-3, 0, 3]) g.drawImage(outline, 4 + dx, 4 + dy, flower.w * 2, flower.h * 2);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = '#143641';
+  g.fillRect(0, 0, edge.width, edge.height);
+  function rim(c: Brush, x: number, y: number, strength: number) {
+    c.save();
+    c.globalAlpha *= 0.8 * strength;
+    c.drawImage(edge, x - flower.ax - 2, y - flower.ay - 2, edge.width / 2, edge.height / 2);
+    c.restore();
+  }
+  return { assets, images, draw, gradient, select, rim };
 }
 export type Art = Awaited<ReturnType<typeof loadArt>>;
