@@ -16,7 +16,6 @@ interface Goals {
     stars: readonly boolean[];
     shortfall(i: number): string;
     detail?(c: Brush): void;
-    x?: number;
     y?: number;
   };
 }
@@ -140,7 +139,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
       c.restore();
     }
     if (!r || t < 0.52) return;
-    const x = r.x ?? left + v.width / v.scale - 142 * size;
+    const x = left + v.width / v.scale - 142 * size;
     // The extra row is reserved only when the world has a visible trace.
     const y = r.y ?? top + v.playBottom / v.scale - 214 * size;
     const rowY = r.detail ? -73 : 0;
