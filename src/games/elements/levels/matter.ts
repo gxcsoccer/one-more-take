@@ -34,7 +34,7 @@ export const relay: PourLevel = {
   target: 150,
   receiver: { x: 713, y: 636 },
   goalIcon: 'cylinder',
-  bonusIcon: 'jug-grip',
+  bonusIcon: 'volume-mark',
   observationIcon: 'volume-mark',
 };
 export const measure: PourLevel = {
@@ -43,10 +43,15 @@ export const measure: PourLevel = {
   task: 'measure',
   shapes: ['bottle', 'bowl'],
   supply: [140, 180],
+  stones: [
+    { ml: 20, at: { x: 246, y: 285 } },
+    { ml: 10, at: { x: 246, y: 487 } },
+  ],
+  goalMark: 200,
   target: 180,
-  receiver: { x: 697, y: 632 },
+  receiver: { x: 697, y: 681 },
   goalIcon: 'stone',
-  bonusIcon: 'cylinder',
+  bonusIcon: 'stone',
   observationIcon: 'volume-mark',
 };
 export const diving: AirLevel = {

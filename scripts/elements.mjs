@@ -303,33 +303,41 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(1);
     await level(2, 3680);
     await capture('m2a');
-    await hold(138, 402, 154);
-    await tilt([139, 402], [513, 207], 730, 1720, 'm2b');
-    await wait(2350);
-    await capture('m2d');
-    await hold(154, 412, 135);
-    await tilt([165, 403], [525, 184], 700, 1800, 'm2e');
-    await wait(2700);
-    await capture('m2f');
-    await tilt([150, 403], [530, 175], 720, 1770, 'm2g');
-    await wait(3200);
+    const pours = [
+      [[111, 387], [435, 305], 584],
+      [[155, 408], [558, 427], 711],
+      [[115, 352], [450, 264], 975],
+    ];
+    for (const [i, [grab, aim, ms]] of pours.entries()) {
+      await tilt(grab, aim, 622, ms, 'm2-' + i);
+      await wait(748);
+      await capture('m2pause' + i);
+      await tilt(grab, aim, 630, 2470, 'm2more' + i);
+      await wait(i === 2 ? 2800 : 1380);
+      await capture('m2after' + i);
+    }
     await state(2);
-    await level(3, 3670);
+    await level(3, 3620);
     await capture('m3a');
-    await hold(829, 394, 120);
-    await tilt([101, 551], [543, 283], 810, 1880, 'm3f');
-    await wait(2450);
+    await tilt([132, 273], [565, 350], 750, 1780, 'm3sample');
+    await wait(920);
+    await capture('m3short');
+    await hold(132, 273, 152);
+    await wait(580);
+    await capture('m3return');
+    await wait(1440);
+    await tilt([73, 535], [415, 285], 750, 2080, 'm3f');
+    await wait(1450);
     await capture('m3g');
-    await hold(697, 383, 118);
-    await wait(960);
+    await hold(697, 395, 163);
+    await wait(850);
     await capture('m3flow');
-    await wait(2810);
-    await hold(752, 386, 156);
+    await wait(2460);
     await capture('m3before');
-    await sw([279, 318], [620, 314], 730);
-    await wait(560);
+    await sw([246, 285], [620, 306], 725);
+    await wait(540);
     await capture('m3stone');
-    await wait(3690);
+    await wait(3120);
     await state(3);
     await level(4);
     await capture('m4a');

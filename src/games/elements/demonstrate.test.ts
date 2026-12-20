@@ -74,7 +74,7 @@ describe('First gestures', () => {
       }
       if (p instanceof Pour) {
         expect(p.received).toBeGreaterThan(10);
-        if (!p.relay) expect(p.source.id).toBe('flask');
+        if (!p.relay) expect(p.source.id).toBe('bottle');
       }
     });
 });
