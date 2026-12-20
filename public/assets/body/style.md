@@ -25,3 +25,11 @@
 | 骨和肌肉 | `upper-bone / forearm` 和 `thigh-bone / lower-leg / kneecap` 用 distal 对接。`flexor / extensor` 从肌腱起点朝右，原长 271。按两附着点连线转动，横缩放取长度比 k，纵缩放取 1/√k。弯臂时屈肌变短、伸肌变长。参考前臂局部附着点为 (59,−18) 和 (−14,29)。`catch` 锚在杯底，开口位置用 mouth。 |
 
 图示按交互需要放大肠壁、血管和粒子。时间来自模拟，触摸位置不插值。提示与色彩缓动统一为 E(u) = u²(3−2u)，u 取 0 至 1。
+
+## 分批加载
+
+`levels[String(n)]` 是第 n 关全部本地图层的 ID，关号从 1 开始。 轻量模式取 `compact[id] ?? assets[id].file`，路径相对清单。每个 ID 只解码一份。1× 版与原图共用逻辑尺寸和锚点。切关保留交集，释放旧关独用图。 共用提示图标如需贴图，可另从 `sharedUI.manifest` 按 ids 读取，常驻一份即可。 `decodedKiB` 按 RGBA 像素计算，不含画布、共享图标或浏览器额外开销。轻量模式从首关到末关依次约 10.1、5.1、13.0、23.2、13.0、9.8、5.0 MiB。
+
+1–2 · 整块、开裂、咀嚼和湿食团依次用 `bite → bite-split → bite-chewed → bolus`。碎屑和唾液可独立移动。食团半径 34，保持在食道半宽 42 内。3 · 胃出口 `sphincter-open` 与闭合态同锚，中心透明。只在模型允许时放行。
+
+6 · `gut-loop` 放在 runner.gut 附近，养分从 transfer 出发。`tread` 以 126 为周期横移，接地线在 y = 0。7 · `palm` 锚在腕关节，杯底贴 cup。`bone-solid / bone-ghost` 表示骨骼有无，腿部可把 `shoe` 锚在踝关节。
