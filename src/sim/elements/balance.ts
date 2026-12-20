@@ -23,7 +23,6 @@ export class Balance extends GridLab<BalanceLevel> {
   pulse = -1;
   open = false;
   nextVent = 0;
-  seen = false;
   settledAt = -1;
   readonly pans: number[];
   constructor(l: BalanceLevel) {
@@ -33,8 +32,17 @@ export class Balance extends GridLab<BalanceLevel> {
   get extra() {
     return this.field.amount[0] - 1;
   }
-  get bonus() {
+  get balanced() {
     return this.extra > 0 && this.pans.includes(1) && this.load(0) === this.load(1);
+  }
+  get comparison(): [number, number] {
+    return [this.extra, capacity];
+  }
+  get bonus() {
+    return this.full;
+  }
+  protected observe(id: number) {
+    if (this.extra > 0 && !this.open) super.observe(id);
   }
   get gauges() {
     return [0, 1].map((id) => ({ id, x: this.joint(id).x, y: this.floor(id) + 84 }));
@@ -83,7 +91,7 @@ export class Balance extends GridLab<BalanceLevel> {
     return this.follow(i, n < 0 ? this.level.weights[i].at : { x: this.joint(n).x + 63, y: this.floor(n) });
   }
   guide() {
-    if (this.open || (this.seen && this.load(0) === this.load(1))) return [];
+    if (this.open || this.balanced) return [];
     const i = this.level.weights.findIndex((w) => w.g === this.extra);
     const occupied = this.pans.findIndex((pan, j) => pan >= 0 && (pan === 0 || j !== i));
     if (occupied >= 0) {
@@ -178,7 +186,11 @@ export class Balance extends GridLab<BalanceLevel> {
     if (this.open && this.age >= this.nextVent) {
       this.add(-1);
       this.nextVent = this.age + 0.42;
-      if (!this.extra) this.open = false;
+      if (!this.extra) {
+        this.open = false;
+        this.observedSites.clear();
+        this.demonstrate();
+      }
     }
     // The central pivot has a weak centring spring. A damped torque
     // integration keeps quick strokes and reversals continuous.
@@ -186,15 +198,8 @@ export class Balance extends GridLab<BalanceLevel> {
     this.omega += (6.7 * delta * Math.cos(this.angle) - 79 * this.angle - 13 * this.omega) * dt;
     this.angle = clamp(this.angle + this.omega * dt, -0.35, 0.35);
     if (Math.abs(this.angle) >= 0.35) this.omega = 0;
-    if (this.extra > 0 && (this.angle < -0.048 || (delta === 0 && this.pans.includes(1)))) this.seen = true;
-    if (
-      !this.seen ||
-      this.holding ||
-      this.open ||
-      delta !== 0 ||
-      Math.abs(this.angle) > 0.012 ||
-      Math.abs(this.omega) > 0.052
-    ) {
+    // Equal empty balls are the starting observation, not the target.
+    if (!this.balanced || this.holding || this.open || Math.abs(this.angle) > 0.012 || Math.abs(this.omega) > 0.052) {
       this.settledAt = -1;
     } else if (this.settledAt < 0) this.settledAt = this.age;
     return this.settledAt >= 0 && this.age - this.settledAt > 0.84;

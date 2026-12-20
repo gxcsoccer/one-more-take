@@ -86,7 +86,8 @@ describe('Air on a balance', () => {
     read(p);
     place(p, 0);
     expect(p.load(0)).toBe(152);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.comparison).toEqual([2, 5]);
+    expect(p.won?.stars).toEqual([true, false, true]);
   });
   it('allows weighing before pumping and preserves the pans on tilt', () => {
     const p = new Balance(mass);
@@ -96,9 +97,9 @@ describe('Air on a balance', () => {
     read(p);
     inflate(p, 5);
     wait(p);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.won?.stars).toEqual([true, true, false]);
   });
-  it('can lose the extra air through the valve without using a weight', () => {
+  it('returns to the initial observation after venting and needs a weight to finish', () => {
     const p = new Balance(mass);
     inflate(p, 4);
     read(p);
@@ -116,6 +117,22 @@ describe('Air on a balance', () => {
     valve();
     wait(p, 220);
     expect(p.extra).toBe(0);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(p.won).toBeUndefined();
+    expect(p.observation).toEqual([0, 2]);
+    expect(p.guide()[0]).toEqual(p.pump);
+    inflate(p, 2);
+    place(p, 0);
+    expect(p.won?.stars).toEqual([true, false, false]);
+  });
+  it('does not award an empty balance after a single pump and a release', () => {
+    const p = new Balance(mass);
+    inflate(p);
+    expect(p.down(p.valve)).toBe(true);
+    p.up();
+    wait(p, 360);
+    expect(p.pans).toEqual([-1, -1]);
+    expect(p.extra).toBe(0);
+    expect(p.balanced).toBe(false);
+    expect(p.won).toBeUndefined();
   });
 });

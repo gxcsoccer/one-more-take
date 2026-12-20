@@ -134,6 +134,9 @@ export abstract class Lab<L extends Level = Level> {
   abstract advance(): boolean;
   abstract get bonus(): boolean;
   protected press(_g: Grip) {}
+  protected observe(id: number) {
+    this.observedSites.add(id);
+  }
   down(p: Point) {
     if (this.won || this.grip) return false;
     this.idle = 0;
@@ -192,7 +195,7 @@ export abstract class Lab<L extends Level = Level> {
       this.probeSites.forEach((q, i) => {
         if (!near(this.probe, q, 28)) return;
         Object.assign(this.probe, q);
-        this.observedSites.add(i);
+        this.observe(i);
       });
     } else {
       g.point = { x, y };
@@ -206,7 +209,7 @@ export abstract class Lab<L extends Level = Level> {
     else if (g.part === 'gauge') {
       // Ice may melt or a ball may fall while its dial is held.
       const reading = this.gauges.find((q) => q.id === g.gaugeId);
-      if (reading && (near(g.start, g.touch, 68) || near(reading, g.touch, 68))) this.observedSites.add(reading.id);
+      if (reading && (near(g.start, g.touch, 68) || near(reading, g.touch, 68))) this.observe(reading.id);
     } else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
     this.grip = undefined;
   }

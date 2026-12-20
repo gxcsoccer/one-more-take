@@ -25,7 +25,7 @@ export function balance(c: Brush, art: Art, p: Balance) {
   c.rotate(p.angle);
   draw(c, 'beam');
   c.restore();
-  if (p.seen && p.load(0) === p.load(1)) glow(c, axle.x, axle.y - 55, 52, '255,243,119', 0.35);
+  if (p.balanced) glow(c, axle.x, axle.y - 55, 52, '255,243,119', 0.35);
   for (let i = 0; i < 2; i++) {
     const q = p.joint(i),
       b = p.ball(i);
