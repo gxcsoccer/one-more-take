@@ -37,10 +37,7 @@
 | [01](https://github.com/gxcsoccer/one-more-take/blob/80defd2b6bc19775d03ff890cc6a4890cda54f7d/docs/art-prompts/scene01-night-set.md) | (-800, 570, 2000) | 13.8 | 0.519, 0.534, 1.07 | 第一波第 3 扇窗。灯 z = 64，鸭 x = −4，`cheer = 0.247`。保留金眼睛和大鸭影。 |
 | [02](../../src/scenes/02/set.ts) | (-2.6, 36, 173) | 9.18 | 0.366, 0.417, 1.462 | 用 `buildSet` 的第二次搜寻，时钟 1.844 秒，瞄准 `face`，`startled` 开，电量 0.83。 |
 | [03](scene03-wardrobe-props.md) | (136, 74, 234) | 9.18 | 0.692, 0.477, 1.697 | 灯口与幕上落点的投影横坐标为 −14.87 和 14.12。月牙沿光轴走到 0.348，转角 0。带试片的鸭子退场。 |
-| [04](https://github.com/gxcsoccer/one-more-take/blob/66fbf2eea457bb019cd3080a0234a46661578166/docs/art-prompts/scene04-bath-props.md) | (28, 96, 238) | 6.58 | 0.608, 0.451, 1.336 | 40°C 时让鸭子上跳 5.731。花帽在两位跟班头部中点偏 (−1.417, 7.458, 0.361)，倾角 0.286。留下小帽。 |
-| [05](https://github.com/gxcsoccer/one-more-take/blob/66fbf2eea457bb019cd3080a0234a46661578166/docs/art-prompts/scene05-ice-props.md) | (5, 80, 218) | 8.11 | 0.493, 0.411, 1.304 | 抵达终点，前脚融到末档，眼睛往下看。`CrownPivot` 转 −0.312，玻璃罩保持落下。 |
 | [06](scene06-hat-props.md) | (7, 80, 222) | 7.777 | 0.557, 0.413, 1.597 | 取胡子飞行的 55%，帘幕未合。胡子放大 1.481 倍，落点局部 x = 27.32，弧高 2.939。 |
-| [07](https://github.com/gxcsoccer/one-more-take/blob/66fbf2eea457bb019cd3080a0234a46661578166/docs/art-prompts/scene07-mail-props.md) | (9, 1.412, 99.5) | 25.541 | 0.566, 0.497, 2.042 | 用第 4 档、偏移 −1。信纸回升 1.919，章顶已松开，留湿角、墨迹和水珠。 |
 | [08](https://github.com/gxcsoccer/one-more-take/blob/937ce0e1c1112c7d695d28678ab8ecf5743e78a9/docs/art-prompts/scene08-van-props.md) | (5, 44, 210) | 11.222 | 0.491, 0.55, 1.139 | 用落货镜头，货车放在 (−8.13, 0.089, 9.441)，航向 −0.046。红靴在 (−6.34, 0.071, 36.255)，道具组比例 1.211。 |
 | [09](scene09-plant-props.md) | (8, 82, 228) | 8.025 | 0.601, 0.424, 1.209 | 第二天的雨，时钟 0.41，叶片展开。小伞按 `Snap` 扣到帽顶，比例 1.39。 |
 | [10](https://github.com/gxcsoccer/one-more-take/blob/041d3d915efb8e1daa67b7562c2e134bbc158832/docs/art-prompts/scene10-cookie-props.md) | (0, 72, 232) | 7.777 | 0.334, 0.371, 1.412 | 停在打嗝动作的 70.1%。摄影帽飞起，留气流和星星，收起取景框、放大镜和帽上的字卡。 |

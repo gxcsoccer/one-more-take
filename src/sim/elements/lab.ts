@@ -56,7 +56,6 @@ export abstract class Lab<L extends Level = Level> {
     return this.pressed || !!this.grip;
   }
   won?: { stars: Stars; at: number };
-  elapsed = 0;
   age = 0;
   started = false;
   idle = 0;
@@ -228,7 +227,6 @@ export abstract class Lab<L extends Level = Level> {
       this.idleStep();
       return;
     }
-    if (!this.won) this.elapsed += dt;
     this.boost = clamp(this.boost + ((this.grip?.part === 'flame' ? 1 : -1) * dt) / 0.18);
     const complete = this.advance();
     if (this.channel >= 0) this.record(this.channel, this.reading());

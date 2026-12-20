@@ -249,8 +249,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Air occupies space',
         },
         {
-          zh: '空气有质量',
-          en: 'Air has mass',
+          zh: '杯子里没有空气',
+          en: 'There is no air inside the glass',
         },
         {
           zh: '倒扣的杯子一入水就会装满水',
@@ -461,8 +461,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
         en: 'Compare the readings on both sides of the balance before and after pumping.',
       },
       why: {
-        zh: '物质都有质量，空气也是物质。',
-        en: 'All matter has mass, and air is matter.',
+        zh: '给同一个球打进更多空气，球就变重了。这说明空气有质量。',
+        en: 'The same ball is heavier with more air in it. This shows that air has mass.',
       },
       caption: {
         zh: '物质',

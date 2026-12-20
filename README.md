@@ -76,7 +76,7 @@ The playthrough for the four earlier scenes starts a local Vite server and check
 | `src/kit/stage.ts` | Table, room light, rendering and camera projection with framing supplied by the scene |
 | `src/kit/props/` | Reusable models, animation and grip positions |
 | `src/kit/run.ts`, `input.ts`, `hud.ts`, `quiz.ts` | Shared timing, prediction and reveal, controls, cards and reporter questions |
-| `src/kit/guidance.ts`, `rehearsal.ts` | Spoken goals, need badges, the pointing hand and a reversible opening demonstration |
+| `src/kit/guidance.ts`, `rehearsal.ts` | Spoken goals, the pointing hand and a reversible opening demonstration |
 | `src/kit/save.ts`, `evidence.ts` | Device preferences and an atomic per-scene checkpoint with its evidence |
 | `src/scenes/index.ts` | Slate order, stable links and dynamic imports |
 | `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/`, `src/scenes/11/` | Scene assembly, data, verdicts, hints and tests |

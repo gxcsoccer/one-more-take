@@ -40,7 +40,6 @@ describe('Heat 1', () => {
     expect(Math.max(...p.runs[1])).toBeCloseTo(20, 0);
     expect(Math.min(...p.runs[1])).toBeCloseTo(20, 0);
     expect(p.solid).toBe(1);
-    expect(p.elapsed).toBe(0);
   });
   it('makes the front travel down the beam and rewards trying both materials', () => {
     const p = new Bridge(first);
@@ -81,12 +80,12 @@ describe('Heat 1', () => {
     expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(true);
     pass(p, 2);
     expect(p.won?.stars).toEqual([true, true, false]);
-    expect(p.elapsed).toBeCloseTo(10, 0);
+    expect(p.won?.at).toBeCloseTo(10, 0);
     expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(false);
-    const seconds = p.elapsed;
+    const seconds = p.won?.at;
     pass(p, 9);
     expect(p.settled).toBe(true);
-    expect(p.elapsed).toBe(seconds);
+    expect(p.won?.at).toBe(seconds);
     expect(p.liquid).toBeGreaterThan(0.99);
     expect(quantity(p)).toBeCloseTo(first.ice.w * first.ice.h, 8);
   }, 15_000);

@@ -397,7 +397,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await wait(5700);
     await state(7);
     await challenge(
-      /Air has mass/,
+      /no air inside the glass/,
       [
         /Air occupies space/,
         /Its shape changes/,

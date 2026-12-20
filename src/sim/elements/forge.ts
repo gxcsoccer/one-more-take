@@ -55,7 +55,7 @@ export class Forge extends IceLab<ForgeLevel> {
     this.shield = -1;
     this.failedAt = undefined;
     this.started = false;
-    this.boost = this.elapsed = this.idle = 0;
+    this.boost = this.idle = 0;
     this.observedSites.clear();
     Object.assign(this.probe, this.level.probe);
     this.probeMoved = false;

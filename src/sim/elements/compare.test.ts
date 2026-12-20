@@ -47,8 +47,8 @@ describe('Two identical ice blocks', () => {
     expect(p.melted[j]).toBeLessThan(p.melted[1 - j]);
     play(p, 15);
     expect(p.won?.stars).toEqual([true, true, true]);
-    expect(p.elapsed).toBeGreaterThan(10);
-    expect(p.elapsed).toBeLessThan(14);
+    expect(p.won?.at).toBeGreaterThan(10);
+    expect(p.won?.at).toBeLessThan(14);
     expect(p.melted[j]).toBeLessThan(0.25);
     expect(p.melted[1 - j]).toBe(1);
     for (const f of p.sleeves) {
