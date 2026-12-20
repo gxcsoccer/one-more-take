@@ -1,7 +1,7 @@
 import type { Pressure } from '../../sim/elements/pressure';
 import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, dot, glow, type Art, type Brush } from './art';
-import { number, readingCue } from './instruments';
+import { number } from './instruments';
 
 function cable(c: Brush, p: Pressure) {
   const { x, y } = p.load,
@@ -41,6 +41,9 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
   const { draw } = art;
   cable(c, p);
   draw(c, 'volume-mark', p.load.x, p.goal, 1, 1, p.latched ? 1 : 0.8);
+  draw(c, p.bonus ? 'star-full' : 'star-empty', p.load.x - 49, p.highMark, 0.55);
+  c.fillStyle = '#ffdda3';
+  c.fillRect(p.load.x - 31, p.highMark - 1.5, 62, 3);
   draw(c, 'weight', p.load.x, p.load.y);
   if (p.latched) glow(c, p.load.x, p.load.y - 48, 87, '255,180,75', 0.37);
   for (let i = 0; i < 3; i++) {
@@ -133,14 +136,36 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
       }
     }
   }
-  for (const g of p.gauges) {
-    c.save();
-    c.fillStyle = '#063349df';
+  // Once connected the brace spans the complete air space. Local
+  // readings on each jar stay visible above it, including the new jar.
+  const tag = (x: number, y: number, n: number, wide = false) => {
+    c.fillStyle = '#063349eb';
     c.beginPath();
-    c.roundRect(g.x - 54, g.y - 25, 108, 50, 23);
+    c.roundRect(x - (wide ? 73 : 56), y - 21, wide ? 146 : 112, 42, 20);
     c.fill();
+    number(c, x, y + 1, n, wide ? 25 : 21, wide ? '#ffdc8a' : '#d4fafc', ' ml');
+  };
+  tag(chambers[2], base + 42, p.ml(2));
+  if (p.open) {
+    c.save();
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.strokeStyle = '#fff2bd';
+    c.beginPath();
+    for (const i of [0, 1]) {
+      const x = chambers[i];
+      c.moveTo(x, base + 31);
+      c.lineTo(x, base + 61);
+      c.lineTo(p.opening.x, base + 61);
+    }
+    c.stroke();
+    tag(chambers[0], base + 19, p.ml(0));
+    tag(chambers[1], base + 19, p.ml(1));
+    tag(p.opening.x, base + 12, p.pipeVolume);
+    tag(p.opening.x, base + 61, p.gasVolume, true);
     c.restore();
-    number(c, g.x, g.y, p.ml(g.id), 22, '#d4fafc', ' ml');
-    readingCue(c, p, g);
+  } else {
+    tag(chambers[0], base + 42, p.gasVolume);
+    tag(chambers[1], base + 42, 0);
   }
 }

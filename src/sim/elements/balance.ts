@@ -20,6 +20,10 @@ export class Balance extends GridLab<BalanceLevel> {
   stroke = 0;
   private sent = false;
   private stiff = false;
+  blockedAt = -Infinity;
+  get resistance() {
+    return this.full && (this.grip?.part === 'pump' || this.age - this.blockedAt < 0.75);
+  }
   pulse = -1;
   open = false;
   nextVent = 0;
@@ -40,12 +44,6 @@ export class Balance extends GridLab<BalanceLevel> {
   }
   get bonus() {
     return this.full;
-  }
-  protected observe(id: number) {
-    if (this.extra > 0 && !this.open) super.observe(id);
-  }
-  get gauges() {
-    return [0, 1].map((id) => ({ id, x: this.joint(id).x, y: this.floor(id) + 84 }));
   }
   get full() {
     return this.extra >= capacity;
@@ -112,7 +110,13 @@ export class Balance extends GridLab<BalanceLevel> {
   pick(p: Point): Handle | undefined {
     for (let i = 0; i < this.pans.length; i++) {
       const q = this.weight(i);
-      if (rect(p, { x: q.x, y: q.y - 32 }, 84, 111)) return [i, q];
+      if (rect(p, { x: q.x, y: q.y - 32 }, 88, 110)) {
+        if (!this.extra && this.pans[i] === -1) {
+          this.reject(p, 'pump');
+          return;
+        }
+        return [i, q];
+      }
     }
     if (near(p, this.valve, 55) || near(p, this.ball(0), 64)) {
       if (this.extra) return ['vent', p];
@@ -127,6 +131,7 @@ export class Balance extends GridLab<BalanceLevel> {
   press(g: Grip) {
     if (g.part === 'pump') {
       this.stiff = this.full;
+      if (this.stiff) this.blockedAt = this.age;
       this.sent = false;
       this.open = false;
     }
@@ -138,6 +143,7 @@ export class Balance extends GridLab<BalanceLevel> {
     if (g.part !== 'pump') return;
     const depth = clamp(g.point.y - g.from.y, 0, travel);
     this.stroke = this.stiff ? depth * 0.08 : depth;
+    if (this.stiff) this.blockedAt = this.age;
     // One downstroke moves one charge through the check valve. Even
     // reversing direction several times cannot add a second gram.
     if (!this.stiff && !this.sent && depth >= 0.81 * travel) {
@@ -157,7 +163,7 @@ export class Balance extends GridLab<BalanceLevel> {
       this.nextVent = this.age + 0.22;
     } else if (i === 'pump') {
       if (!this.sent && !this.stiff) this.reject(g.start, 'pump');
-      else if (this.load(0) !== this.load(1)) this.demonstrate();
+      if (this.stiff) this.blockedAt = this.age;
     } else if (typeof i === 'number') {
       if (!g.lifted) {
         this.reject(g.start, 'pan');
@@ -172,7 +178,7 @@ export class Balance extends GridLab<BalanceLevel> {
           return;
         }
         this.pans[i] = j;
-        if (this.level.weights[i].g !== this.extra || j !== 1) this.demonstrate();
+        if (j === 0 && this.extra > 0) this.observedSites.add(0);
         return;
       }
       this.pans[i] = -1;
@@ -185,10 +191,13 @@ export class Balance extends GridLab<BalanceLevel> {
     if (this.grip?.part !== 'pump') this.stroke = Math.max(0, this.stroke - dt * 233);
     if (this.open && this.age >= this.nextVent) {
       this.add(-1);
+      this.observedSites.add(1);
       this.nextVent = this.age + 0.42;
       if (!this.extra) {
         this.open = false;
-        this.observedSites.clear();
+        // A fresh pair of balls starts a new weighing. Keep discoveries
+        // but a parked weight cannot silently match the next charge.
+        this.pans.fill(-1);
         this.demonstrate();
       }
     }

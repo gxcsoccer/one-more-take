@@ -69,6 +69,7 @@ export const squeeze: PressureLevel = {
   chambers: [158, 467, 856],
   base: 663,
   stroke: 11,
+  lift: 8,
 };
 export const mass: BalanceLevel = {
   id: 6,
@@ -79,10 +80,7 @@ export const mass: BalanceLevel = {
   axle: { x: 512, y: 325 },
   pump: { x: 87, y: 640 },
   shell: 149,
-  weights: [
-    { g: 2, at: { x: 841, y: 690 } },
-    { g: 5, at: { x: 940, y: 690 } },
-  ],
+  weights: Array.from({ length: 5 }, (_, i) => ({ g: i + 1, at: { x: 516 + 106 * i, y: 707 } })),
 };
 
 export const delivery: DeliveryLevel = {

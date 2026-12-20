@@ -347,8 +347,8 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(4);
     await level(5);
     await capture('m5a');
-    await hold(158, 706, 160);
-    await hold(856, 706, 160);
+    await sw([158, 185], [158, 269], 510);
+    await wait(565);
     await sw([856, 186], [856, 381], 730);
     await capture('m5water');
     await wait(1190);
@@ -364,6 +364,11 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(5);
     await level(6);
     await capture('m6a');
+    await sw([87, 444], [87, 519], 402);
+    await wait(660);
+    await hold(259, 410, 144);
+    await wait(580);
+    await capture('m6vent');
     for (let k = 1; k <= 5; k++) {
       await tilt([87, 444], [87, 518], 450, 128, k === 1 ? 'm6first' : '');
       await wait(436);
@@ -371,10 +376,10 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     }
     await tilt([87, 444], [87, 518], 420, 182, 'm6full');
     await wait(740);
-    await hold(283, 628, 130);
-    await hold(741, 460, 158);
+    await sw([940, 675], [348, 500], 680);
+    await wait(650);
     await capture('m6compare');
-    await sw([940, 657], [806, 346], 710);
+    await sw([345, 512], [806, 346], 710);
     await wait(3560);
     await state(6);
 

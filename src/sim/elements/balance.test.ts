@@ -14,12 +14,6 @@ function inflate(p: Balance, n = 1) {
     wait(p, 30);
   }
 }
-function read(p: Balance) {
-  for (const g of p.gauges) {
-    expect(p.down(g)).toBe(true);
-    p.up();
-  }
-}
 function place(p: Balance, i: number, pan = 1) {
   const a = p.weight(i);
   expect(p.down({ x: a.x, y: a.y - 26 })).toBe(true);
@@ -54,55 +48,60 @@ describe('Air on a balance', () => {
     expect(p.extra).toBe(5);
     p.up();
     wait(p, 34);
-    read(p);
-    place(p, 1);
+    place(p, 4);
     expect(p.load(1)).toBe(155);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.won?.stars).toEqual([true, true, false]);
   });
   it('leaves a 2 g weight on its pan until deliberately removed, even on cancel', () => {
     const p = new Balance(mass);
     inflate(p, 5);
-    place(p, 0);
     place(p, 1);
-    expect(p.pans).toEqual([1, -1]);
+    place(p, 4);
+    expect(p.pans).toEqual([-1, 1, -1, -1, -1]);
     expect(p.load(1)).toBe(152);
     expect(p.won).toBeUndefined();
     for (const cancel of [true, false]) {
-      expect(p.down(p.weight(0))).toBe(true);
-      p.move(mass.weights[0].at);
+      expect(p.down(p.weight(1))).toBe(true);
+      p.move(mass.weights[1].at);
       wait(p, 42);
       expect(p.load(1)).toBe(150);
       p.up(cancel);
       wait(p, 46);
-      expect(p.pans[0]).toBe(cancel ? 1 : -1);
+      expect(p.pans[1]).toBe(cancel ? 1 : -1);
     }
-    read(p);
-    place(p, 1);
-    expect(p.won?.stars).toEqual([true, true, true]);
-  });
-  it('balances a smaller charge with the 2 g weight on the first try', () => {
-    const p = new Balance(mass);
-    inflate(p, 2);
-    read(p);
-    place(p, 0);
-    expect(p.load(0)).toBe(152);
-    expect(p.comparison).toEqual([2, 5]);
-    expect(p.won?.stars).toEqual([true, false, true]);
-  });
-  it('allows weighing before pumping and preserves the pans on tilt', () => {
-    const p = new Balance(mass);
-    place(p, 1);
-    expect(p.angle).toBeGreaterThan(0.2);
-    expect(p.floor(1) - p.joint(1).y).toBeCloseTo(135);
-    read(p);
-    inflate(p, 5);
-    wait(p);
+    place(p, 4);
     expect(p.won?.stars).toEqual([true, true, false]);
+  });
+  it.each([1, 2, 3, 4, 5])('balances %i gram(s) using the matching weight after finding both effects', (n) => {
+    const p = new Balance(mass);
+    inflate(p);
+    p.down(p.valve);
+    p.up();
+    wait(p, 25);
+    expect(p.extra).toBe(0);
+    inflate(p, n);
+    place(p, n - 1, 0);
+    expect(p.angle).toBeLessThan(0);
+    expect(p.won).toBeUndefined();
+    place(p, n - 1);
+    expect(p.load(1)).toBe(p.load(0));
+    expect(p.comparison).toEqual([n, 5]);
+    expect(p.won?.stars).toEqual([true, n === 5, true]);
+  });
+  it('requires pumping first and ignores readout taps', () => {
+    const p = new Balance(mass);
+    expect(p.down(p.weight(1))).toBe(false);
+    expect(p.refusal?.icon).toBe('pump');
+    inflate(p, 2);
+    expect(p.balanced).toBe(false);
+    expect(p.down({ x: 268, y: 595 })).toBe(false);
+    expect(p.observation).toEqual([0, 2]);
+    place(p, 1);
+    expect(p.won?.stars).toEqual([true, false, false]);
   });
   it('returns to the initial observation after venting and needs a weight to finish', () => {
     const p = new Balance(mass);
     inflate(p, 4);
-    read(p);
     const valve = () => {
       expect(p.down(p.valve)).toBe(true);
       p.up();
@@ -118,10 +117,10 @@ describe('Air on a balance', () => {
     wait(p, 220);
     expect(p.extra).toBe(0);
     expect(p.won).toBeUndefined();
-    expect(p.observation).toEqual([0, 2]);
+    expect(p.observation).toEqual([1, 2]);
     expect(p.guide()[0]).toEqual(p.pump);
     inflate(p, 2);
-    place(p, 0);
+    place(p, 1);
     expect(p.won?.stars).toEqual([true, false, false]);
   });
   it('does not award an empty balance after a single pump and a release', () => {
@@ -130,7 +129,7 @@ describe('Air on a balance', () => {
     expect(p.down(p.valve)).toBe(true);
     p.up();
     wait(p, 360);
-    expect(p.pans).toEqual([-1, -1]);
+    expect(p.pans).toEqual(mass.weights.map(() => -1));
     expect(p.extra).toBe(0);
     expect(p.balanced).toBe(false);
     expect(p.won).toBeUndefined();

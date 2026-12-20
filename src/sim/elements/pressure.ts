@@ -7,6 +7,7 @@ export interface PressureLevel extends Level {
   chambers: [number, number, number];
   base: number;
   stroke: number;
+  lift: number;
 }
 
 const w = 8,
@@ -31,6 +32,8 @@ export class Pressure extends GridLab<PressureLevel> {
   previous = 0;
   returnAt = -1;
   private mixUntil = -1;
+  private rebounding = false;
+  private occupied = [full, 0, 0];
   constructor(l: PressureLevel) {
     super(l, new Elements(34, 18, M.Glass));
     const f = this.field;
@@ -52,6 +55,9 @@ export class Pressure extends GridLab<PressureLevel> {
     return this.level.base - 290;
   }
   get goal() {
+    return this.level.base - (this.level.lift * this.unit) / 2;
+  }
+  get highMark() {
     return this.level.base - (this.level.stroke * this.unit) / 2;
   }
   get load() {
@@ -61,17 +67,23 @@ export class Pressure extends GridLab<PressureLevel> {
     return this.masses[0] + this.masses[1] + this.masses[2];
   }
   get bonus() {
-    return this.tried.has(2) && this.tried.has(0);
+    return this.latched && this.rows === this.level.stroke;
   }
   get comparison(): [number, number] {
-    return [this.tried.size, 2];
+    return [this.rows * 10, this.level.stroke * 10];
   }
-  get gauges() {
-    return [0, 2].map((id) => ({ id, x: this.level.chambers[id], y: this.level.base + 43 }));
-  }
+  // A row holds 10 ml. Count occupied cells rather than using the
+  // original charge: after opening, the neck and second jar count too.
   ml(i: number) {
-    // The two equal cylinders are graduated at 10 ml per row.
-    return (h - (i === 0 ? this.rows : 0)) * 10;
+    if (i === 2) return h * 10;
+    if (!this.open) return i === 0 ? (h - this.rows) * 10 : 0;
+    return (this.occupied[i] * 10) / w;
+  }
+  get pipeVolume() {
+    return (this.occupied[2] * 10) / w;
+  }
+  get gasVolume() {
+    return this.ml(0) + this.ml(1) + this.pipeVolume;
   }
   face(i: number) {
     return this.top + (i === 0 ? this.length : 0);
@@ -97,7 +109,7 @@ export class Pressure extends GridLab<PressureLevel> {
     for (const i of [0, 2]) {
       const a = this.handle(i);
       if (rect(p, { x: a.x, y: a.y + 85 }, 149, 260) || rect(p, { x: a.x, y: this.face(i) - 16 }, 235, 81)) {
-        if (i === 0 && this.latched) {
+        if (i === 0 && (this.open || (this.latched && this.rows === this.level.stroke))) {
           this.reject(p, 'hatch');
           return;
         }
@@ -109,8 +121,8 @@ export class Pressure extends GridLab<PressureLevel> {
   press(g: Grip) {
     this.previous = g.part === 0 ? this.rows : 0;
     if (g.part === 2) {
-      // A tap is enough to feel the water's resistance. This is a
-      // successful comparison, even when the other piston is latched.
+      // The handle meets the incompressible column immediately. A find
+      // requires a push as well as contact.
       this.started = true;
       if (!compress(this.field, x[2], 1, w)) this.blockedAt = this.age;
     }
@@ -128,8 +140,12 @@ export class Pressure extends GridLab<PressureLevel> {
     this.mixUntil = this.age + 0.42;
   }
   drag(g: Grip) {
-    if (g.part !== 0 || this.latched) return;
-    const rows = clamp(this.previous + Math.round((g.point.y - g.from.y) / this.unit), 0, this.level.stroke);
+    if (g.part !== 0 || this.open) return;
+    const rows = clamp(
+      this.previous + Math.round((g.point.y - g.from.y) / this.unit),
+      this.latched ? this.previous : 0,
+      this.level.stroke
+    );
     while (this.rows < rows) if (!this.push()) break;
     while (this.rows > rows) this.rise();
   }
@@ -141,12 +157,14 @@ export class Pressure extends GridLab<PressureLevel> {
       }
       this.field.fill(port, M.Vacuum);
       this.openedAt = this.age;
+      this.occupied[0] = w * (h - this.rows);
     } else if (g.part === 2) {
-      this.tried.add(2);
+      if (g.point.y - g.from.y >= 22) this.observedSites.add(0);
       this.blockedAt = this.age;
     } else if (g.part === 0) {
       if (this.rows > 0) this.tried.add(0);
-      if (this.rows === this.level.stroke) {
+      this.rebounding = this.rows >= 2 && this.rows < this.level.lift;
+      if (this.rows >= this.level.lift) {
         this.latched = true;
         this.demonstrate();
       } else if (!g.lifted) this.reject(g.start, 'piston');
@@ -159,10 +177,15 @@ export class Pressure extends GridLab<PressureLevel> {
     // direction of each sweep. All three totals come from actual cells.
     for (let k = 0; k < 12; k++) flow(f, !!(f.ticks++ & 1));
     m.fill(0);
+    this.occupied.fill(0);
     for (let y = 1; y <= h; y++)
       for (let i = 1; i < x[1] + w; i++) {
         const k = f.at(i, y);
-        if (f.material[k] === M.Air) m[i < x[0] + w ? 0 : i < x[1] ? 2 : 1] += f.amount[k];
+        if (f.material[k] === M.Air) {
+          const part = i < x[0] + w ? 0 : i < x[1] ? 2 : 1;
+          m[part] += f.amount[k];
+          this.occupied[part]++;
+        }
       }
     // Move the same tracers through the pipe as their measured share
     // of gas changes side. 0 and 2 denote the two chambers.
@@ -179,6 +202,7 @@ export class Pressure extends GridLab<PressureLevel> {
     if (this.won) return true;
     if (!this.holding && !this.latched && this.rows && this.age >= this.returnAt) {
       this.rise();
+      if (!this.rows && this.rebounding) this.observedSites.add(1);
       this.returnAt = this.age + 3 * dt;
     }
     if (this.open || this.age < this.mixUntil) this.spread();

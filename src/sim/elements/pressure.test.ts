@@ -27,7 +27,7 @@ describe('Pressure, compression and a travelling pulley', () => {
     push(p, 0, 250);
     expect(p.latched).toBe(false);
     expect(squeeze.base - p.load.y).toBeCloseTo(p.length * 0.5);
-    expect(p.load.y).toBe(p.goal);
+    expect(p.load.y).toBe(p.highMark);
     p.up();
     expect(p.latched).toBe(true);
     run(p, 5.3);
@@ -49,7 +49,8 @@ describe('Pressure, compression and a travelling pulley', () => {
     run(p, 3.2);
     expect(p.ready).toBe(true);
     expect(p.density(0)).toBeCloseTo(p.density(1), 2);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect([p.ml(0), p.pipeVolume, p.ml(1), p.gasVolume]).toEqual([50, 10, 160, 220]);
+    expect(p.won?.stars).toEqual([true, true, false]);
   });
   it.each([true, false])(
     'lets the player feel the water stop and compare both readings, water first %s',
@@ -69,20 +70,36 @@ describe('Pressure, compression and a travelling pulley', () => {
         expect(p.refusal).toBeUndefined();
       };
       if (waterFirst) water();
-      push(p, 0, 247);
+      push(p, 0, 90);
+      p.up();
+      run(p, 0.55);
+      push(p, 0, 151);
       p.up();
       if (!waterFirst) water();
-      for (const g of p.gauges) {
-        expect(p.down(g)).toBe(true);
-        p.up();
-      }
+
       expect(p.down(p.opening)).toBe(true);
       p.up();
       run(p, 3.1);
       expect(p.tracers).toHaveLength(96);
-      expect(p.won?.stars).toEqual([true, true, true]);
+      expect(p.gasVolume).toBe(250);
+      expect(p.won?.stars).toEqual([true, false, true]);
     }
   );
+  it('finds a rebounding gas, a resistant liquid and an extra lift without a label tap', () => {
+    const p = new Pressure(squeeze);
+    push(p, 2, 120);
+    p.up();
+    push(p, 0, 70);
+    p.up();
+    run(p, 0.41);
+    expect(p.observation).toEqual([2, 2]);
+    push(p, 0, 253);
+    p.up();
+    expect(p.down(p.opening)).toBe(true);
+    p.up();
+    run(p, 2.9);
+    expect(p.won?.stars).toEqual([true, true, true]);
+  });
   it('springs back from partial strokes and interrupted full strokes without losing air', () => {
     const p = new Pressure(squeeze);
     for (let i = 0; i < 5; i++) {

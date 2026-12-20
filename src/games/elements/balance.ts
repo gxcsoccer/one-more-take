@@ -1,6 +1,6 @@
 import type { Balance } from '../../sim/elements/balance';
 import { glow, arc, dot, type Brush, type Art } from './art';
-import { number, readingCue } from './instruments';
+import { number } from './instruments';
 
 export function balance(c: Brush, art: Art, p: Balance) {
   const { axle, pump, weights } = p.level;
@@ -33,11 +33,39 @@ export function balance(c: Brush, art: Art, p: Balance) {
     if (typeof p.grip?.part === 'number') glow(c, q.x, p.floor(i), 103, '255,211,97', 0.31, 0.32);
     const inflated = i === 0 && p.extra > 0;
     draw(c, inflated ? 'inflated' : 'soft-ball', b.x, b.y, 0.85, inflated ? p.ballHeight : 0.85);
-    const g = p.gauges[i];
-    draw(c, 'balance-readout', q.x, g.y, 0.96);
-    number(c, q.x, g.y, p.load(i), 25, '#d8ffff', ' g');
-    readingCue(c, p, g);
+    if (i === 0 && p.full) {
+      c.save();
+      if (p.resistance) glow(c, b.x, b.y, 99, '255,118,51', 0.45);
+      arc(c, b.x, b.y, 62, p.resistance ? '#ffae62' : '#fff9aa', p.resistance ? 4 : 2);
+      for (let j = 0; j < 5; j++) {
+        const x = b.x + (j - 2) * 16;
+        dot(c, '#163e4d', x, b.y + 7, 6.5);
+        dot(c, '#ffe497', x, b.y + 7, 4.2);
+      }
+      c.restore();
+    }
   }
+  // One display on the instrument, anchored below both pans. Moving
+  // labels used to overlap the loose weights at maximum deflection.
+  const y = 595;
+  c.beginPath();
+  c.roundRect(288, y - 25, 448, 50, 25);
+  c.fillStyle = '#113848db';
+  c.fill();
+  c.strokeStyle = '#a4e8df91';
+  c.lineWidth = 2;
+  c.stroke();
+  const tint = p.balanced ? '#adffb4' : '#e7ffff';
+  for (let i = 0; i < 2; i++) {
+    const x = i === 0 ? 357 : 667;
+    draw(c, 'balance-readout', x, y, 1);
+    number(c, x, y, p.load(i), 24, tint, ' g');
+  }
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = '750 32px system-ui';
+  c.fillStyle = tint;
+  c.fillText(p.load(0) === p.load(1) ? '=' : p.load(0) > p.load(1) ? '>' : '<', 512, y - 1);
   const a = art.assets.pump;
   // Only the handle and rod slide. The foot stays fixed to the bench.
   const top = pump.y - a.ay;
@@ -54,7 +82,14 @@ export function balance(c: Brush, art: Art, p: Balance) {
   draw(c, 'pump', pump.x, pump.y + p.stroke);
   c.restore();
   if (!p.full) glow(c, p.pump.x, p.pump.y, 76, '255,199,63', p.grip?.part === 'pump' ? 0.38 : 0.22, 0.54);
-  else if (p.grip?.part === 'pump') glow(c, p.pump.x, p.pump.y, 76, '255,104,46', 0.4, 0.5);
+  else if (p.resistance) {
+    glow(c, p.pump.x, p.pump.y, 82, '255,101,41', 0.59, 0.67);
+    c.fillStyle = '#ffae54';
+    c.beginPath();
+    c.roundRect(p.pump.x - 42, 471, 84, 7, 4);
+    c.fill();
+    number(c, p.pump.x, 392, p.extra, 26, '#fff6c1', ' g');
+  }
   for (let i = 0; i < 5; i++) {
     const x = pump.x + (i - 2) * 20;
     dot(c, '#123947', x, pump.y + 42, 8);
@@ -88,7 +123,7 @@ export function balance(c: Brush, art: Art, p: Balance) {
   for (let i = 0; i < weights.length; i++) {
     const q = p.weight(i),
       v = weights[i].g,
-      z = v === 5 ? 0.73 : 0.63;
+      z = 0.59 + 0.03 * v;
     if (p.grip?.part === i) glow(c, q.x, q.y - 32, 75, '255,170,78', 0.34);
     draw(c, 'weight', q.x, q.y, z);
     number(c, q.x, q.y - 33 * z, v, 19, '#562513', ' g');
