@@ -5,6 +5,26 @@
   "grid": [160,120],
   "sky": [[0,"#236479"],[0.48,"#77bbae"],[1,"#fff2b6"]],
   "depth": [[0,"#39ccce"],[0.16,"#149bbb"],[0.59,"#116188"],[1,"#0f304b"]],
+  "levels": {
+    "1": ["shore","mist","morning","tile","gap-tile","wedge","gap-wedge","hex","gap-hex","plate","plate-down"],
+    "2": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","stepped","stepped-mask","jug-grip","hatch","open","volume-mark"],
+    "3": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","bottle","bottle-mask","basin","basin-mask","jug-grip","hatch","open","volume-mark"],
+    "4": ["shore","mist","morning","surface","kelp-left","kelp-right","bottom","bell-mask","bell-air","bell-back","bell-front","boat-strings","paper-boat","landing","bubble","ripple","bottle","bottle-mask","funnel","seal","vent","hatch","open","gas-speck","stopper"],
+    "5": ["shore","mist","morning","hatch","open","volume-mark","piston","chamber","chamber-mask","gas-speck","weight","link"],
+    "6": ["shore","mist","morning","hatch","open","fulcrum","beam","pan","weight","soft-ball","inflated","pump","balance-readout"],
+    "7": ["shore","mist","morning","ripple","hatch","open","gas-speck","stone","roller","belt","tray","cup-mask","sealed-tank-mask","cup","sealed-tank"]
+  },
+  "compact": {"shore":"shore-1x.webp","mist":"mist-1x.webp","bottom":"bottom-1x.webp"},
+  "decodedKiB": {
+    "1": {"full": 11118,"compact": 5795},
+    "2": {"full": 15026,"compact": 9703},
+    "3": {"full": 17464,"compact": 12141},
+    "4": {"full": 31041,"compact": 22419},
+    "5": {"full": 12723,"compact": 7400},
+    "6": {"full": 12936,"compact": 7613},
+    "7": {"full": 12079,"compact": 6755}
+  },
+  "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
     "shore": {"file": "shore.webp","w": 1360,"h": 180,"ax": 680,"ay": 161,"edge": "lrb"},
     "mist": {"file": "mist.webp","w": 1360,"h": 154,"ax": 680,"ay": 231,"edge": "lr"},
@@ -61,6 +81,15 @@
     "pump": {"file": "pump.webp","w": 125,"h": 241,"ax": 62,"ay": 225,"port": [20,-26]},
     "roller": {"file": "roller.webp","w": 88,"h": 88,"ax": 44,"ay": 44},
     "belt": {"file": "belt.webp","w": 96,"h": 66,"ax": 0,"ay": 33,"repeatX": true,"edge": "lr"},
-    "tray": {"file": "tray.webp","w": 262,"h": 94,"ax": 131,"ay": 81}
+    "tray": {"file": "tray.webp","w": 262,"h": 94,"ax": 131,"ay": 81},
+    "plate": {"file": "plate.webp","w": 428,"h": 100,"ax": 214,"ay": 87,"surface": [0,-54]},
+    "plate-down": {"file": "plate-down.webp","w": 428,"h": 100,"ax": 214,"ay": 87,"surface": [0,-26]},
+    "cup-mask": {"file": "cup-mask.webp","w": 198,"h": 183,"ax": 99,"ay": 168,"lip": [78,-153],"profile": [[-78,-153],[-61,-16],[-49,-6],[49,-6],[61,-16],[78,-153]]},
+    "sealed-tank-mask": {"file": "sealed-tank-mask.webp","w": 238,"h": 200,"ax": 119,"ay": 184,"inside": [176,127],"port": [0,-162],"sealed": true},
+    "cup": {"file": "cup.webp","w": 198,"h": 183,"ax": 99,"ay": 168,"lip": [78,-153],"profile": [[-78,-153],[-61,-16],[-49,-6],[49,-6],[61,-16],[78,-153]]},
+    "sealed-tank": {"file": "sealed-tank.webp","w": 238,"h": 200,"ax": 119,"ay": 184,"inside": [176,127],"port": [0,-162],"sealed": true},
+    "balance-readout": {"file": "balance-readout.webp","w": 160,"h": 76,"ax": 80,"ay": 38,"digits": [0,0],"plot": [-54,-17,108,34]},
+    "stopper": {"file": "stopper.webp","w": 110,"h": 54,"ax": 55,"ay": 27,"inlet": [-14,0],"outlet": [20,0]},
+    "link": {"file": "link.webp","w": 200,"h": 70,"ax": 100,"ay": 35,"ports": [[-78,0],[78,0]],"opening": 16}
   }
 }
