@@ -329,14 +329,18 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
     await state(5);
     await level(6);
     await capture('m6a');
-    await sw([87, 444], [87, 518], 690);
-    await wait(1230);
-    await capture('m6down');
-    await sw([841, 657], [811, 350], 650);
-    await wait(1240);
-    await capture('m6two');
-    await sw([940, 657], [811, 387], 700);
-    await wait(3920);
+    for (let k = 1; k <= 5; k++) {
+      await tilt([87, 444], [87, 518], 450, 128, k === 1 ? 'm6first' : '');
+      await wait(436);
+      await capture('m6stroke' + k);
+    }
+    await tilt([87, 444], [87, 518], 420, 182, 'm6full');
+    await wait(740);
+    await hold(283, 628, 130);
+    await hold(741, 460, 158);
+    await capture('m6compare');
+    await sw([940, 657], [806, 346], 710);
+    await wait(3560);
     await state(6);
 
     await level(7);

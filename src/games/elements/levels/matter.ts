@@ -81,14 +81,14 @@ export const mass: BalanceLevel = {
   kind: 'balance',
   goalIcon: 'fulcrum',
   bonusIcon: 'weight',
-  observationIcon: 'pump',
+  observationIcon: 'balance-readout',
   resultY: 131,
   axle: { x: 512, y: 325 },
   pump: { x: 87, y: 640 },
   shell: 149,
   weights: [
     { g: 2, at: { x: 841, y: 690 } },
-    { g: 4, at: { x: 940, y: 690 } },
+    { g: 5, at: { x: 940, y: 690 } },
   ],
 };
 

@@ -62,7 +62,10 @@ describe('First gestures', () => {
         expect([...p.tried]).toEqual([0]);
         expect(p.tracers.every((t) => t === 0)).toBe(true);
       }
-      if (p instanceof Balance) expect(p.bonus && p.open).toBe(true);
+      if (p instanceof Balance) {
+        expect(p.extra).toBe(1);
+        expect(p.open || p.bonus).toBe(false);
+      }
       if (p instanceof Pour) {
         expect(p.received).toBeGreaterThan(10);
         if (!p.relay) expect(p.source.id).toBe('flask');

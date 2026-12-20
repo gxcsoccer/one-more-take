@@ -47,11 +47,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'pressure':
       return [drag(at(l.chambers[0], 185), at(l.chambers[0], 305), 0.46, 1.03, 0.96)];
     case 'balance':
-      return [
-        drag(at(l.pump.x, l.pump.y - 196), at(l.pump.x, l.pump.y - 122), 0.16, 1.03, 0.71),
-        drag(at(841, 656), at(808, 344), 0.14, 0.82),
-        press(at(263, 406), 0.2, 0.96),
-      ];
+      return [drag(at(l.pump.x, l.pump.y - 196), at(l.pump.x, l.pump.y - 142), 0.31, 1.26, 0.84)];
     case 'delivery':
       return [drag(l.supplies[2], at(l.bays[0], l.floor - 75), 0.19, 1.72)];
   }

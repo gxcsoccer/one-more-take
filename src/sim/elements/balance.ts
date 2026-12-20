@@ -9,7 +9,8 @@ export interface BalanceLevel extends Level {
   shell: number;
   weights: { g: number; at: Point }[];
 }
-const capacity = 4;
+const capacity = 5;
+const travel = 48;
 
 // One cell per flexible ball. Both start with a gram of air and the
 // same shell. The pump adds air to the left ball, never to the beam.
@@ -17,7 +18,9 @@ export class Balance extends GridLab<BalanceLevel> {
   angle = 0;
   omega = 0;
   stroke = 0;
-  high = 0;
+  private sent = false;
+  private stiff = false;
+  pulse = -1;
   open = false;
   nextVent = 0;
   seen = false;
@@ -31,7 +34,19 @@ export class Balance extends GridLab<BalanceLevel> {
     return this.field.amount[0] - 1;
   }
   get bonus() {
-    return this.tried.has(1);
+    return this.extra > 0 && this.pans.includes(1) && this.load(0) === this.load(1);
+  }
+  get gauges() {
+    return [0, 1].map((id) => ({ id, x: this.joint(id).x, y: this.floor(id) + 84 }));
+  }
+  get full() {
+    return this.extra >= capacity;
+  }
+  get firmness() {
+    return this.extra / capacity;
+  }
+  get ballHeight() {
+    return !this.extra ? 0.85 : 0.54 + 0.31 * this.firmness;
   }
   get pump() {
     return { x: this.level.pump.x, y: this.level.pump.y - 196 + this.stroke };
@@ -43,31 +58,43 @@ export class Balance extends GridLab<BalanceLevel> {
   floor(i: number) {
     return this.joint(i).y + 135;
   }
+  private installed(j: number) {
+    return this.grip?.part === j && this.grip.lifted ? -1 : this.pans[j];
+  }
   load(i: number) {
     return (
       this.level.shell +
       this.field.amount[i] +
-      this.pans.reduce((acc, n, j) => acc + (n === i ? this.level.weights[j].g : 0), 0)
+      this.pans.reduce((acc, _, j) => acc + (this.installed(j) === i ? this.level.weights[j].g : 0), 0)
     );
   }
   ball(i: number) {
-    return { x: this.joint(i).x - (this.pans.includes(i) ? 31 : 0), y: this.floor(i) - 49 };
+    return {
+      x: this.joint(i).x - (this.pans.some((_, j) => this.installed(j) === i) ? 31 : 0),
+      y: this.floor(i) - 58 * (i === 0 ? this.ballHeight : 0.85),
+    };
   }
   get valve() {
     const b = this.ball(0);
-    return { x: b.x - 10, y: b.y - (this.extra >= 2 ? 42 : 5) };
+    return { x: b.x - 10, y: b.y - (this.extra ? 49 : 6) * this.ballHeight };
   }
   weight(i: number) {
-    if (this.grip?.part === i && this.grip.lifted) return this.grip.point;
     const n = this.pans[i];
-    if (n < 0) return this.level.weights[i].at;
-    return { x: this.joint(n).x + 63, y: this.floor(n) };
+    return this.follow(i, n < 0 ? this.level.weights[i].at : { x: this.joint(n).x + 63, y: this.floor(n) });
   }
   guide() {
-    if (!this.extra) return [this.pump, { x: this.pump.x, y: this.pump.y + 72 }];
-    if (this.open) return [];
+    if (this.open || (this.seen && this.load(0) === this.load(1))) return [];
     const i = this.level.weights.findIndex((w) => w.g === this.extra);
-    if (i < 0 || this.pans[i] === 1) return [this.valve];
+    const occupied = this.pans.findIndex((pan, j) => pan >= 0 && (pan === 0 || j !== i));
+    if (occupied >= 0) {
+      const q = this.weight(occupied),
+        at = this.level.weights[occupied].at;
+      return [
+        { x: q.x, y: q.y - 28 },
+        { x: at.x, y: at.y - 28 },
+      ];
+    }
+    if (i < 0) return [this.pump, { x: this.pump.x, y: this.pump.y + travel }];
     const q = this.weight(i);
     return [
       { x: q.x, y: q.y - 35 },
@@ -85,17 +112,14 @@ export class Balance extends GridLab<BalanceLevel> {
       return;
     }
     if (rect(p, { x: this.pump.x, y: this.pump.y + 55 }, 155, 202)) {
-      if (this.extra >= capacity) {
-        this.reject(p, 'hatch');
-        return;
-      }
       return ['pump', this.pump];
     }
     this.reject(p, this.extra ? 'weight' : 'pump');
   }
   press(g: Grip) {
     if (g.part === 'pump') {
-      this.high = 0;
+      this.stiff = this.full;
+      this.sent = false;
       this.open = false;
     }
   }
@@ -103,18 +127,15 @@ export class Balance extends GridLab<BalanceLevel> {
     this.field.put(0, M.Air, ambient, 1 + clamp(this.extra + n, 0, capacity));
   }
   drag(g: Grip) {
-    if (typeof g.part === 'number') {
-      this.pans[g.part] = -1;
-      return;
-    }
     if (g.part !== 'pump') return;
-    const depth = clamp(g.point.y - g.from.y, 0, 72);
-    this.stroke = depth;
-    const units = Math.round(depth / 18);
-    if (units > this.high) {
-      this.add(units - this.high);
-      this.high = units;
-      this.tried.add(0);
+    const depth = clamp(g.point.y - g.from.y, 0, travel);
+    this.stroke = this.stiff ? depth * 0.08 : depth;
+    // One downstroke moves one charge through the check valve. Even
+    // reversing direction several times cannot add a second gram.
+    if (!this.stiff && !this.sent && depth >= 0.81 * travel) {
+      this.add(1);
+      this.sent = true;
+      this.pulse = this.age;
     }
   }
   drop(g: Grip) {
@@ -126,10 +147,9 @@ export class Balance extends GridLab<BalanceLevel> {
       }
       this.open = !this.open;
       this.nextVent = this.age + 0.22;
-      this.tried.add(2);
     } else if (i === 'pump') {
-      if (!this.high) this.reject(g.start, 'pump');
-      else this.demonstrate();
+      if (!this.sent && !this.stiff) this.reject(g.start, 'pump');
+      else if (this.load(0) !== this.load(1)) this.demonstrate();
     } else if (typeof i === 'number') {
       if (!g.lifted) {
         this.reject(g.start, 'pan');
@@ -139,12 +159,17 @@ export class Balance extends GridLab<BalanceLevel> {
         const q = { x: this.joint(j).x, y: this.floor(j) };
         if (!rect(g.point, q, 310, 229)) continue;
         const prev = this.pans.indexOf(j);
-        if (prev >= 0) this.pans[prev] = -1;
+        if (prev >= 0 && prev !== i) {
+          this.reject(g.touch, 'weight');
+          return;
+        }
         this.pans[i] = j;
-        this.tried.add(1);
+        if (this.level.weights[i].g !== this.extra || j !== 1) this.demonstrate();
         return;
       }
+      this.pans[i] = -1;
       if (!near(g.point, this.level.weights[i].at, 109)) this.reject(g.point, 'pan');
+      this.demonstrate();
     }
   }
   advance() {
