@@ -346,6 +346,16 @@ try {
     [320, 700],
   ]) {
     await page.setViewportSize({ width, height });
+    // Resize is delivered by the browser, outside the controlled frame clock.
+    // Wait for its backing-store reset before asking the game to paint.
+    await page.waitForFunction(
+      ([w, h]) => {
+        const c = document.querySelector('canvas');
+        return c.width === w && c.height === h;
+      },
+      [width, height],
+      { polling: 20 }
+    );
     await wait(180);
     const target = await page.locator('nav button:nth-child(4)').boundingBox();
     await touch('touchStart', [target.x + 22, target.y + 22]);
@@ -360,6 +370,14 @@ try {
       JSON.stringify(sizes)
     );
     await touch('touchCancel');
+    await wait(90);
+    assert(
+      await page.locator('canvas').evaluate((el) => {
+        const ctx = el.getContext('2d');
+        return ctx.getImageData(el.width / 2, el.height / 2, 1, 1).data[2] > 0;
+      }),
+      'Expected a painted room after resizing'
+    );
     await shot('tabs-' + width);
   }
   assert.deepEqual(errors, []);
