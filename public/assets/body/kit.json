@@ -4,6 +4,26 @@
   "origin": [0,0],
   "field": [[0,"#143747"],[0.49,"#164856"],[1,"#102539"]],
   "paths": {"lumen":[[358,197],[530,102],[620,219],[780,175],[941,130],[982,352],[823,375],[702,393],[548,338],[432,382],[317,426],[350,639],[513,609],[700,575],[776,668],[925,586]],"upper":[[396,183],[316,221],[261,334],[388,301],[485,276],[529,264],[617,282],[714,296],[754,245],[884,276]],"lower":[[396,493],[530,510],[571,448],[716,477],[806,495],[865,466],[923,438],[978,410],[959,372],[903,331]],"colon":[[-94,115],[-144,136],[-196,192],[-193,65],[-192,10],[-235,-145],[-177,-164],[-79,-198],[-19,-95],[117,-162],[209,-211],[220,-122],[195,-13],[172,85],[238,137],[130,154],[14,169],[2,113],[0,250]],"circuit":[[0,-15],[103,-76],[88,-184],[36,-164],[-35,-211],[-109,-142],[-38,-62],[-92,-32],[-134,71],[-72,106],[-85,146],[-52,207],[-44,242],[-29,288],[64,306],[67,233],[17,101],[83,34],[0,-15]]},
+  "levels": {
+    "1": ["torso","digestive-map","locator","oral-cavity","teeth-upper","jaw","tongue","bite","crumb-0","crumb-1","crumb-2","saliva","bite-split","bite-chewed","bolus"],
+    "2": ["torso","digestive-map","locator","gullet","squeeze","bolus"],
+    "3": ["torso","digestive-map","locator","mash","crumb-0","crumb-1","crumb-2","stomach","stomach-mask","stomach-lining","juice","sphincter","bolus","sphincter-open"],
+    "4": ["torso","digestive-map","locator","nutrient","blood-cell","count","vessels","small-intestine","lumen-mask","mash"],
+    "5": ["torso","digestive-map","locator","water","count","colon","colon-mask","residue"],
+    "6": ["torso","nutrient","blood-cell","oxygen","lung-left","lung-right","airway","heart","circuit","pace","runner","runner-upper-arm","runner-lower-arm","runner-thigh","runner-shin","shoe","muscle-light","gut-loop","tread"],
+    "7": ["shoe","upper-bone","forearm","flexor","extensor","pivot","catch","ball","muscle-light","thigh-bone","lower-leg","kneecap","palm","bone-solid","bone-ghost"]
+  },
+  "compact": {"torso":"torso-1x.webp","digestive-map":"digestive-map-1x.webp"},
+  "decodedKiB": {
+    "1": {"full": 15554,"compact": 10358},
+    "2": {"full": 10429,"compact": 5233},
+    "3": {"full": 18538,"compact": 13343},
+    "4": {"full": 28929,"compact": 23733},
+    "5": {"full": 18495,"compact": 13299},
+    "6": {"full": 12656,"compact": 10058},
+    "7": {"full": 5108,"compact": 5108}
+  },
+  "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
     "torso": {"file": "torso.webp","w": 340,"h": 652,"ax": 170,"ay": 326,"regions": {"mouth": [-40,-207],"gullet": [-9,-121],"stomach": [37,12],"small": [2,104],"large": [-58,84]}},
     "digestive-map": {"file": "digestive-map.webp","w": 340,"h": 652,"ax": 170,"ay": 326},
@@ -58,6 +78,15 @@
     "muscle-light": {"file": "muscle-light.webp","w": 134,"h": 192,"ax": 67,"ay": 96,"blend": "screen"},
     "thigh-bone": {"file": "thigh-bone.webp","w": 340,"h": 144,"ax": 51,"ay": 76,"distal": [262,10]},
     "lower-leg": {"file": "lower-leg.webp","w": 313,"h": 122,"ax": 43,"ay": 61,"distal": [239,4]},
-    "kneecap": {"file": "kneecap.webp","w": 78,"h": 70,"ax": 39,"ay": 35}
+    "kneecap": {"file": "kneecap.webp","w": 78,"h": 70,"ax": 39,"ay": 35},
+    "bite-split": {"file": "bite-split.webp","w": 164,"h": 117,"ax": 82,"ay": 58.5},
+    "bite-chewed": {"file": "bite-chewed.webp","w": 160,"h": 92,"ax": 80,"ay": 46},
+    "bolus": {"file": "bolus.webp","w": 88,"h": 116,"ax": 44,"ay": 58,"radius": 34},
+    "sphincter-open": {"file": "sphincter-open.webp","w": 132,"h": 89,"ax": 66,"ay": 44.5,"opening": [46,23]},
+    "gut-loop": {"file": "gut-loop.webp","w": 126,"h": 102,"ax": 63,"ay": 51,"transfer": [1,32]},
+    "tread": {"file": "tread.webp","w": 126,"h": 36,"ax": 0,"ay": 6,"repeatX": true,"edge": "lr"},
+    "palm": {"file": "palm.webp","w": 160,"h": 97,"ax": 27,"ay": 45,"cup": [68,-10]},
+    "bone-solid": {"file": "bone-solid.webp","w": 84,"h": 84,"ax": 42,"ay": 42},
+    "bone-ghost": {"file": "bone-ghost.webp","w": 84,"h": 84,"ax": 42,"ay": 42}
   }
 }
