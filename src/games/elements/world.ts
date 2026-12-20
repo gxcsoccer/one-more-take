@@ -9,16 +9,19 @@ import { Pour, type PourLevel } from '../../sim/elements/pour';
 import { Air, type AirLevel } from '../../sim/elements/air';
 import { Pressure, type PressureLevel } from '../../sim/elements/pressure';
 import { Balance, type BalanceLevel } from '../../sim/elements/balance';
-import { solids, relay, measure, diving, squeeze, mass } from './levels/matter';
+import { Delivery, type DeliveryLevel } from '../../sim/elements/sort';
+import { solids, relay, measure, diving, squeeze, mass, delivery } from './levels/matter';
 import type { Lab } from '../../sim/elements/lab';
 import { first, path, guard, sources, cups, mixLevel, expansion, states } from './levels/heat';
 
 export type Heat = BridgeLevel | ForgeLevel | SourceLevel | CupLevel | MixLevel | ExpandLevel | StatesLevel;
 export const heat: Heat[] = [first, path, guard, sources, cups, mixLevel, expansion, states];
-export type Matter = SolidsLevel | PourLevel | AirLevel | PressureLevel | BalanceLevel;
-export const matter: Matter[] = [solids, relay, measure, diving, squeeze, mass];
+export type Matter = SolidsLevel | PourLevel | AirLevel | PressureLevel | BalanceLevel | DeliveryLevel;
+export const matter: Matter[] = [solids, relay, measure, diving, squeeze, mass, delivery];
 export function create(level: Heat | Matter, g: Geometry): Lab {
   switch (level.kind) {
+    case 'delivery':
+      return new Delivery(level, g);
     case 'balance':
       return new Balance(level);
     case 'pressure':

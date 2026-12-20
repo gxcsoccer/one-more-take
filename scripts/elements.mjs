@@ -5,6 +5,7 @@ import { preview } from 'vite';
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const world = process.argv[2] || 'heat';
+assert(['heat', 'matter'].includes(world));
 const dir = 'qa-out/' + world;
 mkdirSync(dir, { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: false }, logLevel: 'error' });
@@ -202,6 +203,10 @@ try {
     await wait(7630);
     await capture('1-win');
     const first = (await record())[0];
+    assert.equal(
+      await page.evaluate((name) => localStorage.getItem(name), 'omt.world.' + world + '.challenge.v1'),
+      previous
+    );
     assert.deepEqual(errors, []);
     assert.deepEqual(first.last.used, [1, 0]);
     assert(first.last.runs.every((v) => v.length >= 30));
@@ -311,7 +316,158 @@ try {
       ],
       'Can we use sunlight to melt the ice?'
     );
+  } else {
+    const tilt = async (a, b, ms = 640, pause = 1720, shot = '') => {
+      const count = Math.ceil(ms / 45);
+      for (let i = 0; i <= count; i++) {
+        const [x, y] = xy(a.map((v, j) => v + ((b[j] - v) * i) / count));
+        await input.send('Input.dispatchTouchEvent', {
+          type: i ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x, y }],
+        });
+        if (i) await wait(ms / count);
+        if (shot && i === Math.ceil(count * 0.58)) await capture(shot + '-tilt');
+      }
+      if (shot) await capture(shot + '-flow');
+      await wait(pause);
+      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await wait(80);
+    };
+
+    await wait(3540);
+    await capture('m1start');
+    await sw([231, 166], [306, 363]);
+    await capture('m1wrong');
+    await sw([231, 166], [512, 364], 750, false);
+    await wait(920);
+    await capture('m1first');
+    await sw([512, 166], [717, 364]);
+    await sw([793, 166], [307, 364]);
+    await wait(3490);
+    await state(1);
+    await level(2);
+    await capture('m2a');
+    await tilt([139, 402], [513, 207], 630, 210, 'm2b');
+    await wait(920);
+    await capture('m2c');
+    await tilt([139, 402], [525, 179], 680, 1800);
+    await wait(2350);
+    await capture('m2d');
+    await tilt([165, 403], [525, 184], 700, 1800, 'm2e');
+    await wait(2380);
+    await capture('m2f');
+    await tilt([150, 403], [530, 175], 720, 1770, 'm2g');
+    await wait(3240);
+    await state(2);
+    await level(3);
+    await capture('m3a');
+    await tilt([158, 254], [592, 117], 820, 1800, 'm3b');
+    await wait(2160);
+    await capture('m3c');
+    await sw([697, 410], [697, 410], 65);
+    await wait(1320);
+    await capture('m3d');
+    await wait(2550);
+    await capture('m3e');
+    await tilt([101, 551], [543, 283], 810, 1880, 'm3f');
+    await wait(2450);
+    await capture('m3g');
+    await sw([697, 410], [697, 410], 65);
+    await wait(4800);
+    await state(3);
+    await level(4);
+    await capture('m4a');
+    await tilt([512, 242], [725, 380], 950, 160, 'm4leak');
+    await wait(370);
+    await capture('m4wet');
+    await wait(2920);
+    await capture('m4dry');
+    await sw([512, 244], [512, 487], 1050);
+    await wait(600);
+    await capture('m4safe');
+    await wait(2350);
+    await capture('m4fill');
+    await sw([498, 215], [498, 215], 42);
+    await capture('m4clog');
+    await sw([649, 208], [649, 208], 65);
+    await wait(1100);
+    await capture('m4drain');
+    await wait(4960);
+    await state(4);
+    await level(5);
+    await capture('m5a');
+    await sw([313, 627], [313, 627], 35);
+    await wait(410);
+    await capture('m5spread');
+    await wait(1730);
+    await capture('m5b');
+    await sw([856, 186], [856, 391], 840);
+    await capture('m5water');
+    await wait(600);
+    await tilt([158, 185], [158, 306], 660, 540, 'm5press');
+    await wait(1200);
+    await capture('m5up');
+    await sw([158, 185], [158, 402], 1070);
+    await wait(510);
+    await capture('m5gas');
+    await wait(3480);
+    await state(5);
+    await level(6);
+    await capture('m6a');
+    await sw([87, 444], [87, 518], 690);
+    await wait(1230);
+    await capture('m6down');
+    await sw([841, 657], [811, 350], 650);
+    await wait(1240);
+    await capture('m6two');
+    await sw([940, 657], [811, 387], 700);
+    await wait(3920);
+    await state(6);
+
+    await level(7);
+    await capture('m7a');
+    await sw([837, 169], [832, 478]);
+    await capture('m7stone');
+    await sw([190, 169], [191, 504]);
+    await wait(1050);
+    await capture('m7spill');
+    await wait(3730);
+    await capture('m7wrong');
+    await sw([512, 169], [512, 497]);
+    await wait(710);
+    await capture('m7free');
+    await wait(4370);
+    await sw([190, 169], [832, 494]);
+    await wait(4900);
+    await capture('m7waterbox');
+    await sw([832, 502], [512, 500]);
+    await wait(1020);
+    await capture('m7ride');
+    await wait(3800);
+    await capture('m7cup');
+    await sw([837, 169], [191, 510]);
+    await wait(2460);
+    await capture('m7rock');
+    await wait(2380);
+    await sw([512, 169], [832, 492]);
+    await wait(1340);
+    await capture('m7box');
+    await wait(5700);
+    await state(7);
+    await challenge(
+      /Air has mass/,
+      [
+        /Air occupies space/,
+        /Its shape changes/,
+        /air in a balloon/,
+        /air can be pushed in a little/,
+        /measuring cylinder with water/,
+        /Air has mass/,
+      ],
+      'Will the boat stay dry in deeper water?'
+    );
   }
+  const previous = await page.evaluate((name) => localStorage.getItem(name), 'omt.world.' + world + '.challenge.v1');
   await page.reload();
   await page.locator('#again img').waitFor({ state: 'attached' });
   await wait(860);

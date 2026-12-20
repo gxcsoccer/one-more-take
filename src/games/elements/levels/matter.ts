@@ -1,3 +1,4 @@
+import type { DeliveryLevel } from '../../../sim/elements/sort';
 import type { BalanceLevel } from '../../../sim/elements/balance';
 import type { PressureLevel } from '../../../sim/elements/pressure';
 import type { AirLevel } from '../../../sim/elements/air';
@@ -94,4 +95,22 @@ export const mass: BalanceLevel = {
     { g: 2, at: { x: 841, y: 690 } },
     { g: 4, at: { x: 940, y: 690 } },
   ],
+};
+
+export const delivery: DeliveryLevel = {
+  id: 7,
+  kind: 'delivery',
+  objectives: ['M02'],
+  par: 131,
+  resultY: 125,
+  goalIcon: 'belt',
+  bonusIcon: 'open',
+  supplies: [
+    { x: 837, y: 169 },
+    { x: 190, y: 169 },
+    { x: 512, y: 169 },
+  ],
+  bays: [191, 512, 832],
+  floor: 587,
+  water: 82,
 };
