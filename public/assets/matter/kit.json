@@ -6,26 +6,27 @@
   "sky": [[0,"#236479"],[0.48,"#77bbae"],[1,"#fff2b6"]],
   "depth": [[0,"#39ccce"],[0.16,"#149bbb"],[0.59,"#116188"],[1,"#0f304b"]],
   "levels": {
-    "1": ["shore","mist","morning","tile","gap-tile","wedge","gap-wedge","hex","gap-hex","plate","plate-down"],
-    "2": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","stepped","stepped-mask","jug-grip","hatch","open","volume-mark"],
-    "3": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","bottle","bottle-mask","basin","basin-mask","jug-grip","hatch","open","volume-mark"],
-    "4": ["shore","mist","morning","surface","kelp-left","kelp-right","bottom","bell-mask","bell-air","bell-back","bell-front","boat-strings","paper-boat","landing","bubble","ripple","bottle","bottle-mask","funnel","seal","vent","hatch","open","gas-speck","stopper"],
-    "5": ["shore","mist","morning","hatch","open","volume-mark","piston","chamber","chamber-mask","gas-speck","weight","link"],
-    "6": ["shore","mist","morning","hatch","open","fulcrum","beam","pan","weight","soft-ball","inflated","pump","balance-readout"],
-    "7": ["shore","mist","morning","ripple","hatch","open","gas-speck","stone","roller","belt","tray","cup-mask","sealed-tank-mask","cup","sealed-tank"]
+    "1": ["shore","mist","morning","bench","tile","gap-tile","wedge","gap-wedge","hex","gap-hex","plate","plate-down"],
+    "2": ["shore","mist","morning","bench","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","stepped","stepped-mask","jug-grip","hatch","open","volume-mark"],
+    "3": ["shore","mist","morning","bench","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","bottle","bottle-mask","basin","basin-mask","jug-grip","hatch","open","volume-mark"],
+    "4": ["shore","mist","morning","bench","surface","kelp-left","kelp-right","bottom","bell-mask","bell-air","bell-back","bell-front","boat-strings","paper-boat","landing","bubble","ripple","bottle","bottle-mask","funnel","seal","vent","hatch","open","gas-speck","stopper"],
+    "5": ["shore","mist","morning","bench","hatch","open","volume-mark","piston","chamber","chamber-mask","gas-speck","weight","link"],
+    "6": ["shore","mist","morning","bench","hatch","open","fulcrum","beam","pan","weight","soft-ball","inflated","pump","balance-readout"],
+    "7": ["shore","mist","morning","bench","ripple","hatch","open","gas-speck","stone","roller","belt","tray","cup-mask","sealed-tank-mask","cup","sealed-tank"]
   },
-  "compact": {"shore":"shore-1x.webp","mist":"mist-1x.webp","bottom":"bottom-1x.webp"},
+  "compact": {"bench":"bench-1x.webp","shore":"shore-1x.webp","mist":"mist-1x.webp","bottom":"bottom-1x.webp"},
   "decodedKiB": {
-    "1": {"full": 11118,"compact": 5795},
-    "2": {"full": 15026,"compact": 9703},
-    "3": {"full": 17464,"compact": 12141},
-    "4": {"full": 31041,"compact": 22419},
-    "5": {"full": 12723,"compact": 7400},
-    "6": {"full": 12936,"compact": 7613},
-    "7": {"full": 12079,"compact": 6755}
+    "1": {"full": 23868,"compact": 8982},
+    "2": {"full": 27776,"compact": 12891},
+    "3": {"full": 30214,"compact": 15329},
+    "4": {"full": 43791,"compact": 25606},
+    "5": {"full": 25473,"compact": 10587},
+    "6": {"full": 25686,"compact": 10801},
+    "7": {"full": 24829,"compact": 9943}
   },
   "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
+    "bench": {"file": "bench.webp","w": 1360,"h": 600,"ax": 680,"ay": 0,"edge": "lrtb"},
     "shore": {"file": "shore.webp","w": 1360,"h": 180,"ax": 680,"ay": 161,"edge": "lrb"},
     "mist": {"file": "mist.webp","w": 1360,"h": 154,"ax": 680,"ay": 231,"edge": "lr"},
     "morning": {"file": "morning.webp","w": 292,"h": 292,"ax": 146,"ay": 146},
