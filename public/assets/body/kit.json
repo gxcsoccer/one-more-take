@@ -23,7 +23,7 @@
     "6": {"full": 12656,"compact": 10058},
     "7": {"full": 5108,"compact": 5108}
   },
-  "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
+  "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
     "torso": {"file": "torso.webp","w": 340,"h": 652,"ax": 170,"ay": 326,"regions": {"mouth": [-40,-207],"gullet": [-9,-121],"stomach": [37,12],"small": [2,104],"large": [-58,84]}},
     "digestive-map": {"file": "digestive-map.webp","w": 340,"h": 652,"ax": 170,"ay": 326},

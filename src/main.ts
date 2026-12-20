@@ -7,7 +7,8 @@ import { scenes } from './scenes';
 
 const want = new URLSearchParams(location.search).get('scene');
 const active = scenes.find(scene => scene.id === want);
-if (want === 'grow') void import('./games/grow/scene');
+if (want === 'body') void import('./games/body/scene');
+else if (want === 'grow') void import('./games/grow/scene');
 else if (want === 'light' || (want && ['01', '02', '03', 'monster', 'blackout', 'wardrobe'].includes(want))) {
   if (want !== 'light') {
     const url = new URL(location.href);
