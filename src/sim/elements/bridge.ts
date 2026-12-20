@@ -140,6 +140,28 @@ export class Bridge extends IceLab<BridgeLevel> {
     const b = this.level.slot;
     return [b.x + 4, b.x + b.w - 4].map((x) => ({ x: x * cell, y: centre(b).y }));
   }
+  protected observe(id: number) {
+    if (this.bar < 0) return;
+    const { bars, slot } = this.level;
+    if (bars[this.bar].material === M.Wood && id === 1) {
+      const start = this.field.at(slot.x + 4, slot.y + Math.floor(slot.h / 2));
+      if (this.field.temperature[start] > ambient + 20 && this.reading() < ambient) this.tried.add(this.bar);
+    }
+    super.observe(id);
+  }
+  advance() {
+    const released = super.advance();
+    if (!released || this.level.bars[this.bar]?.material !== M.Metal) return false;
+    // A warm room is not evidence of conduction from the flame. Heat
+    // must reach the far face of the metal actually touching the ice.
+    const b = this.level.slot,
+      f = this.field;
+    for (let y = b.y; y < b.y + b.h; y++) {
+      const i = f.at(b.x + b.w - 1, y);
+      if (f.temperature[i] > ambient && f.temperature[i] > f.temperature[i + 1]) return true;
+    }
+    return false;
+  }
   get comparison(): [number, number] {
     return [this.tried.size, this.racks.length];
   }
@@ -164,7 +186,7 @@ export class Bridge extends IceLab<BridgeLevel> {
     this.bar = index;
     if (index >= 0) {
       this.swapBoxes(this.level.slot, this.racks[index]);
-      this.tried.add(index);
+      if (this.level.bars[index].material === M.Metal) this.tried.add(index);
       if (!this.runs[index].length) this.runs[index].push(this.reading());
       this.started = true;
     }

@@ -18,14 +18,16 @@ describe('Two identical ice blocks', () => {
     const p = new Sources(sources);
     play(p, 15);
     expect(p.started).toBe(false);
-    expect(p.melted[0]).toBeGreaterThan(0.01);
+    expect(p.melted[0]).toBeGreaterThan(0);
     expect(p.melted[0]).toBeCloseTo(p.melted[1], 8);
-    expect(p.melted[0]).toBeLessThan(0.06);
+    expect(p.melted[0]).toBeLessThan(0.01);
+    const before = p.melted[0];
     expect(p.won).toBeUndefined();
     p.down(sources.blanket);
     p.move(sources.blocks[0]);
     play(p, 6);
     p.up(true);
+    expect(p.melted[0]).toBeGreaterThan(before);
     expect(p.wrapped).toBe(-1);
     expect(p.melted[0]).toBeCloseTo(p.melted[1], 8);
   });

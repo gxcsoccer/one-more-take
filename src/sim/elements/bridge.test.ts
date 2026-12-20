@@ -32,7 +32,7 @@ describe('Heat 1', () => {
     p.down(p.position(0));
     p.up();
     pass(p, 25);
-    expect([...p.tried]).toEqual([1]);
+    expect(p.tried.size).toBe(0);
     expect(p.stars()).toEqual([false, false, false]);
     expect(p.field.ticks).toBe(0);
     expect(p.bar).toBe(1);
@@ -79,7 +79,7 @@ describe('Heat 1', () => {
     expect(p.won).toBeUndefined();
     expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(true);
     pass(p, 2);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(p.won?.stars).toEqual([true, false, false]);
     expect(p.won?.at).toBeCloseTo(10, 0);
     expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(false);
     const seconds = p.won?.at;
@@ -89,6 +89,33 @@ describe('Heat 1', () => {
     expect(p.liquid).toBeGreaterThan(0.99);
     expect(quantity(p)).toBeCloseTo(first.ice.w * first.ice.h, 8);
   }, 15_000);
+  it.each([1, -1])('requires metal carrying heat, even with all the ice thawed on trial %i', (index) => {
+    const p = new Bridge(first);
+    p.down({ x: 196, y: 300 });
+    p.up();
+    p.seat(index);
+    // Reproduce the most extreme idle state without a full six-minute
+    // field simulation in every test run, including the last key contact.
+    p.field.fill(first.ice, M.Water, 20);
+    pass(p, 0.25);
+    expect(p.locked).toBe(0);
+    expect(p.won).toBeUndefined();
+    move(p, 0);
+    pass(p, 0.05);
+    expect(p.won).toBeUndefined();
+    pass(p, 5);
+    expect(p.won?.stars).toEqual([true, false, false]);
+  });
+  it('earns the wood comparison only by inspecting its cold end while the other end is hot', () => {
+    const p = new Bridge(first);
+    expect(p.tried.size).toBe(0);
+    const q = p.probeSites[1];
+    expect(probe(p, q.x, q.y)).toBeLessThan(20);
+    expect(p.tried.has(1)).toBe(true);
+    move(p, 0);
+    pass(p, 12);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
   it('residual heat follows the lifted beam, with no shortcut across the gap', () => {
     const p = new Bridge(first);
     move(p, 0);
