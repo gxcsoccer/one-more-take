@@ -9,6 +9,15 @@
   "tiles": {"x":[132,322,512,702,892],"y":[322,310,306,310,322],"raise":21,"scale":1.095},
   "nodes": {"cx":512,"y":608,"gap":110,"bend":2.3,"stars":[[-16,-37],[0,-42],[16,-37]]},
   "controls": {"language":[917,50],"sound":[976,50]},
+  "levels": {
+    "challenge": ["language","sound-on","sound-off","worlds","continue","challenge","note"],
+    "hub": ["twilight","shoreline","ripples","reeds-left","reeds-right","grow-land","grow-hero","heat-land","heat-hero","matter-land","matter-hero","light-land","light-hero","body-land","body-hero","arch-shade","arch-halo","arch","arch-active","pointer","level-idle","level-done","level-current","earned","unearned","language","sound-on","sound-off"]
+  },
+  "compact": {"twilight":"twilight-1x.webp","shoreline":"shoreline-1x.webp","ripples":"ripples-1x.webp"},
+  "decodedKiB": {
+    "challenge": {"full": 367,"compact": 367},
+    "hub": {"full": 37640,"compact": 22021}
+  },
   "assets": {
     "twilight": {"file": "twilight.webp","w": 1360,"h": 362,"ax": 680,"ay": 0,"edge": "lr"},
     "shoreline": {"file": "shoreline.webp","w": 1360,"h": 321,"ax": 680,"ay": 305,"edge": "lrb"},
