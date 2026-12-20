@@ -63,7 +63,7 @@ describe('measurement on the distance rails',()=>{
  it('keeps the comparison fixed when moving the screen itself',()=>{
   const p=new Trial({...levels[2],stages:levels[2].stages.filter(s=>s.axis==='wall')});
   const wanted=p.wanted,h=p.height;
-  p.set(445);expect(p.wanted).toBe(wanted);expect(p.height).toBeLessThan(h);expect(p.score).toBe(1);
+  p.set(p.stage.goal.screen);expect(p.wanted).toBe(wanted);expect(p.height).toBeLessThan(h);expect(p.score).toBe(1);
   expect(p.frame.pieces).toEqual(p.stage.start.pieces);
  });
 })

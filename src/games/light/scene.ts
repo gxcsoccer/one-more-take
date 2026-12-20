@@ -36,10 +36,10 @@ async function run(){
   let game:Trial,control:Control,view:View;
   let last=0,carry=0,raf=0,request=0,finger:number|undefined;
   function queue(){if(!document.hidden&&!raf)raf=requestAnimationFrame(loop)}
-  function drop(){
+  function drop(tapped=false){
     if(finger===undefined)return;
     const id=finger;finger=undefined;
-    control.up();if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);canvas.style.cursor='grab';
+    control.up(tapped);if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);canvas.style.cursor='grab';
   }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -99,7 +99,7 @@ async function run(){
       if(game.held>=1&&held<1){drop();cue('hop',1.25)}
       if(!done&&game.result)completed(game.result);
     }
-    backdrop(c,view);projector(c,art,game,control.grip);control.draw(c,art);
+    backdrop(c,view);projector(c,art,game,control);control.draw(c,art);
     game.level.stages.forEach((_,i)=>dot(c,i<game.index||game.next||game.result?'#ffde7b':i===game.index?'#fffae2':'#7a929f',512+(i-(game.level.stages.length-1)/2)*21,709,i===game.index?5:3));
     c.save();c.resetTransform();const s=Math.min(view.width/670,view.height/376,2);
     c.scale(s,s);
@@ -113,10 +113,10 @@ async function run(){
     if(control.drag){finger=e.pointerId;canvas.setPointerCapture(finger);canvas.style.cursor='grabbing'}
   };
   canvas.onpointermove=e=>{if(finger===e.pointerId)control.move(pos(e))};
-  canvas.onpointerup=e=>{if(finger===e.pointerId){control.move(pos(e));drop()}};
+  canvas.onpointerup=e=>{if(finger===e.pointerId){control.move(pos(e));drop(true)}};
   canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(finger===e.pointerId)drop()};
   canvas.oncontextmenu=e=>e.preventDefault();
-  window.addEventListener('blur',drop);window.addEventListener('resize',resize);
+  window.addEventListener('blur',()=>drop());window.addEventListener('resize',resize);
   window.addEventListener('pageshow',resize);canvas.addEventListener('contextrestored',resize);
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){drop();cancelAnimationFrame(raf);raf=0}else resize();
