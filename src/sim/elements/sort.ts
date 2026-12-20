@@ -1,4 +1,4 @@
-import { Elements, M, vent } from '../elements';
+import { Elements, M, vent, compress, dt } from '../elements';
 import { smooth, GridLab, near, rect, clamp, mix, type Level, type Point, type Handle, type Grip } from './lab';
 import { Vessel, transform, type Pose } from './pour';
 import type { Geometry } from './geometry';
@@ -9,6 +9,10 @@ export interface DeliveryLevel extends Level {
   bays: [number, number, number];
   floor: number;
   water: number;
+  extra: number;
+  gate: Point;
+  throat: number;
+  spigot: Point;
 }
 interface Spill {
   source: Point;
@@ -22,17 +26,33 @@ export const STONE = 0,
 const laneStart = 145,
   laneEnd = 879;
 const track = laneEnd - laneStart;
-const stages = [0.53, 3.45, 0.66],
-  fade = 0.17;
+const stages = [0.34, 1.76, 0.4],
+  fade = 0.12;
 
 export class Delivery extends GridLab<DeliveryLevel> {
   readonly vessels: Vessel[];
-  readonly opening: number[];
   readonly docks = [-1, -1, -1];
   readonly leaks: Spill[] = [];
   readonly stoneWidth: number;
   readonly air = 24;
   current = -1;
+  readonly stoneScale = 1.35;
+  trial = -1;
+  testAt = -1;
+  water: number;
+  private compressed = false;
+  get sample() {
+    return clamp((this.age - this.testAt) / 1.17);
+  }
+  get atGate() {
+    return this.trial >= 0;
+  }
+  get fitsGate() {
+    return this.trial !== STONE || this.stoneWidth <= this.level.throat;
+  }
+  get testingGas() {
+    return this.trial === GAS && this.compressed;
+  }
   bay = -1;
   loadedAt = -1;
   loss = 0;
@@ -42,8 +62,8 @@ export class Delivery extends GridLab<DeliveryLevel> {
   constructor(l: DeliveryLevel, kit: Geometry) {
     super(l, new Elements(6, 4, M.Air));
     const sizes = kit['sealed-tank'].inside!;
-    // The tray is an open V with a flat bed. The tank's port is the
-    // only opening and is sealed before the belt starts moving.
+    // All three lids are off for loading. The last carrier closes
+    // before the first bump.
     const half = sizes[0] / 2,
       top = -sizes[1] - 21;
     const g = {
@@ -70,23 +90,17 @@ export class Delivery extends GridLab<DeliveryLevel> {
       },
     };
     this.vessels = ['tray', 'cup', 'sealed-tank'].map((id) => new Vessel(g, id));
-    this.opening = [222, 2 * this.vessels[1].lip.x, 40];
-    this.stoneWidth = kit.stone.w * 0.8 * 2.3;
+    this.water = l.water;
+    this.stoneWidth = kit.stone.w * 0.8 * this.stoneScale;
   }
-  readonly inspectedAt = [-1, -1, -1];
   get comparison(): [number, number] {
-    return [this.docks.filter((i, j) => i === j && !this.tried.has(i)).length, 3];
+    return [Math.round(this.water), this.level.extra];
   }
   get bonus() {
-    return this.comparison[0] === 3;
+    return this.water >= this.level.extra && this.placed(WATER) === 1;
   }
   get observation(): [number, number] {
     return [this.observedSites.size, 3];
-  }
-  // Gas cannot wait in an open vessel. Keep it at the loading bay
-  // while the dots leave. An empty carrier has no journey to make.
-  get escaping() {
-    return this.current === GAS && this.bay !== 2;
   }
   get travelling() {
     return this.current >= 0;
@@ -95,18 +109,17 @@ export class Delivery extends GridLab<DeliveryLevel> {
     return this.age - this.loadedAt;
   }
   get phase() {
-    if (this.escaping) return 0;
     return clamp((this.ride - stages[0]) / stages[1]);
   }
   get transition() {
-    if (!this.travelling || this.escaping) return 0;
+    if (!this.travelling) return 0;
     return (
       smooth((this.ride - fade) / (stages[0] - fade)) *
       (1 - smooth((this.ride - stages[0] - stages[1]) / (stages[2] - fade)))
     );
   }
   get parked() {
-    if (!this.travelling || this.escaping) return 1;
+    if (!this.travelling) return 1;
     const left = stages[0] + stages[1] + stages[2] - this.ride;
     return 1 - smooth(Math.min(left, this.ride) / fade);
   }
@@ -118,7 +131,7 @@ export class Delivery extends GridLab<DeliveryLevel> {
   }
   get retained() {
     if (this.current === GAS) return this.air - this.released;
-    if (this.current === WATER) return this.level.water - this.loss;
+    if (this.current === WATER) return this.water - this.loss;
     return 1;
   }
   get successful() {
@@ -141,26 +154,39 @@ export class Delivery extends GridLab<DeliveryLevel> {
     return { x: q.x, y: q.y - (j === 0 ? 65 : 87) };
   }
   target(p: Point) {
-    return this.level.bays.findIndex((x) => rect(p, { x, y: this.level.floor - 89 }, 278, 312));
+    if (p.y < 395) return -1;
+    const nearest = this.level.bays.reduce(
+      (i, x, j) => (Math.abs(p.x - x) < Math.abs(p.x - this.level.bays[i]) ? j : i),
+      0
+    );
+    return rect(p, { x: this.level.bays[nearest], y: this.level.floor - 89 }, 278, 263) ? nearest : -1;
+  }
+  gateAt(p: Point) {
+    return rect(p, this.level.gate, 229, 136);
   }
   guide() {
-    if (this.travelling) return [];
-    const i = this.docks[2] === WATER ? WATER : [STONE, WATER, GAS].find((i) => this.placed(i) < 0);
-    if (i === undefined) return [];
-    const q = this.home(i);
-    return [this.item(i), { x: q.x, y: q.y - 96 }];
+    if (this.travelling || this.atGate || this.idle < 8) return [];
+    const i = [STONE, WATER, GAS].find((i) => this.placed(i) < 0);
+    return i === undefined ? [] : [this.item(i)];
   }
   pick(p: Point): Handle | undefined {
-    if (this.travelling) {
+    if (this.travelling || this.atGate) {
       this.reject(p, 'roller');
       return;
     }
+    if (near(p, this.level.spigot, 53)) return ['add', this.level.spigot];
     for (const i of [STONE, WATER, GAS]) {
       const q = this.item(i);
       if (this.placed(i) >= 0 && near(p, this.level.supplies[i], 92)) return [i, this.level.supplies[i]];
       if (near(p, q, 107) || (this.placed(i) !== -1 && this.target(p) === this.placed(i))) return [i, q];
     }
     this.reject(p, 'belt');
+  }
+  protected press(g: Grip) {
+    if (g.part === 'add') {
+      this.started = true;
+      if (this.water < this.level.extra && this.placed(WATER) >= 0) this.docks[this.placed(WATER)] = -1;
+    }
   }
   drag(g: Grip) {
     g.point = { x: clamp(g.point.x, 74, 950), y: clamp(g.point.y, 78, 704) };
@@ -171,25 +197,26 @@ export class Delivery extends GridLab<DeliveryLevel> {
       j = this.target(g.point);
     const from = this.placed(i);
     if (!g.lifted) {
-      this.observedSites.add(i);
-      this.inspectedAt[i] = this.age;
-      this.started = true;
+      this.hint = this.age + 0.58;
+      this.reject(g.point, 'belt');
+      return;
+    }
+    if (this.gateAt(g.point)) {
+      if (from >= 0) this.docks[from] = -1;
+      this.trial = i;
+      this.testAt = this.age;
+      if (i === GAS) this.field.fill({ x: 0, y: 0, w: 6, h: 4 }, M.Air);
       return;
     }
     if (from >= 0 && j < 0) {
       this.docks[from] = -1;
-      this.demonstrate();
       return;
     }
     if (j < 0 || j === from) {
       this.reject(g.point, 'belt');
       return;
     }
-    if (i === STONE && this.stoneWidth > this.opening[j]) {
-      this.tried.add(i);
-      this.reject(g.point, 'stone');
-      return;
-    }
+
     if (from >= 0) this.docks[from] = -1;
     // Loading an occupied carrier returns its previous cargo to the rack.
     this.docks[j] = -1;
@@ -205,7 +232,6 @@ export class Delivery extends GridLab<DeliveryLevel> {
     return this.level.floor - 77 * Math.sin(2 * Math.PI * u) ** 2;
   }
   pose(): Pose {
-    if (this.escaping) return this.home(this.bay);
     const u = this.transition;
     const x = mix(this.home(this.bay).x, laneStart + this.travelled, u);
     const half = [87, 59, 105][this.bay];
@@ -222,8 +248,8 @@ export class Delivery extends GridLab<DeliveryLevel> {
   }
   private escape() {
     const j = this.bay;
-    if (this.ride < 0.19 || this.sealed) return;
-    if (this.current === GAS && !this.released) {
+    if (this.sealed) return;
+    if (this.current === GAS && !this.released && this.ride > 0.47) {
       this.released = vent(this.field, 0);
       const q = this.pose();
       this.escapeOrigin = { x: q.x, y: q.y - 74 };
@@ -240,19 +266,32 @@ export class Delivery extends GridLab<DeliveryLevel> {
     this.loss += n;
     this.leaks.push({ source, start: this.age, amount: n, vx: sign * 72 + track / stages[1] });
   }
+  private testGate() {
+    if (this.trial === GAS && this.sample >= 0.2 && !this.compressed) {
+      // Squeeze all 24 packets into two rows. A solid cannot do this.
+      this.compressed = compress(this.field, 0, 0, 6) && compress(this.field, 0, 1, 6);
+    }
+    if (this.sample >= 0.48 && (this.trial === STONE ? !this.fitsGate : this.trial === WATER || this.testingGas))
+      this.observedSites.add(this.trial);
+    if (this.sample === 1 && !this.holding) {
+      this.trial = -1;
+      if (this.compressed) this.field.fill({ x: 0, y: 0, w: 6, h: 4 }, M.Air);
+      this.compressed = false;
+      this.idle = 0;
+    }
+  }
   advance() {
-    if (this.won || !this.travelling) return !!this.won;
+    if (this.won) return true;
+    if (this.grip?.part === 'add') this.water = Math.min(this.level.extra, this.water + 42 * dt);
+    if (this.atGate) this.testGate();
+    if (!this.travelling) return false;
     this.escape();
     while (this.leaks.length && this.age - this.leaks[0].start > 0.84) this.leaks.shift();
-    const duration = this.escaping ? 1.62 : stages[0] + stages[1] + stages[2];
+    const duration = stages[0] + stages[1] + stages[2];
     if (this.ride < duration || this.holding) return false;
     if (this.successful) this.docks[this.bay] = this.current;
-    else {
-      this.tried.add(this.current);
-      this.reject(this.item(this.current), this.current === GAS ? 'sealed-tank' : 'cup');
-    }
     this.current = this.bay = -1;
-    this.demonstrate();
-    return this.docks.every((i) => i !== -1);
+    this.idle = 0;
+    return this.docks.every((i, j) => i === j);
   }
 }

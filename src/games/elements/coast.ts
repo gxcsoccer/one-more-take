@@ -23,7 +23,7 @@ export function coast(art: Art) {
       b.fillStyle = sky;
       b.fillRect(edge, -top / scale, span, height / scale);
       const size = Math.max(span / 1355, 1);
-      draw(b, 'morning', 815, 111);
+      draw(b, 'morning', p.level.id === 7 ? 954 : 815, 111);
       draw(b, 'mist', 512, 270, size, 1);
       draw(b, 'shore', 512, 270, size, 1);
       // Shore and diving tank share a horizon. Change only the foreground

@@ -1,3 +1,4 @@
+import { Delivery } from '../../sim/elements/sort';
 import type { Demonstration } from './demonstrate';
 import { Bridge } from '../../sim/elements/bridge';
 import { smooth, centre, clamp, type Lab } from '../../sim/elements/lab';
@@ -157,6 +158,12 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
   if (p.won || p.holding) return;
   const points = p.guide();
   if (!points.length) return;
+  if (p instanceof Delivery) {
+    const q = points[0];
+    const phase = (p.idle - 8) % 2;
+    art.draw(c, 'hand', q.x + 7, q.y + 10 * Math.sin(phase * 4), 1, 1, 1 - smooth((phase - 1.5) * 2));
+    return;
+  }
   const t = p.age - p.introduction;
   if (t < 3.25) {
     const progress = smooth((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
