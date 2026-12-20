@@ -71,16 +71,38 @@ jobs:
           path: qa-out/
           if-no-files-found: error
 
+  grow:
+    name: Play grow
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - run: node scripts/grow.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grow-playthrough
+          path: qa-out/grow/
+          if-no-files-found: error
+
   # Keep the required check on failures and cancellations as well as success.
   smoke:
     name: Automated playthrough
-    needs: scene
+    needs: [scene, grow]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - name: Require every scene to pass
-        run: test "${{ needs.scene.result }}" = success
+        run: |
+          test "${{ needs.scene.result }}" = success
+          test "${{ needs.grow.result }}" = success
 
   # Publishes main to GitHub Pages, so the latest build is always at one
   # address. It runs only after every check has passed on the same commit:

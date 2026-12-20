@@ -7,7 +7,8 @@ import { scenes } from './scenes';
 
 const want = new URLSearchParams(location.search).get('scene');
 const active = scenes.find(scene => scene.id === want);
-if (active) void active.open();
+if (want === 'grow') void import('./games/grow/scene');
+else if (active) void active.open();
 else void lot();
 
 async function lot() {
