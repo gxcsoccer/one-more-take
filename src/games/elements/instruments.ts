@@ -1,5 +1,5 @@
 import { Bridge } from '../../sim/elements/bridge';
-import { clamp, type Lab, type Point } from '../../sim/elements/lab';
+import { clamp, type Lab, type Point, type Gauge } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
 export function number(c: Brush, x: number, y: number, t: number, size = 26, color = '#ffe490', unit = '') {
@@ -204,6 +204,28 @@ export function liquidGlass(art: Art) {
   };
 }
 
+export function readingCue(c: Brush, p: Lab, g: Gauge) {
+  const seen = p.observedSites.has(g.id);
+  if (p.won && !seen) return;
+  c.save();
+  c.beginPath();
+  c.roundRect(g.x - 54, g.y - 25, 108, 50, 23);
+  if (!seen) c.setLineDash([6, 6]);
+  c.strokeStyle = seen ? '#a8ffc3' : '#fff3bb';
+  c.lineWidth = p.grip?.gaugeId === g.id ? 4 : 2;
+  c.stroke();
+  if (seen) {
+    c.setLineDash([]);
+    dot(c, '#184338', g.x + 45, g.y - 20, 11);
+    c.beginPath();
+    c.moveTo(g.x + 39, g.y - 20);
+    c.lineTo(g.x + 44, g.y - 15);
+    c.lineTo(g.x + 51, g.y - 24);
+    c.lineWidth = 2.6;
+    c.stroke();
+  }
+  c.restore();
+}
 // Both the solid test and the first pour use the same flask opening.
 export function pipeRim(c: Brush, x: number, y: number, r: number, lit: boolean) {
   c.save();

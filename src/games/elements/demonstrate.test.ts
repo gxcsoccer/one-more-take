@@ -55,6 +55,9 @@ describe('First gestures', () => {
       if (p instanceof Air) expect(p.bonus && p.docked).toBe(true);
       if (p instanceof Pressure) expect(p.ready && p.bonus).toBe(true);
       if (p instanceof Balance) expect(p.bonus && p.open).toBe(true);
-      if (p instanceof Pour) expect(p.relay ? p.compared : p.tank > 10).toBe(true);
+      if (p instanceof Pour) {
+        expect(p.received).toBeGreaterThan(10);
+        if (!p.relay) expect(p.source.id).toBe('flask');
+      }
     });
 });

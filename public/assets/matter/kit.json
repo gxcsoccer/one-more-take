@@ -8,7 +8,7 @@
   "levels": {
     "1": ["shore","mist","morning","tile","gap-tile","wedge","gap-wedge","hex","gap-hex","plate","plate-down"],
     "2": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","stepped","stepped-mask","jug-grip","hatch","open","volume-mark"],
-    "3": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","bottle","bottle-mask","basin","basin-mask","jug-grip","hatch","open","volume-mark"],
+    "3": ["shore","mist","morning","ripple","cylinder","cylinder-mask","bowl","bowl-mask","flask","flask-mask","bottle","bottle-mask","stone","jug-grip","hatch","open","volume-mark"],
     "4": ["shore","mist","morning","surface","kelp-left","kelp-right","bottom","bell-mask","bell-air","bell-back","bell-front","boat-strings","paper-boat","landing","bubble","ripple","bottle","bottle-mask","funnel","seal","vent","hatch","open","gas-speck","stopper"],
     "5": ["shore","mist","morning","hatch","open","volume-mark","piston","chamber","chamber-mask","gas-speck","weight","link"],
     "6": ["shore","mist","morning","hatch","open","fulcrum","beam","pan","weight","soft-ball","inflated","pump","balance-readout"],

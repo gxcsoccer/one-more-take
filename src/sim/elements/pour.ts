@@ -82,33 +82,33 @@ export interface Drop {
 }
 export const gravity = 2300;
 export const dropY = (q: Drop, age: number) => q.from.y + gravity * (age - q.start) ** 2 * 0.5;
+type Phase = 'pour' | 'short' | 'return' | 'home' | 'fill' | 'stone';
 export class Pour extends Lab<PourLevel> {
   readonly dishes: Vessel[];
   readonly cylinder: Vessel;
-  readonly basin?: Vessel;
   readonly stream: Drop[] = [];
   readonly drain: Drop[] = [];
-  splashed = -1;
+  phase: Phase = 'pour';
+  private phaseAt = 0;
+  private carried?: Pose;
+  private aiming = false;
+  private releasedAt = -1;
+  private beforeReturn?: Pose;
+  private movingAt = -1;
+  private drainAt = -1;
   index = 0;
   tilt = 0;
   amount: number;
   received = 0;
   landed = -1;
-  released = -1;
-  velocity = 0;
-  meterAt = -1;
-  valveAt = -1;
-  emptyAt = -1;
-  movingAt = -1;
   tank = 0;
-  compared = false;
-  lastTilt = 0;
-  movedAt = -1;
+  splashed = -1;
+  rockAt = -1;
+  private rockFrom?: Point;
   constructor(l: PourLevel, g: Geometry) {
     super(l);
     this.dishes = l.shapes.map((id, i) => new Vessel(g, id, this.relay ? undefined : l.supply[i] * 1.06));
     this.cylinder = new Vessel(g, 'cylinder');
-    if (!this.relay) this.basin = new Vessel(g, 'basin');
     this.amount = l.supply[0];
   }
   get relay() {
@@ -124,22 +124,41 @@ export class Pour extends Lab<PourLevel> {
     return this.relay ? this.level.supply[0] : this.level.supply[this.index];
   }
   get inFlight() {
-    return this.stream.reduce((a, q) => a + q.amount, 0) + this.drain.reduce((a, q) => a + q.amount, 0);
+    return this.stream.reduce((n, q) => n + q.amount, 0) + this.drain.reduce((n, q) => n + q.amount, 0);
   }
   get total() {
     return this.amount + this.received + this.inFlight + this.tank;
   }
   get bonus() {
-    return this.relay ? this.compared : this.tried.size >= 2;
+    return this.relay
+      ? this.tried.size === this.dishes.length
+      : this.tried.size === 1 && this.volume === this.level.target;
   }
-  get assembled() {
-    return this.meterAt >= 0 ? smooth((this.age - this.meterAt) / 0.81) : 0;
+  get comparison(): [number, number] {
+    return this.relay ? [this.tried.size, this.dishes.length] : super.comparison;
+  }
+  get observation(): [number, number] {
+    return [Math.min(2, this.observedSites.size), 2];
+  }
+  get elapsedPhase() {
+    return this.age - this.phaseAt;
+  }
+  private change(phase: Phase) {
+    this.phase = phase;
+    this.phaseAt = this.age;
+    this.idle = 0;
   }
   get transfer() {
-    return this.movingAt >= 0 ? smooth((this.age - this.movingAt) / 0.84) : 1;
+    return this.movingAt < 0 ? 1 : smooth((this.age - this.movingAt) / 0.9);
+  }
+  get assembled() {
+    if (this.phase === 'home') return 1 - smooth(this.elapsedPhase / 0.91);
+    if (this.phase === 'return' || this.phase === 'fill') return smooth(this.elapsedPhase / 0.91);
+    return this.phase === 'stone' ? 1 : 0;
   }
   get receiver(): Pose {
-    return { ...this.level.receiver, y: this.level.receiver.y - this.assembled * 246, angle: 0 };
+    const q = this.level.receiver;
+    return { x: q.x, y: mix(q.y, 359, this.assembled), angle: 0 };
   }
   get destinationY() {
     return this.receiver.y + this.dest.line(this.received) * this.dest.scale;
@@ -147,173 +166,283 @@ export class Pour extends Lab<PourLevel> {
   get valve() {
     return { x: this.receiver.x, y: this.receiver.y + 24 };
   }
+  get gate() {
+    return this.drainAt >= 0;
+  }
   get vat(): Pose {
-    return { x: this.receiver.x, y: 700, angle: 0 };
+    const t = this.phase === 'stone' ? smooth(this.elapsedPhase / 0.89) : 0;
+    return { x: mix(this.receiver.x, 620, t), y: mix(706, 624, t), angle: 0 };
   }
   get basinY() {
-    return this.vat.y + (this.basin?.line(this.tank) ?? 0);
+    if (this.phase === 'return') return this.pose().y + this.source.scale * this.source.line(this.amount);
+    return this.vat.y + this.cylinder.line(this.indicated);
   }
-  get gate() {
-    return this.valveAt >= 0;
+  get rock() {
+    if (!this.rockFrom) return this.follow('stone', { x: 279, y: 318 });
+    const t = this.age - this.rockAt;
+    const to = this.vat;
+    const launch = to.y - this.cylinder.height - 50;
+    if (t <= 0.32)
+      return { x: mix(this.rockFrom.x, to.x, smooth(t / 0.32)), y: mix(this.rockFrom.y, launch, smooth(t / 0.32)) };
+    return { x: to.x, y: Math.min(to.y - 36, launch + (gravity * (t - 0.32) ** 2) / 2) };
   }
-  get measuring() {
-    return this.meterAt >= 0;
+  get displacement() {
+    if (this.rockAt < 0) return 0;
+    // Only the submerged fraction displaces water. The rising surface
+    // in turn covers more of the stone. Solve their common waterline.
+    const y = this.rock.y - this.vat.y;
+    let rise = 0;
+    for (let j = 0; j < 6; j++) {
+      const h = clamp((y + 26 - this.cylinder.line(this.tank + rise)) / 52);
+      rise = 20 * smooth(h);
+    }
+    return rise;
   }
-  get flying() {
-    return this.stream.length > 0;
+  get indicated() {
+    return this.tank + this.displacement;
+  }
+  get gauges() {
+    if (this.relay) {
+      if (this.transfer < 1 || this.carried || this.phase !== 'pour' || this.amount <= 0) return [];
+      const q = this.home();
+      return [{ id: this.index, x: q.x + this.source.width + 76, y: q.y + this.source.line(this.amount) }];
+    }
+    if (this.phase === 'return' || this.phase === 'home') return [];
+    const stone = this.phase === 'stone',
+      q = stone ? this.vat : this.receiver;
+    return [{ id: stone ? 1 : 0, x: q.x + 132, y: q.y + this.cylinder.line(this.level.target) }];
   }
   home(i = this.index): Pose {
-    const x = this.relay ? 275 : 239,
-      y = this.relay ? 401 + this.dishes[i].height * 0.49 : i === 0 ? 338 : 606;
+    if (!this.relay && this.dishes.length === 1) return { x: 345, y: 470, angle: 0 };
+    const x = this.relay ? 275 : 239;
+    const y = this.relay ? 401 + this.dishes[i].height * 0.49 : i === 0 ? 338 : 606;
     return { x, y, angle: 0 };
   }
+  get mouth() {
+    return { x: this.receiver.x, y: this.receiver.y - this.dest.height };
+  }
+  get pouring() {
+    return this.aiming || this.tilt > 0;
+  }
+  get pulse() {
+    return this.idle > 5 || this.hint > this.age;
+  }
   pose(i = this.index): Pose {
-    const home = this.home(i),
-      dish = this.dishes[i];
+    const home = this.home(i);
     if (i !== this.index) return home;
-    const u = clamp(this.tilt);
-    const lifted = smooth(u / 0.24);
-    const angle = 2.4 * clamp((u - 0.24) / 0.76);
+    if (this.phase === 'return' || this.phase === 'home') {
+      return { x: mix(home.x, this.receiver.x, this.assembled), y: mix(home.y, 693, this.assembled), angle: 0 };
+    }
+    if (this.transfer < 1)
+      return {
+        x: mix(this.receiver.x, home.x, this.transfer),
+        y: mix(this.receiver.y, home.y, this.transfer),
+        angle: 0,
+      };
+    if (!this.carried) return home;
+    if (this.beforeReturn) {
+      const u = smooth((this.age - this.releasedAt) / 0.48);
+      return {
+        x: mix(this.beforeReturn.x, home.x, u),
+        y: mix(this.beforeReturn.y, home.y, u),
+        angle: mix(this.beforeReturn.angle, 0, u),
+      };
+    }
+    // Carry at the original grab offset. Only the last few centimetres
+    // dock the lip over the receiving vessel and pivot around it.
+    const dish = this.source;
+    const u = smooth(this.tilt / 0.28);
+    const angle = 2.4 * smooth((this.tilt - 0.28) / 0.72);
     const lip = rotate(dish.lip, angle);
+    const top = this.mouth.y - 34;
     const verts = dish.outline(angle);
-    const upper = this.level.receiver.y - this.dest.height - 30;
-    const high = upper - Math.max(...verts.map((v) => (v.y - lip.y) * dish.scale));
-    // Leave space for the handle when the jug rotates past horizontal.
-    const grip = rotate(dish.grip, angle);
-    const low = 91 - Math.min((grip.y - lip.y - 41) * dish.scale, ...verts.map((v) => (v.y - lip.y) * dish.scale));
-    const pourY = clamp(267, low, Math.max(low, high));
-    const start = this.level.receiver;
+    const handle = rotate(dish.grip, angle);
+    const high = top - Math.max(...verts.map((v) => (v.y - lip.y) * dish.scale));
+    const low = 86 - Math.min((handle.y - lip.y - 39) * dish.scale, ...verts.map((v) => (v.y - lip.y) * dish.scale));
+    const y = clamp(276, low, Math.max(low, high));
     return {
-      x: mix(mix(start.x, home.x, this.transfer), start.x - dish.scale * lip.x, lifted),
-      y: mix(mix(start.y, home.y, this.transfer), pourY - dish.scale * lip.y, lifted),
+      x: mix(this.carried.x, this.mouth.x - lip.x * dish.scale, u),
+      y: mix(this.carried.y, y - lip.y * dish.scale, u),
       angle,
     };
   }
   handle(i = this.index) {
-    const dish = this.dishes[i];
-    return transform(this.pose(i), dish, dish.grip);
+    return transform(this.pose(i), this.dishes[i], this.dishes[i].grip);
   }
   get hintIcon() {
-    return this.measuring ? 'hatch' : 'jug-grip';
+    if (this.phase === 'stone') return 'stone';
+    if (this.phase === 'fill') return 'hatch';
+    return this.phase === 'short' ? 'volume-mark' : 'jug-grip';
   }
   guide() {
-    if (this.gate || this.flying || this.movingAt >= 0) return [];
-    if (this.measuring) return this.assembled < 1 ? [] : [this.valve];
-    const i = !this.relay && this.tried.has(0) ? 1 : this.index;
-    const start = this.handle(i);
-    return [start, { x: start.x + 160, y: start.y - 124 }, { x: start.x + 396, y: Math.max(95, start.y - 288) }];
+    if (this.phase === 'fill' && !this.gate) return [this.valve];
+    if (this.phase === 'stone' && this.rockAt < 0) return [this.rock];
+    if (this.phase !== 'pour' || this.pouring || this.transfer < 1) return [];
+    return this.relay ? [this.handle(), this.mouth] : [this.mouth];
   }
   pick(p: Point): Handle | undefined {
-    if (this.transfer < 1 || this.gate) return;
-    if (this.measuring) {
-      if (this.assembled >= 1 && near(p, this.valve, 74)) return ['tap', p];
-      this.reject(p, 'hatch');
+    if (this.phase === 'stone') {
+      if (this.elapsedPhase < 0.89) return;
+      if (this.rockAt < 0 && near(p, this.rock, 67)) return ['stone', this.rock];
       return;
     }
+    if (this.phase === 'fill') {
+      if (!this.gate && this.assembled === 1 && near(p, this.valve, 74)) return ['tap', this.valve];
+      return;
+    }
+    if (this.phase !== 'pour' || this.transfer < 1 || this.pouring || this.beforeReturn || this.amount < 1e-6) return;
     for (let i = 0; i < this.dishes.length; i++) {
-      if (i !== this.index && (this.relay || this.received > 0 || this.flying || this.tilt > 0)) continue;
-      const q = this.pose(i),
+      if (i !== this.index && (this.relay || this.received > 0 || this.stream.length)) continue;
+      const q = this.home(i),
         d = this.dishes[i];
       if (
-        near(p, this.handle(i), 69) ||
-        rect(p, { x: q.x, y: q.y - (d.height * d.scale) / 2 }, 2 * d.width * d.scale + 54, d.height * d.scale + 51)
+        near(p, this.handle(i), 64) ||
+        rect(p, { x: q.x, y: q.y - (d.height * d.scale) / 2 }, 2 * d.width * d.scale + 46, d.height * d.scale + 34)
       )
-        return [i, p];
+        return [i, q];
     }
   }
-  press(g: Grip) {
-    this.lastTilt = this.tilt;
-    if (typeof g.part === 'number' && g.part !== this.index) {
+  protected press(g: Grip) {
+    if (typeof g.part !== 'number') return;
+    if (g.part !== this.index) {
       this.index = g.part;
       this.amount = this.volume;
     }
+    this.carried = this.home();
   }
   drag(g: Grip) {
     if (typeof g.part !== 'number') return;
-    const dx = g.point.x - g.start.x,
-      dy = g.point.y - g.start.y;
-    const next = clamp(this.lastTilt + (dx - 1.12 * dy) / 540);
-    this.movedAt = this.age;
-    this.velocity = clamp((next - this.tilt) * 53, -4, 4);
-    this.tilt = next;
+    const d = this.source;
+    this.carried = {
+      x: clamp(g.point.x, Math.max(109, (-d.grip.x + 25) * d.scale), 976 - d.width * d.scale),
+      y: clamp(g.point.y, 86 + d.height * d.scale, 715),
+      angle: 0,
+    };
+    const lip = transform(this.carried, d, d.lip),
+      rim = this.mouth;
+    this.aiming =
+      (Math.abs(lip.x - rim.x) < 140 && lip.y < rim.y + 42) ||
+      rect(g.touch, rim, 226, 247) ||
+      rect(g.point, rim, 240, 314);
+  }
+  private putBack() {
+    this.beforeReturn = this.pose();
+    this.releasedAt = this.age;
+    this.tilt = 0;
+    this.aiming = false;
+  }
+  protected cancel(g: Grip) {
+    if (typeof g.part === 'number') {
+      if (g.lifted) this.putBack();
+      else this.carried = undefined;
+    }
   }
   drop(g: Grip) {
-    if (g.part === 'tap') {
-      if (near(g.point, this.valve, 78)) this.valveAt = this.age;
-      else this.reject(g.point, 'hatch');
+    if (g.part === 'stone') {
+      const lip = { x: this.vat.x, y: this.vat.y - this.cylinder.height };
+      if (g.lifted && Math.abs(g.point.x - lip.x) < 106 && g.point.y < lip.y + 110) {
+        this.rockAt = this.age;
+        this.rockFrom = g.point;
+      } else this.reject(g.touch, 'cylinder');
       return;
     }
-    this.released = this.age;
-    if (this.amount > 1 && this.received + this.inFlight > 1) this.compared = true;
-    if (!this.flying && this.received === 0) this.reject(g.point, 'jug-grip');
+    if (g.part === 'tap') {
+      if (near(g.touch, this.valve, 78)) this.drainAt = this.age;
+      else this.reject(g.touch);
+      return;
+    }
+    if (!g.lifted) {
+      this.carried = undefined;
+      if (this.relay) this.observedSites.add(this.index);
+      this.hint = this.age + 0.72;
+      return;
+    }
+    if (!this.aiming) {
+      if (!this.received && !this.stream.length) this.reject(g.touch, 'volume-mark');
+      this.putBack();
+    }
   }
   private pour() {
-    if (!this.grip) this.tilt = clamp(this.tilt - dt * 2.9);
-    if (this.grip && this.age - this.movedAt > 0.05) this.velocity *= 0.78;
-    const pose = this.pose();
-    if (pose.angle > 0 && this.amount > 0) {
-      const excess = this.amount - this.source.holds(pose.angle);
-      if (excess > 1e-7) {
-        const amount = Math.min(excess, (39 + 117 * Math.sqrt(excess / this.volume)) * dt);
-        this.amount -= amount;
-        const lip = transform(pose, this.source, this.source.lip);
-        this.stream.push({ amount, from: lip, start: this.age });
-      }
+    if (this.beforeReturn && this.age - this.releasedAt >= 0.48) {
+      this.beforeReturn = this.carried = undefined;
     }
-    if (this.flying) {
+    if (this.aiming || this.tilt > 0) {
+      this.tilt = clamp(this.tilt + dt * (this.aiming ? 1.48 : -3.4));
+      const q = this.pose();
+      if (this.aiming && q.angle > 0 && this.amount > 0) {
+        const excess = this.amount - this.source.holds(q.angle);
+        if (excess > 1e-7) {
+          const amount = Math.min(excess, (54 + 136 * Math.sqrt(excess / this.volume)) * dt);
+          this.amount -= amount;
+          const lip = transform(q, this.source, this.source.lip);
+          this.stream.push({ amount, from: lip, start: this.age });
+        }
+      }
+      if (this.amount < 1e-6 && !this.grip && this.aiming) this.putBack();
+    }
+    if (this.stream.length) {
       const y = this.destinationY;
       for (let i = this.stream.length - 1; i >= 0; i--) {
-        const q = this.stream[i];
-        if (dropY(q, this.age) < y) continue;
-        this.received += q.amount;
+        const d = this.stream[i];
+        if (dropY(d, this.age) < y) continue;
+        this.received += d.amount;
         this.stream.splice(i, 1);
         this.landed = this.age;
       }
     }
   }
-  private finish() {
-    if (this.assembled < 1 || !this.gate) return false;
-    const n = Math.min(this.received, 132 * dt);
+  private decant() {
+    if (!this.gate || this.assembled < 1) return;
+    const n = Math.min(this.received, 115 * dt);
     this.received -= n;
     if (n > 0) this.drain.push({ amount: n, from: this.valve, start: this.age });
-    if (this.drain.length) {
-      const y = this.basinY;
-      while (this.drain.length && dropY(this.drain[0], this.age) >= y) {
-        this.tank += this.drain.shift()!.amount;
-        this.splashed = this.age;
-      }
+    while (this.drain.length && dropY(this.drain[0], this.age) >= this.basinY) {
+      const amount = this.drain.shift()!.amount;
+      if (this.phase === 'return') this.amount += amount;
+      else this.tank += amount;
+      this.splashed = this.age;
     }
-    if (this.received > 1e-6 || this.drain.length) return false;
-    if (this.emptyAt < 0) this.emptyAt = this.age;
-    if (this.age - this.emptyAt < 0.7) return false;
-    if (Math.abs(this.tank - this.level.target) < 0.01) return true;
-    // The short fill is visible before the sample returns for a second trial.
-    const returned = Math.min(this.tank, 164 * dt);
-    this.tank -= returned;
-    this.amount += returned;
-    if (this.tank < 1e-6) {
-      this.meterAt = this.valveAt = this.emptyAt = -1;
-      this.demonstrate();
-    }
-    return false;
+    if (this.received > 1e-6 || this.drain.length || this.age - this.splashed < 0.6 || this.grip) return;
+    this.drainAt = -1;
+    this.change(this.phase === 'return' ? 'home' : 'stone');
   }
   advance() {
     if (this.won) return true;
-    if (this.measuring) return this.finish();
+    if (this.phase === 'stone')
+      return this.rockAt >= 0 && this.age - this.rockAt > 2.5 && Math.abs(this.indicated - 200) < 0.01;
+    if (this.phase === 'short') {
+      if (this.elapsedPhase >= 2.4 && !this.grip) {
+        this.change('return');
+        this.drainAt = this.age;
+      }
+      return false;
+    }
+    if (this.phase === 'home') {
+      if (this.assembled === 0 && !this.grip) this.change('pour');
+      return false;
+    }
+    if (this.phase === 'return' || this.phase === 'fill') {
+      this.decant();
+      return false;
+    }
     if (this.movingAt >= 0) {
       if (this.transfer < 1) return false;
       this.movingAt = -1;
-      this.demonstrate();
+      this.idle = 0;
     }
     this.pour();
-    if (this.amount > 1e-6 || this.flying || this.received < this.volume - 1e-6) return false;
+    if (
+      this.amount > 1e-6 ||
+      this.stream.length ||
+      this.received < this.volume - 1e-6 ||
+      this.beforeReturn ||
+      this.grip
+    )
+      return false;
     this.tried.add(this.index);
-    if (this.age - this.landed < 0.75) return false;
-    this.grip = undefined;
-    this.tilt = 0;
+    if (this.age - this.landed < 0.88) return false;
     if (!this.relay) {
-      this.meterAt = this.age;
-      this.demonstrate();
+      this.change(Math.abs(this.received - this.level.target) < 0.01 ? 'fill' : 'short');
       return false;
     }
     if (this.index === this.dishes.length - 1) return Math.abs(this.received - this.level.target) < 0.01;
@@ -321,7 +450,6 @@ export class Pour extends Lab<PourLevel> {
     this.amount = this.received;
     this.received = 0;
     this.movingAt = this.age;
-    this.released = this.age;
     return false;
   }
 }

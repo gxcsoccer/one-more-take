@@ -1,3 +1,4 @@
+import { Pour } from '../../sim/elements/pour';
 import type { Geometry } from '../../sim/elements/geometry';
 import { type Lab, type Point, mix, clamp } from '../../sim/elements/lab';
 import { create, type Heat, type Matter } from './world';
@@ -40,9 +41,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'solids':
       return [press(l.blocks[0].at, 0.44, 1.08)];
     case 'pour':
-      return l.task === 'relay'
-        ? [drag(at(139, 402), at(494, 202), 0.18, 0.95, 0.83), drag(at(139, 402), at(536, 180), 1.37, 1.31)]
-        : [drag(at(157, 254), at(559, 116), 1.62, 2.15), press(at(l.receiver.x, l.receiver.y - 222), 0.25, 1.02)];
+      return p instanceof Pour ? [drag(p.handle(), at(535, 196), 0.58, 0.86, 1.06)] : [];
     case 'air':
       return [drag(at(512, 182), at(642, 359), 0.34, 1.14, 1.4), drag(at(512, 354), at(512, 433), 0.14, 0.69, 0.73)];
     case 'pressure':
@@ -74,7 +73,12 @@ export class Demonstration {
   private held = false;
   private up = false;
   constructor(l: Heat | Matter, g: Geometry) {
-    this.lab = create(l, g);
+    // Show how the lip tips on a neutral practice flask. Neither of the
+    // two candidate vessels is used by this demonstration.
+    this.lab =
+      l.kind === 'pour' && l.task === 'measure'
+        ? new Pour({ ...l, shapes: ['flask'], supply: [150] }, g)
+        : create(l, g);
     this.moves = moves(l, this.lab);
   }
   get done() {
