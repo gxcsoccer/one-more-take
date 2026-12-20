@@ -68,8 +68,18 @@ export function atlas(art: Art) {
   const g = layer();
   let previous = '';
   const { kit, draw } = art;
-  function map(c: Brush, region: Region) {
-    const p = origin(kit, region);
+  function map(c: Brush, region: Region, turn = 0) {
+    const pin = origin(kit, region);
+    const angle = -Math.PI * 0.5 * turn,
+      scale = 1 - 0.47 * turn;
+    const dx = (pin.x - 138) * scale,
+      dy = (pin.y - 350) * scale;
+    const x = 138 + 24 * turn,
+      y = 350 + 34 * turn;
+    const p = {
+      x: x + dx * Math.cos(angle) - dy * Math.sin(angle),
+      y: y + dx * Math.sin(angle) + dy * Math.cos(angle),
+    };
     const rings = region === 'small' || region === 'large' || region === 'stomach';
     const r = rings ? 66 : region === 'gullet' ? 46 : 36;
     c.save();
@@ -85,8 +95,12 @@ export function atlas(art: Art) {
       const from = { x: p.x + r * 0.6, y: p.y + r * sign * 0.78 };
       path(c, [from, { x: 420, y: 376 + sign * 220 }], '#e0eebb60', 1.25);
     }
-    draw(c, 'torso', 138, 350, 0.825);
-    draw(c, 'digestive-map', 138, 350, 0.825);
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    draw(c, 'torso', 0, 0, 0.825 * scale);
+    draw(c, 'digestive-map', 0, 0, 0.825 * scale);
+    c.restore();
     draw(c, 'locator', p.x, p.y, r / 78);
     arc(c, p.x, p.y, r, '#ffdb75bd', 1.4);
     dot(c, '#ffd775', p.x + r, p.y, 2.3);
@@ -105,7 +119,7 @@ export function atlas(art: Art) {
         dot(g, '#e8ffe91b', x, y, 0.85);
     }
     const detail = region !== 'runner' && region !== 'joint';
-    if (detail) map(g, region);
+    if (detail && region !== 'gullet') map(g, region);
     const cx = detail ? 640 : 512,
       cy = 387;
     const r = region === 'small' || region === 'large' ? 351 : 322;
@@ -116,7 +130,7 @@ export function atlas(art: Art) {
       path(g, [at(-2), at(i % 5 === 0 ? 4 : 1)], i % 5 === 0 ? '#d8fff53b' : '#d8fff523', 1);
     }
   }
-  return (c: Brush, v: View, region: Region) => {
+  return (c: Brush, v: View, region: Region, turn = 0) => {
     const key = [v.width, v.height, v.scale, v.top, region].join('-');
     if (key !== previous) {
       drawStatic(v, region);
@@ -126,5 +140,6 @@ export function atlas(art: Art) {
     c.resetTransform();
     c.drawImage(g.canvas, 0, 0);
     c.restore();
+    if (region === 'gullet') map(c, region, turn);
   };
 }

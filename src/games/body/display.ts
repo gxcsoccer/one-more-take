@@ -8,7 +8,8 @@ import { levels } from './levels';
 function icon(c: Brush, art: Art, m: Mark) {
   const part = clamp(m.count / m.target);
   const colour = part >= 1 ? '#ffdc6a' : '#daf5e4';
-  if (m.icon === 'swipe') {
+  if (['down', 'right', 'swipe'].includes(m.icon)) {
+    if (m.icon === 'down') c.rotate(Math.PI / 2);
     c.lineWidth = 2.4;
     c.strokeStyle = colour;
     c.lineCap = 'round';
