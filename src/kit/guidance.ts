@@ -3,17 +3,6 @@ import { lang, t } from '../i18n';
 
 type Point = { x: number; y: number };
 export type Need = { icon: string; name: string; colour: string };
-export const flake: Need = {
-  name: 'guide.cold',
-  colour: '#087ebd',
-  icon: '<path d="M32 9v46M12 20l40 24M12 44l40-24M25 14l7 6 7-6M25 50l7-6 7 6M12 28l10-2-3-10M45 48l-3-10 10-2M12 36l10 2-3 10M45 16l-3 10 10 2" fill="none" stroke="white" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>',
-};
-export const flame: Need = {
-  name: 'guide.warm',
-  colour: '#cc400f',
-  icon: '<path fill="#ffec9a" d="M32 56C11 56 7 35 19 23q-1 8 5 9C20 19 36 17 31 6q18 10 13 26 5-3 4-11C60 39 50 56 32 56Z"/><path fill="#ff8330" d="M32 54q-13-5-3-16l5-9q12 18-2 25Z"/>',
-};
-
 const fingertip = `<svg viewBox="0 0 96 110" aria-hidden="true">
   <g stroke="#52321f" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round">
     <path fill="#fff0c9" d="M34 82Q26 80 19 68L5 47C0 37 9 32 16 38L26 48 18 15C15 3 31 0 34 10L41 34C41 25 54 24 57 32Q65 23 73 34C85 31 87 43 89 53Q92 68 82 83L82 93 42 99Z"/>
