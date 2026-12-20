@@ -345,29 +345,21 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
 
     await level(7);
     await capture('m7a');
-    await sw([837, 169], [832, 478]);
-    await capture('m7stone');
-    await sw([190, 169], [191, 504]);
-    await wait(1050);
-    await capture('m7spill');
-    await wait(3730);
-    await capture('m7wrong');
-    await sw([512, 169], [512, 497]);
-    await wait(710);
-    await capture('m7free');
-    await wait(4370);
-    await sw([190, 169], [832, 494]);
-    await wait(4900);
-    await capture('m7waterbox');
-    await sw([832, 502], [512, 500]);
-    await wait(1020);
-    await capture('m7ride');
-    await wait(3800);
-    await capture('m7cup');
+    for (const x of [837, 190, 512]) {
+      await hold(x, 169, 170);
+      await wait(460);
+      await capture('m7see' + x);
+    }
     await sw([837, 169], [191, 510]);
     await wait(2460);
     await capture('m7rock');
     await wait(2380);
+    await capture('m7ontray');
+    await sw([190, 169], [512, 500]);
+    await wait(1020);
+    await capture('m7ride');
+    await wait(3800);
+    await capture('m7cup');
     await sw([512, 169], [832, 492]);
     await wait(1340);
     await capture('m7box');

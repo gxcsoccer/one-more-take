@@ -97,8 +97,8 @@ export const delivery: DeliveryLevel = {
   kind: 'delivery',
   resultY: 125,
   goalIcon: 'belt',
-  bonusIcon: 'open',
-  observationIcon: 'sealed-tank',
+  bonusIcon: 'sealed-tank',
+  observationIcon: 'stone',
   supplies: [
     { x: 837, y: 169 },
     { x: 190, y: 169 },

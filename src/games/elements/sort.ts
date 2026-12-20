@@ -43,11 +43,15 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
       draw(c, 'gas-speck', x, y, 1.3, 1.3, 1 - smooth((scatter - 0.41) / 0.54));
     }
   }
-  function cargo(c: Brush, p: Delivery, i: number, q: Point) {
+  function cargo(c: Brush, p: Delivery, i: number, q: Point, inspect = 0) {
     c.save();
     c.translate(q.x, q.y);
-    if (i === STONE) draw(c, 'stone', 0, 0, 1.81);
-    else if (i === WATER) {
+    if (i === STONE) {
+      c.rotate(0.28 * inspect);
+      draw(c, 'stone', 0, 0, 1.81);
+    } else if (i === WATER) {
+      const stretch = 1 + 0.28 * inspect;
+      c.scale(stretch, 1 / stretch);
       const g = c.createLinearGradient(0, -56, 0, 56);
       g.addColorStop(0, '#99fbff');
       g.addColorStop(0.4, '#2ecbec');
@@ -66,7 +70,7 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
     } else {
       dot(c, '#184654bd', 0, 0, 63);
       arc(c, 0, 0, 64, '#caf8ec', 3);
-      dots(c, p, { x: 0, y: 0 }, 82, 82);
+      dots(c, p, { x: 0, y: 0 }, 82 - 35 * inspect, 82 - 35 * inspect);
       draw(c, 'hatch', 0, -60, 0.52);
     }
     c.restore();
@@ -105,16 +109,40 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
     conveyor(c, p);
     const { docks, level } = p;
     const focus = typeof p.grip?.part === 'number' ? p.target(p.grip.point) : -1;
-    for (const [i, q] of level.supplies.entries()) {
+    for (const [i, rest] of level.supplies.entries()) {
+      const complete = p.placed(i);
+      // Make space for the results, even with the largest HUD. Each
+      // delivered item remains visible in its own carrier on the rack
+      // while the belt is in use, independent of the parked group.
+      const move = p.won ? smooth((p.age - p.won.at) / 0.56) : 0;
+      const q = { x: mix(rest.x, [548, 137, 343][i], move), y: rest.y };
+      const seen = p.observedSites.has(i),
+        since = p.age - p.inspectedAt[i];
+      const inspect = p.inspectedAt[i] < 0 || reduce.matches ? 0 : Math.sin(Math.PI * clamp(since / 0.83));
       dot(c, '#163a4a65', q.x, q.y, 84);
-      arc(c, q.x, q.y, 85, '#cef5dc8f', 2.2);
-      if (p.placed(i) < 0 && p.current !== i && p.active !== i) cargo(c, p, i, q);
-      if (p.placed(i) >= 0 && p.active !== i) {
-        c.save();
-        c.globalAlpha = 0.29;
-        cargo(c, p, i, q);
-        c.restore();
-        arc(c, q.x, q.y, 86, '#dffff2', 4.5);
+      c.save();
+      if (!seen && !p.won) c.setLineDash([9, 8]);
+      arc(c, q.x, q.y, 85, seen ? '#a8ffc3' : '#fff1bf', p.grip?.part === i ? 5 : 2.3);
+      c.restore();
+      if (p.current !== i && p.active !== i) {
+        if (complete < 0) cargo(c, p, i, q, inspect);
+        else {
+          c.save();
+          c.translate(q.x, q.y + 43);
+          c.scale(0.51, 0.51);
+          carrier(c, p, complete, { x: 0, y: 0, angle: 0 }, i, false);
+          c.restore();
+        }
+      }
+      if (seen) {
+        dot(c, '#16483a', q.x + 61, q.y - 58, 15);
+        c.beginPath();
+        c.moveTo(q.x + 53, q.y - 58);
+        c.lineTo(q.x + 60, q.y - 51);
+        c.lineTo(q.x + 70, q.y - 65);
+        c.strokeStyle = '#a8ffc3';
+        c.lineWidth = 3;
+        c.stroke();
       }
     }
     c.save();
@@ -129,7 +157,14 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
     if (p.travelling) {
       carrier(c, p, p.bay, p.pose(), p.current, true);
       if (p.current === GAS && p.released && p.escapeOrigin)
-        dots(c, p, p.escapeOrigin, 144, 85, clamp((p.age - p.beganLeak) / 1.24));
+        dots(
+          c,
+          p,
+          p.escapeOrigin,
+          p.bay === 1 ? 107 : 145,
+          p.bay === 1 ? 125 : 94,
+          clamp((p.age - p.beganLeak) / 1.24)
+        );
       c.save();
       c.lineCap = 'round';
       let previous: Point | undefined;

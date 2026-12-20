@@ -49,7 +49,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'balance':
       return [drag(at(l.pump.x, l.pump.y - 196), at(l.pump.x, l.pump.y - 142), 0.31, 1.26, 0.84)];
     case 'delivery':
-      return [drag(l.supplies[2], at(l.bays[0], l.floor - 75), 0.19, 1.72)];
+      return [press(l.supplies[2], 0.37, 1.25)];
   }
 }
 

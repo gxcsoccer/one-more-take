@@ -73,8 +73,20 @@ export class Delivery extends GridLab<DeliveryLevel> {
     this.opening = [222, 2 * this.vessels[1].lip.x, 40];
     this.stoneWidth = kit.stone.w * 0.8 * 2.3;
   }
+  readonly inspectedAt = [-1, -1, -1];
+  get comparison(): [number, number] {
+    return [this.docks.filter((i, j) => i === j && !this.tried.has(i)).length, 3];
+  }
   get bonus() {
-    return this.tried.size > 0;
+    return this.comparison[0] === 3;
+  }
+  get observation(): [number, number] {
+    return [this.observedSites.size, 3];
+  }
+  // Gas cannot wait in an open vessel. Keep it at the loading bay
+  // while the dots leave. An empty carrier has no journey to make.
+  get escaping() {
+    return this.current === GAS && this.bay !== 2;
   }
   get travelling() {
     return this.current >= 0;
@@ -83,17 +95,18 @@ export class Delivery extends GridLab<DeliveryLevel> {
     return this.age - this.loadedAt;
   }
   get phase() {
+    if (this.escaping) return 0;
     return clamp((this.ride - stages[0]) / stages[1]);
   }
   get transition() {
-    if (!this.travelling) return 0;
+    if (!this.travelling || this.escaping) return 0;
     return (
       smooth((this.ride - fade) / (stages[0] - fade)) *
       (1 - smooth((this.ride - stages[0] - stages[1]) / (stages[2] - fade)))
     );
   }
   get parked() {
-    if (!this.travelling) return 1;
+    if (!this.travelling || this.escaping) return 1;
     const left = stages[0] + stages[1] + stages[2] - this.ride;
     return 1 - smooth(Math.min(left, this.ride) / fade);
   }
@@ -144,6 +157,7 @@ export class Delivery extends GridLab<DeliveryLevel> {
     }
     for (const i of [STONE, WATER, GAS]) {
       const q = this.item(i);
+      if (this.placed(i) >= 0 && near(p, this.level.supplies[i], 92)) return [i, this.level.supplies[i]];
       if (near(p, q, 107) || (this.placed(i) !== -1 && this.target(p) === this.placed(i))) return [i, q];
     }
     this.reject(p, 'belt');
@@ -156,12 +170,18 @@ export class Delivery extends GridLab<DeliveryLevel> {
     const i = g.part,
       j = this.target(g.point);
     const from = this.placed(i);
-    if (from >= 0 && (j < 0 || !g.lifted)) {
+    if (!g.lifted) {
+      this.observedSites.add(i);
+      this.inspectedAt[i] = this.age;
+      this.started = true;
+      return;
+    }
+    if (from >= 0 && j < 0) {
       this.docks[from] = -1;
       this.demonstrate();
       return;
     }
-    if (j < 0 || !g.lifted || j === from) {
+    if (j < 0 || j === from) {
       this.reject(g.point, 'belt');
       return;
     }
@@ -185,6 +205,7 @@ export class Delivery extends GridLab<DeliveryLevel> {
     return this.level.floor - 77 * Math.sin(2 * Math.PI * u) ** 2;
   }
   pose(): Pose {
+    if (this.escaping) return this.home(this.bay);
     const u = this.transition;
     const x = mix(this.home(this.bay).x, laneStart + this.travelled, u);
     const half = [87, 59, 105][this.bay];
@@ -223,7 +244,8 @@ export class Delivery extends GridLab<DeliveryLevel> {
     if (this.won || !this.travelling) return !!this.won;
     this.escape();
     while (this.leaks.length && this.age - this.leaks[0].start > 0.84) this.leaks.shift();
-    if (this.ride < stages[0] + stages[1] + stages[2]) return false;
+    const duration = this.escaping ? 1.62 : stages[0] + stages[1] + stages[2];
+    if (this.ride < duration || this.grip) return false;
     if (this.successful) this.docks[this.bay] = this.current;
     else {
       this.tried.add(this.current);

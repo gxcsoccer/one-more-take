@@ -7,6 +7,7 @@ import { Solids } from '../../sim/elements/solids';
 import { Pressure } from '../../sim/elements/pressure';
 import { Air } from '../../sim/elements/air';
 import { Balance } from '../../sim/elements/balance';
+import { Delivery } from '../../sim/elements/sort';
 import { Pour } from '../../sim/elements/pour';
 
 describe('First gestures', () => {
@@ -65,6 +66,10 @@ describe('First gestures', () => {
       if (p instanceof Balance) {
         expect(p.extra).toBe(1);
         expect(p.open || p.bonus).toBe(false);
+      }
+      if (p instanceof Delivery) {
+        expect(p.observation).toEqual([1, 3]);
+        expect(p.travelling).toBe(false);
       }
       if (p instanceof Pour) {
         expect(p.received).toBeGreaterThan(10);
