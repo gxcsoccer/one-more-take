@@ -1,0 +1,154 @@
+dialog.challenge {
+  width: min(860px, 94vw);
+  max-height: 94dvh;
+  padding: clamp(18px, 3vw, 34px);
+  background: #fffceb;
+  color: #183f41;
+  border: 1px solid #fffaea;
+  border-radius: 25px;
+  box-shadow: 0 22px 84px #04152450;
+  overflow: auto;
+  touch-action: pan-y;
+  font:
+    500 clamp(16px, 1.8vw, 21px) / 1.4 ui-rounded,
+    system-ui,
+    sans-serif;
+}
+dialog.challenge::backdrop {
+  background: #092b39ac;
+  backdrop-filter: blur(8px);
+}
+dialog.challenge header,
+dialog.challenge footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+dialog.challenge header b {
+  margin-right: auto;
+  font-size: 0.93em;
+  color: #326d62;
+}
+dialog.challenge h2 {
+  font-size: clamp(22px, 2.5vw, 29px);
+  margin: 0.67em 0 1em;
+  line-height: 1.3;
+  outline: 0;
+}
+dialog.challenge button {
+  background: transparent;
+  color: #1e5e55;
+  font: inherit;
+  cursor: pointer;
+  min-width: 44px;
+  min-height: 44px;
+}
+dialog.challenge button:focus-visible {
+  outline: 3px solid #137d95;
+  outline-offset: 2px;
+}
+dialog.challenge .language,
+dialog.challenge .go,
+dialog.challenge .review {
+  min-height: 46px;
+  border-radius: 100px;
+  font-size: 0.95em;
+  font-weight: 700;
+  padding: 10px 20px;
+  background: #e1efda;
+  white-space: nowrap;
+}
+dialog.challenge .close {
+  font-size: 32px;
+  line-height: 1;
+}
+dialog.challenge .answers {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+dialog.challenge canvas {
+  width: 44%;
+  height: auto;
+  border-radius: 20px;
+  cursor: default;
+}
+dialog.challenge .answers-list {
+  flex: 1;
+  display: grid;
+  gap: 10px;
+}
+dialog.challenge .answers-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.77em;
+  text-align: left;
+  color: #213e39;
+  padding: 0.5em 0.86em;
+  background: #fff;
+  border: 2px solid #e3e8d4;
+  border-radius: 16px;
+  font-weight: 550;
+  min-height: 54px;
+}
+dialog.challenge .answers-list button span {
+  display: grid;
+  place-content: center;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 100%;
+  background: #e9efdf;
+  font-size: 0.9em;
+  font-weight: 750;
+  flex: none;
+}
+dialog.challenge .answers-list button.right {
+  background: #d8f3de;
+  border-color: #358564;
+}
+dialog.challenge .answers-list button.wrong {
+  background: #ffe9d5;
+  border-color: #bf6035;
+}
+dialog.challenge footer {
+  margin-top: 16px;
+  justify-content: space-between;
+}
+dialog.challenge p {
+  font-size: 0.95em;
+  color: #31605a;
+  margin: 0.4em 0;
+}
+dialog.challenge .go {
+  background: #166355;
+  color: white;
+}
+dialog.challenge textarea {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px 17px;
+  border: 2px solid #aecaba;
+  background: white;
+  border-radius: 16px;
+  font: inherit;
+  color: #132f2f;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media (max-width: 620px), (max-height: 540px) {
+  dialog.challenge .answers {
+    gap: 12px;
+  }
+  dialog.challenge .answers-list {
+    gap: 6px;
+  }
+  dialog.challenge h2 {
+    font-size: 20px;
+    margin: 0.45em 0;
+  }
+  dialog.challenge header {
+    gap: 6px;
+  }
+}

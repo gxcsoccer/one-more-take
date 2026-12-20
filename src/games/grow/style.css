@@ -1,33 +1,115 @@
-body.grow { background: #285e62; color: #fffce1; }
-.grow canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; -webkit-touch-callout: none; }
-.grow button { appearance: none; color: #fffce1; background: transparent; padding: 0; line-height: 1; }
-.grow button:focus-visible { outline: 3px solid #ffdd63; outline-offset: -2px; }
-.grow button:active { transform: scale(.93); }
+body.grow {
+  background: #285e62;
+  color: #fffce1;
+}
+.grow canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.grow button {
+  appearance: none;
+  color: #fffce1;
+  background: transparent;
+  padding: 0;
+  line-height: 1;
+}
+.grow button:focus-visible {
+  outline: 3px solid #ffdd63;
+  outline-offset: -2px;
+}
+.grow button:active {
+  transform: scale(0.93);
+}
 .grow nav {
-  display: flex; align-items: center; justify-content: center;
-  position: absolute; top: max(env(safe-area-inset-top), 11px); left: 50%; transform: translateX(-50%);
-  padding: 1px 5px; background: #0c2c384d; border-radius: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: max(env(safe-area-inset-top), 11px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  background: #0c2c384d;
+  border-radius: 34px;
   box-shadow: inset 0 1px #ebffd82e;
 }
 .grow nav button {
-  position: relative; width: clamp(44px,5vw,54px); height: 48px;
-  font: 600 18px ui-rounded, system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  position: relative;
+  width: clamp(44px, 5vw, 54px);
+  height: 48px;
+  font:
+    600 18px ui-rounded,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
   color: #fffde7e6;
 }
 .grow nav button::before {
-  content: ''; position: absolute; inset: 4px auto auto 50%; transform: translateX(-50%);
-  border-radius: 50%; width: 38px; height: 38px; z-index: -1;
+  content: '';
+  position: absolute;
+  inset: 4px auto auto 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  z-index: -1;
 }
-.grow nav [aria-current] { color: #173f46; }
-.grow nav [aria-current]::before { background: #fff3b9; box-shadow: 0 1px 5px #10303b50; }
-.grow nav button span { display: flex; position: absolute; top: 32px; left: 50%; transform: translateX(-50%); }
-.grow nav button img { width: 12px; height: 12px; margin-inline: -1px; }
-.grow .action { position: absolute; width: 52px; height: 52px; display: grid; place-items: center; }
-.grow .action img, .grow .action svg { height: 100%; width: 100%; display: block; }
-.grow #again { top: max(env(safe-area-inset-top), 10px); right: max(env(safe-area-inset-right), 16px); }
-.grow .finish { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 12px; }
-.grow .finish .action { position: static; width: clamp(52px,6vw,70px); height: clamp(52px,6vw,70px); }
-.grow #again:is(.finish *) { inset: auto; }
+.grow nav [aria-current] {
+  color: #173f46;
+}
+.grow nav [aria-current]::before {
+  background: #fff3b9;
+  box-shadow: 0 1px 5px #10303b50;
+}
+.grow nav button span {
+  display: flex;
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.grow nav button img {
+  width: 12px;
+  height: 12px;
+  margin-inline: -1px;
+}
+.grow .action {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+}
+.grow .action img,
+.grow .action svg {
+  height: 100%;
+  width: 100%;
+  display: block;
+}
+.grow #again {
+  top: max(env(safe-area-inset-top), 10px);
+  right: max(env(safe-area-inset-right), 16px);
+}
+.grow .finish {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.grow .finish .action {
+  position: static;
+  width: clamp(52px, 6vw, 70px);
+  height: clamp(52px, 6vw, 70px);
+}
 @media (max-width: 670px) {
-  .grow nav { top:auto; bottom: 4px; }
+  .grow nav {
+    top: auto;
+    bottom: 4px;
+  }
 }
