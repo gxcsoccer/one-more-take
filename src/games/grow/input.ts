@@ -35,7 +35,9 @@ export function controls(
         hit = world(p, tip(p.shoots[0].path));
       if (pos.y > 0 && pos.y > tip(p.roots[0].path).y && ghost.roots[0].path.some(near)) hit = tip(p.roots[0].path);
     }
-    if (!begin(p, hit, radius)) return;
+    const held = begin(p, hit, radius, pos);
+    if (!held || p.need) activate();
+    if (!held) return;
     const snapped = p.drag!.from;
     adjustment = { x: snapped.x - pos.x, y: snapped.y - pos.y };
     contact = e.pointerId;
@@ -44,7 +46,7 @@ export function controls(
   };
   function track(e: PointerEvent) {
     const q = point(e);
-    move(plant(), { x: q.x + adjustment.x, y: q.y + adjustment.y });
+    move(plant(), { x: q.x + adjustment.x, y: q.y + adjustment.y }, q);
     if (plant().started) activate();
   }
   canvas.onpointermove = (e) => {

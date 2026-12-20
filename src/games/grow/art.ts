@@ -1,3 +1,5 @@
+import { capacity, mark, type Plant } from '../../sim/grow';
+import { dot, glow, tau } from '../../kit/sprites';
 import { manifest, sprites, type Brush, type Sheet, type Stops } from '../../kit/sprites';
 export { dot, arc, tau, glow, type Brush } from '../../kit/sprites';
 interface Kit extends Sheet {
@@ -66,5 +68,29 @@ export async function loadArt(level: number) {
     c.restore();
   }
   return { assets, images, draw, gradient, select, rim };
+}
+// In seed coordinates. The result icon uses the same angle and colour.
+export function storeNotch(c: Brush, art: Art, p: Plant, star = true) {
+  const ready = p.store >= mark(p);
+  c.save();
+  c.rotate((tau * mark(p)) / capacity);
+  c.beginPath();
+  c.moveTo(-4.4, -26);
+  c.lineTo(0, -16.5);
+  c.lineTo(4.4, -26);
+  c.closePath();
+  c.strokeStyle = '#32231f';
+  c.lineWidth = 2.8;
+  c.stroke();
+  c.fillStyle = '#fffac0';
+  c.fill();
+  if (star) {
+    c.translate(0, -32);
+    c.rotate((-tau * mark(p)) / capacity);
+    glow(c, 0, 0, 15, '255,208,52', ready ? 0.9 : 0.38);
+    dot(c, '#31271eeb', 0, 0, 9.2);
+    art.draw(c, ready ? 'star-full' : 'star-empty', 0, 0, 0.47);
+  }
+  c.restore();
 }
 export type Art = Awaited<ReturnType<typeof loadArt>>;

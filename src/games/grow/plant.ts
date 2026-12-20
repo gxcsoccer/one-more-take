@@ -7,8 +7,9 @@ import {
   flowSpeed,
   buds,
   budPoint,
-  mark,
-  night,
+  darkness,
+  secure,
+  warningLead,
   seedReserve,
   warning,
   smooth,
@@ -22,7 +23,7 @@ import {
   type Point,
   type Shoot,
 } from '../../sim/grow';
-import { arc, dot, glow, tau, type Art, type Brush } from './art';
+import { arc, dot, glow, tau, storeNotch, type Art, type Brush } from './art';
 type Ink = string | CanvasGradient;
 
 // Trace one tapered contour. Beads and branch sockets use the original
@@ -94,7 +95,32 @@ function roots(c: Brush, p: Plant, art: Art) {
   });
   for (const r of p.roots) {
     const pts = r.path.filter((a) => a.s >= r.start).map(soil);
-    if (p.level.gust && p.support >= 0.81) ribbon(c, pts, '#bbff875e', 21, 12);
+    if (p.level.gust) {
+      const held = secure(p);
+      const force = clamp(warning(p) + p.wind * 3);
+      c.save();
+      c.globalAlpha *= held ? 0.74 : 0.26 + 0.7 * force;
+      ribbon(c, pts, held ? '#adff86aa' : '#ff994baf', 23 + 7 * force, 14 + 5 * force);
+      // Pairs of claws stay on the bending root, including on branches.
+      for (let s = r.start + 34; s <= tip(r.path).s; s += 47) {
+        const a = soil(along(r.path, s - 5)),
+          b = soil(along(r.path, s));
+        c.save();
+        c.translate(b.x, b.y);
+        c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+        for (const side of [-1, 1]) {
+          c.beginPath();
+          c.moveTo(-10, side * 15);
+          c.lineTo(1, side * 11);
+          c.lineTo(5, side * 5);
+          c.strokeStyle = held ? '#cdff86' : '#ffb956';
+          c.lineWidth = held ? 3 : 2.4;
+          c.stroke();
+        }
+        c.restore();
+      }
+      c.restore();
+    }
     ribbon(c, pts, '#120e269e', 13, 6);
     ribbon(c, pts, '#deb56c', 10.3, 3.3);
     ribbon(c, pts, '#ffdc88', 1.1, 0.63, -1.61);
@@ -114,29 +140,6 @@ function roots(c: Brush, p: Plant, art: Art) {
       });
       ribbon(c, hair, '#e7c484', 1.7, 0);
     }
-  }
-  if (p.level.gust) {
-    const { left, right, depth } = p.spread;
-    const secure = p.support >= 0.81;
-    c.save();
-    c.globalAlpha *= secure ? 0.84 : 0.24 + 0.54 * warning(p);
-    const tint = secure ? '#c6ff84' : '#ffad5d';
-    // Follow the actual root footprint. The downward teeth are part of
-    // the soil surface, so extending either side visibly widens the grip.
-    c.beginPath();
-    for (let x = left; x <= right; x += 3) c.lineTo(x, 5 + 1.8 * Math.sin(x * 0.08));
-    c.strokeStyle = tint;
-    c.lineWidth = 3.6;
-    c.stroke();
-    for (let x = left; x <= right; x += 18) {
-      c.beginPath();
-      c.moveTo(x - 4, 5);
-      c.lineTo(x, 6 + Math.min(16, depth * 0.089));
-      c.lineTo(x + 5, 5);
-      c.fillStyle = tint;
-      c.fill();
-    }
-    c.restore();
   }
   for (const w of p.water) {
     if (!w.route || w.stock <= 0) continue;
@@ -158,8 +161,9 @@ function roots(c: Brush, p: Plant, art: Art) {
   for (const r of p.roots) {
     const q = soil(tip(r.path));
     const dim = (p.drag?.root === r && p.drag.blocked === 'sugar') || (p.dim === r && p.age - p.refusal < 0.56);
-    if (night(p)) dot(c, '#b79a63', q.x, q.y, 5);
-    else art.draw(c, 'root-tip', q.x, q.y, 1, 1, dim ? 0.3 : 1);
+    const dark = darkness(p);
+    if (dark) dot(c, 'rgba(183,154,99,' + dark + ')', q.x, q.y, 5);
+    art.draw(c, 'root-tip', q.x, q.y, 1, 1, (dim ? 0.3 : 1) * (1 - dark));
     if (p.idle > 10) pulse(c, art, q, (p.idle - 10) % 1.45);
   }
 }
@@ -184,6 +188,19 @@ function leafImage(c: Brush, art: Art, p: Plant, l: Leaf) {
     vein(c, [base, at(0.34), at(0.63)]);
     const u = (p.age * 1.8 + l.joint.s * 0.022) % 1;
     drop(c, at(u * 0.83), false, at(u * 0.83 - 0.1), 0.74 * Math.sin(u * Math.PI));
+  }
+  const moon = darkness(p) * smooth(l.open);
+  if (!l.lit && moon > 0) {
+    c.save();
+    c.globalAlpha *= moon;
+    c.translate(b.x, b.y - 9);
+    dot(c, '#15294bc9', 0, 0, 12);
+    c.beginPath();
+    c.arc(0, 0, 8.8, 0.2, 4.7);
+    c.bezierCurveTo(-5, -2, 2, 5, 8.6, 1.8);
+    c.fillStyle = '#fff4ba';
+    c.fill();
+    c.restore();
   }
   if (l.lit && l.wet && l.open >= 1) {
     const a = { x: b.x, y: b.y };
@@ -250,8 +267,10 @@ function stem(c: Brush, art: Art, p: Plant, s: Shoot) {
     );
   if (s.opened === undefined) {
     const dim = (p.drag?.shoot === s && p.drag.blocked) || (p.dim === s && p.age - p.refusal < 0.56);
-    if (night(p)) {
+    const dark = darkness(p);
+    if (dark) {
       c.save();
+      c.globalAlpha *= dark;
       c.translate(apex.x, apex.y);
       c.beginPath();
       c.moveTo(0, -17);
@@ -263,14 +282,15 @@ function stem(c: Brush, art: Art, p: Plant, s: Shoot) {
       c.lineWidth = 1.5;
       c.stroke();
       c.restore();
-    } else art.draw(c, 'shoot-tip', apex.x, apex.y, 1, 1, dim ? 0.3 : 1);
+    }
+    art.draw(c, 'shoot-tip', apex.x, apex.y, 1, 1, (dim ? 0.3 : 1) * (1 - dark));
     if (dim) arc(c, apex.x, apex.y, 14, '#f7935a', 2);
     if (p.idle > 10) pulse(c, art, apex, (p.idle - 10) % 1.45);
   }
 }
 
 function sockets(c: Brush, art: Art, p: Plant) {
-  const dark = night(p);
+  const dark = darkness(p);
   for (const b of buds(p)) {
     const a = world(p, b.joint);
     const low = p.store < 9;
@@ -281,7 +301,7 @@ function sockets(c: Brush, art: Art, p: Plant) {
     c.rotate(-0.36);
     const zoom = 1 + 0.13 * k;
     c.scale(zoom, zoom);
-    if (!dark) glow(c, 18, -2, 14 + 10 * k, '255,233,94', 0.39 + 0.36 * k);
+    if (dark < 1) glow(c, 18, -2, 14 + 10 * k, '255,233,94', (0.39 + 0.36 * k) * (1 - dark));
     for (const sign of [-1, 1]) {
       c.save();
       c.scale(1, sign);
@@ -289,14 +309,17 @@ function sockets(c: Brush, art: Art, p: Plant) {
       c.moveTo(4, 0);
       c.bezierCurveTo(11, 9, 17, 8, 25, 0);
       c.quadraticCurveTo(13, -2, 4, 0);
-      c.fillStyle = dark ? '#315c54' : sign > 0 ? '#629634' : '#acd64a';
+      c.fillStyle = sign > 0 ? '#629634' : '#acd64a';
       c.fill();
-      c.strokeStyle = dark ? '#487457' : '#254a3b';
+      c.fillStyle = 'rgba(49,92,84,' + dark + ')';
+      c.fill();
+      c.strokeStyle = '#254a3b';
       c.lineWidth = 1;
       c.stroke();
       c.restore();
     }
-    if (!dark) {
+    if (dark < 1) {
+      c.globalAlpha *= 1 - dark;
       dot(c, '#ffea89', 23, 0, 2.7);
       if (low) arc(c, 20, 0, 11 + 7 * k, 'rgba(255,233,109,' + (1 - k) + ')', 1.7);
     }
@@ -353,7 +376,7 @@ function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
     const size = short ? 1.04 + 0.07 * Math.sin(p.age * 7) : 1;
     c.save();
     c.translate(goal.x, goal.y);
-    if (night(p)) c.globalAlpha *= 0.54;
+    c.globalAlpha *= 1 - 0.46 * darkness(p);
     c.scale(size, size);
     // A circular reveal stays inside the petal print. Reaching the
     // outline still needs the shoot and a full bloom's worth of sugar.
@@ -405,21 +428,20 @@ function seed(c: Brush, art: Art, p: Plant) {
   arc(c, 0, 0, 15.8, '#804623', 1.9);
   arc(c, 0, 0, 15.8, '#fff1bf', 2.1, p.reserve / seedReserve);
   arc(c, 0, 0, 21, time < 0.24 ? '#ff7c48' : '#ffcf21', 4.45, p.store / capacity);
-  for (const m of [bloomCost, mark(p)]) {
-    c.save();
-    c.rotate((tau * m) / capacity);
-    c.beginPath();
-    c.moveTo(-3.2, -27);
-    c.lineTo(0, -17.6);
-    c.lineTo(3.2, -27);
-    c.strokeStyle = '#3b2e22';
-    c.lineWidth = 1.9;
-    c.closePath();
-    c.stroke();
-    c.fillStyle = m === bloomCost ? '#fffde1' : '#ffd260';
-    c.fill();
-    c.restore();
-  }
+  storeNotch(c, art, p);
+  c.save();
+  c.rotate((tau * bloomCost) / capacity);
+  c.beginPath();
+  c.moveTo(-3.2, -27);
+  c.lineTo(0, -17.6);
+  c.lineTo(3.2, -27);
+  c.strokeStyle = '#3b2e22';
+  c.lineWidth = 1.9;
+  c.closePath();
+  c.stroke();
+  c.fillStyle = '#fffde1';
+  c.fill();
+  c.restore();
   const paid = p.age - p.paidAt;
   if (paid < 0.36) {
     const u = smooth(paid / 0.36);
@@ -436,23 +458,30 @@ const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduce
 function wind(c: Brush, p: Plant) {
   if (reduced && reduced.matches) return;
   if (!p.level.gust) return;
-  const t = (p.time + 1) % p.level.gust;
-  if (p.time < p.level.gust - 1 || t > 2.94) return;
-  for (let i = 0; i < 26; i++) {
+  const lead = warningLead(p);
+  const t = (p.time + lead) % p.level.gust;
+  if (p.time < p.level.gust - lead || t > lead + 1.94) return;
+  for (let i = 0; i < (lead + 0.82) / 0.071; i++) {
     const u = (t - i * 0.071) / 1.12;
     if (u < 0 || u > 1) continue;
     const x = -660 + u * 1340,
       y = -39 - ((i * 137) % 335);
     const len = 58 + ((i * 53) % 86);
     c.save();
-    c.globalAlpha *= 0.76 * Math.sin(Math.PI * u);
-    ribbon(
-      c,
-      Array.from({ length: 10 }, (_, j) => ({ x: x + (len * j) / 9, y: y + 9 * Math.sin(j * 0.35) })),
-      '#f4ffe4',
-      1.4,
-      0
-    );
+    const crest = p.level.rehearsal && i % 3 === 0;
+    const streak = Array.from({ length: 12 }, (_, j) => ({ x: x + (len * j) / 11, y: y + 9 * Math.sin(j * 0.31) }));
+    c.globalAlpha *= (crest ? 0.98 : 0.78) * Math.sin(Math.PI * u);
+    if (crest) {
+      ribbon(c, streak, '#0e4d594d', 5.6, 0.4);
+      ribbon(
+        c,
+        streak.slice(0, 8).map((q) => ({ x: q.x - 16, y: q.y + 9 })),
+        '#fffde9ed',
+        2.3,
+        0.35
+      );
+    }
+    ribbon(c, streak, '#f4ffe4', crest ? 3.1 : 1.6, 0.18);
     c.restore();
   }
 }
@@ -485,10 +514,30 @@ export function paint(c: Brush, art: Art, p: Plant, ghost = false) {
   if (p.need && p.age - p.need.at < 0.67) {
     const { x, y, kind } = p.need;
     c.save();
-    c.globalAlpha *= 1 - smooth((p.age - p.need.at) / 0.67);
-    if (kind === 'water') drop(c, { x: x + 22, y: y - 20 }, false, { x: x + 22, y: y - 39 }, 1.9);
-    else art.draw(c, 'leaf-' + p.level.leaf + '-shaded', x + 9, y - 21, 0.34);
-    arc(c, x + 24, y - 22, 20, kind === 'water' ? '#59e8ff' : '#ffa575', 2.3);
+    c.globalAlpha *= 1 - smooth((p.age - p.need.at - 0.24) / 0.43);
+    const ink = kind === 'water' ? '#59e8ff' : kind === 'handle' ? '#fdf0ad' : '#ffad74';
+    const radius = 16 + 12 * smooth((p.age - p.need.at) / 0.6);
+    arc(c, x, y, radius, '#14344074', 5.7);
+    arc(c, x, y, radius, ink, 2.7);
+    if (kind !== 'handle') {
+      const a = x + 32,
+        b = y - 32;
+      dot(c, '#10223cd9', a, b, 21);
+      arc(c, a, b, 21, ink, 2);
+      if (kind === 'water') drop(c, { x: a, y: b + 3 }, false, { x: a, y: b - 16 }, 1.9);
+      else if (kind === 'rock') art.draw(c, 'rock-1', a, b, 0.33);
+      else {
+        art.draw(c, 'leaf-' + p.level.leaf + '-shaded', a - 14, b - 1, 0.31);
+        if (kind === 'flat') {
+          c.beginPath();
+          c.moveTo(a - 12, b + 12);
+          c.lineTo(a + 12, b - 12);
+          c.lineWidth = 3;
+          c.strokeStyle = ink;
+          c.stroke();
+        }
+      }
+    }
     c.restore();
   }
   if (p.shortAt && p.age - p.refusal < 0.58) {

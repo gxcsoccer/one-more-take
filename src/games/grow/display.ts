@@ -2,7 +2,7 @@ import { challenge } from '../../kit/challenge';
 import { diagram, questions } from './challenge';
 import { capacity, clamp, mark, smooth, type Plant, type Sample, type Stars } from '../../sim/grow';
 import { worldBook } from '../../kit/world';
-import { dot, tau, type Art, type Brush } from './art';
+import { arc, dot, glow, storeNotch, tau, type Art, type Brush } from './art';
 import { levels } from './levels';
 import type { View } from './land';
 
@@ -68,13 +68,21 @@ function icon(c: Brush, art: Art, n: number, p: Plant) {
   } else if (n === 1) {
     c.rotate(-0.71);
     if (p.wilted) {
-      shape(c, 'M-13 0Q-2 -16 14 -4Q8 12 -13 0Z', '#a65e36', '#ffc771');
-      shape(c, 'M-13 0L4 -2L-3 0L4 4Z', '#5a3327');
+      // A broken outline records a past wilt even after recovery.
+      shape(c, 'M-16 1Q-11 -9 -3 -9L-6 -2L-1 0L-7 6Q-13 5 -16 1Z', '#b26636', '#ffd895');
+      shape(c, 'M2 -10Q10 -10 16 -5Q13 6 -2 7L5 -1L0 -4Z', '#b26636', '#ffd895');
     } else art.draw(c, 'leaf-oval-lit', -13, 0, 0.27, 0.35);
   } else {
-    droplet(c, '#ffce2c', '#fff2ac', p.store / capacity);
-    c.fillStyle = '#fff9d4';
-    c.fillRect(-10, 11 - (22 * mark(p)) / capacity, 20, 1.8);
+    const enough = p.store >= mark(p);
+    if (enough) glow(c, 0, 0, 24, '255,201,50', 0.82);
+    if (p.won && !enough) {
+      c.scale(0.69, 0.69);
+      arc(c, 0, 0, 21, '#081729', 6);
+      arc(c, 0, 0, 21, '#d3edef91', 3.5);
+      arc(c, 0, 0, 21, '#ffcb41', 4.9, p.store / capacity);
+      storeNotch(c, art, p, false);
+    }
+    droplet(c, '#ffce2c', enough ? '#fffbc0' : '#fff2ac', enough ? 1 : 0);
   }
 }
 function badge(c: Brush, art: Art, p: Plant, x: number, y: number, scale: number, i: number, at?: number) {
@@ -164,7 +172,7 @@ export function display(art: Art, start: (n: number) => void) {
     row.append(el);
     return el;
   });
-  function mark(n: number) {
+  function markTab(n: number) {
     tabs.forEach((el, i) => {
       if (i === n - 1) el.setAttribute('aria-current', 'step');
       else el.removeAttribute('aria-current');
@@ -183,17 +191,18 @@ export function display(art: Art, start: (n: number) => void) {
     next.setAttribute('aria-label', n === levels.length ? 'Challenge' : 'Next');
     replay.onclick = () => start(n);
     next.onclick = n === levels.length ? ask : () => start(n + 1);
-    mark(n);
+    markTab(n);
   }
   function remember(p: Plant) {
     const stars = p.won!.stars;
     book.save(p.level.id, stars.filter(Boolean).length, { stars, samples: p.samples, seconds: p.time });
-    mark(p.level.id);
+    markTab(p.level.id);
   }
   function draw(c: Brush, p: Plant, v: View) {
     const size = clamp(1 / v.unit, 0.93, 1.35);
     const y = v.top + 35 * size;
-    if (!p.won) {
+    const t = p.won ? p.age - p.won.age : 0;
+    if (t < 0.85) {
       if (p.drag) review = undefined;
       if (review) {
         c.save();
@@ -211,15 +220,14 @@ export function display(art: Art, start: (n: number) => void) {
         c.restore();
       }
       c.save();
+      c.globalAlpha *= 1 - smooth((t - 0.63) / 0.22);
       c.fillStyle = '#11354168';
       c.beginPath();
       c.roundRect(-v.half + 12 * size, y - 22 * size, 175 * size, 44 * size, 22 * size);
       c.fill();
       for (let i = 0; i < 3; i++) badge(c, art, p, -v.half + (40 + i * 57) * size, y, size, i);
       c.restore();
-      return;
     }
-    const t = p.age - p.won.age;
     if (t < 0.52) return;
     const x = v.half - 142 * size,
       top = -244 * p.level.scale;
@@ -232,6 +240,13 @@ export function display(art: Art, start: (n: number) => void) {
     c.roundRect(-124, -107, 248, 240, 28);
     c.fill();
     for (let i = 0; i < 3; i++) badge(c, art, p, 68 * (i - 1), -73, 1.1, i, t - 0.49 - i * 0.14);
+    if (p.won && !p.won.stars[2]) {
+      c.fillStyle = '#ffe99a';
+      c.font = '700 14px system-ui';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(Math.floor(p.store) + ' / ' + mark(p), 68, -46);
+    }
     c.save();
     c.scale(1.25, 1.25);
     evidence(c, p);
