@@ -63,7 +63,9 @@ try {
     const item = page.locator(selector),
       r = await item.boundingBox();
     assert(r && r.width >= 44 && r.height >= 44, selector);
-    await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    // Check the actual hit target after layout and paint. The canvas may
+    // have just been replaced by the result controls at these coordinates.
+    await item.tap();
   };
   const touch = (type, xy) =>
     input.send('Input.dispatchTouchEvent', { type, touchPoints: xy ? [{ x: xy[0], y: xy[1] }] : [] });
@@ -97,6 +99,10 @@ try {
     assert.equal(await page.locator('.finish').isVisible(), false);
   };
   const start = async (n) => {
+    await page
+      .locator('nav button[aria-current="step"]')
+      .filter({ hasText: String(n) })
+      .waitFor();
     await ready();
     assert.equal(await page.locator('nav button[aria-current]').textContent(), String(n));
     await guide(n);
@@ -111,7 +117,10 @@ try {
     assert.equal(await page.locator('.finish').isVisible(), true);
     await shot(n + '-finish');
     console.log('Light', n, record.last.moves, 'moves, accuracy', record.last.accuracy);
-    if (n < 8) await press('button[aria-label="Next"]');
+    if (n < 8) {
+      await press('button[aria-label="Next"]');
+      await page.locator('.finish').waitFor({ state: 'hidden' });
+    }
   };
   const url = server.resolvedUrls.local[0] + '?scene=light';
   await page.goto(url);
