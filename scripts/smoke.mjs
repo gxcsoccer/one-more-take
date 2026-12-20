@@ -2,17 +2,14 @@
 // npm run smoke plays the whole lot. Pass one stable scene id to start with a fresh save.
 import { gameWait } from './game-time.mjs';
 import { chromium } from 'playwright-core';
-import { mail } from './mail.mjs';
-import { ice } from './ice.mjs';
 import { stunt } from './stunt.mjs';
-import { bath } from './bath.mjs';
 import { wardrobe } from './wardrobe.mjs';
 import { blackout } from './blackout.mjs';
 import { watchWords } from './words.mjs';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
-const plays = { monster, blackout, wardrobe, bath, stunt, ice, mail };
+const plays = { monster, blackout, wardrobe, stunt };
 const ids = Object.keys(plays);
 const [only, ...rest] = process.argv.slice(2);
 if (rest.length || (only !== undefined && !ids.includes(only))) throw new Error('Expected one of: ' + ids.join(', '));
@@ -79,10 +76,10 @@ async function monster() {
   };
   await page.evaluate(old => { for (const [key, value] of Object.entries(old)) localStorage.setItem(key, value); }, old);
   // Old deep links land in the lot. Only the explicitly named live scene can resume.
-  for (const id of ['01', '02']) {
+  for (const id of ['01', '02', 'bath', 'ice', 'mail']) {
     await page.goto(`${root}?scene=${id}`);
     await page.waitForSelector('.slate-card[data-scene="monster"]');
-    if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath,stunt,ice,mail' ||
+    if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== ids.join() ||
         await page.evaluate(() => !!window.__omt))
       fail('An earlier scene still opens');
   }
