@@ -24,3 +24,13 @@
 - 7 以固定端为轴延长金属，亮灯取决于触点。`ring-back → ball → ring-front` 按此顺序叠，环随模型等比放大。管温计的液球在 `tube` 原点，液柱宽 10、色 `#ed6a34`，高度范围由 min 和 max 指定。
 - 8 浮子跟随液面，水轮锚在轴心。白雾仅作提示，淡入 .16 秒，上飘 60 后在 .9 秒内淡出。冻结时在 `mould` 内以固相范围裁冰。
 - 提示星、重试、手势沿用 Grow。动画统一用 E(u) = u²(3−2u)，u 限制到 0 至 1。拖动物体、探头数值和温度分布直接跟随模拟。
+
+## 分批加载
+
+`levels[String(n)]` 是第 n 关全部本地图层的 ID，关号从 1 开始。 轻量模式取 `compact[id] ?? assets[id].file`，路径相对清单。每个 ID 只解码一份。1× 版与原图共用逻辑尺寸和锚点。切关保留交集，释放旧关独用图。 共用提示图标如需贴图，可另从 `sharedUI.manifest` 按 ids 读取，常驻一份即可。 `decodedKiB` 按 RGBA 像素计算，不含画布、共享图标或浏览器额外开销。轻量模式从首关到末关依次约 21.0、19.5、19.1、18.9、9.1、11.7、21.3、22.1 MiB。
+
+3 · 蜡雕用 `wax-figure`，到达熔化阶段换 `wax-soft`。`rubber-mat / plastic-mat` 用同一碰撞框。4 · 冰上叠 `blanket-wrap`，中间留出观察口。包裹减慢换热，不改变热源。
+
+6 · 两个 `tank` 底锚点相对 `sluice` 分别为 (−193.5,62) 和 (193.5,62)。把模型中的水带画过两侧接口，再叠 `gate / gate-open`。多个热水箱可复用同一个图像。目标区用 `mix-cylinder`、同锚点的 mask 和 `target-band`。
+
+7 · 分步搭温度计时对齐 `tube-stem.joint` 与 `tube-bulb.joint`，球心叠 `bulb-fluid`。8 · 水在 `mould-mask` 内，冻结后按固相露出同锚点的 `ice-bridge`。
