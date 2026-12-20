@@ -140,6 +140,21 @@ async function run() {
     else void start(game.level.id + 1);
   };
   finish.append(row, replay, next);
+  // Chromium can deliver a complete touch on a newly shown result bar
+  // without synthesising a click. Activate one in-bounds release, suppressing
+  // the compatibility click. Keyboard, pen and mouse use native activation.
+  finish.addEventListener(
+    'touchend',
+    (e) => {
+      const button = e.target;
+      if (!(button instanceof HTMLButtonElement) || !e.cancelable) return;
+      e.preventDefault();
+      if (e.touches.length || e.changedTouches.length !== 1) return;
+      const touch = e.changedTouches[0];
+      if (document.elementFromPoint(touch.clientX, touch.clientY) === button) button.click();
+    },
+    { passive: false }
+  );
   function completed(result: Outcome) {
     drop();
     book.save(game.level.id, result.stars.filter(Boolean).length, result);

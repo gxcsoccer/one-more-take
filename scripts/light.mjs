@@ -117,10 +117,19 @@ try {
     await shot(n + '-finish');
     console.log('Light', n, record.last.moves, 'moves, accuracy', record.last.accuracy);
     if (n < 8) {
+      if (n === 1) {
+        const rect = await page.getByRole('button', { name: 'Next' }).boundingBox();
+        const x = rect.x + rect.width / 2;
+        await touch('touchStart', [x, rect.y + rect.height / 2]);
+        await touch('touchMove', [x, rect.y - 60]);
+        await touch('touchEnd');
+        await wait(110);
+        assert(await page.locator('.finish').isVisible(), 'Dragging off Next must cancel the tap');
+      }
       const events = await page.evaluateHandle(() => {
         const seen = [];
         const next = document.querySelector('.finish button[aria-label="Next"]');
-        for (const type of ['pointerdown', 'pointercancel', 'pointerup', 'click']) {
+        for (const type of ['pointerdown', 'pointercancel', 'pointerup', 'touchend', 'click']) {
           next.addEventListener(type, (e) => seen.push(type + ' on ' + e.target.nodeName), { once: true });
         }
         return seen;
