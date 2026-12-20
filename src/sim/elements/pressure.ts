@@ -26,10 +26,11 @@ export class Pressure extends GridLab<PressureLevel> {
   distributionAt = -1;
   openedAt = -1;
   blockedAt = -1;
-  catchAt = -1;
+  latched = false;
   rows = 0;
   previous = 0;
   returnAt = -1;
+  private mixUntil = -1;
   constructor(l: PressureLevel) {
     super(l, new Elements(34, 18, M.Glass));
     const f = this.field;
@@ -62,8 +63,15 @@ export class Pressure extends GridLab<PressureLevel> {
   get bonus() {
     return this.tried.has(2) && this.tried.has(0);
   }
-  get latched() {
-    return this.catchAt >= 0;
+  get comparison(): [number, number] {
+    return [this.tried.size, 2];
+  }
+  get gauges() {
+    return [0, 2].map((id) => ({ id, x: this.level.chambers[id], y: this.level.base + 43 }));
+  }
+  ml(i: number) {
+    // The two equal cylinders are graduated at 10 ml per row.
+    return (h - (i === 0 ? this.rows : 0)) * 10;
   }
   face(i: number) {
     return this.top + (i === 0 ? this.length : 0);
@@ -75,63 +83,55 @@ export class Pressure extends GridLab<PressureLevel> {
     return this.masses[i] / (w * (h - (i ? 0 : this.rows)));
   }
   guide() {
-    if (!this.open) return [this.opening];
-    if (!this.ready || this.latched) return [];
-    const i = this.tried.has(2) ? 0 : 2;
-    const a = this.handle(i);
-    return [a, { x: a.x, y: a.y + this.unit * this.level.stroke }];
+    if (this.open) return [];
+    if (this.latched) return [this.opening];
+    const a = this.handle(0);
+    return [a, { x: a.x, y: a.y + this.unit * (this.level.stroke - this.rows) }];
   }
   pick(p: Point): Handle | undefined {
-    if (!this.open) {
-      if (near(p, this.opening, 73)) return ['valve', this.opening];
-      this.reject(p, 'hatch');
+    if (near(p, this.opening, 68)) {
+      if (this.latched && !this.open) return ['valve', this.opening];
+      if (!this.open) this.reject(p, 'piston');
       return;
     }
-    if (!this.ready) {
-      this.reject(p, 'gas-speck');
-      return;
-    }
-    if (this.latched) return;
     for (const i of [0, 2]) {
       const a = this.handle(i);
-      if (rect(p, { x: a.x, y: a.y + 85 }, 142, 252) || rect(p, { x: a.x, y: this.face(i) - 16 }, 235, 81))
+      if (rect(p, { x: a.x, y: a.y + 85 }, 149, 260) || rect(p, { x: a.x, y: this.face(i) - 16 }, 235, 81)) {
+        if (i === 0 && this.latched) {
+          this.reject(p, 'hatch');
+          return;
+        }
         return [i, a];
+      }
     }
-    this.reject(p, 'piston');
+    this.reject(p, this.latched ? 'hatch' : 'piston');
   }
   press(g: Grip) {
     this.previous = g.part === 0 ? this.rows : 0;
+    if (g.part === 2) {
+      // A tap is enough to feel the water's resistance. This is a
+      // successful comparison, even when the other piston is latched.
+      this.started = true;
+      if (!compress(this.field, x[2], 1, w)) this.blockedAt = this.age;
+    }
   }
-  private push(i: number) {
-    if (!compress(this.field, x[i], 1 + (i ? 0 : this.rows), w)) return false;
+  private push() {
+    if (!compress(this.field, x[0], 1 + this.rows, w)) return false;
     this.rows++;
+    this.mixUntil = this.age + 0.42;
     return true;
   }
   private rise() {
     if (this.rows < 1) return;
     this.field.fill({ x: x[0], y: this.rows, w, h: 1 }, M.Vacuum);
     this.rows--;
+    this.mixUntil = this.age + 0.42;
   }
   drag(g: Grip) {
-    if (typeof g.part !== 'number' || this.latched) return;
-    const dy = g.point.y - g.from.y;
-    if (dy < 6 && !this.previous) return;
-    const i = g.part,
-      rows = clamp(this.previous + Math.round(dy / this.unit), 0, this.level.stroke);
-    if (rows > 0) this.tried.add(i);
-    if (i === 2 && this.rows > 0) {
-      this.reject(g.start, 'piston');
-      return;
-    }
-    while (this.rows < rows) {
-      if (!this.push(i)) {
-        this.blockedAt = this.age;
-        this.reject({ x: g.start.x + g.point.x - g.from.x, y: g.start.y + dy }, 'chamber');
-        return;
-      }
-    }
-    if (!i) while (this.rows > rows) this.rise();
-    if (this.rows === this.level.stroke) this.catchAt = this.age;
+    if (g.part !== 0 || this.latched) return;
+    const rows = clamp(this.previous + Math.round((g.point.y - g.from.y) / this.unit), 0, this.level.stroke);
+    while (this.rows < rows) if (!this.push()) break;
+    while (this.rows > rows) this.rise();
   }
   drop(g: Grip) {
     if (g.part === 'valve') {
@@ -139,10 +139,18 @@ export class Pressure extends GridLab<PressureLevel> {
         this.reject(g.point, 'hatch');
         return;
       }
-      this.started = true;
       this.field.fill(port, M.Vacuum);
       this.openedAt = this.age;
-    } else if (!g.lifted) this.reject(g.start, 'piston');
+    } else if (g.part === 2) {
+      this.tried.add(2);
+      this.blockedAt = this.age;
+    } else if (g.part === 0) {
+      if (this.rows > 0) this.tried.add(0);
+      if (this.rows === this.level.stroke) {
+        this.latched = true;
+        this.demonstrate();
+      } else if (!g.lifted) this.reject(g.start, 'piston');
+    }
   }
   private spread() {
     const f = this.field,
@@ -164,18 +172,16 @@ export class Pressure extends GridLab<PressureLevel> {
       const target = n < a ? 0 : n >= b ? 2 : 0.75 + (0.5 * (n - a + 0.5)) / (b - a);
       this.tracers[n] += clamp(target - this.tracers[n], -dt * 4.8, dt * 4.8);
     }
-    if (!this.ready && this.density(1) > 0.97) {
+    if (this.open && !this.ready && Math.abs(this.density(0) - this.density(1)) < 0.04)
       this.distributionAt = this.age;
-      this.demonstrate();
-    }
   }
   advance() {
-    if (!this.open || this.won) return !!this.won;
+    if (this.won) return true;
     if (!this.grip && !this.latched && this.rows && this.age >= this.returnAt) {
       this.rise();
       this.returnAt = this.age + 3 * dt;
     }
-    this.spread();
-    return this.latched && this.age - this.catchAt > 0.83;
+    if (this.open || this.age < this.mixUntil) this.spread();
+    return this.ready && this.age - this.distributionAt > 0.9;
   }
 }

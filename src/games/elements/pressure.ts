@@ -1,6 +1,7 @@
 import type { Pressure } from '../../sim/elements/pressure';
 import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, dot, glow, type Art, type Brush } from './art';
+import { number, readingCue } from './instruments';
 
 function cable(c: Brush, p: Pressure) {
   const { x, y } = p.load,
@@ -46,7 +47,7 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
     const top = p.face(i),
       x = chambers[i];
     const water = i === 2;
-    const d = water ? 0 : clamp((p.density(i) - 0.76) / 1.32);
+    const d = water ? 0 : clamp((p.density(i) - 1.35) / 5.1);
     c.save();
     c.beginPath();
     c.roundRect(x - 107, top, 214, base - top - 7, [0, 0, 12, 12]);
@@ -100,14 +101,14 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
       mix(1.17, 0.88, travel)
     );
   }
-  if (!p.open) glow(c, x, y, 68, '255,186,67', 0.38);
+  if (p.latched && !p.open) glow(c, x, y, 68, '255,186,67', 0.38);
   draw(c, p.open ? 'open' : 'hatch', x, y);
   for (const i of [0, 2]) {
     const pos = p.handle(i);
-    if (p.ready && !p.latched) glow(c, pos.x, pos.y, 76, '255,182,93', p.grip?.part === i ? 0.38 : 0.17, 0.74);
+    if (i === 0 && !p.latched) glow(c, pos.x, pos.y, 76, '255,182,93', p.grip?.part === i ? 0.38 : 0.2, 0.74);
     draw(c, 'piston', pos.x, p.face(i));
     if (i === 2 && p.blockedAt >= 0) {
-      const h = 1 - smooth((p.age - p.blockedAt) / 0.65);
+      const h = p.grip?.part === 2 ? 1 : 1 - smooth((p.age - p.blockedAt) / 1.08);
       if (h > 0) {
         c.save();
         c.globalAlpha = h;
@@ -116,9 +117,30 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
         c.beginPath();
         c.roundRect(pos.x - 106, p.face(i) + 2, 212, 280, 12);
         c.stroke();
-        glow(c, pos.x, pos.y, 99, '255,95,51', 0.38, 0.75);
+        for (const side of [-1, 1]) {
+          const x = pos.x + side * 80,
+            y = p.face(i) + 56;
+          c.beginPath();
+          c.moveTo(x, y + 19);
+          c.lineTo(x, y - 16);
+          c.moveTo(x - 11, y - 6);
+          c.lineTo(x, y - 18);
+          c.lineTo(x + 11, y - 6);
+          c.stroke();
+        }
+        glow(c, pos.x, pos.y, 99, '255,166,91', 0.38, 0.75);
         c.restore();
       }
     }
+  }
+  for (const g of p.gauges) {
+    c.save();
+    c.fillStyle = '#063349df';
+    c.beginPath();
+    c.roundRect(g.x - 54, g.y - 25, 108, 50, 23);
+    c.fill();
+    c.restore();
+    number(c, g.x, g.y, p.ml(g.id), 22, '#d4fafc', ' ml');
+    readingCue(c, p, g);
   }
 }

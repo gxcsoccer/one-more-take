@@ -57,7 +57,11 @@ describe('First gestures', () => {
         expect(p.docked || p.wet).toBe(false);
         expect(p.tilt).toBeGreaterThan(0.25);
       }
-      if (p instanceof Pressure) expect(p.ready && p.bonus).toBe(true);
+      if (p instanceof Pressure) {
+        expect(p.open || p.latched).toBe(false);
+        expect([...p.tried]).toEqual([0]);
+        expect(p.tracers.every((t) => t === 0)).toBe(true);
+      }
       if (p instanceof Balance) expect(p.bonus && p.open).toBe(true);
       if (p instanceof Pour) {
         expect(p.received).toBeGreaterThan(10);

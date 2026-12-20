@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Pressure } from './pressure';
 import { squeeze } from '../../games/elements/levels/matter';
 import { M, dt } from '../elements';
@@ -8,23 +8,8 @@ function run(p: Pressure, seconds: number) {
   for (let i = 0; i < Math.round(seconds / dt); i++) {
     p.step();
     expect(p.total).toBeCloseTo(total, 7);
+    if (!p.open) expect(p.masses[1] + p.masses[2]).toBe(0);
   }
-}
-function opened() {
-  const p = new Pressure(squeeze);
-  expect(p.down(p.handle(0))).toBe(false);
-  expect(p.refusal?.icon).toBe('hatch');
-  expect(p.masses[1]).toBe(0);
-  p.down(p.opening);
-  p.up();
-  run(p, 0.15);
-  expect(p.masses[1]).toBeGreaterThan(0);
-  expect(p.ready).toBe(false);
-  expect(p.tracers.some((x) => x > 0 && x < 2)).toBe(true);
-  run(p, 2.8);
-  expect(p.ready).toBe(true);
-  expect(p.density(0)).toBeCloseTo(p.density(1), 2);
-  return p;
 }
 function push(p: Pressure, i: number, amount: number) {
   const a = p.handle(i);
@@ -32,37 +17,80 @@ function push(p: Pressure, i: number, amount: number) {
   p.move({ x: a.x, y: a.y + amount });
   run(p, 0.4);
 }
-
 describe('Pressure, compression and a travelling pulley', () => {
-  it('rejects the water stroke, then lifts with the same charge of air', () => {
-    const p = opened(),
-      f = p.field;
-    const count = () => f.amount.reduce((a, n, i) => a + (f.material[i] === M.Water ? n : 0), 0);
-    expect(count()).toBe(128);
-    push(p, 2, 260);
-    p.up();
-    expect(count()).toBe(128);
-    expect(p.rows).toBe(0);
-    expect(p.refusal?.icon).toBe('chamber');
-    expect(p.won).toBeUndefined();
-    push(p, 0, 247);
+  it('packs the same air into less space, holds it there, then spreads it on a separate tap', () => {
+    const p = new Pressure(squeeze);
+    expect(p.down(p.opening)).toBe(false);
+    expect(p.refusal?.icon).toBe('piston');
+    const air = p.density(0);
+    expect(p.ml(0)).toBe(p.ml(2));
+    push(p, 0, 250);
+    expect(p.latched).toBe(false);
     expect(squeeze.base - p.load.y).toBeCloseTo(p.length * 0.5);
     expect(p.load.y).toBe(p.goal);
-    expect(p.density(0)).toBeGreaterThan(1.4);
-    expect(p.density(1)).toBeGreaterThan(1.2);
     p.up();
-    run(p, 1.6);
-    expect(p.won?.stars).toEqual([true, true, true]);
-    expect(p.tracers).toHaveLength(96);
+    expect(p.latched).toBe(true);
+    run(p, 5.3);
+    expect(p.ml(0)).toBe(50);
+    expect(p.density(0) * p.ml(0)).toBeCloseTo(air * 160, 7);
+    expect(p.tracers.every((t) => t === 0)).toBe(true);
+    expect(p.open).toBe(false);
+    expect(p.won).toBeUndefined();
+    expect(p.down(p.opening)).toBe(true);
+    p.up(true);
+    expect(p.open).toBe(false);
+    expect(p.down(p.opening)).toBe(true);
+    run(p, 1);
+    p.up();
+    run(p, 0.15);
+    expect(p.masses[1]).toBeGreaterThan(0);
+    expect(p.ready).toBe(false);
+    expect(p.tracers.some((t) => t > 0 && t < 2)).toBe(true);
+    run(p, 3.2);
+    expect(p.ready).toBe(true);
+    expect(p.density(0)).toBeCloseTo(p.density(1), 2);
+    expect(p.won?.stars).toEqual([true, false, false]);
   });
-  it('pushes an incomplete stroke back to its stop on release and cancellation', () => {
-    const p = opened();
+  it.each([true, false])(
+    'lets the player feel the water stop and compare both readings, water first %s',
+    (waterFirst) => {
+      const p = new Pressure(squeeze);
+      const water = () => {
+        const f = p.field;
+        const count = () => f.amount.reduce((a, n, i) => a + (f.material[i] === M.Water ? n : 0), 0);
+        const rows = p.rows;
+        expect(count()).toBe(128);
+        push(p, 2, 260);
+        p.up();
+        expect(count()).toBe(128);
+        expect(p.rows).toBe(rows);
+        expect(p.ml(2)).toBe(160);
+        expect(p.blockedAt).toBeGreaterThanOrEqual(0);
+        expect(p.refusal).toBeUndefined();
+      };
+      if (waterFirst) water();
+      push(p, 0, 247);
+      p.up();
+      if (!waterFirst) water();
+      for (const g of p.gauges) {
+        expect(p.down(g)).toBe(true);
+        p.up();
+      }
+      expect(p.down(p.opening)).toBe(true);
+      p.up();
+      run(p, 3.1);
+      expect(p.tracers).toHaveLength(96);
+      expect(p.won?.stars).toEqual([true, true, true]);
+    }
+  );
+  it('springs back from partial strokes and interrupted full strokes without losing air', () => {
+    const p = new Pressure(squeeze);
     for (let i = 0; i < 5; i++) {
-      push(p, 0, 109);
+      const cancel = i % 2 === 0;
+      push(p, 0, cancel ? 245 : 109);
       expect(p.length).toBeGreaterThan(100);
-      expect(p.load.y).toBeGreaterThan(p.goal);
       expect(p.latched).toBe(false);
-      p.up(i % 2 === 0);
+      p.up(cancel);
       run(p, 1.3);
       expect(p.length).toBe(0);
       expect(p.won).toBeUndefined();

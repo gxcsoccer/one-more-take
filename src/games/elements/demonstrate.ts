@@ -45,11 +45,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'air':
       return [drag(at(512, 105), at(633, 305), 0.4, 1.09, 1.14)];
     case 'pressure':
-      return [
-        press(at((l.chambers[0] + l.chambers[1]) / 2, l.base - 36), 0.26, 1.77),
-        drag(at(l.chambers[2], 185), at(l.chambers[2], 324), 0.15, 0.52, 0.78),
-        drag(at(l.chambers[0], 185), at(l.chambers[0], 302), 0.51, 0.89, 0.92),
-      ];
+      return [drag(at(l.chambers[0], 185), at(l.chambers[0], 305), 0.46, 1.03, 0.96)];
     case 'balance':
       return [
         drag(at(l.pump.x, l.pump.y - 196), at(l.pump.x, l.pump.y - 122), 0.16, 1.03, 0.71),
