@@ -99,7 +99,19 @@ try {
     page.evaluate((name) => JSON.parse(localStorage.getItem('omt.world.' + name + '.v1') || '[]'), name);
 
   const level = async (n, skip = 3400) => {
-    await tap('nav button:nth-child(' + n + ')');
+    const tab = 'nav button:nth-child(' + n + ')';
+    await tap(tab);
+    // A mobile click can follow touchend. An idle body alone also
+    // matches the old level before the new images start decoding.
+    const selected = page.locator('body:not([aria-busy]) ' + tab + '[aria-current="step"]');
+    try {
+      await selected.waitFor({ state: 'visible', timeout: 10000 });
+    } catch (error) {
+      await capture(n + '-navigation-failed');
+      console.error(world, n, page.url(), await page.locator('nav [aria-current]').textContent(), errors);
+      throw error;
+    }
+    assert.equal(new URL(page.url()).searchParams.get('level'), String(n));
     assert.equal(await page.locator('nav [aria-current]').textContent(), String(n));
     await wait(skip);
   };
@@ -216,6 +228,9 @@ try {
     assert(first.last.runs[0].at(-1) > 85);
     assert.deepEqual(first.last.stars, [true, true, true]);
     await tap('#again');
+    await page.waitForURL((url) => url.searchParams.get('level') === '1');
+    await wait(104);
+    await page.locator('body:not([aria-busy]) #again:not(.end)').waitFor({ state: 'visible' });
     await sw([578, 567], [525, 419], 552, false);
     await wait(12900);
     const after = (await record())[0];
