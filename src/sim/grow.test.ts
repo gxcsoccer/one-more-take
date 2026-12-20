@@ -109,6 +109,26 @@ describe('the three drags', () => {
     expect(end(p)).toBe(stuck);
     expect(p.store).toBe(cost);
   });
+  it('does not spend on a fast reversal past a short segment at any input speed', () => {
+    for (let n = 0; n < 36; n++) {
+      const p = grow();
+      const a = end(p);
+      begin(p, a);
+      for (let i = 1; i <= 36; i++) {
+        move(p, { x: a.x + i * (1.6 + 0.082 * n), y: a.y + 2 });
+        step(p);
+      }
+      const far = end(p),
+        before = p.store;
+      for (let i = 1; i <= 40; i++) {
+        move(p, { x: far.x - i * 3.5, y: far.y });
+        step(p);
+      }
+      expect(end(p)).toBe(far);
+      expect(p.store).toBe(before);
+    }
+  });
+
   it('will not grow a stem before the blue reaches the seed', () => {
     const p = grow();
     up(p, -190);

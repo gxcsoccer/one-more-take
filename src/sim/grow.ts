@@ -290,7 +290,10 @@ function rootStep(p: Plant, d: Drag) {
   const q = { x: a.x + ((b.x - a.x) * distance) / len, y: a.y + ((b.y - a.y) * distance) / len };
   const index = a === tip(root.path) ? root.path.length - 1 : root.path.indexOf(a);
   const prev = root.path[index - 1];
-  const reverses = prev && dist(q, prev) < dist(a, prev) - 0.08;
+  // A fast return can jump all the way past a short previous segment.
+  // Compare headings before spending, independent of either step length.
+  const reverses =
+    prev && (q.x - a.x) * (a.x - prev.x) + (q.y - a.y) * (a.y - prev.y) < -0.72 * distance * dist(a, prev);
   if (reverses || p.level.rocks.some((r) => inside(q, r, 6))) {
     if (d.blocked !== 'stone') p.ripple = { ...a, at: p.age };
     d.blocked = 'stone';
