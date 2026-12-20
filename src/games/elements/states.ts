@@ -1,7 +1,7 @@
 import { type States } from '../../sim/elements/states';
 import { smooth, clamp, mix } from '../../sim/elements/lab';
-import { dot, glow, type Brush, type Art } from './art';
-import { halo, liquidGlass, logger, probe, sequence } from './instruments';
+import { arc, dot, glow, type Brush, type Art } from './art';
+import { halo, liquidGlass, logger, meter, sequence } from './instruments';
 import { thermalColor } from './paint';
 
 export function changes(art: Art) {
@@ -12,7 +12,7 @@ export function changes(art: Art) {
     const { dock } = p.level;
     if (!p.contact) halo(c, dock.x, dock.y, 462, 41, p.grip?.part === 'bar');
     const { x, y } = p.link;
-    const w = p.insulated ? 414 : 456;
+    const w = p.insulated ? 431 : 456;
     const left = x - 228;
     const ramp = c.createLinearGradient(left, 0, left + w, 0);
     const f = p.field;
@@ -100,7 +100,7 @@ export function changes(art: Art) {
         }
       }
       draw(c, 'float', x, surface + 3, 0.79);
-      probe(c, art, { x: x + 60, y: base - 58 * p.ice }, p.reading(), 0.57);
+      meter(c, art, p, p.gauges[0], p.reading(), 0.62, 1.06);
     } else {
       // The lip of the boiler must meet both the rod and the water.
       c.save();
@@ -120,24 +120,6 @@ export function changes(art: Art) {
       c.lineWidth = 3;
       c.stroke();
       c.restore();
-      // A small sealed air pocket expands against a light piston.
-      const pistonY = surface - 30 - 76 * p.lift;
-      c.save();
-      c.fillStyle = '#a1e7ff26';
-      c.strokeStyle = '#b1f5fb88';
-      c.lineWidth = 3;
-      c.fillRect(x + 42, pistonY, 74, surface - pistonY);
-      c.strokeRect(x + 42, pistonY, 74, surface - pistonY);
-      for (let k = 0; k < 12; k++)
-        dot(
-          c,
-          '#ddffffd9',
-          x + 49 + ((k * 21) % 58),
-          pistonY + (surface - pistonY) * (0.5 + 0.43 * Math.sin(k * 1.7 + p.age * 1.28)),
-          2
-        );
-      c.restore();
-      draw(c, 'float', x + 79, pistonY, 0.86);
       if (!reduced.matches && bubbles > 0) {
         for (let i = 0; i < 4; i++) {
           const u = (p.age / 0.9 + i * 0.25) % 1;
@@ -150,13 +132,16 @@ export function changes(art: Art) {
       c.rotate(p.angle);
       draw(c, 'wheel', 0, 0, fall);
       c.restore();
-      probe(c, art, { x: x + 84, y: surface + 43 }, p.reading(), 0.47);
+      arc(c, wheel.x, wheel.y, 88, '#1131419c', 6);
+      arc(c, wheel.x, wheel.y, 88, p.boiled ? '#a7ffb6' : '#ffdd71', 5, clamp(p.vapour / p.level.boilFraction));
+      if (p.boiled) glow(c, wheel.x, wheel.y, 138, '255,194,50', 0.35);
+      meter(c, art, p, p.gauges[0], p.reading(), 0.47, 1.07);
     }
   }
   function freeze(c: Brush, p: States) {
     const { mould, seat } = p.level;
     const { x, y } = mould;
-    draw(c, 'cold-plate', x, y + 17, 1.49, 0.92);
+    draw(c, 'cold-plate', x, y + 17 + 77 * (1 - smooth(p.freezer)), 1.49, 0.92);
     glass(c, 'mould', x, y, 1, 72 - 60 * p.vapour, p.reading(), p.age);
     if (p.vapour > 0.001) {
       for (let i = 0; i < 6; i++) {
@@ -184,10 +169,31 @@ export function changes(art: Art) {
     if (p.insulated || (p.grip?.part === 'mat' && mat.x > 523)) c.rotate(Math.PI / 2);
     draw(c, 'rubber-mat', 0, 0, 1, 1.27);
     c.restore();
-    probe(c, art, { x: x + 43, y: y - 41 }, p.reading(), 0.32);
+    if (p.freezer === 1 && p.ice < 1) {
+      for (let i = 0; i < 5; i++) {
+        const px = x - 112 + i * 56;
+        const phase = reduced.matches ? 0.69 : (p.age * 1.28 + i * 0.53) % 1;
+        const strength = Math.sin(Math.PI * phase);
+        const py = y - 54 + phase * 65;
+        glow(c, px, py, 29, '255,145,32', strength * 0.99);
+        dot(c, 'rgba(255,230,121,' + strength + ')', px, py, 4.7);
+        c.beginPath();
+        c.moveTo(px - 6, py + 2);
+        c.lineTo(px, py + 9);
+        c.lineTo(px + 6, py + 2);
+        c.lineWidth = 2.8;
+        c.strokeStyle = 'rgba(255,249,188,' + strength + ')';
+        c.stroke();
+      }
+    }
+    meter(c, art, p, p.gauges[0], p.reading(), 0.49, 1.07);
   }
   return (c: Brush, p: States) => {
+    c.save();
+    c.translate(-409, 68);
+    c.scale(1.6, 1.76);
     logger(c, art, p, -15, 111);
+    c.restore();
     sequence(c, art, ['float', 'wheel', 'ice-bridge'], p.won ? 3 : p.stage, 707);
     conductor(c, p);
     if (p.stage < 2) boiler(c, p);

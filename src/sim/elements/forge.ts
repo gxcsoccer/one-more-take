@@ -99,9 +99,6 @@ export class Forge extends IceLab<ForgeLevel> {
   get hintIcon() {
     return this.level.statue ? 'wax-figure' : 'copper-cell';
   }
-  get channel() {
-    return -1;
-  }
   protected get startOnDrag() {
     return false;
   }

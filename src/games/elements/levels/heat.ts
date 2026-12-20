@@ -136,7 +136,8 @@ export const expansion: ExpandLevel = {
 export const states: StatesLevel = {
   id: 8,
   kind: 'states',
-  goalIcon: 'ice-bridge',
+  resultY: 126,
+  goalIcon: 'ice',
   bonusIcon: 'rubber-mat',
   burner: { x: 146, y: 519 },
   dock: { x: 360, y: 401 },

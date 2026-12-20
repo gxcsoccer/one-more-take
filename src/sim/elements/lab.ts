@@ -25,6 +25,7 @@ export const near = (p: Point, q: Point, r: number) => Math.hypot(p.x - q.x, p.y
 
 export interface Grip {
   part: string | number;
+  gaugeId?: number;
   start: Point;
   touch: Point;
   from: Point;
@@ -44,6 +45,7 @@ export abstract class Lab<L extends Level = Level> {
   readonly tried = new Set<number>();
   readonly runs: number[][] = [[], []];
   readonly counts = [0, 0];
+  sampleEvery = 8;
   readonly probe: Point;
   probeMoved = false;
   grip?: Grip;
@@ -108,7 +110,7 @@ export abstract class Lab<L extends Level = Level> {
   record(index: number, t: number) {
     const list = this.runs[index];
     if (!list.length) list.push(t);
-    if (++this.counts[index] % 8 === 0) {
+    if (++this.counts[index] % this.sampleEvery === 0) {
       list.push(t);
       if (list.length > 180) list.shift();
     }
@@ -151,7 +153,15 @@ export abstract class Lab<L extends Level = Level> {
     this.introduction = -Infinity;
     this.refusal = undefined;
     const [part, from] = hit;
-    this.grip = { part, start: p, touch: p, from: { ...from }, point: { ...from }, lifted: false };
+    this.grip = {
+      part,
+      gaugeId: gauge?.id,
+      start: p,
+      touch: p,
+      from: { ...from },
+      point: { ...from },
+      lifted: false,
+    };
     if (part === 'flame' && this.startOnDrag) this.started = true;
     else if (part !== 'probe' && part !== 'gauge') this.press(this.grip);
     return true;
@@ -186,8 +196,9 @@ export abstract class Lab<L extends Level = Level> {
     if (!g) return;
     if (cancel) this.cancel(g);
     else if (g.part === 'gauge') {
-      const reading = this.gauges.find((q) => near(q, g.start, 51) && near(q, g.touch, 68));
-      if (reading) this.observedSites.add(reading.id);
+      // Ice may melt or a ball may fall while its dial is held.
+      const reading = this.gauges.find((q) => q.id === g.gaugeId);
+      if (reading && (near(g.start, g.touch, 68) || near(reading, g.touch, 68))) this.observedSites.add(reading.id);
     } else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
     this.grip = undefined;
   }

@@ -34,7 +34,7 @@ export function meter(c: Brush, art: Art, lab: Lab, center: Point, t: number, an
   const { x, y } = center;
   const gauge = lab.gauges.find((q) => q.x === x && q.y === y);
   const done = gauge && lab.observedSites.has(gauge.id);
-  const held = lab.grip?.part === 'gauge' && lab.grip.from.x === x && lab.grip.from.y === y;
+  const held = gauge && lab.grip?.gaugeId === gauge.id;
   c.save();
   if (held) glow(c, x, y, 66, '255,229,111', 0.7);
   if (gauge && !lab.won) {
@@ -82,7 +82,7 @@ export function instrument(c: Brush, art: Art, p: Lab) {
   if (p.grip?.part === 'probe') arc(c, p.dial.x, p.dial.y, 44, '#fff7c9c9', 2);
   if (p instanceof Bridge) logger(c, art, p);
 }
-export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?: [number, number]) {
+export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200) {
   // Draw both trials on the same time and temperature axes, even after
   // the player switches materials. The two clocks start on contact.
   c.save();
@@ -101,18 +101,13 @@ export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?:
     c.fillStyle = '#d3f1fb40';
     c.fillRect(420, y, 190, 1);
   }
-  if (band) {
-    c.fillStyle = '#a9ffb13d';
-    const y = heatY(band[1]);
-    c.fillRect(415, y, 194, Math.max(3, heatY(band[0]) - y));
-  }
   for (const index of [1, 0]) {
     const color = index === 0 ? '#ffdc80' : '#6ee5fb';
     const values = p.runs[index];
     const row = index === 0 ? 36 : 57;
     if (p instanceof Bridge)
       art.draw(c, index === 0 ? 'metal' : 'wood', 362, row, 0.088, 0.26, values.length ? 1 : 0.42);
-    if (p instanceof Bridge || values.length) dot(c, values.length ? color : '#638290', 383, row, 3.7);
+    if (p instanceof Bridge) dot(c, values.length ? color : '#638290', 383, row, 3.7);
     if (!values.length) continue;
     c.beginPath();
     let x = 421,
@@ -123,7 +118,7 @@ export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?:
       c.lineTo(x, y);
     }
     if (index === p.channel) {
-      x = Math.min(609, x + (188 * ((p.counts[index] % 8) / 8)) / span);
+      x = Math.min(609, x + (188 * ((p.counts[index] % p.sampleEvery) / p.sampleEvery)) / span);
       y = heatY(p.reading());
       c.lineTo(x, y);
     }
