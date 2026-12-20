@@ -24,3 +24,9 @@
 - 目标线两笔共用 9 实 9 空，底线 `#75472fba` 宽 5.7，亮线 `#fffed7` 宽 3.4。灯芯加 `aureole`，screen 混合。投影坐标始终跟手。命中时只把虚线亮度在 .16 秒内升满，缓动 E(u) = u²(3−2u)。
 - 2–3 的 `ruler` 和 `measure-tag` 分别显示目标与实际影高，统一 23px/600，色 `#fff1ae`。4–5 的 `cut-*` 与 `stand` 共用基点，profile 是局部路径。绕纵轴转到侧面要保留厚度，`cut-edge` 提供最窄轮廓。材质切换图标用 `material-*`。
 - 7–8 自发光体从 source 直连眼睛。反射物只有灯到物、物到眼两段均畅通时才点亮 `eye-sees`。两段分别用 `#ffe478` 和 `#9be5f0`，线宽 2.2，晕宽 8、强度 .21。用 `partition` 留门洞。月牙 `rest` 是需要保留的暗区。
+
+## 分批加载
+
+`levels[String(n)]` 是第 n 关全部本地图层的 ID，关号从 1 开始。 轻量模式取 `compact[id] ?? assets[id].file`，路径相对清单。每个 ID 只解码一份。1× 版与原图共用逻辑尺寸和锚点。切关保留交集，释放旧关独用图。 共用提示图标如需贴图，可另从 `sharedUI.manifest` 按 ids 读取，常驻一份即可。 `decodedKiB` 按 RGBA 像素计算，不含画布、共享图标或浏览器额外开销。轻量模式从首关到末关依次约 16.2、16.6、16.6、19.9、19.5、19.4、17.3、18.6 MiB。
+
+4 · 三件剪影为 `cut-disc / spire / fork`，侧面保留 `cut-edge` 的厚度。5 · 第四种拱形可用于叠影。6 · 宽板 `panel-opaque / frost / glass` 共用 hull，opacity 是遮光比例。7–8 · `doorway` 挂在门槛中心，opening 与三个 occluders 为局部画布矩形 [左,上,宽,高]。先把射线转换到同一坐标系，再只与实墙求交。门洞内留空。
