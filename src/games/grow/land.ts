@@ -1,7 +1,6 @@
 import { darkness, phase, shadow as ray, smooth, sun, warning, type Plant, type Pocket } from '../../sim/grow';
 import { dot, type Art, type Brush } from './art';
-
-export type View = { half: number; h: number; unit: number; top: number; pixel: number };
+import type { View } from '../../kit/world-scene';
 
 export function landscape(art: Art) {
   const { draw, assets } = art;
@@ -33,7 +32,9 @@ export function landscape(art: Art) {
     c.restore();
   }
   return (c: Brush, p: Plant, v: View) => {
-    const { half, top, h } = v,
+    const half = v.left / v.scale,
+      top = -v.top / v.scale,
+      h = v.height / v.scale,
       { wall, scale, rocks } = p.level;
     const k = phase(p),
       t = p.age,

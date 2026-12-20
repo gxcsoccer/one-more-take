@@ -35,14 +35,38 @@ describe('local observations', () => {
     });
     expect(worldBook('other', 6, decodeStrip, store).get(3)).toBeUndefined();
   });
-  it('discards invalid samples, missing stars and malformed data', () => {
+  it('keeps earned stars when the optional strip cannot be read', () => {
     const bad = [
       { best: 3, last: { ...result, samples: [[0, 1, 49]] } },
       { best: 8, last: result },
       { best: 3, last: { ...result, stars: [false] } },
     ];
-    for (let i = 1; i <= 3; i++)
-      expect(worldBook('grow', 6, decodeStrip, memory(JSON.stringify(bad))).get(i)).toBeUndefined();
+    const book = worldBook('grow', 6, decodeStrip, memory(JSON.stringify(bad)));
+    expect(book.get(1)).toEqual({ best: 3 });
+    expect(book.get(2)).toBeUndefined();
+    expect(book.get(3)).toEqual({ best: 3 });
+  });
+  it('recovers best strips independently and stores only scores for worlds without a review', () => {
+    const store = memory(
+      JSON.stringify([
+        { best: 3, last: {}, bestRun: result },
+        { best: 2, last: result },
+      ])
+    );
+    const book = worldBook(
+      'grow',
+      2,
+      (raw) => {
+        if (raw && !('stars' in (raw as Strip))) throw Error('obsolete');
+        return decodeStrip(raw);
+      },
+      store
+    );
+    expect(book.get(1)?.bestRun).toEqual(result);
+    expect(book.get(2)?.last).toEqual(result);
+    const stars = worldBook('heat', 2, undefined, store);
+    stars.save(1, 2);
+    expect(JSON.parse(store.getItem('omt.world.heat.v1'))).toEqual([{ best: 3 }, { best: 2 }]);
   });
   it('still remembers progress within a tab with storage disabled', () => {
     const fail = () => {

@@ -67,6 +67,26 @@ export function sprites() {
   return { assets, images, draw, load };
 }
 export type Sprites = ReturnType<typeof sprites>;
+export interface WorldSheet extends Sheet {
+  levels: Record<number, string[]>;
+  sharedUI: { manifest: string; ids: string[] };
+}
+
+export async function worldArt<T extends WorldSheet = WorldSheet>(world: string, initial: number) {
+  const base = new URL('assets/' + world + '/kit.json', document.baseURI);
+  const kit = await manifest<T>(base);
+  const ui = new URL(kit.sharedUI.manifest, base);
+  const shared = await manifest<Sheet>(ui);
+  const bank = sprites();
+  const select = (n: number) =>
+    bank.load([
+      { base, sheet: kit, ids: kit.levels[n] },
+      { base: ui, sheet: shared, ids: kit.sharedUI.ids },
+    ]);
+  await select(initial);
+  return { ...bank, kit, select };
+}
+
 export const tau = Math.PI * 2;
 export function dot(c: Brush, color: string, x: number, y: number, r: number) {
   if (r <= 0) return;

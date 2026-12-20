@@ -1,10 +1,11 @@
 import { challenge } from '../../kit/challenge';
 import { diagram, questions } from './challenge';
-import { capacity, clamp, mark, smooth, type Plant, type Sample, type Stars } from '../../sim/grow';
+import { capacity, clamp, mark, type Plant, type Sample, type Stars } from '../../sim/grow';
 import { worldBook } from '../../kit/world';
 import { arc, dot, glow, storeNotch, tau, type Art, type Brush } from './art';
 import { levels } from './levels';
-import type { View } from './land';
+import { worldHud } from '../../kit/world-hud';
+import type { View, Choose } from '../../kit/world-scene';
 
 export interface Strip {
   stars: Stars;
@@ -85,20 +86,6 @@ function icon(c: Brush, art: Art, n: number, p: Plant) {
     droplet(c, '#ffce2c', enough ? '#fffbc0' : '#fff2ac', enough ? 1 : 0);
   }
 }
-function badge(c: Brush, art: Art, p: Plant, x: number, y: number, scale: number, i: number, at?: number) {
-  const on = p.won?.stars[i] ?? false;
-  const k = at === undefined ? 1 : smooth(at / 0.24);
-  c.save();
-  c.translate(x, y);
-  c.scale(scale, scale);
-  c.save();
-  c.translate(-11, 0);
-  icon(c, art, i, p);
-  c.restore();
-  if (!on) art.draw(c, 'star-empty', 14, 0, 0.64);
-  if (on) art.draw(c, 'star-full', 14, 0, 0.73 * (k + 0.24 * Math.sin(k * Math.PI)));
-  c.restore();
-}
 function evidence(c: Brush, p: Pick<Strip, 'samples'>) {
   c.save();
   c.translate(-73, -21);
@@ -136,130 +123,64 @@ function evidence(c: Brush, p: Pick<Strip, 'samples'>) {
   c.restore();
 }
 
-export function display(art: Art, start: (n: number) => void) {
+export function display(art: Art, choose: Choose) {
   const ask = challenge('grow', questions, (q) => (q.id === 'grow-P1' ? diagram(art) : undefined));
   const book = worldBook('grow', levels.length, decodeStrip);
-  const row = document.createElement('nav'),
-    buttons = document.createElement('div');
-  const replay = document.createElement('button'),
-    next = document.createElement('button');
-  replay.id = 'again';
-  replay.setAttribute('aria-label', 'Replay');
-  replay.append(art.images.replay.cloneNode());
-  next.innerHTML =
-    '<svg viewBox="0 0 76 76"><circle cx="38" cy="39" r="31" fill="#224b47"/><circle cx="38" cy="36" r="31" fill="#ffdb70"/><path stroke="#235755" stroke-width="6" stroke-linecap="round" fill="none" d="M22 36H53M40 23L53 36L40 49"/></svg>';
-  replay.className = next.className = 'action';
-  buttons.className = 'finish';
-  buttons.hidden = true;
-  document.body.append(row, replay, buttons);
-  let review: Strip | undefined,
-    selected = 0,
-    fromTab = 0;
-  const tabs = levels.map(({ id }) => {
-    const el = document.createElement('button');
-    el.textContent = String(id);
-    el.onclick = () => {
+
+  let review: Strip | undefined;
+  const hud = worldHud(art, {
+    count: levels.length,
+    choose,
+    challenge: ask,
+    best: (id) => book.get(id)?.best ?? 0,
+    review(id) {
       const record = book.get(id);
       const best =
-        record?.bestRun ?? (record?.last.stars.filter(Boolean).length === record?.best ? record?.last : undefined);
-      if (id === selected && best && buttons.hidden) {
-        review = review ? undefined : best;
-        return;
-      }
-      fromTab = id;
-      start(id);
-    };
-    row.append(el);
-    return el;
+        record?.bestRun ?? (record?.last?.stars.filter(Boolean).length === record?.best ? record?.last : undefined);
+      if (!best) return false;
+      review = review ? undefined : best;
+      return true;
+    },
   });
-  function markTab(n: number) {
-    tabs.forEach((el, i) => {
-      if (i === n - 1) el.setAttribute('aria-current', 'step');
-      else el.removeAttribute('aria-current');
-      const stars = document.createElement('span');
-      for (let j = 0; j < (book.get(i + 1)?.best ?? 0); j++) stars.append(art.images['star-full'].cloneNode());
-      el.querySelector('span')?.remove();
-      el.append(stars);
-    });
-  }
-  function reset(n: number) {
-    selected = n;
-    review = fromTab === n ? book.get(n)?.bestRun : undefined;
-    fromTab = 0;
-    buttons.hidden = true;
-    document.body.append(replay);
-    next.setAttribute('aria-label', n === levels.length ? 'Challenge' : 'Next');
-    replay.onclick = () => start(n);
-    next.onclick = n === levels.length ? ask : () => start(n + 1);
-    markTab(n);
+  function reset(n: number, fromTab: boolean) {
+    review = fromTab ? book.get(n)?.bestRun : undefined;
+    hud.reset(n);
   }
   function remember(p: Plant) {
     const stars = p.won!.stars;
     book.save(p.level.id, stars.filter(Boolean).length, { stars, samples: p.samples, seconds: p.time });
-    markTab(p.level.id);
+    hud.refresh();
   }
   function draw(c: Brush, p: Plant, v: View) {
-    const size = clamp(1 / v.unit, 0.93, 1.35);
-    const y = v.top + 35 * size;
-    const t = p.won ? p.age - p.won.age : 0;
-    if (t < 0.85) {
-      if (p.drag) review = undefined;
-      if (review) {
-        c.save();
-        c.translate(v.half - 134 * size, v.top + 143 * size);
-        c.scale(size, size);
-        c.fillStyle = '#102c3bed';
-        c.beginPath();
-        c.roundRect(-111, -68, 222, 133, 23);
-        c.fill();
-        for (let i = 0; i < 3; i++)
-          art.draw(c, review.stars[i] ? 'star-full' : 'star-empty', 34 * (i - 1), -45, 0.64);
-        c.translate(0, 13);
-        c.scale(1.12, 1.12);
-        evidence(c, review);
-        c.restore();
-      }
+    if (p.drag || p.won) review = undefined;
+    if (review) {
+      const size = clamp(1 / v.unit, 0.93, 1.35);
       c.save();
-      c.globalAlpha *= 1 - smooth((t - 0.63) / 0.22);
-      c.fillStyle = '#11354168';
+      c.translate(v.left / v.scale - 134 * size, -v.top / v.scale + 143 * size);
+      c.scale(size, size);
+      c.fillStyle = '#102c3bed';
       c.beginPath();
-      c.roundRect(-v.half + 12 * size, y - 22 * size, 175 * size, 44 * size, 22 * size);
+      c.roundRect(-111, -68, 222, 133, 23);
       c.fill();
-      for (let i = 0; i < 3; i++) badge(c, art, p, -v.half + (40 + i * 57) * size, y, size, i);
+      for (let i = 0; i < 3; i++) art.draw(c, review.stars[i] ? 'star-full' : 'star-empty', 34 * (i - 1), -45, 0.64);
+      c.translate(0, 13);
+      c.scale(1.12, 1.12);
+      evidence(c, review);
       c.restore();
     }
-    if (t < 0.52) return;
-    const x = v.half - 142 * size,
-      top = -244 * p.level.scale;
-    c.save();
-    c.translate(x, top);
-    c.scale(size, size);
-    c.globalAlpha = smooth((t - 0.52) / 0.24);
-    c.fillStyle = '#102c3bcf';
-    c.beginPath();
-    c.roundRect(-124, -107, 248, 240, 28);
-    c.fill();
-    for (let i = 0; i < 3; i++) badge(c, art, p, 68 * (i - 1), -73, 1.1, i, t - 0.49 - i * 0.14);
-    if (p.won && !p.won.stars[2]) {
-      c.fillStyle = '#ffe99a';
-      c.font = '700 14px system-ui';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(Math.floor(p.store) + ' / ' + mark(p), 68, -46);
-    }
-    c.save();
-    c.scale(1.25, 1.25);
-    evidence(c, p);
-    c.restore();
-    c.restore();
-    if (t >= 1.17) {
-      if (buttons.hidden) {
-        buttons.append(replay, next);
-        buttons.hidden = false;
-      }
-      buttons.style.left = (x + v.half) * v.unit + 'px';
-      buttons.style.top = (top + 86 * size - v.top) * v.unit + 'px';
-    }
+    hud.draw(c, v, {
+      icon: (ctx, i) => icon(ctx, art, i, p),
+      result: p.won && {
+        stars: p.won.stars,
+        time: p.age - p.won.age,
+        y: -244 * p.level.scale,
+        shortfall: (i) => (i === 2 ? Math.floor(p.store) + ' / ' + mark(p) : '0 / 1'),
+        detail(ctx) {
+          ctx.scale(1.25, 1.25);
+          evidence(ctx, p);
+        },
+      },
+    });
   }
   return { reset, remember, draw };
 }

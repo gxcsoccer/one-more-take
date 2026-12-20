@@ -1,0 +1,10 @@
+{
+  "scale": 2,
+  "assets": {
+    "star-empty": {"file":"star-empty.webp","w":48,"h":48,"ax":24,"ay":24},
+    "star-full": {"file":"star-full.webp","w":48,"h":48,"ax":24,"ay":24},
+    "replay": {"file":"replay.webp","w":76,"h":76,"ax":38,"ay":38},
+    "pulse": {"file":"pulse.webp","w":84,"h":84,"ax":42,"ay":42,"radius":27},
+    "hand": {"file":"hand.webp","w":100,"h":118,"ax":34,"ay":21}
+  }
+}

@@ -1,9 +1,7 @@
 import { capacity, mark, type Plant } from '../../sim/grow';
-import { dot, glow, tau } from '../../kit/sprites';
-import { manifest, sprites, type Brush, type Sheet, type Stops } from '../../kit/sprites';
+import { dot, glow, tau, worldArt, type Brush, type WorldSheet, type Stops } from '../../kit/sprites';
 export { dot, arc, tau, glow, type Brush } from '../../kit/sprites';
-interface Kit extends Sheet {
-  levels: Record<number, string[]>;
+interface Kit extends WorldSheet {
   sky: { day: Stops; dusk: Stops; from: number; to: number };
 }
 function sample(stops: Stops, at: number) {
@@ -21,13 +19,12 @@ function sample(stops: Stops, at: number) {
 }
 
 export async function loadArt(level: number) {
-  const base = new URL('assets/grow/kit.json', document.baseURI);
-
-  const sheet = await manifest<Kit>(base);
-  const { sky } = sheet;
-  const { assets, images, draw, load } = sprites();
-  const select = (n: number) => load([{ base, sheet, ids: sheet.levels[n] }]);
-  await select(level);
+  const art = await worldArt<Kit>('grow', level);
+  const {
+    assets,
+    images,
+    kit: { sky },
+  } = art;
   const knots = Array.from(new Set([...sky.day, ...sky.dusk].map(([k]) => k)))
     .sort((a, b) => a - b)
     .map((t) => ({ t, day: sample(sky.day, t), dusk: sample(sky.dusk, t) }));
@@ -67,7 +64,7 @@ export async function loadArt(level: number) {
     c.drawImage(edge, x - flower.ax - 2, y - flower.ay - 2, edge.width / 2, edge.height / 2);
     c.restore();
   }
-  return { assets, images, draw, gradient, select, rim };
+  return { ...art, gradient, rim };
 }
 // In seed coordinates. The result icon uses the same angle and colour.
 export function storeNotch(c: Brush, art: Art, p: Plant, star = true) {
