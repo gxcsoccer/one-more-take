@@ -1,0 +1,39 @@
+body.elements {
+  background: #122b3e;
+}
+.elements > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.elements #again {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 14px);
+  right: max(env(safe-area-inset-right), 18px);
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  background: none;
+  border-radius: 50%;
+}
+.elements #again img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.elements #again:focus-visible {
+  outline: 3px solid #ffdc80;
+}
+.elements #again:active {
+  scale: 0.91;
+}
+.elements #again.end {
+  top: 87%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: clamp(52px, 8vh, 78px);
+  height: clamp(52px, 8vh, 78px);
+}
