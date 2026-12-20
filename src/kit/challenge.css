@@ -114,6 +114,11 @@ dialog.challenge footer {
   margin-top: 16px;
   justify-content: space-between;
 }
+/* Reserve room for the explanation and Next before the first tap.
+   A centred dialog otherwise jumps when a wrong answer is corrected. */
+dialog.challenge .answers + footer {
+  min-height: 5em;
+}
 dialog.challenge p {
   font-size: 0.95em;
   color: #31605a;
@@ -138,6 +143,24 @@ dialog.challenge textarea {
   resize: none;
   user-select: text;
   -webkit-user-select: text;
+}
+@media (max-width: 620px) {
+  dialog.challenge .answers + footer {
+    flex-wrap: wrap;
+    min-height: 7em;
+    gap: 6px;
+  }
+  dialog.challenge .answers + footer p {
+    flex: 1 1 220px;
+  }
+  dialog.challenge .answers:has(canvas) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  dialog.challenge canvas {
+    align-self: center;
+    width: min(100%, 230px);
+  }
 }
 @media (max-width: 620px), (max-height: 540px) {
   dialog.challenge .answers {

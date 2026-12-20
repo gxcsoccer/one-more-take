@@ -31,6 +31,7 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'A switched-on electric stove',
         },
       ],
+      nudge: { zh: '想一想，哪样东西自己会发热？', en: 'Think about which things give off heat of their own.' },
       why: {
         zh: '毯子自己不发热，它只是让热不容易散走。',
         en: 'A blanket slows heat transfer. It does not generate heat.',
@@ -66,6 +67,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'The water starts hotter',
         },
       ],
+      nudge: {
+        zh: '先比起始温度，再比一比两边的液体有多少。',
+        en: 'Compare the starting temperatures and the amounts of liquid.',
+      },
       why: {
         zh: '温度表示冷热程度。冷却到相同温度时，大量温水可以比一小杯热茶放出更多的热。',
         en: 'Temperature tells how hot something is. When both cool to the same temperature, a large amount of warm water can give out more heat than a small cup of hot tea.',
@@ -101,6 +106,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Coldness flows from the spoon to the soup',
         },
       ],
+      nudge: {
+        zh: '回想把冷热水混在一起时，两个温度计的读数怎样变化。',
+        en: 'Think about how the two readings changed when you mixed hot and cold water.',
+      },
       why: {
         zh: '热从较热的物体传到较冷的物体，直到温度相同。',
         en: 'Heat flows from a hotter object to a colder one until both reach the same temperature.',
@@ -136,6 +145,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Plastic and wood give out heat',
         },
       ],
+      nudge: {
+        zh: '回想用不同材料连接火和冰时，冰块融化的快慢。',
+        en: 'Remember how fast the ice melted with each material in the gap.',
+      },
       why: {
         zh: '金属是良导热体，让食物很快变热，塑料和木头是不良导热体，手握着不烫。',
         en: 'Metal conducts heat well, so the food heats up quickly. Plastic and wood conduct heat poorly, so the handle stays cooler.',
@@ -150,7 +163,7 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       round: 'heat',
       objectives: ['T05'],
       ask: {
-        zh: '金属瓶盖拧得太紧打不开。用热水冲瓶盖后就容易打开了，因为瓶盖……',
+        zh: '玻璃罐上的金属盖拧得太紧，打不开。用热水冲一冲盖子就容易打开了，因为金属盖……',
         en: 'A metal lid is stuck tight on a glass jar. After hot water is poured over the lid it opens easily, because the lid…',
       },
       options: [
@@ -171,9 +184,13 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'was melted by the hot water',
         },
       ],
+      nudge: {
+        zh: '回想加热金属环前后，小球通过圆孔时有什么变化。',
+        en: 'Think about what happened at the ring when you heated it.',
+      },
       why: {
-        zh: '物体吸收热会膨胀，放出热会收缩。',
-        en: 'Things expand when they gain heat and contract when they lose heat.',
+        zh: '大多数物体受热时会膨胀，冷却时会收缩。',
+        en: 'Most things expand when they gain heat and contract when they lose heat.',
       },
       caption: {
         zh: '热',
@@ -206,6 +223,7 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'The water is freezing',
         },
       ],
+      nudge: { zh: '看看图中平的那段对应几摄氏度。', en: 'Read the temperature where the line goes flat.' },
       why: {
         zh: '冰在 0°C 融化，融化时仍在吸收热，但温度不变。',
         en: 'Ice melts at 0°C. It keeps gaining heat while melting, but its temperature stays the same.',
@@ -235,14 +253,18 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Air has mass',
         },
         {
-          zh: '水不能进入玻璃',
-          en: 'Water cannot pass through glass',
+          zh: '倒扣的杯子一入水就会装满水',
+          en: 'An upside-down glass always fills with water straight away',
         },
         {
           zh: '纸巾不吸水',
           en: 'The towel cannot absorb water',
         },
       ],
+      nudge: {
+        zh: '回想杯子倾斜时，气泡和水面发生了什么变化。',
+        en: 'Think about the bubbles and the water level when you tipped the glass.',
+      },
       why: {
         zh: '杯里的空气占着空间，水没有升到纸巾那么高。',
         en: 'The trapped air takes up space, so the water stays below the towel.',
@@ -278,6 +300,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Neither its shape nor its volume changes',
         },
       ],
+      nudge: {
+        zh: '回想换了几次容器后，量筒上的读数。',
+        en: 'Remember the reading after you poured the same water through different containers.',
+      },
       why: {
         zh: '液体没有固定的形状，但有固定的体积。',
         en: 'A liquid has no definite shape but has a definite volume.',
@@ -313,6 +339,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'A coin',
         },
       ],
+      nudge: {
+        zh: '想想换个容器和用活塞压一压，分别会怎样。',
+        en: 'Try two tests in your head. Change the container, then push down with a piston.',
+      },
       why: {
         zh: '气体会充满整个容器，还可以被压缩。',
         en: 'A gas fills its whole container and can be compressed.',
@@ -348,6 +378,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'The one with water can be pushed in a little and the one with air cannot',
         },
       ],
+      nudge: {
+        zh: '回想开阀之前，你压两个活塞时把手移动了多远。',
+        en: 'Compare how far the two handles moved before you opened the valve.',
+      },
       why: {
         zh: '气体容易被压缩。同样用力，液体几乎不会被压缩。',
         en: 'A gas is easy to compress. The same push barely compresses a liquid.',
@@ -383,6 +417,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'A ruler',
         },
       ],
+      nudge: {
+        zh: '回想小石头落入水中前后，你比较了哪两个读数。',
+        en: 'Think about the two readings you compared before and after dropping in the stone.',
+      },
       why: {
         zh: '把石头放进量筒的水里，水面上升的部分就是石头的体积，天平量的是质量。',
         en: 'Put the stone into water in a measuring cylinder and the rise in water level is its volume. A balance measures mass.',
@@ -418,6 +456,10 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'The ball is heavier because it is bigger',
         },
       ],
+      nudge: {
+        zh: '回想打气前后，天平两边的读数。',
+        en: 'Compare the readings on both sides of the balance before and after pumping.',
+      },
       why: {
         zh: '物质都有质量，空气也是物质。',
         en: 'All matter has mass, and air is matter.',

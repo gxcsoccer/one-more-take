@@ -5,7 +5,12 @@ import { challengeBook, positions } from './world';
 
 // Opened explicitly after a world's last level. Language changes, retries and a
 // second visit keep the original answers independent of the shuffled positions.
-export function challenge(id: string, bank: Question[], picture: (q: Question) => HTMLElement | undefined) {
+export function challenge(
+  id: string,
+  bank: Question[],
+  picture: (q: Question) => HTMLElement | undefined,
+  done?: () => void
+) {
   const book = challengeBook(id, bank);
   const panel = document.createElement('dialog');
   panel.className = 'challenge';
@@ -77,7 +82,14 @@ export function challenge(id: string, bank: Question[], picture: (q: Question) =
           },
           'review'
         ),
-        button(say('完成', 'Done'), () => panel.close(), 'go')
+        button(
+          say('完成', 'Done'),
+          () => {
+            panel.close();
+            done?.();
+          },
+          'go'
+        )
       );
       panel.append(title, ask, where, row);
     } else {
@@ -110,7 +122,7 @@ export function challenge(id: string, bank: Question[], picture: (q: Question) =
       const footer = document.createElement('footer');
       const feedback = document.createElement('p');
       feedback.setAttribute('role', 'status');
-      if (selection !== undefined) feedback.textContent = q.why[lang];
+      if (selection !== undefined) feedback.textContent = (selection === 0 ? q.why : (q.nudge ?? q.why))[lang];
       footer.append(feedback);
       if (selection === 0)
         footer.append(

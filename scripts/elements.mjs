@@ -53,13 +53,21 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
     async function answer(text) {
       const item = panel.locator('.answers-list button').filter({ hasText: text });
       assert.equal(await item.count(), 1, String(text));
+      const top = async () => (await panel.locator('h2').boundingBox()).y;
+      const y = await top();
       await tap(item);
+      assert(Math.abs((await top()) - y) < 1, 'The question moved after ' + text);
     }
     await capture('question-first');
     await answer(wrong);
     assert(await panel.locator('.wrong').isVisible());
+    const feedback = panel.locator('[role=status]');
+    assert.match(await feedback.innerText(), world === 'heat' ? /heat of their own/ : /water level/);
+    assert.doesNotMatch(await feedback.innerText(), /blanket|takes up space/i);
+    assert.equal(await panel.locator('.go').count(), 0);
     await tap('.challenge .language');
-    assert.match(await panel.locator('footer').innerText(), /[一-龥]/);
+    assert.match(await feedback.innerText(), /[一-龥]/);
+    assert.doesNotMatch(await feedback.innerText(), /毯子|占着空间/);
     await capture('question-retry');
     await tap('.challenge .language');
     for (const [index, text] of correct.entries()) {
@@ -69,15 +77,33 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
       }
       await answer(text);
       assert(await panel.locator('.right').isVisible(), String(text));
+      assert((await feedback.innerText()).length > 0);
+      if (index === 0) {
+        assert.match(await feedback.innerText(), world === 'heat' ? /blanket/ : /takes up space/);
+        await capture('question-right');
+      }
+      if (index === 4 && world === 'heat') {
+        assert.match(await feedback.innerText(), /Most things expand/);
+        await tap('.challenge .language');
+        assert.match(await panel.locator('h2').innerText(), /玻璃罐/);
+        assert.match(await feedback.innerText(), /大多数/);
+        await tap('.challenge .language');
+      }
       await tap('.challenge .go');
     }
     assert.match(await panel.locator('h2').textContent(), /5 \/ 6/);
     await panel.locator('textarea').fill(note);
     await capture('question-note');
-    await tap('.challenge .go');
+    await tap('.challenge .close');
     await tap('#next');
     assert.equal(await panel.locator('textarea').inputValue(), note);
-    await tap('.challenge .close');
+    await tap('.challenge .go');
+    assert(!(await panel.isVisible()));
+    assert(!(await page.locator('.finish').isVisible()));
+    assert(await page.locator('nav button:first-child[aria-current="step"]').isVisible());
+    assert.equal(await page.locator('nav img').count(), world === 'heat' ? 24 : 21);
+    assert.equal(new URL(page.url()).searchParams.get('level'), '1');
+    await capture('question-done');
     const name = 'omt.world.' + world + '.challenge.v1';
     const saved = await page.evaluate((name) => JSON.parse(localStorage.getItem(name)), name);
     assert.equal(saved.solved.length, 6);

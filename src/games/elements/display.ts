@@ -78,7 +78,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
     choose,
     edge: true,
     best: (n) => book.get(n)?.best ?? 0,
-    challenge: challenge(world, questions[world], picture),
+    challenge: challenge(world, questions[world], picture, () => choose(1, true)),
   });
   return {
     reset: hud.reset,

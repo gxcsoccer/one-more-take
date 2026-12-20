@@ -10,10 +10,22 @@ describe('Element questions', () => {
         expect(q.options).toHaveLength(4);
         for (const l of ['en', 'zh'] as const) {
           expect(new Set(q.options.map((o) => o[l])).size).toBe(4);
+          expect(q.nudge?.[l].length).toBeGreaterThan(0);
+          expect(q.nudge?.[l]).not.toBe(q.why[l]);
           for (const a of [q.ask, q.caption, q.why, ...q.options]) expect(a[l].trim().length).toBeGreaterThan(0);
         }
       }
     }
+  });
+  it('specifies the jar and leaves room for exceptions to expansion in both languages', () => {
+    const q = questions.heat[4];
+    expect(q.ask.en).toContain('glass jar');
+    expect(q.ask.zh).toContain('玻璃罐');
+    expect(q.why.en).toMatch(/^Most things/);
+    expect(q.why.zh).toMatch(/^大多数/);
+    const glass = questions.matter[0];
+    expect(glass.options[2].en).not.toContain('pass through glass');
+    expect(glass.options[2].zh).not.toContain('进入玻璃');
   });
   it('draws an increasing temperature either side of the physical melting plateau', () => {
     const samples = curve();
