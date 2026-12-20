@@ -136,3 +136,10 @@
     bottom: 4px;
   }
 }
+@media (max-width: 363px) {
+  .world nav:has(> button:nth-child(8)) {
+    display: grid;
+    grid-template-columns: repeat(4, 44px);
+    border-radius: 22px;
+  }
+}
