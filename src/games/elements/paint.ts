@@ -1,5 +1,6 @@
 import { M, type Box, type Field } from '../../sim/elements';
 import { turn, type Bridge, type IceLab } from '../../sim/elements/bridge';
+import { degrees } from './instruments';
 import { smooth, clamp } from '../../sim/elements/lab';
 import { glow, layer, dot, tau, type Art, type Brush } from './art';
 
@@ -98,6 +99,21 @@ export function painting(art: Art) {
     c.globalCompositeOperation = 'soft-light';
     art.draw(c, sprite, 0, 0, 1, 1, wood ? 0.4 : 0.28);
     c.globalCompositeOperation = 'source-over';
+    if (wood && p.scorch > 0) {
+      // Char the grain at the exposed end without changing the shared
+      // temperature colours along the centre of the beam.
+      c.save();
+      c.globalAlpha *= Math.sqrt(p.scorch);
+      c.fillStyle = '#552e23';
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(-210, side * 18);
+        for (let j = 0; j <= 10; j++)
+          c.lineTo(-210 + j * (1.3 + p.scorch * 2.6), side * (12 + 0.6 * j + Math.sin(4 * j) * 2));
+        c.fill();
+      }
+      c.restore();
+    }
     // Show only positive changes on the same physical bar. A beam
     // taken off the stove keeps conducting towards its cooler end.
     const dx = 422 / b.w;
@@ -140,7 +156,7 @@ export function painting(art: Art) {
       y = 338;
 
     const full = p.level.ice,
-      finish = p.won ? p.age - p.won.at : 0;
+      finish = p.unlockedAt === undefined ? 0 : p.age - p.unlockedAt;
     const fluid = p.liquid,
       top = y - 101 + p.sink,
       bottom = y + 100 + p.sink,
@@ -257,17 +273,19 @@ export function painting(art: Art) {
     }
     // The key is supported by the remaining ice until its last contact
     // melts. It falls from rest and makes a short, damped bounce.
-    const t = finish / 0.445;
+    // A long room-temperature thaw can leave a loose key on the tray.
+    // The light still waits for proof of heat through the metal.
+    const t = p.looseAt === undefined ? 0 : (p.age - p.looseAt) / 0.445;
     const fall = t < 1 ? t * t : 1 - 0.095 * Math.max(0, 1 - ((t - 1.26) / 0.26) ** 2);
     const ky = y + (425 - y) * fall;
-    if (p.won && !reduced.matches) glow(c, x, ky, 126, '255,195,36', 0.25 + 0.31 * fall);
+    if (p.unlocked && !reduced.matches) glow(c, x, ky, 126, '255,195,36', 0.25 + 0.31 * fall);
     c.save();
     c.translate(x, ky);
     c.rotate(turn * (1 - fall) - 0.07 * fall);
     art.draw(c, 'key', 0, 0, 1 + 0.08 * fall);
     c.restore();
     part('ice-face');
-    if (p.won && !reduced.matches) {
+    if (p.unlocked && !reduced.matches) {
       const burst = smooth((finish - 0.36) / 1.18);
       for (let i = 0; i < 18; i++) {
         const a = tau * (i / 18) + 0.18;
@@ -294,6 +312,11 @@ export function painting(art: Art) {
     const n = p.grip?.part;
     for (let i = 0; i < p.racks.length; i++) if (i !== n) bar(c, p, i);
     frozen(c, p);
+    if (p.bar >= 0) {
+      degrees(c, 309, 346, p.left);
+      degrees(c, 619, 346, p.right);
+    }
+    degrees(c, p.level.key.x, 190 + Math.min(142, p.sink), p.iceTemperature);
     if (typeof n === 'number') bar(c, p, n);
   }
   return { bridge, frozen, beam: expansion };

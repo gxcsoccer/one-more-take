@@ -13,12 +13,22 @@ function draw(p: Forge, points: number[][]) {
   p.up();
 }
 
-function measure(p: Forge, q: { x: number; y: number }) {
-  const dial = p.dial;
-  expect(p.down(dial)).toBe(true);
-  p.move({ x: dial.x + q.x - p.probe.x, y: dial.y + q.y - p.probe.y });
+function heat(p: Forge, seconds = 17) {
+  expect(p.down(p.spark)).toBe(true);
+  for (let n = 0; n < Math.round(seconds / dt) && !p.unlocked && !p.damaged; n++) p.step();
   p.up();
-  return p.reading();
+  p.step();
+}
+function route(p: Forge, y: number) {
+  draw(p, [
+    [163, 365],
+    [350, 365],
+    [350, y],
+    [611, y],
+    [611, 365],
+    [771, 365],
+  ]);
+  expect(p.rod).toBeDefined();
 }
 const detour = [
   [162, 365],
@@ -63,7 +73,7 @@ describe('A finite copper supply', () => {
     expect(p.stock).toBeLessThan(path.stock);
     expect(p.stock).toBe(path.stock - p.rod!.cells.size);
     expect(p.field.material[p.field.at(54, 65)]).toBe(M.Metal);
-    expect(p.observation).toEqual([0, 2]);
+    expect(p.observation).toEqual([1, 2]);
     play(p, 0.4);
     const liquid = p.liquid;
     const cells = Array.from(p.rod!.cells);
@@ -80,19 +90,41 @@ describe('A finite copper supply', () => {
     draw(p, detour);
     expect(p.rod).toBeDefined();
   });
-  it('conducts through copper, seats the idle meter and counts deliberate readings only', () => {
+  it('conducts only along the held, complete line. A direct route can save copper without comparing', () => {
     const p = new Forge(path);
+    heat(p, 0.4);
+    expect(p.left).toBeCloseTo(20, 1);
+    expect(p.refusal?.icon).toBe('copper-cell');
+    expect(p.right).toBeLessThan(20);
     draw(p, detour);
     expect(p.stock).toBeGreaterThanOrEqual(p.spare);
-    expect(p.rod?.contains(p.probe)).toBe(true);
-    play(p, 2);
-    expect(p.observation).toEqual([0, 2]);
-    expect(measure(p, p.from)).toBeGreaterThan(100);
+    play(p, 1);
+    expect(p.started).toBe(false);
+    expect(p.left).toBeCloseTo(20, 1);
+    heat(p, 1.2);
+    expect(p.left).toBeGreaterThan(100);
+    expect(p.right).toBeLessThan(20);
     expect(p.observation).toEqual([1, 2]);
-    expect(measure(p, p.to)).toBeLessThan(30);
-    play(p, 27);
-    expect(p.won?.stars).toEqual([true, true, true]);
-  }, 20000);
+    heat(p);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  }, 15000);
+  it.each([232, 450])(
+    'the final route at y=%i sets the copper margin after comparing both',
+    (y) => {
+      const p = new Forge(path);
+      const other = y === 450 ? 232 : 450;
+      route(p, other);
+      draw(p, [[472, other]]);
+      expect(p.wiping).toBeTruthy();
+      play(p, 0.52);
+      expect(p.wiping).toBeFalsy();
+      route(p, y);
+      expect(p.observation).toEqual([2, 2]);
+      heat(p);
+      expect(p.won?.stars).toEqual([true, y === 450, true]);
+    },
+    15000
+  );
   it('returns all material when a complete route costs too much', () => {
     const p = new Forge({ ...path, stock: 48 });
     draw(p, detour);
@@ -101,67 +133,78 @@ describe('A finite copper supply', () => {
     expect(p.started).toBe(false);
   });
 });
+
+function pad(p: Forge, i: number) {
+  expect(p.down(p.mat(i))).toBe(true);
+  p.move(p.target);
+  p.up();
+  expect(p.shield).toBe(i);
+}
 describe('Protect a real wax castle', () => {
-  it('allows measuring, holding and cancelling before ignition without warming the wax', () => {
+  it('exchanges heat with the ice at rest, never from hovering with the pad', () => {
     const p = new Forge(guard);
-    const before = p.field.energy.slice();
-    for (const q of [{ x: 110, y: 318 }, guard.mats[1], p.dial]) {
-      expect(p.down(q)).toBe(true);
-      play(p, 5);
-      p.up(true);
-    }
-    expect(measure(p, p.probeSites[1])).toBeCloseTo(18);
-    measure(p, p.probeSites[0]);
-    expect(p.observation).toEqual([0, 2]);
-    play(p, 40);
-    expect(p.field.energy).toEqual(before);
-    expect(p.started).toBe(false);
-    expect(p.won).toBeUndefined();
-    expect(p.failures).toBe(0);
-  });
-  it.each([-1, 1])('slumps with contact %i, holds that pose and resets without a win', (i) => {
-    const p = new Forge(guard);
-    draw(
-      p,
-      i < 0
-        ? [[115, 310]]
-        : [
-            [656, 642],
-            [379, 328],
-          ]
-    );
-    expect(p.shield).toBe(i);
-    for (let n = 0; n < 360 && !p.damaged; n++) p.step();
-    expect(p.damaged).toBe(true);
-    expect(p.waxHeat).toBeCloseTo(60);
-    expect(p.won).toBeUndefined();
-    play(p, 0.7);
-    expect(p.slump).toBeGreaterThan(0.3);
-    play(p, 0.8);
-    expect(p.slump).toBe(1);
-    play(p, 1.2);
-    expect(p.failures).toBe(1);
-    expect(p.damaged).toBe(false);
+    p.down(p.mat(1));
+    p.move(p.target);
+    play(p, 1);
     expect(p.started).toBe(false);
     expect(p.shield).toBe(-1);
-    expect(p.solid).toBe(1);
-    expect(p.locked).toBe(1);
-    expect(p.waxHeat).toBe(18);
+    p.up(true);
+    expect(p.shield).toBe(-1);
+    expect(p.left).toBeCloseTo(20, 0);
+    expect(p.right).toBeLessThan(20);
+    expect(p.waxHeat).toBeLessThan(20);
+    expect(p.observation).toEqual([0, 2]);
     expect(p.won).toBeUndefined();
   });
-  it('takes the key with the insulating pad intact on a correct first try', () => {
+  it.each([-1, 1])(
+    'slumps with contact %i. Retrying does not forfeit a star',
+    (i) => {
+      const p = new Forge(guard);
+      if (i === 1) pad(p, 1);
+      heat(p);
+      expect(p.damaged).toBe(true);
+      expect(p.waxHeat).toBeCloseTo(60);
+      expect(p.won).toBeUndefined();
+      play(p, 0.7);
+      expect(p.slump).toBeGreaterThan(0.3);
+      play(p, 0.8);
+      expect(p.slump).toBe(1);
+      play(p, 1);
+      expect(p.damaged).toBe(false);
+      expect(p.started).toBe(false);
+      expect(p.shield).toBe(-1);
+      expect(p.solid).toBeGreaterThan(0.95);
+      expect(p.locked).toBe(1);
+      expect(p.hottest).toBeLessThan(20);
+      pad(p, 0);
+      expect(p.field.material[p.field.at(p.matBox.x, p.matBox.y)]).toBe(M.Cork);
+      heat(p);
+      expect(p.won?.stars).toEqual([true, true, i === 1]);
+    },
+    15000
+  );
+  it('takes the key directly with cork but no comparison', () => {
     const p = new Forge(guard);
-    expect(p.down(guard.mats[0])).toBe(true);
-    p.move(p.target);
-    play(p, 12);
-    expect(p.started).toBe(false);
-    p.up();
-    expect(p.field.material[p.field.at(p.matBox.x, p.matBox.y)]).toBe(M.Cork);
-    play(p, 5);
-    for (const q of p.probeSites) measure(p, q);
-    play(p, 24);
-    expect(p.won?.stars).toEqual([true, true, true]);
-    expect(p.failures).toBe(0);
-    expect(p.waxHeat).toBeLessThan(35);
-  }, 20000);
+    pad(p, 0);
+    heat(p);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  }, 15000);
+  it.each([0.79, 1.4])(
+    'records the peak including latent heating after a %fs metal trial',
+    (seconds) => {
+      const p = new Forge(guard);
+      pad(p, 1);
+      heat(p, seconds);
+      const first = p.hottest;
+      expect(first).toBeLessThan(p.safe);
+      play(p, 0.79);
+      pad(p, 0);
+      heat(p);
+      expect(p.hottest).toBeGreaterThan(first);
+      expect(p.waxHeat).toBeLessThan(p.safe);
+      expect(p.won?.stars).toEqual([true, seconds < 1, true]);
+      expect(p.comparison).toEqual([Math.ceil(p.hottest), p.safe]);
+    },
+    15000
+  );
 });

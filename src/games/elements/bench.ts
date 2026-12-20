@@ -1,3 +1,5 @@
+import { number } from './instruments';
+import { IceLab } from '../../sim/elements/bridge';
 import { Delivery } from '../../sim/elements/sort';
 import type { Demonstration } from './demonstrate';
 import { Bridge } from '../../sim/elements/bridge';
@@ -108,9 +110,41 @@ export function bench(art: Art) {
       }
     } else draw(c, 'rests', 512, 615);
   }
+  function fuel(c: Brush, p: Bridge) {
+    const { x, y } = p.level.burner;
+    const edge = x - 97;
+    c.save();
+    c.beginPath();
+    c.roundRect(edge - 18, y - 132, 36, 140, 14);
+    c.fillStyle = '#122537de';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = '#ffdc946e';
+    c.stroke();
+    const full = 128 * p.fuel;
+    if (full > 0) {
+      const wax = c.createLinearGradient(edge - 13, 0, edge + 13, 0);
+      wax.addColorStop(0, '#e57d42');
+      wax.addColorStop(0.4, '#fff2ac');
+      wax.addColorStop(1, '#e3a369');
+      c.fillStyle = wax;
+      c.beginPath();
+      c.roundRect(edge - 12, y + 2 - full, 24, full, 6);
+      c.fill();
+    }
+    const mark = y + 2 - (128 * p.level.save) / 100;
+    c.fillStyle = '#fff4d0';
+    c.fillRect(edge - 21, mark, 42, 2.7);
+    draw(c, 'star-empty', edge - 32, mark, 0.42);
+    number(c, edge, y + 34, Math.floor(p.fuel * 100), 19, '#fff0b7', '%');
+    c.restore();
+  }
   return (c: Brush, p: Lab, v: View) => {
     landscape(c, v, p);
-    if (p instanceof Bridge) surfaces(c, p);
+    if (p instanceof Bridge) {
+      surfaces(c, p);
+      fuel(c, p);
+    }
     if (p.level.burner) {
       c.save();
       const { x, y } = p.level.burner;
@@ -121,9 +155,16 @@ export function bench(art: Art) {
       if (p.burnerOn) fire(c, p.age, p.boost);
       else {
         draw(c, 'burner', 198, 394, 1, 0.68);
+        if (p instanceof IceLab && p.unlocked) {
+          c.restore();
+          return;
+        }
+        const k = reduced.matches ? 0 : 0.5 + 0.5 * Math.sin(p.age * 4);
+        glow(c, 196, 348, 79, '255,157,32', 0.18 + k * 0.25);
         dot(c, '#1b3042', 196, 348, 33);
         arc(c, 196, 348, 29, '#ffdd93', 3);
-        draw(c, 'flame-0', 196, 370, 0.3, 0.3, 0.86);
+        draw(c, 'flame-0', 196, 370, 0.3, 0.3, 0.95);
+        arc(c, 196, 348, 34 + 8 * k, '#ffcd887a', 2.1);
       }
       c.restore();
     }
@@ -164,6 +205,7 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     art.draw(c, 'hand', q.x + 7, q.y + 10 * Math.sin(phase * 4), 1, 1, 1 - smooth((phase - 1.5) * 2));
     return;
   }
+  const prompt = p instanceof IceLab ? 2.2 : 10;
   const t = p.age - p.introduction;
   if (t < 3.25) {
     const progress = smooth((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
@@ -175,12 +217,10 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
       y = a.y + (b.y - a.y) * (progress - n);
     if (t > 0.2 && t < 0.93) arc(c, x, y, 5 + 20 * smooth((t - 0.2) / 0.73), '#fff1ae', 2);
     art.draw(c, 'hand', x, y, 1, 1, 0.88 * visible);
-  } else if (p.hint > p.age || p.idle > 10) {
-    const phase = p.hint > p.age ? clamp(1 - (p.hint - p.age) / 0.72) : ((p.idle - 10) / 1.65) % 1;
+  } else if (p.hint > p.age || p.idle > prompt) {
+    const phase = p.hint > p.age ? clamp(1 - (p.hint - p.age) / 0.72) : ((p.idle - prompt) / 1.65) % 1;
     const pulse = (q: { x: number; y: number }) =>
       art.draw(c, 'pulse', q.x, q.y, 0.58 + phase, 0.58 + phase, 1 - phase);
-    if (p instanceof Bridge && p.bar !== 0) {
-      for (let i = 0; i < p.racks.length; i++) if (p.bar !== i) pulse(p.position(i));
-    } else pulse(points[0]);
+    pulse(points[0]);
   }
 }

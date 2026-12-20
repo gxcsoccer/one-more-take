@@ -1,4 +1,3 @@
-import { Bridge } from '../../sim/elements/bridge';
 import { clamp, type Lab, type Point, type Gauge } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
@@ -11,6 +10,23 @@ export function number(c: Brush, x: number, y: number, t: number, size = 26, col
   c.fillText(String(Math.round(t)) + unit, x, y);
   c.restore();
 }
+// A passive reading stays next to the part it describes. It is never
+// a hit target and never changes the result of an experiment.
+export function degrees(c: Brush, x: number, y: number, t: number) {
+  c.save();
+  c.translate(x, y);
+  c.beginPath();
+  c.roundRect(-47, -19, 94, 38, 19);
+  c.fillStyle = '#0a2034eb';
+  c.fill();
+  c.lineWidth = 1.5;
+  c.strokeStyle = 'rgba(' + temperature(t) + ')';
+  c.stroke();
+  dot(c, 'rgba(' + temperature(t) + ')', -33, 0, 6);
+  number(c, 6, 0.5, t, 20, '#fffdea', '°C');
+  c.restore();
+}
+
 export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, size = 1) {
   c.save();
   c.translate(here.x, here.y);
@@ -80,7 +96,6 @@ export function instrument(c: Brush, art: Art, p: Lab) {
   }
   probe(c, art, p.probe, p.reading());
   if (p.grip?.part === 'probe') arc(c, p.dial.x, p.dial.y, 44, '#fff7c9c9', 2);
-  if (p instanceof Bridge) logger(c, art, p);
 }
 export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200) {
   // Draw both trials on the same time and temperature axes, even after
@@ -104,10 +119,6 @@ export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200) {
   for (const index of [1, 0]) {
     const color = index === 0 ? '#ffdc80' : '#6ee5fb';
     const values = p.runs[index];
-    const row = index === 0 ? 36 : 57;
-    if (p instanceof Bridge)
-      art.draw(c, index === 0 ? 'metal' : 'wood', 362, row, 0.088, 0.26, values.length ? 1 : 0.42);
-    if (p instanceof Bridge) dot(c, values.length ? color : '#638290', 383, row, 3.7);
     if (!values.length) continue;
     c.beginPath();
     let x = 421,

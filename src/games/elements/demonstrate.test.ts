@@ -10,8 +10,8 @@ import { Balance } from '../../sim/elements/balance';
 import { Pour } from '../../sim/elements/pour';
 
 describe('First gestures', () => {
-  for (const l of matter)
-    it('can see every find without changing the live lab in Matter ' + l.id, () => {
+  for (const l of [...matter, ...heat.slice(0, 3)])
+    it('can see every find without changing the live lab in ' + l.kind + ' ' + l.id, () => {
       const live = new Demonstration(l, kit.assets).lab;
       for (let i = 0; i < live.observation[1]; i++) {
         const d = new Demonstration(l, kit.assets, i);
@@ -27,11 +27,9 @@ describe('First gestures', () => {
     it('can actually operate ' + level.kind + ' ' + level.id, () => {
       const d = new Demonstration(level, kit.assets),
         p = d.lab;
-      let highest = 0,
-        contact = 0;
+      let contact = 0;
       while (!d.done && p.age < 11) {
         d.step();
-        highest = Math.max(highest, p.reading());
         if (d.contact) contact++;
       }
       expect(d.done).toBe(true);
@@ -56,10 +54,10 @@ describe('First gestures', () => {
       expect(contact).toBeGreaterThan(12);
       expect(p.won).toBeUndefined();
       if (p instanceof Bridge) {
-        expect(p.probeMoved).toBe(false);
-        expect(p.tried.size).toBe(0);
         expect(p.bar).toBe(1);
-        expect(highest).toBeLessThan(24);
+        expect(p.left).toBeGreaterThan(50);
+        expect(p.right).toBeLessThan(20);
+        expect([...p.observedSites]).toEqual([1]);
       }
       if (p instanceof Solids) {
         expect(p.observation).toEqual([1, 3]);

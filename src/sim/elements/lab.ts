@@ -107,6 +107,9 @@ export abstract class Lab<L extends Level = Level> {
   protected onBurner(p: Point, fire: Point) {
     return rect(p, { x: fire.x, y: fire.y - 80 }, 138, 189);
   }
+  protected get firing() {
+    return this.grip?.part === 'flame';
+  }
   get flameFactor() {
     return 1 + this.boost * 0.24;
   }
@@ -238,7 +241,7 @@ export abstract class Lab<L extends Level = Level> {
       this.idleStep();
       return;
     }
-    this.boost = clamp(this.boost + ((this.grip?.part === 'flame' ? 1 : -1) * dt) / 0.18);
+    this.boost = clamp(this.boost + (this.firing ? dt / 0.78 : -dt / 0.18));
     const complete = this.advance();
     if (this.channel >= 0) this.record(this.channel, this.reading());
     if (complete && !this.holding && !this.won) {

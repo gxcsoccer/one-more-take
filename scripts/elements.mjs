@@ -117,61 +117,48 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await capture('1-demo');
     await wait(2250);
     await capture('1-ready');
-    await sw([547, 266], [324, 284], 630, false);
-    await capture('1-wood-hot');
-    await sw([324, 284], [695, 284], 830);
-    await capture('1-wood-cold');
-    await sw([695, 284], [547, 266], 530);
-    await sw([558, 592], [508, 416]);
-    await wait(320);
-    await capture('1-front');
-    await wait(1450);
-    await capture('1-mid');
-    await wait(3150);
-    await capture('1-melt');
-    await wait(2120);
-    await capture('1-late');
-    await wait(4780);
-    await capture('1-release');
-    await wait(7630);
-    await capture('1-win');
+    await hold(196, 347, 1150, '1-wood-hot');
+    await sw([512, 593], [465, 415], 720, false);
+    await hold(196, 347, 930, '1-front', 2370, '1-mid', 2570, '1-melt', 1220, '1-late', 1400, '1-release');
+    await wait(1330);
     await state(1);
     await tap('#again');
     await page.waitForURL((url) => url.searchParams.get('level') === '1');
     await wait(104);
     assert(!(await page.locator('#next').isVisible()));
     await sw([578, 592], [525, 419], 552, false);
-    await wait(12900);
+    await hold(196, 347, 8730);
+    await wait(1200);
     assert.deepEqual((await record())[0], { best: 3 });
     await level(2);
     await capture('forge-2');
-    await stroke([
-      [162, 365],
-      [360, 365],
-      [398, 450],
-      [583, 450],
-      [640, 365],
-      [773, 365],
-    ]);
+    await sw([163, 365], [771, 365], 920);
+    await capture('forge-2-wipe');
+    const route = (y) =>
+      stroke([
+        [163, 365],
+        [350, 365],
+        [350, y],
+        [611, y],
+        [611, 365],
+        [771, 365],
+      ]);
+    await route(232);
+    await capture('forge-2-long');
+    await hold(470, 232, 110);
+    await wait(515);
+    await route(450);
     await capture('forge-2-path');
-    // The tip lands on the lower bend of this route.
-    await sw([640, 335], [206, 232], 860);
-    await wait(3900);
-    await capture('forge-2-hot');
-    await sw([206, 232], [814, 232], 830);
-    await wait(12500);
-    await capture('forge-2-last');
-    await wait(11200);
+    await hold(116, 298, 2400, 'forge-2-hot', 5900, 'forge-2-last', 2960, 'forge-2-ice', 2450);
+    await wait(1430);
     await state(2);
     await level(3);
     await capture('forge-3');
-    await sw([322, 646], [379, 328]);
-    await sw([692, 232], [286, 232]);
-    await sw([286, 232], [420, 178]);
-    await wait(8850);
-    await capture('forge-3-mat');
-    await wait(9500);
-    await capture('forge-3-win');
+    await sw([656, 642], [378, 330]);
+    await hold(116, 298, 750, 'forge-3-metal');
+    await sw([325, 642], [378, 330], 606);
+    await hold(116, 298, 2660, 'forge-3-mat', 9530);
+    await wait(1370);
     await state(3);
 
     await level(4);

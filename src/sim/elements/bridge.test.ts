@@ -14,139 +14,159 @@ function move(p: Bridge, index: number) {
   p.up();
   expect(p.bar).toBe(index);
 }
-function probe(p: Bridge, x: number, y: number) {
-  const dial = p.dial;
-  expect(p.down(dial)).toBe(true);
-  p.move({ x: dial.x + x - p.probe.x, y: dial.y + y - p.probe.y });
+function heat(p: Bridge, seconds = 14) {
+  expect(p.down(p.spark)).toBe(true);
+  pass(p, seconds);
   p.up();
-  return p.reading();
+  p.step();
 }
 function quantity(p: Bridge) {
   const f = p.field;
   return f.amount.reduce((sum, n, i) => sum + (h2o(f.material[i]) ? n : 0), 0);
 }
-describe('Heat 1', () => {
-  it('idles, misses and taps leave the experiment untouched', () => {
+describe('A finite candle', () => {
+  it('conducts from frame one, before any flame or gesture', () => {
     const p = new Bridge(first);
     expect(p.down({ x: 5, y: 50 })).toBe(false);
     p.down(p.position(0));
     p.up();
-    pass(p, 25);
-    expect(p.tried.size).toBe(0);
+    pass(p, 2);
     expect(p.stars()).toEqual([false, false, false]);
-    expect(p.field.ticks).toBe(0);
+    expect(p.field.ticks).toBeGreaterThan(0);
     expect(p.bar).toBe(1);
-    expect(p.runs[1].length).toBeGreaterThan(30);
-    expect(Math.max(...p.runs[1])).toBeCloseTo(20, 0);
-    expect(Math.min(...p.runs[1])).toBeCloseTo(20, 0);
-    expect(p.solid).toBe(1);
+    expect(p.left).toBeCloseTo(20, 1);
+    expect(p.right).toBeLessThan(20);
+    expect(p.fuel).toBe(1);
+    expect(p.solid).toBeLessThan(1);
+    expect(p.solid).toBeGreaterThan(0.91);
+    expect(p.won).toBeUndefined();
   });
-  it('makes the front travel down the beam and rewards trying both materials', () => {
+  it('runs the front to the last actual key contact and waits for release', () => {
     const p = new Bridge(first);
     const mass = quantity(p);
-    expect(probe(p, 295, 415)).toBeGreaterThan(55);
-    expect(probe(p, 641, 415)).toBeLessThan(20);
-    expect(probe(p, 505, 398)).toBeCloseTo(20, 0);
-    expect(p.solid).toBeGreaterThan(0.99);
-    expect(p.stars()).toEqual([false, false, true]);
-    const wood = p.runs[1].slice();
+    heat(p, 1.1);
+    expect(p.left).toBeGreaterThan(50);
+    expect(p.scorch).toBeGreaterThan(0);
+    expect(p.right).toBeLessThan(20);
+    expect([...p.observedSites]).toEqual([1]);
     move(p, 0);
-    expect(p.stars()).toEqual([false, true, true]);
+    expect(p.down(p.spark)).toBe(true);
     pass(p, 0.7);
-    const left = probe(p, 271, 414),
-      middle = probe(p, 505, 398),
-      far = probe(p, 651, 414);
-    expect(left).toBeGreaterThan(155);
-    expect(left - middle).toBeGreaterThan(120);
-    expect(far).toBeLessThan(24);
-    probe(p, 505, 398);
+    const f = p.field,
+      mid = f.at(first.slot.x + 27, first.slot.y + 2);
+    const middle = f.temperature[mid];
+    expect(p.left).toBeGreaterThan(middle + 90);
+    expect(p.right).toBeLessThan(24);
     pass(p, 4);
-    expect(p.reading()).toBeGreaterThan(middle + 40);
-    expect(p.solid).toBeLessThan(0.91);
+    expect(f.temperature[mid]).toBeGreaterThan(middle + 40);
+    expect(p.solid).toBeLessThan(0.95);
     expect(p.liquid + p.solid).toBeCloseTo(1, 6);
     expect(p.locked).toBeGreaterThan(0);
-    pass(p, 6);
+    pass(p, 4);
+    expect(p.unlocked).toBe(true);
+    expect(p.solid).toBeGreaterThan(0);
+    expect(p.iceTemperature).toBe(0);
+    expect(p.firing).toBe(false);
+    expect(p.won).toBeUndefined();
+    expect(p.held.some((i) => f.material[i] === M.Ice)).toBe(false);
+    const reserve = p.fuel;
+    pass(p, 0.3);
+    expect(p.fuel).toBe(reserve);
+    p.up();
+    p.step();
     expect(p.won?.stars).toEqual([true, true, true]);
-    expect(p.runs[1]).toEqual(wood);
-    expect(p.runs[0].at(-1)).toBeGreaterThan(90);
-    expect(p.locked).toBe(0);
     expect(quantity(p)).toBeCloseTo(mass, 8);
+    pass(p, 8.1);
+    expect(p.settled).toBe(true);
+    expect(p.fuel).toBe(reserve);
   }, 15_000);
-  it('releases at the last actual key contact and never awards an untouched probe', () => {
+  it('needs no wood trial to free the key, but earns no comparison without one', () => {
     const p = new Bridge(first);
     move(p, 0);
-    pass(p, 9);
-    expect(p.won).toBeUndefined();
-    expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(true);
     pass(p, 2);
-    expect(p.won?.stars).toEqual([true, false, false]);
-    expect(p.won?.at).toBeCloseTo(10, 0);
-    expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(false);
-    const seconds = p.won?.at;
-    pass(p, 9);
-    expect(p.settled).toBe(true);
-    expect(p.won?.at).toBe(seconds);
-    expect(p.liquid).toBeGreaterThan(0.99);
-    expect(quantity(p)).toBeCloseTo(first.ice.w * first.ice.h, 8);
-  }, 15_000);
-  it.each([1, -1])('requires metal carrying heat, even with all the ice thawed on trial %i', (index) => {
+    expect(p.observedSites.size).toBe(0);
+    expect(p.fuel).toBe(1);
+    heat(p, 9);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
+  it('can spend more wax while still comparing both without failure', () => {
     const p = new Bridge(first);
-    p.down({ x: 196, y: 300 });
-    p.up();
-    p.seat(index);
-    // Reproduce the most extreme idle state without a full six-minute
-    // field simulation in every test run, including the last key contact.
+    heat(p, 4.3);
+    move(p, 0);
+    heat(p, 9);
+    expect(p.comparison[0]).toBeLessThan(p.comparison[1]);
+    expect(p.won?.stars).toEqual([true, false, true]);
+  });
+  it('cannot win on wood, even holding through burnout. The new candle costs no stars', () => {
+    const p = new Bridge(first);
+    heat(p, first.fuel + 1);
+    expect(p.fuel).toBe(0);
+    expect(p.locked).toBeGreaterThan(0.9);
+    expect(p.won).toBeUndefined();
+    move(p, 0);
+    expect(p.fuel).toBe(0);
+    heat(p, 9);
+    expect(p.won?.stars).toEqual([true, true, true]);
+  }, 15000);
+  it.each([1, -1])('requires a hot metal tip even after the room has thawed all the ice (bar %i)', (i) => {
+    const p = new Bridge(first);
+    p.seat(i);
     p.field.fill(first.ice, M.Water, 20);
-    pass(p, 0.25);
+    heat(p, 0.4);
     expect(p.locked).toBe(0);
+    expect(p.looseAt).toBeDefined();
+    expect(p.unlocked).toBe(false);
     expect(p.won).toBeUndefined();
     move(p, 0);
     pass(p, 0.05);
     expect(p.won).toBeUndefined();
-    pass(p, 5);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    heat(p, 5);
+    expect(p.won?.stars[0]).toBe(true);
   });
-  it('earns the wood comparison only by inspecting its cold end while the other end is hot', () => {
-    const p = new Bridge(first);
-    expect(p.tried.size).toBe(0);
-    const q = p.probeSites[1];
-    expect(probe(p, q.x, q.y)).toBeLessThan(20);
-    expect(p.tried.has(1)).toBe(true);
+  it('moves on release only and carries the residual heat with the lifted beam', () => {
+    const p = new Bridge(first),
+      target = centre(p.level.slot);
+    p.down(p.position(0));
+    p.move(target);
+    pass(p, 0.2);
+    expect(p.bar).toBe(1);
+    p.up(true);
+    expect(p.bar).toBe(1);
     move(p, 0);
-    pass(p, 12);
-    expect(p.won?.stars).toEqual([true, true, false]);
-  });
-  it('residual heat follows the lifted beam, with no shortcut across the gap', () => {
-    const p = new Bridge(first);
-    move(p, 0);
-    pass(p, 0.75);
+    heat(p, 0.75);
     const f = p.field;
     const before = f.energy.reduce((s, n) => s + n, 0);
     const mid = f.temperature[f.at(first.slot.x + 27, first.slot.y + 2)];
-    const a = p.position(0);
-    expect(p.down(a)).toBe(true);
+    expect(p.down(p.position(0))).toBe(true);
     p.move({ x: 486, y: 573 });
+    expect(p.bar).toBe(0);
     p.up();
     expect(p.bar).toBe(-1);
     expect(f.energy.reduce((s, n) => s + n, 0)).toBeCloseTo(before, 7);
     expect(f.temperature[f.at(p.racks[0].x + 27, p.racks[0].y + 2)]).toBeCloseTo(mid);
     pass(p, 3);
-    expect(p.solid).toBeGreaterThan(0.95);
+    expect(p.solid).toBeGreaterThan(0.85);
     expect(p.won).toBeUndefined();
     expect(f.temperature[f.at(p.racks[0].x + 27, p.racks[0].y + 2)]).toBeGreaterThan(mid);
   });
-});
-
-it('turns up only the held flame, then settles back to its original setting', () => {
-  const p = new Bridge(first),
-    i = p.field.at(first.flame.x, first.flame.y);
-  const base = p.field.temperature[i];
-  p.down({ x: 196, y: 300 });
-  pass(p, 0.8);
-  expect(p.boost).toBe(1);
-  expect(p.field.temperature[i]).toBeGreaterThan(base);
-  p.up(true);
-  pass(p, 0.35);
-  expect(p.boost).toBe(0);
-  expect(p.field.temperature[i]).toBe(base);
+  it('removes the heat reservoir on sliding away or cancellation', () => {
+    const p = new Bridge(first),
+      i = p.field.at(first.flame.x, first.flame.y);
+    p.down(p.spark);
+    pass(p, 0.8);
+    expect(p.boost).toBe(1);
+    expect(p.field.material[i]).toBe(M.Flame);
+    const reserve = p.fuel;
+    p.move({ x: 110, y: 581 });
+    pass(p, 0.3);
+    expect(p.fuel).toBe(reserve);
+    expect(p.boost).toBe(0);
+    expect(p.field.material[i]).toBe(M.Room);
+    p.move(p.spark);
+    pass(p, 0.3);
+    expect(p.fuel).toBeLessThan(reserve);
+    p.up(true);
+    p.step();
+    expect(p.field.material[i]).toBe(M.Room);
+  });
 });

@@ -8,7 +8,10 @@ import type { BridgeLevel } from '../../../sim/elements/bridge';
 export const first: BridgeLevel = {
   kind: 'bridge',
   goalIcon: 'key',
-  bonusIcon: 'both',
+  bonusIcon: 'flame-0',
+  observationIcon: 'both',
+  fuel: 14,
+  save: 25,
   id: 1,
   burner: { x: 196, y: 392 },
   cliffs: [
@@ -16,21 +19,20 @@ export const first: BridgeLevel = {
     { x: 637, y: 438 },
   ],
   flame: { x: 34, y: 62, w: 6, h: 6 },
-  hot: 195,
+  hot: 290,
   slot: { x: 40, y: 62, w: 66, h: 6 },
   bars: [
     { material: M.Metal, rack: { x: 512, y: 572 } },
     { material: M.Wood, rack: { x: 512, y: 672 } },
   ],
   ice: { x: 106, y: 37, w: 32, h: 31 },
-  cold: -5,
+  cold: 0,
   key: { x: 781, y: 338 },
-  probe: { x: 505, y: 398 },
 };
 
 const hearth = {
-  hot: 195,
-  cold: -5,
+  hot: 290,
+  cold: 0,
   burner: { x: 116, y: 343 },
   flame: { x: 17, y: 54, w: 7, h: 6 },
   line: { x: 24, y: 54, w: 98, h: 6 },
@@ -42,12 +44,13 @@ export const path: ForgeLevel = {
   ...hearth,
   id: 2,
   kind: 'forge',
+  hot: 455,
   bonusIcon: 'copper-cell',
+  observationIcon: 'stone-block',
   cliffs: [
     { x: 188, y: 386 },
     { x: 753, y: 386 },
   ],
-  probe: { x: 668, y: 526 },
   obstacle: { x: 64, y: 43, w: 22, h: 23 },
   stock: 880,
   mats: [],
@@ -57,7 +60,7 @@ export const guard: ForgeLevel = {
   id: 3,
   kind: 'forge',
   bonusIcon: 'wax-figure',
-  probe: { x: 650, y: 364 },
+  observationIcon: 'both',
   stock: 0,
   statue: { x: 50, y: 36, w: 18, h: 18 },
   mats: [

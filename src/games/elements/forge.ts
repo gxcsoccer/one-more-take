@@ -2,6 +2,7 @@ import { type Forge } from '../../sim/elements/forge';
 import { cell, clamp, centre, type Point } from '../../sim/elements/lab';
 import { M, type Field } from '../../sim/elements';
 import { arc, dot, glow, type Brush, type Art } from './art';
+import { degrees, number } from './instruments';
 import { thermalColor } from './paint';
 
 export function line(c: Brush, points: Point[], width: number, color: string | CanvasGradient) {
@@ -82,7 +83,22 @@ function castle(c: Brush, art: Art, p: Forge) {
   arc(c, base.x, y, 18, '#f9e7ba44', 4);
   arc(c, base.x, y, 18, danger > 0.8 ? '#ff7042' : '#ffc054', 4, danger);
   art.draw(c, p.damaged ? 'wax-soft' : 'wax-figure', base.x, y + 12, 0.185);
+  const hot = clamp((p.hottest - 18) / 42);
+  if (!p.damaged && hot > 0) glow(c, base.x, base.y - 13, 86, '255,159,62', hot * 0.55, 0.48);
   if (p.damaged) glow(c, base.x, base.y - 41, 90, '255,101,39', 0.4);
+  degrees(c, base.x + 82, y, p.waxHeat);
+  c.save();
+  c.translate(base.x - 36, y - 37);
+  c.fillStyle = '#13283ade';
+  c.beginPath();
+  c.roundRect(-21, -13, 174, 27, 13);
+  c.fill();
+  c.fillStyle = p.hottest <= p.safe ? '#7be6ce' : '#ff975e';
+  c.fillRect(-5, -4, 102 * hot, 8);
+  c.fillStyle = '#ffdc89';
+  c.fillRect(-6 + (102 * (p.safe - 18)) / 42, -9, 3, 18);
+  number(c, 124, 0, Math.ceil(p.hottest), 15, '#fff6d4', '°C');
+  c.restore();
 }
 
 export function forge(c: Brush, art: Art, p: Forge) {
@@ -133,18 +149,47 @@ export function forge(c: Brush, art: Art, p: Forge) {
     art.draw(c, 'star-empty', mark, -22, 0.38);
     c.restore();
 
-    if (p.draft) {
-      const d = p.draft;
+    const d = p.draft ?? (p.wiping ? p.wipe!.plan : undefined);
+    if (d) {
       c.save();
-      line(c, d.points, 40, '#2f2531ad');
-      line(c, d.points, 35, '#eeae6abf');
-      line(c, d.points, 3, '#fff1b1');
-      for (const segment of d.invalid) {
-        line(c, segment, 39, '#7e2229');
-        line(c, segment, 34, '#ed453e');
-        c.setLineDash([7, 8]);
-        line(c, segment, 4, '#fff0c8');
+      const wipe = !p.draft;
+      const x = wipe ? 1024 * clamp((p.age - p.wipe!.at) / 0.48) : 0;
+      if (wipe) {
+        c.beginPath();
+        c.rect(x, 0, 1024 - x, 768);
+        c.clip();
+        c.globalAlpha = 0.78;
+      }
+      // Use the same three-cell radius as Rod.sample, and one ghost
+      // along the whole stroke. A stripe marks the invalid length.
+      line(c, d.points, cell * 6 + 3, '#392a29cb');
+      line(c, d.points, cell * 6, '#ffbe778f');
+      line(c, d.points, cell * 6 - 6, '#ffdda278');
+      line(c, d.points, 2, '#fffbcd');
+      for (const path of d.invalid) {
+        const a = path[0];
+        c.beginPath();
+        c.moveTo(a.x, a.y);
+        for (const q of path) c.lineTo(q.x, q.y);
+        c.lineWidth = cell * 6;
+        c.strokeStyle = '#e85246ce';
+        c.lineCap = 'butt';
+        c.lineJoin = 'round';
+        c.stroke();
+        c.lineWidth = 3.6;
+        c.strokeStyle = '#ffedc7';
+        c.setLineDash([9, 9]);
+        c.stroke();
         c.setLineDash([]);
+      }
+      if (wipe) {
+        const wipeY = d.nearest({ x, y: centre(b).y }).y;
+        glow(c, x, wipeY, 38, '255,224,153', 0.75);
+        c.fillStyle = '#fff4cb';
+        c.fillRect(x, wipeY - 29, 4, 58);
+      } else {
+        const q = d.points[d.points.length - 1];
+        arc(c, q.x, q.y, cell * 3, d.invalid.length ? '#ff7969' : '#ffecb7', 2.4);
       }
       c.restore();
     }
@@ -173,4 +218,6 @@ export function forge(c: Brush, art: Art, p: Forge) {
     pad(c, p, p.from);
     pad(c, p, p.to);
   }
+  degrees(c, 174, 431, p.left);
+  degrees(c, 756, 431, p.right);
 }

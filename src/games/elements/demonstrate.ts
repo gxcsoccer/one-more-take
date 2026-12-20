@@ -1,3 +1,5 @@
+import { Bridge } from '../../sim/elements/bridge';
+import { Forge } from '../../sim/elements/forge';
 import { Air } from '../../sim/elements/air';
 import { Pressure } from '../../sim/elements/pressure';
 import { Balance } from '../../sim/elements/balance';
@@ -5,7 +7,7 @@ import { Delivery } from '../../sim/elements/sort';
 import { Solids } from '../../sim/elements/solids';
 import { Pour } from '../../sim/elements/pour';
 import type { Geometry } from '../../sim/elements/geometry';
-import { type Lab, type Point, mix, clamp } from '../../sim/elements/lab';
+import { centre, type Lab, type Point, mix, clamp } from '../../sim/elements/lab';
 import { create, type Heat, type Matter } from './world';
 
 interface Move {
@@ -26,13 +28,9 @@ const press = (a: Point, hold = 0.26, watch = 0.52): Move => ({ path: [a], durat
 function moves(l: Heat | Matter, p: Lab): Move[] {
   switch (l.kind) {
     case 'bridge':
-      // Lift the existing plank and put it back. Which replacement to
-      // choose, and what either one does to the ice, is up to the player.
-      return [
-        { path: [at(404, 415), at(404, 316), at(404, 316), at(404, 415)], duration: 1.85, hold: 0.15, watch: 0.32 },
-      ];
+      return [press(at(196, 347), 1.46, 0.42)];
     case 'forge':
-      return l.statue ? [press(at(116, 310), 0.32, 4.44)] : [drag(at(163, 365), at(770, 365), 0.48, 0.36, 1.76)];
+      return l.statue ? [press(at(116, 300), 1.66, 0.46)] : [drag(at(163, 365), at(770, 365), 0.48, 0.36, 1.76)];
     case 'sources':
       return [{ path: [l.blanket, at(363, 531), l.blanket], duration: 1.45, hold: 0.1, watch: 0.18 }];
     case 'cups':
@@ -68,6 +66,25 @@ function preview(p: Lab, i: number): Move[] {
     if (!p.down(a)) throw Error('Unreachable preview gesture');
     if (b) p.move(b);
     p.up();
+  }
+  if (p instanceof Bridge) {
+    if (i !== p.bar) operate(p.position(i), centre(p.level.slot));
+    return [press(p.spark, 1.46, 0.37)];
+  }
+  if (p instanceof Forge) {
+    if (p.level.statue) {
+      operate(p.mat(i), p.target);
+      return [press(p.spark, 1.38, 0.47)];
+    }
+    const y = i ? 450 : 232;
+    return [
+      {
+        path: [p.from, at(350, 365), at(350, y), at(611, y), at(611, 365), p.to],
+        duration: 1.36,
+        hold: 0.09,
+        watch: 0.38,
+      },
+    ];
   }
   if (p instanceof Solids) return [drag(p.level.water, p.level.slots[i].at, 0.1, 1.2, 0.62)];
   if (p instanceof Pour) {
