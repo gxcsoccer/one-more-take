@@ -1,0 +1,488 @@
+import type { Question } from '../../kit/quiz';
+import { Elements, M } from '../../sim/elements';
+
+// Display order is shuffled by the shared challenge panel. The original
+// index remains stable in the saved first attempt across both languages.
+export const questions: Record<'heat' | 'matter', Question[]> = {
+  heat: [
+    {
+      id: 'heat-T1',
+      round: 'heat',
+      objectives: ['T01'],
+      ask: {
+        zh: '下面哪一个不是热源？',
+        en: 'Which of these is not a source of heat?',
+      },
+      options: [
+        {
+          zh: '毯子',
+          en: 'A blanket',
+        },
+        {
+          zh: '太阳',
+          en: 'The Sun',
+        },
+        {
+          zh: '点着的蜡烛',
+          en: 'A lit candle',
+        },
+        {
+          zh: '通电的电炉',
+          en: 'A switched-on electric stove',
+        },
+      ],
+      why: {
+        zh: '毯子自己不发热，它只是让热不容易散走。',
+        en: 'A blanket slows heat transfer. It does not generate heat.',
+      },
+      caption: {
+        zh: '热',
+        en: 'Heat',
+      },
+    },
+    {
+      id: 'heat-T2',
+      round: 'heat',
+      objectives: ['T02'],
+      ask: {
+        zh: '一杯 80°C 的热茶和一桶 40°C 的温水都冷却到 20°C，哪一句是对的？',
+        en: 'A cup of tea at 80°C and a pail of water at 40°C both cool to 20°C. Which statement is correct?',
+      },
+      options: [
+        {
+          zh: '茶的起始温度更高，但一桶水放出的热更多',
+          en: 'The tea starts hotter, but the pail of water gives out more heat',
+        },
+        {
+          zh: '茶的起始温度更高，所以放出的热也更多',
+          en: 'The tea starts hotter, so it gives out more heat',
+        },
+        {
+          zh: '两者起始温度一样',
+          en: 'Both start at the same temperature',
+        },
+        {
+          zh: '水的起始温度更高',
+          en: 'The water starts hotter',
+        },
+      ],
+      why: {
+        zh: '温度表示冷热程度。冷却到相同温度时，大量温水可以比一小杯热茶放出更多的热。',
+        en: 'Temperature tells how hot something is. When both cool to the same temperature, a large amount of warm water can give out more heat than a small cup of hot tea.',
+      },
+      caption: {
+        zh: '热',
+        en: 'Heat',
+      },
+    },
+    {
+      id: 'heat-T3',
+      round: 'heat',
+      objectives: ['T03'],
+      ask: {
+        zh: '把一个冷的金属勺放进热汤里。热怎样传递？到什么时候为止？',
+        en: 'A cold metal spoon is put into hot soup. How does heat flow, and until when?',
+      },
+      options: [
+        {
+          zh: '从汤传到勺，直到两者温度相同',
+          en: 'From the soup to the spoon, until both are at the same temperature',
+        },
+        {
+          zh: '从勺传到汤，直到两者温度相同',
+          en: 'From the spoon to the soup, until both are at the same temperature',
+        },
+        {
+          zh: '从汤传到勺，直到汤变冷',
+          en: 'From the soup to the spoon, until the soup is cold',
+        },
+        {
+          zh: '冷从勺传到汤',
+          en: 'Coldness flows from the spoon to the soup',
+        },
+      ],
+      why: {
+        zh: '热从较热的物体传到较冷的物体，直到温度相同。',
+        en: 'Heat flows from a hotter object to a colder one until both reach the same temperature.',
+      },
+      caption: {
+        zh: '热',
+        en: 'Heat',
+      },
+    },
+    {
+      id: 'heat-T4',
+      round: 'heat',
+      objectives: ['T07'],
+      ask: {
+        zh: '锅是金属做的，锅柄常用塑料或木头做。为什么？',
+        en: 'A pot is made of metal, but its handle is often made of plastic or wood. Why?',
+      },
+      options: [
+        {
+          zh: '金属传热快，塑料和木头传热慢',
+          en: 'Metal is a good conductor of heat and plastic and wood are poor conductors',
+        },
+        {
+          zh: '金属传热慢，塑料和木头传热快',
+          en: 'Metal is a poor conductor of heat and plastic and wood are good conductors',
+        },
+        {
+          zh: '塑料和木头比金属结实',
+          en: 'Plastic and wood are stronger than metal',
+        },
+        {
+          zh: '塑料和木头会自己发热',
+          en: 'Plastic and wood give out heat',
+        },
+      ],
+      why: {
+        zh: '金属是良导热体，让食物很快变热，塑料和木头是不良导热体，手握着不烫。',
+        en: 'Metal conducts heat well, so the food heats up quickly. Plastic and wood conduct heat poorly, so the handle stays cooler.',
+      },
+      caption: {
+        zh: '热',
+        en: 'Heat',
+      },
+    },
+    {
+      id: 'heat-T5',
+      round: 'heat',
+      objectives: ['T05'],
+      ask: {
+        zh: '金属瓶盖拧得太紧打不开。用热水冲瓶盖后就容易打开了，因为瓶盖……',
+        en: 'A metal lid is stuck tight on a glass jar. After hot water is poured over the lid it opens easily, because the lid…',
+      },
+      options: [
+        {
+          zh: '吸收热后膨胀了一点',
+          en: 'gained heat and expanded slightly',
+        },
+        {
+          zh: '吸收热后收缩了一点',
+          en: 'gained heat and contracted slightly',
+        },
+        {
+          zh: '放出热后膨胀了一点',
+          en: 'lost heat and expanded slightly',
+        },
+        {
+          zh: '被热水融化了',
+          en: 'was melted by the hot water',
+        },
+      ],
+      why: {
+        zh: '物体吸收热会膨胀，放出热会收缩。',
+        en: 'Things expand when they gain heat and contract when they lose heat.',
+      },
+      caption: {
+        zh: '热',
+        en: 'Heat',
+      },
+    },
+    {
+      id: 'heat-T6',
+      round: 'heat',
+      objectives: ['T06', 'I03'],
+      ask: {
+        zh: '一块冰被加热，温度变化如图。平的那一段发生了什么？',
+        en: 'A block of ice is heated and its temperature is shown in the graph. What is happening during the flat part?',
+      },
+      options: [
+        {
+          zh: '冰正在融化成水',
+          en: 'The ice is melting into water',
+        },
+        {
+          zh: '水正在沸腾',
+          en: 'The water is boiling',
+        },
+        {
+          zh: '冰没有吸收热',
+          en: 'The ice is not gaining heat',
+        },
+        {
+          zh: '水正在结冰',
+          en: 'The water is freezing',
+        },
+      ],
+      why: {
+        zh: '冰在 0°C 融化，融化时仍在吸收热，但温度不变。',
+        en: 'Ice melts at 0°C. It keeps gaining heat while melting, but its temperature stays the same.',
+      },
+      caption: {
+        zh: '热',
+        en: 'Heat',
+      },
+    },
+  ],
+  matter: [
+    {
+      id: 'matter-M1',
+      round: 'matter',
+      objectives: ['M01'],
+      ask: {
+        zh: '把一个空杯子口朝下直直地压进水里，杯底的纸巾没有湿。这说明了什么？',
+        en: 'An empty glass with a paper towel stuck at its base is pushed straight down, mouth first, into water. The towel stays dry. What does this show?',
+      },
+      options: [
+        {
+          zh: '空气占有空间',
+          en: 'Air occupies space',
+        },
+        {
+          zh: '空气有质量',
+          en: 'Air has mass',
+        },
+        {
+          zh: '水不能进入玻璃',
+          en: 'Water cannot pass through glass',
+        },
+        {
+          zh: '纸巾不吸水',
+          en: 'The towel cannot absorb water',
+        },
+      ],
+      why: {
+        zh: '杯里的空气占着空间，水进不去。',
+        en: 'The air in the glass takes up space, so water cannot enter.',
+      },
+      caption: {
+        zh: '物质',
+        en: 'Matter',
+      },
+    },
+    {
+      id: 'matter-M2',
+      round: 'matter',
+      objectives: ['M02'],
+      ask: {
+        zh: '把 200 毫升的水从杯子倒进一个花瓶。水的什么变了，什么没变？',
+        en: '200 ml of water is poured from a cup into a vase. What changes and what stays the same?',
+      },
+      options: [
+        {
+          zh: '形状变了，体积没变',
+          en: 'Its shape changes and its volume stays the same',
+        },
+        {
+          zh: '形状和体积都变了',
+          en: 'Both its shape and its volume change',
+        },
+        {
+          zh: '形状没变，体积变了',
+          en: 'Its shape stays the same and its volume changes',
+        },
+        {
+          zh: '形状和体积都没变',
+          en: 'Neither its shape nor its volume changes',
+        },
+      ],
+      why: {
+        zh: '液体没有固定的形状，但有固定的体积。',
+        en: 'A liquid has no definite shape but has a definite volume.',
+      },
+      caption: {
+        zh: '物质',
+        en: 'Matter',
+      },
+    },
+    {
+      id: 'matter-M3',
+      round: 'matter',
+      objectives: ['M02'],
+      ask: {
+        zh: '下面哪一个既没有固定的形状，也没有固定的体积？',
+        en: 'Which of these has no definite shape and no definite volume?',
+      },
+      options: [
+        {
+          zh: '气球里的空气',
+          en: 'The air in a balloon',
+        },
+        {
+          zh: '一块石头',
+          en: 'A stone',
+        },
+        {
+          zh: '一杯牛奶',
+          en: 'A cup of milk',
+        },
+        {
+          zh: '一枚硬币',
+          en: 'A coin',
+        },
+      ],
+      why: {
+        zh: '气体会充满整个容器，还可以被压缩。',
+        en: 'A gas fills its whole container and can be compressed.',
+      },
+      caption: {
+        zh: '物质',
+        en: 'Matter',
+      },
+    },
+    {
+      id: 'matter-M4',
+      round: 'matter',
+      objectives: ['M02'],
+      ask: {
+        zh: '两支针筒，一支装满空气，一支装满水，都堵住出口。用力推活塞，会怎样？',
+        en: 'Two syringes, one filled with air and one filled with water, have their nozzles sealed. What happens when each plunger is pushed hard?',
+      },
+      options: [
+        {
+          zh: '装空气的能推进去一些，装水的推不动',
+          en: 'The one with air can be pushed in a little and the one with water cannot',
+        },
+        {
+          zh: '两支都能推进去',
+          en: 'Both can be pushed in',
+        },
+        {
+          zh: '两支都推不动',
+          en: 'Neither can be pushed in',
+        },
+        {
+          zh: '装水的能推进去一些，装空气的推不动',
+          en: 'The one with water can be pushed in a little and the one with air cannot',
+        },
+      ],
+      why: {
+        zh: '气体容易被压缩。同样用力，液体几乎不会被压缩。',
+        en: 'A gas is easy to compress. The same push barely compresses a liquid.',
+      },
+      caption: {
+        zh: '物质',
+        en: 'Matter',
+      },
+    },
+    {
+      id: 'matter-M5',
+      round: 'matter',
+      objectives: ['M03'],
+      ask: {
+        zh: '要量出一块小石头的体积，应该用什么？',
+        en: 'Which should be used to find the volume of a small stone?',
+      },
+      options: [
+        {
+          zh: '装了水的量筒',
+          en: 'A measuring cylinder with water',
+        },
+        {
+          zh: '天平',
+          en: 'A balance',
+        },
+        {
+          zh: '温度计',
+          en: 'A thermometer',
+        },
+        {
+          zh: '尺子',
+          en: 'A ruler',
+        },
+      ],
+      why: {
+        zh: '把石头放进量筒的水里，水面上升的部分就是石头的体积，天平量的是质量。',
+        en: 'Put the stone into water in a measuring cylinder and the rise in water level is its volume. A balance measures mass.',
+      },
+      caption: {
+        zh: '物质',
+        en: 'Matter',
+      },
+    },
+    {
+      id: 'matter-M6',
+      round: 'matter',
+      objectives: ['M01'],
+      ask: {
+        zh: '一个球打足气之后，比没打气时重了一点。这说明了什么？',
+        en: 'A ball is slightly heavier after it is pumped full of air than before. What does this show?',
+      },
+      options: [
+        {
+          zh: '空气有质量',
+          en: 'Air has mass',
+        },
+        {
+          zh: '空气占有空间',
+          en: 'Air occupies space',
+        },
+        {
+          zh: '空气没有固定的形状',
+          en: 'Air has no definite shape',
+        },
+        {
+          zh: '球变大了所以变重',
+          en: 'The ball is heavier because it is bigger',
+        },
+      ],
+      why: {
+        zh: '物质都有质量，空气也是物质。',
+        en: 'All matter has mass, and air is matter.',
+      },
+      caption: {
+        zh: '物质',
+        en: 'Matter',
+      },
+    },
+  ],
+};
+
+// Give a constant amount of heat each second. Cross the melting point
+// with the same phase rule used by the boiler.
+export function curve() {
+  const f = new Elements(1, 1, M.Ice);
+  f.put(0, M.Ice, -10);
+  return Array.from({ length: 51 }, (_, i) => {
+    if (i) f.heat(0, 1);
+    return f.temperature[0];
+  });
+}
+export function picture(q: Question) {
+  if (q.id !== 'heat-T6') return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 520;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', '−10°C ↗ 0°C → 0°C ↗ 13°C');
+  const c = canvas.getContext('2d')!;
+  c.scale(2, 2);
+  c.fillStyle = '#18374b';
+  c.fillRect(0, 0, 400, 260);
+  c.font = '600 17px system-ui, sans-serif';
+  c.textAlign = 'right';
+  c.textBaseline = 'middle';
+  const x = (n: number) => 56 + 6 * n,
+    y = (t: number) => 131 - 6.5 * t;
+  c.fillStyle = '#edfaf8';
+  c.fillText('°C', 44, 23);
+  c.fillText('s', 382, 236);
+  for (const n of [-10, 0, 10]) {
+    c.fillText(String(n), 44, y(n));
+    c.fillStyle = '#9dcadd55';
+    c.fillRect(55, y(n), 304, 1);
+    c.fillStyle = '#edfaf8';
+  }
+  c.textAlign = 'center';
+  for (let i = 0; i <= 50; i += 10) {
+    c.fillText(String(i), x(i), 236);
+    c.fillRect(x(i), 211, 1.4, 6);
+  }
+  c.beginPath();
+  c.moveTo(56, 23);
+  c.lineTo(56, 211);
+  c.lineTo(367, 211);
+  c.strokeStyle = '#9dcadd';
+  c.lineWidth = 2;
+  c.stroke();
+  c.beginPath();
+  curve().forEach((t, i) => c.lineTo(x(i), y(t)));
+  c.strokeStyle = '#ffdf79';
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.lineWidth = 4;
+  c.stroke();
+  return canvas;
+}

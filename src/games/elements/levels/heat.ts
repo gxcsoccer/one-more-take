@@ -1,3 +1,4 @@
+import type { StatesLevel } from '../../../sim/elements/states';
 import type { ExpandLevel } from '../../../sim/elements/expand';
 import type { SourceLevel, CupLevel, MixLevel } from '../../../sim/elements/compare';
 import type { ForgeLevel } from '../../../sim/elements/forge';
@@ -136,4 +137,23 @@ export const expansion: ExpandLevel = {
   ring: { x: 513, y: 356 },
   bulb: { x: 443, y: 521 },
   stem: { x: 762, y: 316 },
+};
+
+export const states: StatesLevel = {
+  id: 8,
+  kind: 'states',
+  par: 170,
+  objectives: ['T06', 'T05', 'T07', 'I03'],
+  goalIcon: 'ice-bridge',
+  bonusIcon: 'rubber-mat',
+  burner: { x: 146, y: 519 },
+  dock: { x: 360, y: 401 },
+  rack: { x: 278, y: 606 },
+  shield: { x: 413, y: 520 },
+  seat: { x: 578, y: 401 },
+  tank: { x: 753, y: 603 },
+  mould: { x: 751, y: 465 },
+  wheel: { x: 705, y: 233 },
+  initial: -10,
+  boilFraction: 0.17,
 };

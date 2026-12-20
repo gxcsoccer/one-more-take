@@ -6,6 +6,8 @@ import { Sources, Cups, Mixing } from '../../sim/elements/compare';
 import { comparisons } from './compare';
 import { Expand } from '../../sim/elements/expand';
 import { expand } from './expand';
+import { States } from '../../sim/elements/states';
+import { changes } from './states';
 import { forge } from './forge';
 import { heat, createHeat } from './world';
 import { artFor } from './art';
@@ -39,7 +41,8 @@ async function run() {
   );
   const ground = bench(art),
     objects = painting(art),
-    tests = comparisons(art);
+    tests = comparisons(art),
+    phases = changes(art);
   let change = 0;
   const visited = new Set([first.id]);
   const hud = controls(art, 'heat', heat.length, select);
@@ -116,6 +119,7 @@ async function run() {
     else if (game instanceof Cups) tests.cups(c, game);
     else if (game instanceof Mixing) tests.mixing(c, game);
     else if (game instanceof Expand) expand(c, art, game, objects.beam);
+    else if (game instanceof States) phases(c, game);
     if (game.level.probe) instrument(c, art, game);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);

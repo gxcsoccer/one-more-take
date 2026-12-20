@@ -1,3 +1,5 @@
+import { challenge } from '../../kit/challenge';
+import { questions, picture } from './challenge';
 import { worldBook } from '../../kit/world';
 import type { Lab, Stars } from '../../sim/elements/lab';
 import { arc, tau, type Brush, type Art } from './art';
@@ -67,7 +69,8 @@ function symbols(c: Brush, art: Art, i: number, p: Lab) {
 }
 
 export function controls(art: Art, world: 'heat' | 'matter', count: number, choose: (id: number) => void) {
-  const book = worldBook<Run>(world, world === 'heat' ? 8 : 7, parseRun);
+  const book = worldBook<Run>(world, count, parseRun);
+  const ask = challenge(world, questions[world], picture);
   let current = 0;
   const nav = document.createElement('nav');
   const tabs = Array.from({ length: count }, (_, i) => {
@@ -83,7 +86,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
   next.setAttribute('aria-label', 'Next');
   next.innerHTML =
     '<svg viewBox="0 0 76 76"><circle cx="38" cy="39" r="31" fill="#224b47"/><circle cx="38" cy="36" r="31" fill="#ffdb70"/><path stroke="#235755" stroke-width="6" stroke-linecap="round" fill="none" d="M22 36H53M40 23L53 36L40 49"/></svg>';
-  next.onclick = () => choose(current + 1);
+  next.onclick = () => (current === count ? ask() : choose(current + 1));
   function select(id: number) {
     current = id;
     tabs.forEach((b, i) => {
@@ -144,9 +147,10 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
     }
     c.restore();
     replay.classList.toggle('end', end);
-    next.hidden = !end || current === count;
+    next.hidden = !end;
+    next.setAttribute('aria-label', current === count ? 'Challenge' : 'Next');
     if (end) {
-      const offset = next.hidden ? 0 : 42;
+      const offset = 42;
       replay.style.left = ((v.left + (x - offset) * v.scale) / v.width) * 100 + '%';
       next.style.left = ((v.left + (x + offset) * v.scale) / v.width) * 100 + '%';
       next.style.top = replay.style.top = ((v.top + 628 * v.scale) / v.height) * 100 + '%';

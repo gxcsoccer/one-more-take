@@ -2,11 +2,12 @@ import { Bridge, type BridgeLevel } from '../../sim/elements/bridge';
 import { Forge, type ForgeLevel } from '../../sim/elements/forge';
 import { Sources, Cups, Mixing, type SourceLevel, type CupLevel, type MixLevel } from '../../sim/elements/compare';
 import { Expand, type ExpandLevel } from '../../sim/elements/expand';
+import { States, type StatesLevel } from '../../sim/elements/states';
 import type { Lab } from '../../sim/elements/lab';
-import { first, path, guard, sources, cups, mixLevel, expansion } from './levels/heat';
+import { first, path, guard, sources, cups, mixLevel, expansion, states } from './levels/heat';
 
-export type Heat = BridgeLevel | ForgeLevel | SourceLevel | CupLevel | MixLevel | ExpandLevel;
-export const heat: Heat[] = [first, path, guard, sources, cups, mixLevel, expansion];
+export type Heat = BridgeLevel | ForgeLevel | SourceLevel | CupLevel | MixLevel | ExpandLevel | StatesLevel;
+export const heat: Heat[] = [first, path, guard, sources, cups, mixLevel, expansion, states];
 export function createHeat(level: Heat): Lab {
   switch (level.kind) {
     case 'bridge':
@@ -21,5 +22,7 @@ export function createHeat(level: Heat): Lab {
       return new Mixing(level);
     case 'expand':
       return new Expand(level);
+    case 'states':
+      return new States(level);
   }
 }
