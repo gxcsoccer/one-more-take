@@ -76,7 +76,8 @@ describe('Thermal expansion', () => {
     run(p, 6);
     expect(p.stage).toBe(1);
     expect(p.gauges.length).toBe(2);
-    expect(p.bonus).toBe(true);
+    expect(p.bonus).toBe(false);
+    expect(p.comparison).toEqual([1, 2]);
     p.up();
     run(p, 0.4);
     expect(p.stage).toBe(2);
@@ -95,7 +96,28 @@ describe('Thermal expansion', () => {
     expect(p.through).toBeGreaterThan(0);
     run(p, 2);
     expect(p.stage).toBe(2);
-    expect(p.bonus).toBe(false);
+    expect(p.bonus).toBe(true);
+    expect(p.comparison).toEqual([2, 2]);
+  });
+  it('rewards comparing the ball with the ring and taking two distinct hot readings', () => {
+    const p = new Expand(expansion);
+    heat(p, 0.11, p.gauges[0]);
+    cross(p);
+    heat(p, 0.11, p.gauges[0]);
+    expect(p.observation).toEqual([0, 2]);
+    heat(p, 1, p.level.ring);
+    heat(p, 0.1, p.gauges[1]);
+    heat(p, 3);
+    heat(p, 0.1, p.gauges[0]);
+    expect(p.observation).toEqual([2, 2]);
+    heat(p, 7);
+    run(p, 0.15);
+    attach(p);
+    heat(p, 6);
+    run(p, 6);
+    heat(p, 6);
+    run(p, 6);
+    expect(p.won?.stars).toEqual([true, true, true]);
   });
   it('requires a connected stem and the rise and fall of liquid before switching to air', () => {
     const p = new Expand(expansion);
@@ -143,6 +165,6 @@ describe('Thermal expansion', () => {
     run(p, 6);
     expect(p.film).toBeLessThan(16);
     expect(p.bodies.amount[3]).toBe(1);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.won?.stars).toEqual([true, false, false]);
   });
 });

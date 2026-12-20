@@ -1,15 +1,11 @@
-import { dt, Field, k, source } from './materials';
+import { conductance, dt, Field, k, source } from './materials';
 
 // Harmonic mean of two half-cell conductances. The worse conductor
 // limits the contact in either direction. No heat crosses a vacuum.
 const stride = k.length,
   substeps = 16;
 const contact = new Float64Array(stride * stride);
-for (let a = 0; a < stride; a++)
-  for (let b = 0; b < stride; b++) {
-    const sum = k[a] + k[b];
-    if (sum) contact[a * stride + b] = (dt * 2 * k[a] * k[b]) / sum;
-  }
+for (let a = 0; a < stride; a++) for (let b = 0; b < stride; b++) contact[a * stride + b] = dt * conductance(a, b);
 
 export class Heat {
   private readonly a: Int32Array;

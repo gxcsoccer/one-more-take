@@ -147,7 +147,7 @@ export class Bridge extends IceLab<BridgeLevel> {
       const start = this.field.at(slot.x + 4, slot.y + Math.floor(slot.h / 2));
       if (this.field.temperature[start] > ambient + 20 && this.reading() < ambient) this.tried.add(this.bar);
     }
-    super.observe(id);
+    this.compareReading(id, this.reading());
   }
   advance() {
     const released = super.advance();

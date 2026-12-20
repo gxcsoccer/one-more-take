@@ -6,6 +6,7 @@ export interface SourceLevel extends Level {
   blocks: [Point, Point];
   temp: number;
   blanket: Point;
+  foil: Point;
 }
 export interface CupLevel extends Level {
   kind: 'cups';
@@ -29,24 +30,19 @@ export interface MixLevel extends Level {
 export class Sources extends Lab<SourceLevel> {
   readonly sleeves = [new Elements(16, 19, M.Vacuum), new Elements(16, 19, M.Vacuum)];
   wrapped = -1;
+  foil = false;
   readonly melted = [0, 0];
   readonly pitch = 136 / 16;
   private initialIce = 1;
   constructor(level: SourceLevel) {
     super(level);
-    this.reset();
-  }
-  private reset() {
-    this.wrapped = -1;
-    this.started = false;
-    this.observedSites.clear();
+
     for (const f of this.sleeves) {
       f.fill({ x: 0, y: 0, w: 16, h: 16 }, M.Ice, 0);
       f.fill({ x: 0, y: 16, w: 16, h: 1 }, M.Glass, 0);
       f.fill({ x: 0, y: 17, w: 16, h: 1 }, M.Room);
       f.fill({ x: 0, y: 18, w: 16, h: 1 }, M.Vacuum);
     }
-    this.melted.fill(0);
   }
   protected get startOnDrag() {
     return false;
@@ -62,13 +58,26 @@ export class Sources extends Lab<SourceLevel> {
     return this.wrapped < 0 ? [this.level.blanket] : this.observedSites.size < 2 ? [this.dial] : [];
   }
   get probeSites() {
-    return this.wrapped < 0 ? [] : this.level.blocks.map(({ x, y }) => ({ x, y: y + 35 }));
+    return this.wrapped < 0
+      ? []
+      : [
+          ...this.level.blocks.map(({ x, y }) => ({ x, y: y + 35 })),
+          ...this.level.blocks.map(({ x, y }) => ({ x, y: y + 91 })),
+        ];
   }
-  get mat() {
-    return this.follow('cloth', this.level.blanket);
+  get observation(): [number, number] {
+    return [Math.min(2, this.observedSites.size), 2];
+  }
+  protected observe(id: number) {
+    if (this.started) this.compareReading(id, this.reading());
+  }
+  mat(foil: boolean) {
+    return foil ? this.follow('foil', this.level.foil) : this.follow('cloth', this.level.blanket);
   }
   pick(p: Point): Handle | undefined {
-    if (this.wrapped < 0 && rect(p, this.level.blanket, 217, 131)) return ['cloth', this.level.blanket];
+    if (this.wrapped >= 0) return;
+    if (rect(p, this.level.blanket, 217, 131)) return ['cloth', this.level.blanket];
+    if (rect(p, this.level.foil, 217, 131)) return ['foil', this.level.foil];
   }
   drag(g: Grip) {
     g.point = { x: clamp(g.point.x, 93, 931), y: clamp(g.point.y, 108, 702) };
@@ -80,15 +89,16 @@ export class Sources extends Lab<SourceLevel> {
       return;
     }
     if (this.melted[i] >= 1) {
-      this.reset();
+      this.reject(g.touch, 'replay');
       return;
     }
     this.wrapped = i;
+    this.foil = g.part === 'foil';
     this.initialIce = 1 - this.melted[i];
     this.started = true;
     for (let j = 0; j < 2; j++) {
       const f = this.sleeves[j];
-      if (j === i) f.fill({ x: 0, y: 17, w: 16, h: 1 }, M.Blanket);
+      if (j === i) f.fill({ x: 0, y: 17, w: 16, h: 1 }, this.foil ? M.Metal : M.Blanket);
       f.fill({ x: 0, y: j === i ? 18 : 17, w: 16, h: 1 }, M.Plate, this.level.temp);
     }
   }
@@ -111,10 +121,15 @@ export class Sources extends Lab<SourceLevel> {
     return ambient;
   }
   protected idleStep() {
-    this.advance();
+    if (this.melted[0] < 1) this.advance();
+  }
+  get complete() {
+    return this.wrapped >= 0 && this.melted[1 - this.wrapped] >= 1;
   }
   advance() {
-    if (this.won) return true;
+    // Stop both plates when the control has melted. A held finger may
+    // delay the result, but cannot change the measured difference.
+    if (this.complete) return true;
     for (let j = 0; j < 2; j++) {
       const f = this.sleeves[j];
       f.step();
@@ -122,8 +137,7 @@ export class Sources extends Lab<SourceLevel> {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) solid += f.solid(f.at(x, y));
       this.melted[j] = 1 - solid / 256;
     }
-    if (this.melted.every((f) => f >= 1) && !this.holding) this.reset();
-    return this.wrapped >= 0 && this.melted[1 - this.wrapped] === 1 && this.melted[this.wrapped] < 1;
+    return this.complete;
   }
 }
 
@@ -257,6 +271,9 @@ export class Mixing extends GridLab<MixLevel> {
   }
   get gauges() {
     return this.level.tanks.map((_, i) => this.meter(i)).filter((g) => this.depth(g.id) === 1);
+  }
+  protected observe(id: number) {
+    if (this.opening >= 1 && this.gap >= 3) this.compareReading(id, this.water(id));
   }
   meter(id: number) {
     return { x: this.level.tanks[id].x + (id === 0 ? -117 : 117), y: 354, id };

@@ -22,7 +22,6 @@ export class Expand extends GridLab<ExpandLevel> {
   pastMark = false;
   crossed = 0;
   through = 0;
-  private ballHeated = false;
   constructor(l: ExpandLevel) {
     super(l, new Elements(55, 7, M.Metal));
     this.bodies.put(2, M.Water, ambient);
@@ -30,7 +29,14 @@ export class Expand extends GridLab<ExpandLevel> {
     this.field.fill({ x: 0, y: 6, w: 55, h: 1 }, M.Room);
   }
   get bonus() {
-    return (this.through > 0 || this.stage > 1) && !this.ballHeated;
+    return this.tried.has(0) && this.tried.has(1);
+  }
+  get comparison(): [number, number] {
+    return [this.tried.size, 2];
+  }
+  protected observe(id: number) {
+    const t = id === 0 ? this.reading() : this.bodies.temperature[id - 1];
+    if (t >= ambient + 3) this.compareReading(id, t);
   }
   get observation(): [number, number] {
     return [Math.min(2, this.observedSites.size), 2];
@@ -166,6 +172,12 @@ export class Expand extends GridLab<ExpandLevel> {
     this.refusal = undefined;
     if (this.stage === 2) this.demonstrate();
   }
+  // Each lumped sample has the same exposed perimeter in cell faces.
+  // Material and heat capacity determine cooling in the common room.
+  private contactBath(i: number, on: boolean, plate: number, contact: number) {
+    if (on) this.bodies.exchange(i, plate, contact);
+    else this.bodies.expose(i, 32);
+  }
   advance() {
     if (this.won) return true;
     const on = this.pressure;
@@ -180,21 +192,21 @@ export class Expand extends GridLab<ExpandLevel> {
       }
     } else if (this.stage === 1) {
       const f = this.bodies;
-      f.exchange(0, on === 0 ? 175 : ambient, on === 0 ? 0.148 : 0.14);
-      f.exchange(1, on === 1 ? 175 : ambient, on === 1 ? 0.34 : 0.36);
-      if (on === 1 && f.temperature[1] > 45) this.ballHeated = true;
+      this.contactBath(0, on === 0, 175, 0.148);
+      this.contactBath(1, on === 1, 175, 0.34);
+      if (on >= 0 && f.temperature[on] > 45) this.tried.add(on);
       if (this.free || this.through) {
         this.through += dt;
         if (this.through > 1.9) this.next();
       }
     } else if (this.stage === 2 && this.attached) {
       const hot = on === 0;
-      this.bodies.exchange(2, hot ? 92 : ambient, hot ? 0.34 : 0.22);
+      this.contactBath(2, hot, 92, 0.34);
       if (this.column >= 162) this.pastMark = true;
       if (this.pastMark && this.column <= 78) this.next();
     } else if (this.stage === 3) {
       const hot = on === 0;
-      this.bodies.exchange(3, hot ? 95 : ambient, hot ? 0.295 : 0.56);
+      this.contactBath(3, hot, 95, 0.295);
       if (this.film >= 84) this.pastMark = true;
       return this.pastMark && this.film <= 16;
     }

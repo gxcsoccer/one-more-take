@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sources, cups, mixLevel } from '../../games/elements/levels/heat';
 import { Sources, Cups, Mixing } from './compare';
 import { type Lab, type Point } from './lab';
-import { dt, M } from '../elements';
+import { dt, M, ambient } from '../elements';
 
 function play(p: Lab, t: number) {
   for (let n = 0; n < Math.round(t / dt) && !p.won; n++) p.step();
@@ -45,7 +45,13 @@ describe('Two identical ice blocks', () => {
       expect(f.temperature[k]).toBe(sources.temp);
     }
     play(p, 4);
-    for (const q of p.probeSites) use(p, p.dial, { x: p.dial.x + q.x - p.probe.x, y: p.dial.y + q.y - p.probe.y });
+    for (const q of p.probeSites.slice(0, 2))
+      use(p, p.dial, { x: p.dial.x + q.x - p.probe.x, y: p.dial.y + q.y - p.probe.y });
+    expect(p.observation[0]).toBeLessThan(2);
+    play(p, 4.5);
+    for (const q of p.probeSites.slice(0, 2))
+      use(p, p.dial, { x: p.dial.x + q.x - p.probe.x, y: p.dial.y + q.y - p.probe.y });
+    expect(p.observation).toEqual([2, 2]);
     expect(p.melted[j]).toBeLessThan(p.melted[1 - j]);
     play(p, 15);
     expect(p.won?.stars).toEqual([true, true, true]);
@@ -59,6 +65,27 @@ describe('Two identical ice blocks', () => {
         if (f.material[i] === M.Ice || f.material[i] === M.Water) amount += f.amount[i];
       expect(amount).toBe(256);
     }
+  });
+  it('finishes a foil trial below the insulation line while still allowing meaningful observations', () => {
+    const p = new Sources(sources);
+    use(p, sources.foil, sources.blocks[1]);
+    play(p, 1);
+    for (const q of [p.probeSites[0], p.probeSites[2]])
+      use(p, p.dial, { x: p.dial.x + q.x - p.probe.x, y: p.dial.y + q.y - p.probe.y });
+    play(p, 15);
+    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(p.melted[1]).toBeGreaterThan(0.95);
+    expect(p.comparison[0]).toBeLessThan(75);
+  });
+  it('leaves melted samples in place until a deliberate replay', () => {
+    const p = new Sources(sources);
+    for (const f of p.sleeves) f.fill({ x: 0, y: 0, w: 16, h: 16 }, M.Water, ambient);
+    play(p, 720);
+    expect(p.melted).toEqual([1, 1]);
+    use(p, sources.blanket, sources.blocks[1]);
+    expect(p.wrapped).toBe(-1);
+    expect(p.melted).toEqual([1, 1]);
+    expect(p.refusal?.icon).toBe('replay');
   });
   it('reads the phase exactly at the visible tip and never relocates a hand-placed probe', () => {
     const p = new Sources(sources);
@@ -143,7 +170,10 @@ describe('Two equal tanks', () => {
     expect(p.water(0)).toBe(initial);
     expect(p.water(1)).toBe(mixLevel.cold);
     for (const dial of p.gauges) use(p, dial);
+    expect(p.observation).toEqual([0, 2]);
     use(p, mixLevel.join);
+    play(p, 0.61);
+    for (const dial of p.gauges) use(p, dial);
     let gap = p.gap;
     for (let j = 0; j < 401 && !p.finished; j++) {
       if (j === 65) use(p, mixLevel.join);
@@ -175,8 +205,9 @@ describe('Two equal tanks', () => {
     expect(p.water(0)).toBe(58);
     expect(p.water(1)).toBe(10);
     expect(p.joined).toBe(false);
-    for (const dial of p.gauges) use(p, dial);
     use(p, mixLevel.join);
+    play(p, 0.75);
+    for (const dial of p.gauges) use(p, dial);
     play(p, 7);
     expect(p.won?.stars).toEqual([true, false, true]);
   });

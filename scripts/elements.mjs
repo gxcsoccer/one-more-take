@@ -176,14 +176,14 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
 
     await level(4);
     await capture('4-a');
-    await sw([512, 634], [268, 386]);
-    await wait(3300);
+    await sw([367, 656], [268, 386]);
+    await wait(7650);
     await sw([519, 205], [310, 289]);
     await capture('4-insulated');
     await sw([310, 289], [798, 289]);
     await wait(2950);
     await capture('4-c');
-    await wait(7900);
+    await wait(3900);
     await state(4);
     await level(5, 4120);
     await capture('5-a');
@@ -207,6 +207,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await hold(512, 515, 130);
     await wait(810);
     await capture('6-turn');
+    for (const x of [202, 822]) await hold(x, 354, 130);
     await wait(5800);
     await state(6);
     await level(7, 4250);
@@ -218,8 +219,11 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await capture('7-thumb-held');
     await grip(false);
     await wait(750);
-    await hold(243, 244, 128);
-    await hold(513, 545, 3960, '7-widen', 3200, '7-through-held');
+    await hold(513, 356, 1200, '7-jam');
+    await hold(735, 222, 150);
+    await hold(513, 545, 1360);
+    await hold(243, 244, 145);
+    await hold(513, 545, 3800, '7-widen', 3200, '7-through-held');
     await wait(1380);
     await capture('7-h');
     await sw([762, 316], [443, 301], 850);

@@ -111,6 +111,8 @@ describe('Protect a real wax castle', () => {
       p.up(true);
     }
     expect(measure(p, p.probeSites[1])).toBeCloseTo(18);
+    measure(p, p.probeSites[0]);
+    expect(p.observation).toEqual([0, 2]);
     play(p, 40);
     expect(p.field.energy).toEqual(before);
     expect(p.started).toBe(false);

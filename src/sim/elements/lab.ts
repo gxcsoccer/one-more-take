@@ -134,6 +134,16 @@ export abstract class Lab<L extends Level = Level> {
   abstract advance(): boolean;
   abstract get bonus(): boolean;
   protected press(_g: Grip) {}
+  private firstReading?: { id: number; value: number };
+  // Two different places need a visible thermal contrast. Clearing a
+  // trial also invalidates its earlier sample.
+  protected compareReading(id: number, value: number) {
+    const first = this.firstReading;
+    if (!first || !this.observedSites.size || first.id === id) {
+      this.firstReading = { id, value };
+    } else if (Math.abs(value - first.value) < 3) return;
+    this.observedSites.add(id);
+  }
   protected observe(id: number) {
     this.observedSites.add(id);
   }

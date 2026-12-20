@@ -39,6 +39,12 @@ export const k = new Float64Array([
   0.0045, 0, 0.0007, 210, 1.25, 0.28, 0.19, 0.51, 1.5, 62, 81, 0.12, 0.36, 0.36, 0.065, 0.51, 0.12, 480, 355, 3.2,
   200,
 ]);
+// Two half-cell resistances in series. Both the grid and an exposed
+// isothermal sample see the same reservoir at the same temperature.
+export function conductance(a: number, b: number) {
+  const sum = k[a] + k[b];
+  return sum ? (2 * k[a] * k[b]) / sum : 0;
+}
 export const capacity = new Float64Array([
   0.026, 0, 0.026, 1, 0.85, 0.94, 1, 0.95, 1.6, 1, 1, 1, 1, 1, 0.7, 0.95, 0.82, 1, 1, 1, 1,
 ]);
@@ -136,6 +142,9 @@ export class Field {
   // A lumped body (e.g. a ring) can touch a bath across its whole surface.
   exchange(i: number, bath: number, rate: number) {
     if (this.inverse[i]) this.heat(i, ((bath - this.temperature[i]) * (1 - Math.exp(-rate * dt))) / this.inverse[i]);
+  }
+  expose(i: number, area: number) {
+    this.exchange(i, ambient, conductance(this.material[i], M.Room) * area * this.inverse[i]);
   }
   solid(i: number) {
     const m = this.material[i],

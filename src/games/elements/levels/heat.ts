@@ -78,7 +78,8 @@ export const sources: SourceLevel = {
   temp: 84,
   resultY: 119,
   probe: { x: 477, y: 337 },
-  blanket: { x: 512, y: 634 },
+  blanket: { x: 367, y: 656 },
+  foil: { x: 657, y: 656 },
 };
 export const cups: CupLevel = {
   id: 5,

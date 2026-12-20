@@ -45,7 +45,7 @@ describe('First gestures', () => {
       expect(p.won).toBeUndefined();
       if (p instanceof Bridge) {
         expect(p.probeMoved).toBe(false);
-        expect([...p.tried]).toEqual([1]);
+        expect(p.tried.size).toBe(0);
         expect(p.bar).toBe(1);
         expect(highest).toBeLessThan(24);
       }

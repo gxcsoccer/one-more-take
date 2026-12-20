@@ -102,9 +102,16 @@ export function comparisons(art: Art) {
     c.lineTo(x + 71, top + 5);
     c.stroke();
     c.restore();
-    if (j === p.wrapped) draw(c, 'blanket-wrap', x, ice.y, 0.74);
+    if (j === p.wrapped) {
+      if (p.foil) foil(c, x, ice.y, true);
+      else draw(c, 'blanket-wrap', x, ice.y, 0.74);
+    }
     if (!on) {
-      const target = p.grip?.part === 'cloth' && Math.abs(p.mat.x - x) < 128 && Math.abs(p.mat.y - ice.y) < 124;
+      const mat = p.mat(p.grip?.part === 'foil');
+      const target =
+        (p.grip?.part === 'cloth' || p.grip?.part === 'foil') &&
+        Math.abs(mat.x - x) < 128 &&
+        Math.abs(mat.y - ice.y) < 124;
       halo(c, x, ice.y, 174, 174, !!target);
     } else {
       // A pair of equal scales starts full and shows what is left in each sleeve.
@@ -125,13 +132,64 @@ export function comparisons(art: Art) {
       c.restore();
     }
   }
+  function foil(c: Brush, x: number, y: number, wrapped = false) {
+    c.save();
+    c.translate(x, y);
+    const w = wrapped ? 88 : 96,
+      h = wrapped ? 88 : 38;
+    const shine = c.createLinearGradient(-w, -h, w, h);
+    for (const [i, col] of ['#395875', '#eefbff', '#96acc2', '#e0f3ff', '#7797aa', '#b7d1e1', '#496881'].entries())
+      shine.addColorStop(i / 6, col);
+    c.fillStyle = shine;
+    c.strokeStyle = '#284962';
+    c.lineWidth = 2.3;
+    const sheet = new Path2D();
+    sheet.roundRect(-w, -h, w * 2, h * 2, wrapped ? 18 : 5);
+    if (wrapped) sheet.roundRect(-69, -69, 138, 138, 8);
+    c.fill(sheet, 'evenodd');
+    c.stroke(sheet);
+    c.save();
+    c.clip(sheet, 'evenodd');
+    for (let i = 0; i < 16; i++) {
+      const a = i * 12 - 92;
+      c.fillStyle = i % 2 ? '#24406424' : '#ffffff40';
+      c.beginPath();
+      c.moveTo(a - 16, -h);
+      c.lineTo(a + 26, h);
+      c.lineTo(a + 42, ((i % 3) - 1) * 38);
+      c.fill();
+    }
+    c.restore();
+    if (!wrapped) {
+      c.fillStyle = shine;
+      c.beginPath();
+      c.roundRect(56, -h - 5, 40, 2 * h + 9, 11);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.ellipse(76, h - 2, 18, 7, 0, 0, Math.PI * 2);
+      c.fillStyle = '#29516b';
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#ecf9ff';
+      c.stroke();
+      c.fillStyle = '#effbff';
+      c.beginPath();
+      c.roundRect(63, -h, 5, h * 2 - 13, 2);
+      c.fill();
+    }
+    c.restore();
+  }
   function sources(c: Brush, p: Sources) {
     sample(c, p, 0);
     sample(c, p, 1);
     if (!p.started) {
-      const q = p.mat;
-      if (p.grip?.part === 'cloth') glow(c, q.x, q.y, 134, '255,228,150', 0.32, 0.57);
-      draw(c, 'blanket', q.x, q.y, 1);
+      for (const metal of p.grip?.part === 'cloth' ? [true, false] : [false, true]) {
+        const q = p.mat(metal);
+        if (p.grip?.part === (metal ? 'foil' : 'cloth')) glow(c, q.x, q.y, 134, '255,228,150', 0.32, 0.57);
+        if (metal) foil(c, q.x, q.y);
+        else draw(c, 'blanket', q.x, q.y);
+      }
     }
   }
   function band(c: Brush, x: number, y: number, [lo, hi]: [number, number]) {

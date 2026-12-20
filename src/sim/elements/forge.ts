@@ -79,6 +79,9 @@ export class Forge extends IceLab<ForgeLevel> {
   get comparison(): [number, number] {
     return this.level.statue ? super.comparison : [this.rod ? this.stock : 0, this.spare];
   }
+  protected observe(id: number) {
+    if (this.started && !this.damaged) this.compareReading(id, this.reading());
+  }
   get probeSites() {
     if (this.level.statue)
       return [

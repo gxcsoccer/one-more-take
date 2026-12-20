@@ -29,7 +29,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'forge':
       return l.statue ? [press(at(116, 310), 0.32, 4.44)] : [drag(at(163, 365), at(770, 365), 0.48, 0.36, 1.76)];
     case 'sources':
-      return [{ path: [l.blanket, at(512, 480), l.blanket], duration: 1.45, hold: 0.1, watch: 0.18 }];
+      return [{ path: [l.blanket, at(363, 531), l.blanket], duration: 1.45, hold: 0.1, watch: 0.18 }];
     case 'cups':
       return [drag(l.items[0].at, l.cups[0], 0.1, 1.63)];
     case 'mix':
