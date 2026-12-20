@@ -1,3 +1,5 @@
+import type { PressureLevel } from '../../../sim/elements/pressure';
+import type { AirLevel } from '../../../sim/elements/air';
 import type { PourLevel } from '../../../sim/elements/pour';
 import type { SolidsLevel } from '../../../sim/elements/solids';
 
@@ -49,4 +51,30 @@ export const measure: PourLevel = {
   goalIcon: 'volume-mark',
   bonusIcon: 'cylinder',
   resultY: 149,
+};
+export const diving: AirLevel = {
+  id: 4,
+  kind: 'air',
+  objectives: ['M01'],
+  par: 92,
+  resultY: 534,
+  goalIcon: 'paper-boat',
+  bonusIcon: 'bubble',
+  outside: 270,
+  start: { x: 512, y: 422 },
+  landing: { x: 512, y: 663 },
+  bottle: { x: 498, y: 674 },
+  sample: 117,
+};
+export const squeeze: PressureLevel = {
+  id: 5,
+  kind: 'pressure',
+  objectives: ['M02'],
+  par: 108,
+  goalIcon: 'weight',
+  bonusIcon: 'chamber',
+  resultY: 132,
+  chambers: [158, 467, 856],
+  base: 663,
+  stroke: 11,
 };

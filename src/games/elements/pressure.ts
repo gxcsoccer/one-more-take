@@ -1,0 +1,125 @@
+import type { Pressure } from '../../sim/elements/pressure';
+import { clamp, mix } from '../../sim/elements/lab';
+import { smooth } from '../../sim/elements/pour';
+import { arc, dot, glow, type Art, type Brush } from './art';
+
+function cable(c: Brush, p: Pressure) {
+  const { x, y } = p.load,
+    high = y - 114;
+  const l = p.handle(0),
+    r = p.handle(2);
+  const axle = 113;
+  c.beginPath();
+  c.moveTo(l.x, l.y - 6);
+  c.arcTo(l.x, axle, x - 19, axle, 18);
+  c.arcTo(x - 19, axle, x - 19, high, 18);
+  c.arc(x, high, 19, Math.PI, 0, true);
+  c.arcTo(x + 19, axle, r.x, axle, 18);
+  c.arcTo(r.x, axle, r.x, r.y - 6, 18);
+  c.lineTo(r.x, r.y - 6);
+  c.lineWidth = 6;
+  c.strokeStyle = '#173d4e';
+  c.stroke();
+  c.strokeStyle = '#ffdc8f';
+  c.lineWidth = 2.6;
+  c.stroke();
+  for (const [i, q] of [
+    [l.x + 18, axle + 18],
+    [x - 37, axle + 18],
+    [x + 37, axle + 18],
+    [r.x - 18, axle + 18],
+    [x, high],
+  ]) {
+    dot(c, '#204553', i, q, 17.4);
+    arc(c, i, q, 15, '#92c5c3', 3);
+    dot(c, '#d88a37', i, q, 6);
+  }
+}
+
+export function pistons(c: Brush, art: Art, p: Pressure) {
+  const { base, chambers } = p.level;
+  const { draw } = art;
+  cable(c, p);
+  draw(c, 'volume-mark', p.load.x, p.goal, 1, 1, p.latched ? 1 : 0.8);
+  draw(c, 'weight', p.load.x, p.load.y);
+  if (p.latched) glow(c, p.load.x, p.load.y - 48, 87, '255,180,75', 0.37);
+  for (let i = 0; i < 3; i++) {
+    const top = p.face(i),
+      x = chambers[i];
+    const water = i === 2;
+    const d = water ? 0 : clamp((p.density(i) - 0.76) / 1.32);
+    c.save();
+    c.beginPath();
+    c.roundRect(x - 107, top, 214, base - top - 7, [0, 0, 12, 12]);
+    c.clip();
+    if (water) {
+      const grad = c.createLinearGradient(0, top, 0, base);
+      grad.addColorStop(0, '#66effc');
+      grad.addColorStop(0.3, '#2bafd9');
+      grad.addColorStop(1, '#0663a8');
+      c.fillStyle = grad;
+    } else {
+      c.fillStyle =
+        'rgba(' +
+        Math.round(mix(210, 147, d)) +
+        ',' +
+        Math.round(mix(231, 114, d)) +
+        ',' +
+        Math.round(mix(153, 62, d)) +
+        ',' +
+        mix(0.13, 0.5, d) * Math.min(1, p.density(i)) +
+        ')';
+    }
+    c.fillRect(x - 107, top, 214, base - top);
+    c.restore();
+    draw(c, 'chamber', x, base);
+    if (i === 1) {
+      c.fillStyle = '#32727d';
+      c.fillRect(x - 109, top - 17, 218, 17);
+      c.fillStyle = '#bee6df';
+      c.fillRect(x - 108, top - 15, 216, 3);
+    }
+  }
+  const { x, y } = p.opening;
+  draw(c, 'link', x, y, (chambers[1] - chambers[0] - 208) / 156, 1.16);
+  const edge = chambers[0] + 107,
+    far = chambers[1] - 107;
+  for (let n = 0; n < p.dots; n++) {
+    const t = p.tracers[n],
+      i = +(t > 1);
+    const u = (0.5 + 0.754877666 * n) % 1,
+      v = (0.5 + 0.56984029 * n) % 1;
+    const dx = chambers[i] + (u - 0.5) * 186 + Math.sin(n * 17 + p.age * 1.3) * 5;
+    const dy = mix(p.face(i) + 11, base - 17, v) + Math.cos(n + p.age * 1.58) * 3;
+    const wire = mix(edge, far, clamp((t - 0.75) * 2));
+    const travel = smooth(Math.min(t, 2 - t) / 0.75);
+    draw(
+      c,
+      'gas-speck',
+      mix(dx, wire, travel),
+      mix(dy, y + Math.sin(n + p.age * 4) * 5, travel),
+      mix(1.17, 0.88, travel)
+    );
+  }
+  if (!p.open) glow(c, x, y, 68, '255,186,67', 0.38);
+  draw(c, p.open ? 'open' : 'hatch', x, y);
+  for (const i of [0, 2]) {
+    const pos = p.handle(i);
+    if (p.ready && !p.latched) glow(c, pos.x, pos.y, 76, '255,182,93', p.grip?.part === i ? 0.38 : 0.17, 0.74);
+    draw(c, 'piston', pos.x, p.face(i));
+    if (i === 2 && p.blockedAt >= 0) {
+      const h = 1 - smooth((p.age - p.blockedAt) / 0.65);
+      if (h > 0) {
+        c.save();
+        c.globalAlpha = h;
+        c.lineWidth = 5;
+        c.strokeStyle = '#b4ffff';
+        c.beginPath();
+        c.roundRect(pos.x - 106, p.face(i) + 2, 212, 280, 12);
+        c.stroke();
+        glow(c, pos.x, pos.y, 99, '255,95,51', 0.38, 0.75);
+        c.restore();
+      }
+    }
+  }
+}

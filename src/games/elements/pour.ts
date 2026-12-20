@@ -73,7 +73,7 @@ export function pourGlass(art: Art) {
 }
 // Paint each unbroken run as a whole, then its highlight. Separate drops
 // continue on the same trajectory after the player has righted the jug.
-function jet(c: Brush, drops: Drop[], time: number, waterline: number) {
+export function jet(c: Brush, drops: Drop[], time: number, waterline: number) {
   if (!drops.length) return;
   c.save();
   c.lineCap = 'round';
@@ -103,9 +103,8 @@ function jet(c: Brush, drops: Drop[], time: number, waterline: number) {
   }
   c.restore();
 }
-export function liquidBench(art: Art) {
-  const glass = pourGlass(art),
-    { draw } = art;
+export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
+  const { draw } = art;
   const mark = (c: Brush, d: Vessel, q: Pose, target: number) => {
     const y = q.y + d.scale * d.line(target);
     const width = 2 * d.scale * d.width;

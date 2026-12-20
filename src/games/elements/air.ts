@@ -1,0 +1,152 @@
+import type { Air } from '../../sim/elements/air';
+import { clamp, mix } from '../../sim/elements/lab';
+import { smooth } from '../../sim/elements/pour';
+import { arc, glow, layer, type Art, type Brush } from './art';
+import { jet, pourGlass } from './pour';
+
+export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
+  const { draw } = art;
+  const b = layer(676, 820);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function diving(c: Brush, p: Air) {
+    const { x, y } = p.centre;
+    const { landing, outside } = p.level;
+    draw(c, 'landing', landing.x, landing.y);
+    if (!p.docked) {
+      for (const dx of [-p.lip, p.lip]) glow(c, landing.x + dx, landing.y, 43, '255,215,107', 0.27);
+    }
+    const a = p.tilt,
+      line = p.line - y;
+    const lip = art.assets['bell-mask'];
+    b.setTransform(2, 0, 0, 2, 2 * lip.ax, 2 * lip.ay);
+    b.clearRect(-lip.ax, -lip.ay, lip.w, lip.h);
+    b.save();
+    b.rotate(-a);
+    b.beginPath();
+    b.rect(-480, line - 820, 960, 820);
+    b.clip();
+    b.rotate(a);
+    draw(b, 'bell-air');
+    b.restore();
+    b.save();
+    b.rotate(-a);
+    b.fillStyle = '#0064ac41';
+    b.fillRect(-480, line, 960, 640);
+    b.fillStyle = '#adfff35b';
+    b.fillRect(-480, line - 4.2, 960, 8.4);
+    b.fillStyle = '#dffff2';
+    b.fillRect(-480, line - 1.2, 960, 2.4);
+    b.restore();
+    b.globalCompositeOperation = 'destination-in';
+    draw(b, 'bell-mask');
+    b.globalCompositeOperation = 'source-over';
+
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    draw(c, 'bell-back');
+    c.drawImage(b.canvas, -lip.ax, -lip.ay, lip.w, lip.h);
+    draw(c, 'boat-strings', 0, -357);
+    if (!p.wet) glow(c, 0, -167, 132, '255,195,86', 0.35);
+    draw(c, 'paper-boat', 0, -178, 1, 1, p.wet ? 0.58 : 1);
+    if (p.wet) {
+      c.save();
+      c.rotate(-a);
+      c.beginPath();
+      c.rect(-480, line, 960, 590);
+      c.clip();
+      c.rotate(a);
+      draw(c, 'paper-boat', 0, -178, 1, 1, 0.3);
+      c.restore();
+    }
+    draw(c, 'bell-front');
+    if (!p.wet && !p.docked) {
+      glow(c, 0, -376, 42, '255,225,143', p.grip ? 0.38 : 0.24);
+      arc(c, 0, -376, 18, '#fff5abde', 2.4);
+      arc(c, 0, -376, 4.5, '#fff5ab', 5);
+    }
+    c.restore();
+    if (!reduced.matches)
+      for (const [i, q] of p.sides.entries()) {
+        const top = p.local({ x: (i ? 1 : -1) * 109, y: -358 });
+        if (q.y >= outside && top.y <= outside) {
+          const x = mix(q.x, top.x, (q.y - outside) / (q.y - top.y));
+          const t = p.age - p.entry[i];
+          const size = p.entry[i] < 0 ? 0.48 : 0.45 + 0.29 * smooth(t / 0.18);
+          draw(c, 'ripple', x, outside, size, 0.61, 0.86);
+        }
+      }
+    for (const b of p.bubbles) {
+      const age = p.age - b.start;
+      const top = (b.origin.y - outside) / b.speed;
+      const u = clamp(age / 0.09);
+      const s = (b.radius / 15) * smooth(u);
+      const drift = reduced.matches ? 0 : 6 * Math.sin((age * Math.PI * 2) / 0.65);
+      draw(
+        c,
+        'bubble',
+        b.origin.x + drift,
+        Math.max(outside, b.origin.y - b.speed * age),
+        s,
+        s,
+        1 - smooth((age - top) / 0.14)
+      );
+    }
+  }
+
+  function funnel(c: Brush, p: Air) {
+    const pos = { ...p.level.bottle, angle: 0 },
+      { stopper, inlet, vent } = p;
+    const left = stopper.x + 26;
+    const surface = p.waterline;
+    // Every marker removed here is drawn travelling through the vent.
+    for (let i = p.escaped.length; i < p.specks; i++) {
+      const x = pos.x + ((i * 59) % 170) - 85;
+      const y = mix(pos.y - 178, surface - 19, ((i * 31) % 154) / 154);
+      draw(c, 'gas-speck', x, y + Math.sin(i + 1.26 * p.age) * 3, 0.89);
+    }
+    glass(c, p.bottle, pos, p.volume);
+    jet(c, p.stream, p.age, p.waterline);
+    if (p.landedAt >= 0 && p.age - p.landedAt < 0.22) {
+      const u = (p.age - p.landedAt) / 0.22;
+      draw(c, 'ripple', pos.x, p.waterline, 0.15 + u * 0.3, 0.5, 1 - u);
+    }
+    const z = p.funnelScale;
+    c.save();
+    c.translate(inlet.x, stopper.y - 50 * z);
+    c.scale(z, z);
+    if (p.sample > 0) {
+      const y = p.funnelLine;
+      c.save();
+      c.beginPath();
+      for (const q of p.throat) c.lineTo(q.x, q.y);
+      c.closePath();
+      c.clip();
+      const g = c.createLinearGradient(0, y, 0, 44);
+      g.addColorStop(0, '#42effb');
+      g.addColorStop(1, '#0085c4');
+      c.fillStyle = g;
+      c.fillRect(-100, y, 200, 150);
+      c.fillStyle = '#dafffd';
+      c.fillRect(-100, y, 200, 2.6);
+      c.restore();
+    }
+    draw(c, 'funnel');
+    c.restore();
+    draw(c, 'vent', left + 64, stopper.y - 85);
+    draw(c, 'stopper', stopper.x, stopper.y, 1.3);
+    if (!p.open) glow(c, vent.x, vent.y, 71, '255,205,87', 0.38);
+    draw(c, p.open ? 'open' : 'hatch', vent.x, vent.y, 1.1);
+    if (p.open) {
+      for (const time of p.escaped) {
+        const k = (p.age - time) * 309;
+        if (k <= 0 || k > 394) continue;
+        const x = left + clamp(k - 138, 0, 125);
+        const y = stopper.y - Math.min(138, k) - Math.max(0, k - 263);
+        draw(c, 'gas-speck', x, y, 1.16, 1.16, 1 - smooth((k - 318) / 76));
+      }
+    }
+  }
+  return (c: Brush, p: Air) => (p.funnel ? funnel(c, p) : diving(c, p));
+}

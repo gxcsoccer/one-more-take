@@ -6,16 +6,22 @@ import { States, type StatesLevel } from '../../sim/elements/states';
 import { Solids, type SolidsLevel } from '../../sim/elements/solids';
 import type { Geometry } from '../../sim/elements/geometry';
 import { Pour, type PourLevel } from '../../sim/elements/pour';
-import { solids, relay, measure } from './levels/matter';
+import { Air, type AirLevel } from '../../sim/elements/air';
+import { Pressure, type PressureLevel } from '../../sim/elements/pressure';
+import { solids, relay, measure, diving, squeeze } from './levels/matter';
 import type { Lab } from '../../sim/elements/lab';
 import { first, path, guard, sources, cups, mixLevel, expansion, states } from './levels/heat';
 
 export type Heat = BridgeLevel | ForgeLevel | SourceLevel | CupLevel | MixLevel | ExpandLevel | StatesLevel;
 export const heat: Heat[] = [first, path, guard, sources, cups, mixLevel, expansion, states];
-export type Matter = SolidsLevel | PourLevel;
-export const matter: Matter[] = [solids, relay, measure];
+export type Matter = SolidsLevel | PourLevel | AirLevel | PressureLevel;
+export const matter: Matter[] = [solids, relay, measure, diving, squeeze];
 export function create(level: Heat | Matter, g: Geometry): Lab {
   switch (level.kind) {
+    case 'pressure':
+      return new Pressure(level);
+    case 'air':
+      return new Air(level, g);
     case 'pour':
       return new Pour(level, g);
     case 'solids':

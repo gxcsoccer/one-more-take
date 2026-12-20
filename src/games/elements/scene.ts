@@ -13,7 +13,11 @@ import { heat, matter, create } from './world';
 import { coast } from './coast';
 import { Solids } from '../../sim/elements/solids';
 import { Pour } from '../../sim/elements/pour';
-import { liquidBench } from './pour';
+import { liquidBench, pourGlass } from './pour';
+import { Pressure } from '../../sim/elements/pressure';
+import { pistons } from './pressure';
+import { Air } from '../../sim/elements/air';
+import { divingBell } from './air';
 import { shapes } from './solids';
 import { artFor } from './art';
 import { bench, tutorial, type View } from './bench';
@@ -50,7 +54,9 @@ async function run() {
     objects = painting(art),
     tests = comparisons(art),
     phases = changes(art),
-    pours = liquidBench(art);
+    glass = pourGlass(art),
+    pours = liquidBench(art, glass),
+    diving = divingBell(art, glass);
   let change = 0;
   const visited = new Set([first.id]);
   const hud = controls(art, world, levels.length, select);
@@ -130,6 +136,8 @@ async function run() {
     else if (game instanceof States) phases(c, game);
     else if (game instanceof Solids) shapes(c, art, game);
     else if (game instanceof Pour) pours(c, game);
+    else if (game instanceof Air) diving(c, game);
+    else if (game instanceof Pressure) pistons(c, art, game);
     if (game.level.probe) instrument(c, art, game);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);
