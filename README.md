@@ -1,6 +1,12 @@
 # One More Take! · 再拍一条！
 
-A tabletop film set for one child on an iPad. Each scene puts a Singapore Primary 4 science idea in the director’s hands.
+A collection of Singapore Primary 4 science games for landscape touch screens.
+
+**Grow · Plants** opens at `?scene=grow`. Drag a root into water, pull the shoot towards the flower outline, and pull sideways from the stem to open a leaf. Blue drops rise from the roots. A watered leaf in the light sends sugar back to the seed. Each of the six landscapes keeps its best stars and the last run’s light, water and sugar readings on this device. The last bloom leads to five optional questions in English and Chinese and space for a question of your own.
+
+[Daylight](docs/art/grow.webp) · [Dusk](docs/art/grow-dusk.webp) · [Art guide](public/assets/grow/style.md)
+
+## Earlier scenes
 
 **Scene 01 · Shadow Monster** is playable in English and Chinese. Move the spotlight and a wind-up duck to cast a giant shadow, scare a neighbour and keep the cat asleep. Then predict where the shadow will fall with the lamp switched off.
 
@@ -49,16 +55,21 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. A 
 npm run typecheck
 npm test
 npm run build
+node scripts/grow.mjs
 npm run smoke
 ```
 
-The playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
+The Grow check opens the built game in Chrome, plays six levels using touch and mouse input, answers the challenge and checks the saved stars. Its screenshots are in `qa-out/grow/`.
+
+The playthrough for earlier scenes uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
 | Path | Responsibility |
 | --- | --- |
-| `src/sim/` | Straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing, sensor readings, heat transfer, melting, water displacement and stamp contact |
+| `src/games/grow/` | Plant landscapes, gestures, artwork and the plant challenge |
+| `src/kit/world.ts`, `challenge.ts` | World records, first answers and the child's question |
+| `src/sim/` | Plant growth and transport, straight rays, oblique shadows, the duck’s solid geometry and the surface samples for the cat, water mixing, sensor readings, heat transfer, melting, water displacement and stamp contact |
 | `src/kit/stage.ts` | Table, room light, rendering and camera projection with framing supplied by the scene |
 | `src/kit/props/` | Reusable models, animation and grip positions |
 | `src/kit/run.ts`, `input.ts`, `hud.ts`, `quiz.ts` | Shared timing, prediction and reveal, controls, cards and reporter questions |
