@@ -4,6 +4,8 @@
 
 `paper-1-answers.html` is for the parent: the key with reasons in English and Chinese, the marking scheme for Booklet B, and a table mapping each question to an objective.
 
-Open either file in a browser and print to A4.
+`paper-2.html` and `paper-2-answers.html` are a second, somewhat harder paper in the same format, with no set-up repeated from Paper 1.
 
-Not yet done: nobody has sat the paper, and no Singapore teacher has checked it.
+Open any file in a browser and print to A4.
+
+Not yet done: nobody has sat either paper, and no Singapore teacher has checked them.
