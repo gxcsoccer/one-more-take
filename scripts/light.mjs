@@ -1,92 +1,61 @@
-// Touch the production canvas and read its public records. Only the
-// frame clock is controlled; answers, poses and scores are never injected.
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
-import { preview } from 'vite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { worldPlay } from '../src/kit/world-play.mjs';
 
-const dir = 'qa-out/light';
-mkdirSync(dir, { recursive: true });
-const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: false }, logLevel: 'error' });
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [],
-});
-try {
-  const page = await browser.newPage({
-    locale: 'zh-CN',
-    viewport: { width: 1024, height: 768 },
-    hasTouch: true,
-    isMobile: true,
-  });
+await worldPlay('light', async ({ page, load, record: book, wait, capture: shot, tap: press, finger, sw, grip }) => {
   page.setDefaultTimeout(6500);
-  const input = await page.context().newCDPSession(page);
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('response', (r) => {
-    if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());
-  });
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
-  await page.addInitScript(() => {
-    let time = 1,
-      next = 0;
-    const jobs = new Map();
-    window.requestAnimationFrame = (cb) => {
-      jobs.set(++next, cb);
-      return next;
-    };
-    window.cancelAnimationFrame = (id) => jobs.delete(id);
-    window.advance = async (ms) => {
-      for (let i = 0; ms > 0; i++) {
-        const step = Math.min(ms, 90);
-        ms -= step;
-        time += step;
-        const callbacks = [...jobs.values()];
-        jobs.clear();
-        callbacks.forEach((cb) => cb(time));
-        if (i % 16 === 15) await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-    };
-  });
-  const wait = (ms) => page.evaluate((ms) => window.advance(ms), ms);
-  const shot = (name) => page.screenshot({ path: dir + '/' + name + '.png' });
-  const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('omt.world.light.v1') ?? '[]'));
   const answers = () => page.evaluate(() => JSON.parse(localStorage.getItem('omt.world.light.challenge.v1') ?? '{}'));
+  const dir = new URL('../public/assets/light/', import.meta.url);
+  const { levels, assets } = JSON.parse(readFileSync(new URL('kit.json', dir), 'utf-8'));
+  const all = Object.keys(assets);
+  assert.deepEqual([...new Set(Object.values(levels).flat())].sort(), all.sort());
+  assert.deepEqual(
+    readdirSync(dir)
+      .filter((f) => f.endsWith('.webp'))
+      .sort(),
+    all.map((id) => assets[id].file).sort()
+  );
+  const loaded = new Set();
+  page.on('response', (res) => {
+    const file = new URL(res.url()).pathname.split('/assets/light/')[1];
+    if (file?.endsWith('.webp')) loaded.add(file);
+  });
+  // The shared frame can letterbox the room. Project the same physical
+  // gestures using the browser's canvas transform.
+  let map;
+  const tapAt = (x, y) => page.touchscreen.tap(...map([x, y]));
   const ready = async () => {
     await page.locator('body:not([aria-busy]) #again img').waitFor({ state: 'visible' });
     await wait(160);
+    const [s, x, y] = await page.locator('canvas').evaluate((c) => {
+      const m = c.getContext('2d').getTransform(),
+        k = c.clientWidth / c.width;
+      return [m.a * k, m.e * k, m.f * k];
+    });
+    map = ([u, v]) => [x + u * s, y + v * s];
   };
-  const press = async (selector) => {
-    const item = page.locator(selector),
-      r = await item.boundingBox();
-    assert(r && r.width >= 44 && r.height >= 44, selector);
-    // Wait for a stable hit target on top of the canvas.
-    await item.tap();
-  };
-  const touch = (type, xy) =>
-    input.send('Input.dispatchTouchEvent', { type, touchPoints: xy ? [{ x: xy[0], y: xy[1] }] : [] });
-  const drag = async (a, b, tag, mouse = false, hold = 0) => {
-    if (mouse) {
-      await page.mouse.move(...a);
-      await page.mouse.down();
-    } else await touch('touchStart', a);
-    for (let i = 1; i <= 12; i++) {
-      const q = a.map((v, k) => v + ((b[k] - v) * i) / 12);
-      if (mouse) await page.mouse.move(...q);
-      else await touch('touchMove', q);
-      await wait(55);
-      if (i === 7 && tag) await shot(tag);
+  // A few drags need a frame mid-gesture or a check before release.
+  const drag = async (a, b, tag, mouse = false, held = 0) => {
+    a = map(a);
+    b = map(b);
+    if (mouse || !tag) await sw(a, b, 660, !mouse);
+    else {
+      await finger('Start', a);
+      for (let i = 1; i <= 12; i++) {
+        await finger(
+          'Move',
+          a.map((v, k) => v + ((b[k] - v) * i) / 12)
+        );
+        await wait(55);
+        if (i === 7) await shot(tag);
+      }
+      if (held) {
+        await wait(held);
+        await shot(tag + '-held');
+        assert.equal(await page.locator('.finish').isVisible(), false);
+      }
+      await finger('End');
     }
-    if (hold) {
-      await wait(hold);
-      await shot(tag + '-held');
-      assert.equal(await page.locator('.finish').isVisible(), false);
-    }
-    if (mouse) await page.mouse.up();
-    else await touch('touchEnd');
     await wait(100);
   };
   const settle = async (tag) => {
@@ -99,7 +68,7 @@ try {
   const guide = async (n) => {
     await wait(1360);
     await shot(n + '-guide');
-    await wait(4250);
+    await wait(1720);
     assert.equal(await page.locator('.finish').isVisible(), false);
   };
   const start = async (n) => {
@@ -109,6 +78,11 @@ try {
       .waitFor();
     await ready();
     assert.equal(await page.locator('nav button[aria-current]').textContent(), String(n));
+    const expected = Object.values(levels)
+      .slice(0, n)
+      .flat()
+      .map((id) => assets[id].file);
+    assert.deepEqual(loaded, new Set(expected), 'Only fetch sprites for visited levels');
     await guide(n);
     await shot(n + '-start');
   };
@@ -118,162 +92,202 @@ try {
     assert(record, 'no result for level ' + n);
     assert.equal(record.best, 3);
     assert.deepEqual(record.last.stars, [true, true, true]);
+    await wait(1460);
     assert.equal(await page.locator('.finish').isVisible(), true);
-    assert.match(await page.locator('.finish > img').getAttribute('alt'), /observations 2 of 2/);
     await shot(n + '-finish');
-    console.log('Light', n, record.last.moves, 'moves, accuracy', record.last.accuracy);
+    console.log(
+      'Light',
+      n,
+      record.last.moves,
+      'moves, predictions',
+      record.last.predictions,
+      'comparisons',
+      record.last.observations
+    );
     if (n < 8) {
       if (n === 1) {
         const rect = await page.getByRole('button', { name: 'Next' }).boundingBox();
         const x = rect.x + rect.width / 2;
-        await touch('touchStart', [x, rect.y + rect.height / 2]);
-        await touch('touchMove', [x, rect.y - 60]);
-        await touch('touchEnd');
+        await finger('Start', [x, rect.y + rect.height / 2]);
+        await finger('Move', [x, rect.y - 60]);
+        await finger('End');
         await wait(110);
         assert(await page.locator('.finish').isVisible(), 'Dragging off Next must cancel the tap');
       }
-      const events = await page.evaluateHandle(() => {
-        const seen = [];
-        const next = document.querySelector('.finish button[aria-label="Next"]');
-        for (const type of ['pointerdown', 'pointercancel', 'pointerup', 'touchend', 'click']) {
-          next.addEventListener(type, (e) => seen.push(type + ' on ' + e.target.nodeName), { once: true });
-        }
-        return seen;
-      });
-      try {
-        await press('button[aria-label="Next"]');
-        await page.locator('.finish').waitFor({ state: 'hidden' });
-      } catch (error) {
-        await shot(n + '-transition');
-        console.error('After Next', page.url(), await events.jsonValue(), errors);
-        throw error;
-      } finally {
-        await events.dispose();
-      }
+      await press('#next');
+      await page.locator('.finish').waitFor({ state: 'hidden' });
     }
   };
-  const url = server.resolvedUrls.local[0] + '?scene=light';
-  await page.goto(url);
+  const predict = (i, n = 2) => tapAt(607 + (i - (n - 1) / 2) * 148, 770);
+  const line = (x) => (t) => [x + 400 * t, 639];
+  const lamp = line(51),
+    distance = line(120),
+    lift = (t) => [239, 592 - 400 * t];
+  const first = line(40),
+    second = line(584),
+    turn = line(512);
+  await load();
   await start(1);
   assert.equal(await page.locator('nav button').count(), 8);
   assert.equal((await book()).length, 0);
-  await page.touchscreen.tap(504, 443);
-  await wait(190);
+  await tapAt(504, 443);
+  await wait(1190);
   await shot('1-locked');
-  const moveLamp = (a, b, mouse = false) =>
-    drag([169 + a, 595 + 0.285 * a], [169 + b, 595 + 0.285 * b], mouse ? undefined : '1-rays', mouse);
-  await moveLamp(54, -18.5);
-  await wait(420);
-  await shot('1-hold');
-  assert.equal((await book()).length, 0);
-  await wait(1350);
-  await moveLamp(-18.5, 69);
+  await predict(1);
+  await drag(lamp(0.832), lamp(1), '1-rays');
+  await drag(lamp(1), lamp(0));
+  await drag(lamp(0), lamp(0.407));
+  await settle('1-hold');
+  await predict(0);
+  await drag(lamp(0.367), lamp(0.75));
   await settle();
-  await moveLamp(69, -74);
+  await predict(1);
+  await drag(lamp(0.794), lamp(0.25));
   await settle();
   await finish(1);
   await start(2);
-  const lamp = (d) => [192.45 + d, 595 - 0.104 * d];
-  await drag(lamp(0), lamp(286), '2-closer');
+  await predict(1);
+  await drag(distance(0), distance(1), '2-closer');
+  await drag(distance(1), distance(0));
+  await drag(distance(0), distance(0.75));
   await settle('2-double');
-  await wait(4600);
-  await drag([495, 505], [495, 464], '2-raise');
+  await predict(0);
+  await drag(lift(0.107), lift(0.551), '2-raise');
   await settle();
-  await drag([495, 464], [331, 481]);
+  await predict(0);
+  await drag(distance(0.864), distance(0.489));
   await settle();
   await finish(2);
   await start(3);
-  const at = (d, h) => [209 + d, 595 - 0.104 * d - h];
-  const shift = async (from, to, h, tag) => {
-    await drag(at(from, h), at(to, h), tag);
-    await settle();
-  };
-  await page.touchscreen.tap(209, 498);
+  await tapAt(209, 498);
   await wait(100);
   await shot('3-fixed-lamp');
-  await shift(360, 174, 81, '3-post');
-  await wait(4600);
-  await shift(594, 451, 146, '3-wall');
-  await shift(174, 235, 81);
-  await shift(451, 579, 146);
+  await predict(1);
+  await drag(first(0.75), first(1));
+  await drag(second(0.23), second(0));
+  await drag(first(1), first(0));
+  await drag(second(0), second(1));
+  await drag(first(0), first(0.59), '3-post');
+  await drag(second(1), second(0.41), '3-wall');
+  await settle();
+  await predict(0);
+  await drag(second(0.76), second(0.37));
+  await settle();
+  await predict(1);
+  await drag(first(0.86), first(0.29));
+  await drag(second(0.14), second(0.71));
+  await settle();
   await finish(3);
   await start(4);
-  await page.touchscreen.tap(203, 660);
-
-  await settle('4-disc');
-  await drag([484, 607], [644, 607], '4-turn');
-  await settle('4-edge');
-  await page.touchscreen.tap(306, 660);
+  await predict(0, 3);
+  await tapAt(105, 639);
+  await wait(1220);
+  await shot('4-disc');
+  await drag(turn(0), turn(1), '4-turn');
+  await shot('4-edge');
+  await drag(turn(1), turn(0.6));
+  await settle();
+  await predict(0, 3);
+  await drag(turn(0), turn(0.75));
+  await settle('4-ellipse');
+  await predict(1, 3);
+  await tapAt(251, 639);
+  await drag(turn(0), turn(0.533));
   await settle('4-spire');
-  await page.touchscreen.tap(409, 660);
+  await predict(2, 3);
+  await tapAt(397, 639);
+  await drag(turn(0), turn(0.689));
   await settle('4-fork');
   await finish(4);
   await start(5);
-  async function slide(i, a, b) {
-    const z = i ? 25 : -8.5;
-    const handle = (d) => [209 + d + z, 686 - 0.104 * d + 0.285 * z];
-    await drag(handle(a), handle(b));
-  }
-  await slide(0, 191, 78);
-  await slide(1, 266, 360);
+  await predict(1);
+  await drag(first(1), first(0));
+  await drag(second(0), second(1));
+  await drag(first(0), first(0.25));
+  await drag(second(1), second(0.745));
   await settle('5-join');
-  await slide(1, 360, 328);
-  await slide(0, 78, 130);
+  await predict(0);
+  await drag(second(0.777), second(0.462));
+  await drag(first(0.218), first(0.619));
   await settle();
-  await slide(0, 130, 88);
-  await slide(1, 328, 270);
+  await predict(1);
+  await drag(first(0.659), first(0.339));
+  await drag(second(0.519), second(0.25));
   await settle();
   await finish(5);
   await start(6);
-  async function material(i) {
-    await page.touchscreen.tap(i ? 555 : 404, 611);
-    await wait(180);
+  async function material(i, times = 1) {
+    for (let k = 0; k < times; k++) {
+      await tapAt(i ? 555 : 404, 611);
+      await wait(190);
+    }
   }
+  await predict(0, 3);
+  await material(0, 3);
+  await shot('6-glass');
   await material(0);
   await material(1);
   await settle('6-opaque-frost');
+  await predict(2, 3);
   await material(0);
-  await material(1);
   await material(1);
   await settle();
-  await material(0);
-  await material(1);
-  await settle('6-glass');
+  await predict(1, 3);
+  await material(0, 2);
+  await material(1, 2);
+  await settle();
   await finish(6);
   await start(7);
+  await predict(0);
   await drag([265, 254], [488, 580], '7-lamp', false, 2200);
   await settle('7-two-legs');
-  await wait(4300);
+  await predict(1);
+  await drag([700, 132], [565, 132]);
   await shot('7-blocked-reflection');
-  await drag([597, 196], [640, 196]);
+  await drag([565, 132], [620, 132]);
   await settle();
   await finish(7);
   await start(8);
-  await drag([746, 412], [746, 305], '8-stop');
-  await shot('8-at-stop');
-  await drag([746, 384], [746, 555], '8-photo', false, 1940);
+  await predict(0);
+  await drag([746, 447], [746, 697], '8-exposed');
+  await wait(480);
+  await shot('8-closed');
+  await drag([746, 697], [746, 520]);
+  await wait(2200);
+  await shot('8-open');
+  await drag([746, 520], [746, 605]);
   await settle('8-shade');
-  await wait(4300);
-  await drag([514, 414], [475, 571]);
-  await settle();
-  await wait(5700);
-  await drag([155, 455], [463, 588]);
-  await shot('8-exposed');
-  await drag([746, 402], [746, 541], '8-last', false, 1950);
-  assert.equal((await book())[7], null, 'No record until the last touch ends and the beat finishes');
+  await predict(1);
+  await drag([514, 414], [480, 540]);
+  await wait(3690);
+  await shot('8-both');
+  await predict(0);
+  await drag([155, 455], [470, 576]);
+  // The moving fingertip can leave while an unrelated thumb rests
+  // on the margin. Neither contact may be carried into the result.
+  await grip(true);
+  await drag([746, 414.5], [746, 570], '8-last', false, 3600);
+  await wait(880);
+  assert.equal((await book())[7], null, 'No record while the resting thumb is down');
+  await grip(false);
   await settle();
   await finish(8);
   const dialog = page.locator('dialog.challenge');
   const answer = (txt) => dialog.locator('.answers-list button').filter({ hasText: txt }).tap();
   await press('button[aria-label="Challenge"]');
+  if ((await dialog.getAttribute('lang')) !== 'zh-CN') await dialog.locator('.language').tap();
   await answer('月亮');
   await shot('challenge-correction');
+  const feedback = dialog.locator('[role="status"]');
+  assert.match(await feedback.textContent(), /房间/);
+  assert.doesNotMatch(await feedback.textContent(), /手电筒/);
   assert.equal(await dialog.locator('.wrong').count(), 1);
   assert.equal(await dialog.locator('.go').count(), 0);
   await dialog.locator('.language').tap();
   assert.equal(await dialog.getAttribute('lang'), 'en');
   await shot('challenge-en');
   await answer('A lit torch');
+  assert.match(await feedback.textContent(), /reflect light/);
   await dialog.locator('.go').tap();
   await dialog.locator('.language').tap();
   await shot('challenge-zh');
@@ -309,18 +323,21 @@ try {
   await press('nav button:first-child');
   await ready();
   await wait(4600);
-  // Keep the whole first pass on touch. Use a mouse throughout the replay.
-  await moveLamp(54, -10.5, true);
-  await settle();
-  await moveLamp(-18.5, 69, true);
-  await settle();
-  await moveLamp(69, -74, true);
-  await settle();
+  // The exact same targets still count if no prediction or comparison is made.
+  for (const [a, b] of [
+    [0.832, 0.407],
+    [0.367, 0.75],
+    [0.794, 0.25],
+  ]) {
+    await drag(lamp(a), lamp(b), undefined, true);
+    await settle();
+  }
   const replay = (await book())[0];
   assert.equal(replay.best, 3);
-  assert.deepEqual(replay.last.stars, [true, false, true]);
+  assert.deepEqual(replay.last.stars, [true, false, false]);
   assert.deepEqual(replay.bestRun.stars, [true, true, true]);
-  await shot('1-missed-accuracy');
+  await wait(1460);
+  await shot('1-goals-only');
   // A single undecodable asset should leave the old level usable. Retrying
   // must decode the missing art and retire the old one.
   await page.route(
@@ -334,10 +351,9 @@ try {
     { times: 1 }
   );
   await press('nav button:nth-child(4)');
-  const retry = page.getByRole('button', { name: 'Retry level 4' });
-  await retry.waitFor();
   assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
-  await retry.tap();
+  assert(await page.locator('#again').isVisible());
+  await press('nav button:nth-child(4)');
   await ready();
   assert.equal(await page.locator('nav button[aria-current]').textContent(), '4');
   // Tapping a tab must not shrink its hit area. Include a short landscape
@@ -359,7 +375,7 @@ try {
     );
     await wait(180);
     const target = await page.locator('nav button:nth-child(4)').boundingBox();
-    await touch('touchStart', [target.x + 22, target.y + 22]);
+    await finger('Start', [target.x + 22, target.y + 22]);
     const sizes = await page.locator('nav button,#again').evaluateAll((items) =>
       items.map((el) => {
         const r = el.getBoundingClientRect();
@@ -370,7 +386,7 @@ try {
       sizes.every(([w, h, l, r]) => w >= 44 && h >= 44 && l >= 0 && r <= width),
       JSON.stringify(sizes)
     );
-    await touch('touchCancel');
+    await finger('Cancel');
     await wait(90);
     assert(
       await page.locator('canvas').evaluate((el) => {
@@ -381,9 +397,5 @@ try {
     );
     await shot('tabs-' + width);
   }
-  assert.deepEqual(errors, []);
-  console.log('Light: eight three-star records, bilingual challenge, note, replay and first answers verified');
-} finally {
-  await browser.close();
-  server.httpServer?.close();
-}
+  console.log('Light verified all eight levels, bilingual cards, replay, retry and resize');
+});

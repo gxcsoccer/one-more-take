@@ -65,9 +65,9 @@ export function hull(points: Point[]) {
   }
   return [...chain(ordered), ...chain(ordered.reverse())];
 }
-export const selection = [card('disc', 355, 0, 0.93), card('spire', 355, 0, 0.71), card('fork', 355, 0, 1.06)];
+export const selection = [card('disc', 355, 0, 0.93), card('spire', 355, 0, 0.81), card('fork', 355, 0, 0.98)];
 export const materials = ['opaque', 'frost', 'glass'] as const;
-export const densities = [0.99, 0.46, 0.072];
+export const densities = [0.99, 0.46, 0.145];
 export function materialOf(p: Piece) {
   return materials.findIndex((x) => p.sprite.endsWith('-' + x));
 }

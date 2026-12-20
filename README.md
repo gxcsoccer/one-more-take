@@ -6,11 +6,11 @@ A collection of Singapore Primary 4 science games for landscape touch screens.
 
 [Daylight](docs/art/grow.webp) · [Dusk](docs/art/grow-dusk.webp) · [Art guide](public/assets/grow/style.md)
 
-**Light · Shadows and sight** opens at `?scene=light`. Drag the lamp, slide the post or screen, turn a cut-out, join two shadows and compare clear, frosted and opaque materials. Match the outline for a second. In the last two levels, follow the rays to the eye and protect a colour print from bright light. Use `?scene=light&level=5` to start at the two rails.
+**Light · Shadows and sight** opens at `?scene=light`. Match a shadow for one second by moving a lamp, a card or the screen. Turn a cut-out, join two shadows and compare three materials. In the last two levels, follow light to the eye and keep a night flower in shade long enough to open. Start at `?scene=light&level=5` to try the two shadow rails.
 
-The check star rewards finishing. Aim for the centre of the target in each stage to earn the precision star. The eye star lights up as you compare two effects. Look for the shadow moving left and right, growing and shrinking, or changing from a disc to a line. The two symbols under the eye light up separately. Take your time and try as many moves as you like. The results show your least precise match and how many observations you made. Five optional questions in English and Chinese follow level eight.
+Each level has three stars. Finish all its stages for one. Before moving, tap a dotted choice to predict what will happen. Correct first guesses in more than half the stages earn the second star. For the eye star, try the effects shown below the rails. For example, make both the largest and the smallest shadow, or turn a disc from face-on to edge-on. Each observation lights up as you find it. Try as many moves as you like. Five optional questions in English and Chinese follow level eight.
 
-[Light room](docs/art/light.webp) · [Light art guide](public/assets/light/style.md)
+[Light concept](docs/art/light.webp) · [Light art guide](public/assets/light/style.md)
 
 ## Earlier scenes
 
@@ -68,7 +68,7 @@ npm run smoke
 
 The Grow check opens the built game in Chrome, plays six levels using touch and mouse input, answers the challenge and checks the saved stars. Its screenshots are in `qa-out/grow/`.
 
-The Light check plays all eight levels with touch, switches languages during the challenge, replays with a mouse and retries an image that failed to load. It saves screenshots in `qa-out/light/`.
+The Light check plays all eight levels by touch and earns all 24 stars. It checks a resting thumb, first answers in both languages, a one-star mouse replay, image retry, asset loading and phone layouts. It saves screenshots in `qa-out/light/`.
 
 The playthrough for earlier scenes uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 

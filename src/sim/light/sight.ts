@@ -1,6 +1,6 @@
 import { bounded, distance, inBeam, type Point } from '../beam';
 import { clamp } from './optics';
-import { Run, dt, type Plan } from './run';
+import { Run, dt, type Plan, type Prediction, type Symbol } from './run';
 
 export interface Rect extends Point {
   w: number;
@@ -12,25 +12,24 @@ export interface Room {
   eye: Point;
   gate: Point & { scale: number };
   shield?: Rect;
-  photo?: Point;
-  sweep?: number;
+  flower?: Point;
 }
 export interface Subject extends Point {
-  kind: 'vessel' | 'sphere' | 'bulb' | 'display';
+  kind: 'vessel' | 'sphere' | 'bulb';
 }
 export interface Route {
+  ask: 'vessel' | 'sphere';
   tools: Tool[];
   start: Room;
   targets: Subject[];
-  demo: Point[];
 }
 export interface SightLevel extends Plan<Route> {
   sight: true;
 }
-export const isEmitter = (q: Subject) => q.kind === 'bulb' || q.kind === 'display';
-export const angle = (r: Room) => ((r.photo ? -30 : -46) * Math.PI) / 180 + (r.sweep ?? 0);
-export const half = (r: Room) => (r.photo ? (57 * Math.PI) / 180 : (36 * Math.PI) / 180);
-export const photoRadius = 36;
+export const isEmitter = (q: Subject) => q.kind === 'bulb';
+export const angle = (r: Room) => ((r.flower ? -30 : -46) * Math.PI) / 180;
+export const half = (r: Room) => (r.flower ? (57 * Math.PI) / 180 : (36 * Math.PI) / 180);
+export const flowerRadius = 36;
 const reach = 1420;
 const polar = (a: Point, theta: number, length = 1) => ({
   x: a.x + Math.cos(theta) * length,
@@ -113,7 +112,7 @@ export function lightPolygon(r: Room, blocks = walls(r)) {
   ];
 }
 
-// The whole print needs protection, even a narrow sliver at the rim.
+// The whole flower needs shade, even a narrow sliver at the rim.
 export function touches(p: Point, radius: number, poly: Point[]) {
   let inside = false;
   for (let i = 0; i < poly.length; i++) {
@@ -131,42 +130,43 @@ export function inspect(r: Room, targets: Subject[]) {
   const blocks = walls(r),
     beam = lightPolygon(r, blocks);
   const paths = targets.map((q) => lineOfSight(r, q, blocks));
-  const safe = !r.photo || !touches(r.photo, photoRadius, beam);
+  const safe = !r.flower || !touches(r.flower, flowerRadius, beam);
   const all = paths.every((q) => q.seen);
   const clear =
     all &&
     safe &&
     targets.every((q) => lineOfSight(r, q, blocks, 5).seen) &&
-    (!r.photo || !touches(r.photo, photoRadius + 5, beam));
+    (!r.flower || !touches(r.flower, flowerRadius + 5, beam));
   // The visible face of the floor lamp is itself luminous. Its line is
   // independent of which of the subjects are required for this stage.
   const lampStop = stop(r.lamp, r.eye, blocks);
   return { beam, paths, safe, all, clear, lampStop };
 }
 
+// The board and pointer limits use the same end stops.
+export const gateRange = [415, 815] as const;
+export const shutterRange = [211, 611] as const;
+
 export class Sight extends Run<Route> {
   room: Room;
   state: ReturnType<typeof inspect>;
-  fade: number[] = [];
-  bleached = 0;
+  fade: number[];
+  openness: number;
   constructor(level: SightLevel) {
     super(level);
     this.room = structuredClone(this.stage.start);
     this.state = inspect(this.room, this.stage.targets);
-    this.fade = this.state.paths.map((q) => (q.seen ? 1 : 0));
-    this.bleached = this.state.safe ? 0 : 1;
+    this.fade = this.state.paths.map((q) => Number(q.seen));
+    this.openness = Number(this.state.safe);
   }
   get matched() {
-    return this.state.safe && this.state.all;
-  }
-  get accuracy() {
-    return this.state.clear ? 1 : 0.8;
+    return this.state.safe && this.state.all && this.openness === 1;
   }
   handle(tool: Tool): Point {
     const { gate, lamp, shield } = this.room;
     switch (tool) {
       case 'gate':
-        return { x: gate.x, y: gate.y - 207 * gate.scale };
+        return { x: gate.x, y: gate.y - 225 * gate.scale };
       case 'lamp':
         return { ...lamp };
       case 'shield':
@@ -178,48 +178,47 @@ export class Sight extends Run<Route> {
     if (tool === 'lamp')
       this.room.lamp = bounded(p, {
         left: 120,
-        right: this.room.photo ? 539 : 588,
-        bottom: this.room.photo ? 412 : 245 + 145 * clamp((p.x - 300) / 115),
+        right: this.room.flower ? 539 : 588,
+        bottom: this.room.flower ? 412 : 245 + 145 * clamp((p.x - 300) / 115),
         top: 617,
       });
-    else if (tool === 'gate') this.room.gate.x = clamp(p.x, 566, 652);
-    else if (tool === 'shield' && this.room.shield) {
-      this.room.shield.y = clamp(p.y - this.room.shield.h / 2, 312, 547);
-    }
+    else if (tool === 'gate') this.room.gate.x = clamp(p.x, ...gateRange);
+    else if (tool === 'shield' && this.room.shield)
+      this.room.shield.y = clamp(p.y - this.room.shield.h / 2, ...shutterRange);
     this.state = inspect(this.room, this.stage.targets);
     this.state.paths.forEach((v, i) => {
       if (!v.seen) this.fade[i] = 0;
     });
     this.check();
   }
-  resetDemo() {
+  protected changeStage() {
     this.room = structuredClone(this.stage.start);
     this.state = inspect(this.room, this.stage.targets);
-    this.fade = this.state.paths.map((q) => (q.seen ? 1 : 0));
-    this.bleached = this.state.safe ? 0 : 1;
-    this.lit = 0;
-    this.check();
+    this.fade = this.state.paths.map((q) => Number(q.seen));
+    this.openness = Number(this.state.safe);
   }
-  protected changeStage() {
-    this.resetDemo();
+  get prediction(): Prediction {
+    const cause = this.stage.ask;
+    const target = this.stage.targets.find((q) => q.kind === cause)!;
+    return { cause, choices: ['hidden', 'seen'], key: Number(lineOfSight(this.stage.start, target).seen) };
   }
-  get comparison(): 'shade' | 'sight' {
-    return this.room.photo ? 'shade' : 'sight';
+  get comparison(): Symbol[] {
+    return this.room.flower ? ['closed', 'open'] : ['blocked', 'seen'];
   }
   protected observe() {
-    const { paths, safe } = this.state;
-    if (this.room.photo) {
-      const ball = this.stage.targets.findIndex((t) => t.kind === 'sphere');
-      this.notice(!!paths[ball]?.seen, safe && this.bleached === 0);
+    const { paths, safe, all } = this.state;
+    if (this.room.flower) {
+      // Try lighting both objects with the flower exposed, then shade
+      // the flower while at least one reflected path is still broken.
+      this.notice(all && !safe && this.openness === 0, !all && safe && this.openness === 1);
     } else {
-      this.notice(
-        paths.some((q) => q.self && q.seen),
-        paths.some((q) => !q.self && q.seen)
-      );
+      const vase = paths[this.stage.targets.findIndex((q) => q.kind === 'vessel')];
+      this.notice(vase.lit && !vase.seen, vase.seen);
     }
   }
   protected step() {
-    this.bleached = clamp(this.bleached + dt * (this.state.safe ? -1 / 0.32 : 1 / 0.21));
+    this.openness = clamp(this.openness + dt * (this.state.safe ? 1 / 2 : -1 / 0.38));
+    if (1 - this.openness < 1e-9) this.openness = 1;
     this.state.paths.forEach((v, i) => {
       this.fade[i] = v.seen ? clamp(this.fade[i] + dt / 0.09) : 0;
     });

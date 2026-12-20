@@ -1,15 +1,16 @@
-import { selection, setMaterial, materialOf } from './cards';
-import { ease, clamp, expose, mask, match, project, shadowHeight, type Frame } from './optics';
-
-import { Run, type Plan } from './run';
+import { selection, setMaterial, materialOf, materials } from './cards';
+import { ease, expose, mask, match, project, shadowHeight, type Frame } from './optics';
+import { Run, type Plan, type Prediction, type Symbol } from './run';
+import { rail, distanceRail, halfBand, type Range } from './rail';
 export { dt, type Outcome } from './run';
-export type Axis = 'slide' | 'lamp' | 'rise' | 'object' | 'wall' | 'turn' | 'pair' | 'material';
+
+export type Axis = 'slide' | 'lamp' | 'rise' | 'distance' | 'turn' | 'pair' | 'material';
 export interface Task {
   start: Frame;
   goal: Frame;
   axis: Axis;
-  range: [number, number];
-  second?: [number, number];
+  range: Range;
+  second?: Range;
 }
 export type Level = Plan<Task>;
 
@@ -21,10 +22,8 @@ export function value(f: Frame, axis: Axis, index = 0) {
       return f.lamp.d;
     case 'rise':
       return f.lamp.h;
-    case 'object':
-      return f.pieces[0].d;
-    case 'wall':
-      return f.screen;
+    case 'distance':
+      return index ? f.screen : f.pieces[0].d;
     case 'turn':
       return f.pieces[0].yaw ?? 0;
     case 'pair':
@@ -33,33 +32,13 @@ export function value(f: Frame, axis: Axis, index = 0) {
       return materialOf(f.pieces[index]);
   }
 }
-export function adjust(f: Frame, axis: Axis, k: number, index = 0) {
-  switch (axis) {
-    case 'slide':
-      f.lamp.z = k;
-      break;
-    case 'lamp':
-      f.lamp.d = k;
-      break;
-    case 'rise':
-      f.lamp.h = k;
-      break;
-    case 'object':
-      f.pieces[0].d = k;
-      break;
-    case 'wall':
-      f.screen = k;
-      break;
-    case 'turn':
-      f.pieces[0].yaw = k;
-      break;
-    case 'pair':
-      f.pieces[index].d = k;
-      break;
-    case 'material':
-      setMaterial(f.pieces[index], k);
-      break;
-  }
+
+function slider(stage: Task, i: number) {
+  const range = i ? stage.second! : stage.range;
+  if (stage.axis === 'distance') return distanceRail(range);
+  const target = value(stage.goal, stage.axis, i);
+  const tolerance = { slide: 8, lamp: 1.4, rise: 0.72, turn: 0.035, pair: 4, material: 0 };
+  return rail(range, target, tolerance[stage.axis]);
 }
 
 export class Trial extends Run<Task> {
@@ -67,10 +46,26 @@ export class Trial extends Run<Task> {
   target;
   shadows;
   score = 0;
-  private startHeight: number;
   private sample = mask();
   private goal = mask();
+  private controls: ReturnType<typeof slider>[] = [];
+  // The two objects are independent samples. Three taps split across
+  // different objects or stages cannot count as a material comparison.
+  private samples = [new Set<number>(), new Set<number>()];
   private fades = new Map<number, { from: number; to: number; at: number }>();
+  constructor(level: Level) {
+    super(level);
+    this.frame = structuredClone(this.stage.start);
+    this.target = project(this.stage.goal);
+    this.shadows = project(this.frame);
+    this.prepare();
+  }
+  private prepare() {
+    const { axis, second } = this.stage;
+    this.controls = axis === 'material' ? [] : Array.from({ length: second ? 2 : 1 }, (_, i) => slider(this.stage, i));
+    expose(this.target, this.goal);
+    this.refresh();
+  }
   get material() {
     return this.stage.axis === 'material';
   }
@@ -89,27 +84,23 @@ export class Trial extends Run<Task> {
     setMaterial(q, (materialOf(q) + 1) % 3);
     this.fades.set(i, { from, to: q.opacity, at: this.age });
     q.opacity = from;
-    this.held = this.best = 0;
+    this.held = 0;
     this.refresh();
-  }
-  resetDemo() {
-    this.fades.clear();
-    this.aim = undefined;
-    this.frame = structuredClone(this.stage.start);
-    this.refresh();
-    this.lit = 0;
   }
   get measuring() {
-    return this.comparison === 'height';
+    return this.stage.axis === 'distance' || this.stage.axis === 'lamp' || this.stage.axis === 'rise';
+  }
+  position(i = 0, f = this.frame) {
+    return this.controls[i].position(value(f, this.stage.axis, i));
+  }
+  private get aligned() {
+    const error = (i: number) => this.position(i) - this.position(i, this.stage.goal);
+    if (this.stage.axis === 'distance') return Math.abs(error(0) - error(1)) <= halfBand + 1e-9;
+    return this.controls.every((_, i) => Math.abs(error(i)) <= halfBand + 1e-9);
   }
   get matched() {
     if (this.material) return this.fades.size === 0 && this.score > 0.99;
-    if (this.measuring) return this.error <= 0.05;
-    return this.score >= 0.83;
-  }
-  private aim?: number;
-  get error() {
-    return Math.abs(shadowHeight(this.shadows[0]) / shadowHeight(this.target[0]) - 1);
+    return this.aligned && this.score >= 0.83;
   }
   get height() {
     return Math.round(shadowHeight(this.shadows[0]));
@@ -117,80 +108,130 @@ export class Trial extends Run<Task> {
   get wanted() {
     return Math.round(shadowHeight(this.target[0]));
   }
-  constructor(level: Level) {
-    super(level);
-    this.frame = structuredClone(this.stage.start);
-    this.target = project(this.stage.goal);
-    this.shadows = project(this.frame);
-    this.startHeight = this.height;
-    expose(this.target, this.goal);
-    this.refresh();
-  }
-  refresh() {
+  private refresh() {
     this.shadows = project(this.frame);
     this.score = match(expose(this.shadows, this.sample), this.goal, this.material);
     this.check();
   }
-  range(index: number) {
-    return (index && this.stage.second) || this.stage.range;
-  }
-  set(k: number, index = 0, magnet = false) {
-    const { axis } = this.stage;
-    const [lo, hi] = this.range(index);
-    const x = clamp(k, lo, hi);
-    if (value(this.frame, axis, index) !== x || this.aim !== undefined || (this.measuring && magnet)) {
-      this.aim = undefined;
-      const edge = axis === 'turn' && magnet && x > hi * 0.95;
-      adjust(this.frame, axis, edge ? hi : x, index);
-      // A physical detent centres the actual shadow as well as both labels.
-      // Retain the player's unaided precision for the target badge.
-      if (this.measuring && magnet) {
-        this.shadows = project(this.frame);
-        if (this.matched) {
-          this.aim = this.accuracy;
-          adjust(this.frame, axis, value(this.stage.goal, axis));
-        }
-      }
-      this.refresh();
-    }
-    return x;
-  }
-  get accuracy(): number {
-    return this.aim ?? (this.measuring ? clamp(1 - this.error * 2.4) : this.score);
-  }
-  protected changeStage() {
-    this.target = project(this.stage.goal);
-    expose(this.target, this.goal);
-    this.resetDemo();
-    this.startHeight = this.height;
-  }
-  get comparison() {
-    const { axis } = this.stage;
-    return axis === 'lamp' || axis === 'rise' || axis === 'object' || axis === 'wall' ? 'height' : axis;
-  }
-  protected observe() {
-    const { start } = this.stage;
-    const [a, b] = this.frame.pieces;
-    switch (this.comparison) {
+  // Move continuously along the visible control. Never replace a near
+  // miss with the answer or substitute the target height on the ruler.
+  move(t: number, index = 0) {
+    const control = this.controls[index];
+    if (!control) return;
+    const k = control.setting(t),
+      f = this.frame;
+    switch (this.stage.axis) {
       case 'slide':
-        // A stationary post casts its shadow opposite to the lamp's travel.
-        this.notice(this.frame.lamp.z > start.lamp.z, this.frame.lamp.z < start.lamp.z);
+        f.lamp.z = k;
         break;
-      case 'height':
-        this.notice(this.height > this.startHeight, this.height < this.startHeight);
+      case 'lamp':
+        f.lamp.d = k;
+        break;
+      case 'rise':
+        f.lamp.h = k;
         break;
       case 'turn':
-        if (a.sprite === 'cut-disc') {
-          const xs = this.shadows[0].shadow.map((point) => point.x);
-          const aspect = (Math.max(...xs) - Math.min(...xs)) / this.height;
-          this.notice(aspect >= 0.9, aspect <= 0.15);
-        }
+        f.pieces[0].yaw = k;
+        break;
+      case 'distance':
+        if (index) f.screen = k;
+        else f.pieces[0].d = k;
         break;
       case 'pair':
-        this.notice(a.d !== start.pieces[0].d, b.d !== start.pieces[1].d);
+        f.pieces[index].d = k;
         break;
+    }
+    this.refresh();
+  }
+  protected changeStage() {
+    this.fades.clear();
+    this.samples.forEach((s) => s.clear());
+    if (this.material && !this.compared) this.observed.fill(false);
+    this.frame = structuredClone(this.stage.start);
+    this.target = project(this.stage.goal);
+    this.prepare();
+  }
+  get prediction(): Prediction {
+    const { start, goal } = this.stage;
+    const cardMovesLeft = goal.pieces[0].d < start.pieces[0].d;
+    const size = (cause: Symbol, larger: boolean): Prediction => ({
+      cause,
+      choices: ['smaller', 'larger'],
+      key: larger ? 1 : 0,
+    });
+    switch (this.stage.axis) {
+      case 'slide': {
+        const right = goal.lamp.z > start.lamp.z;
+        return { cause: right ? 'lamp-right' : 'lamp-left', choices: ['left', 'right'], key: right ? 0 : 1 };
+      }
+      case 'lamp': {
+        const closer = goal.lamp.d > start.lamp.d;
+        return size(closer ? 'lamp-right' : 'lamp-left', closer);
+      }
+      case 'rise':
+        return size('raise', false);
+      case 'distance':
+        if (this.index === 0) return size('card-left', true);
+        return goal.screen > start.screen ? size('screen-right', true) : size('screen-left', false);
+      case 'turn':
+        return {
+          cause: 'outline',
+          silhouette: this.target[0].shadow,
+          choices: ['disc', 'spire', 'fork'],
+          key: selection.findIndex((p) => p.sprite === goal.pieces[0].sprite),
+        };
+      case 'pair':
+        return size(cardMovesLeft ? 'disc-left' : 'disc-right', cardMovesLeft);
+      case 'material': {
+        const k = materialOf(start.pieces[0]);
+        return { cause: materials[k], choices: ['pale', 'mid', 'dark'], key: 2 - k };
+      }
+    }
+  }
+  get comparison(): Symbol[] {
+    switch (this.stage.axis) {
+      case 'slide':
+        return ['lamp-left', 'lamp-right'];
+      case 'lamp':
+      case 'rise':
+      case 'distance':
+        return ['smaller', 'larger'];
+      case 'turn':
+        return ['disc', 'edge'];
+      case 'pair':
+        return ['apart', 'joined'];
       case 'material':
-        if (!this.fades.has(0)) this.notice(materialOf(a) === 0, materialOf(a) === 2);
+        return ['opaque', 'frost', 'glass'];
+    }
+  }
+  protected observe() {
+    const a = this.frame.pieces[0];
+    const axis = this.stage.axis;
+    if (axis === 'material') {
+      const [left, right] = this.samples;
+      const best = left.size >= right.size ? left : right;
+      materials.forEach((_, i) => {
+        this.observed[i] = best.has(i);
+      });
+      return;
+    }
+    const u = this.position();
+    switch (axis) {
+      case 'slide':
+      case 'lamp':
+        this.notice(u < 0.055, u > 0.945);
+        break;
+      case 'rise':
+        this.notice(u > 0.945, u < 0.055);
+        break;
+      case 'distance':
+        this.notice(this.position(1) - u < -0.84, this.position(1) - u > 0.84);
+        break;
+      case 'turn':
+        if (a.sprite === 'cut-disc') this.notice(u < 0.055, u > 0.945);
+        break;
+      case 'pair':
+        this.notice(u > 0.87 && this.position(1) < 0.13, u < 0.13 && this.position(1) > 0.87);
         break;
     }
   }
@@ -199,7 +240,10 @@ export class Trial extends Run<Task> {
       for (const [i, m] of this.fades) {
         const u = (this.age - m.at) / 0.14;
         this.frame.pieces[i].opacity = m.from + (m.to - m.from) * ease(u);
-        if (u >= 1) this.fades.delete(i);
+        if (u >= 1) {
+          this.samples[i].add(materialOf(this.frame.pieces[i]));
+          this.fades.delete(i);
+        }
       }
       this.refresh();
     }

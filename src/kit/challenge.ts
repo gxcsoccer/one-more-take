@@ -122,7 +122,7 @@ export function challenge(
       const footer = document.createElement('footer');
       const feedback = document.createElement('p');
       feedback.setAttribute('role', 'status');
-      if (selection !== undefined) feedback.textContent = q.why[lang];
+      if (selection !== undefined) feedback.textContent = selection === 0 ? q.why[lang] : (q.nudge ?? q.why)[lang];
       footer.append(feedback);
       if (selection === 0)
         footer.append(

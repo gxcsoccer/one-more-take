@@ -1,12 +1,48 @@
-import { clamp } from './optics';
-
 export const dt = 1 / 60;
-export const bullseye = 0.94;
-export type Outcome = { stars: boolean[]; seconds: number; moves: number; accuracy: number };
+export type Outcome = { stars: boolean[]; seconds: number; moves: number; predictions: number; observations: number };
 export interface Plan<T> {
   id: number;
   stages: T[];
-  objectives: string[];
+}
+
+export type Symbol =
+  | 'lamp-left'
+  | 'lamp-right'
+  | 'raise'
+  | 'card-left'
+  | 'disc-left'
+  | 'disc-right'
+  | 'screen-left'
+  | 'screen-right'
+  | 'left'
+  | 'right'
+  | 'larger'
+  | 'smaller'
+  | 'outline'
+  | 'disc'
+  | 'spire'
+  | 'fork'
+  | 'opaque'
+  | 'frost'
+  | 'glass'
+  | 'dark'
+  | 'mid'
+  | 'pale'
+  | 'vessel'
+  | 'sphere'
+  | 'seen'
+  | 'hidden'
+  | 'open'
+  | 'closed'
+  | 'apart'
+  | 'joined'
+  | 'edge'
+  | 'blocked';
+export interface Prediction {
+  cause: Symbol;
+  silhouette?: { x: number; y: number }[];
+  choices: Symbol[];
+  key: number;
 }
 
 // A stage is locked by an uninterrupted second. Crossing the boundary
@@ -18,49 +54,72 @@ export abstract class Run<T> {
   idle = 0;
   age = 0;
   held = 0;
-  best = 0;
-  precision = 1;
-  aims: number[] = [];
   lit = 0;
   result?: Outcome;
   stageTime = 0;
-  readonly observed = [false, false];
   next = 0;
   started = false;
-  showing = false;
-  constructor(readonly level: Plan<T>) {}
+  picked?: number;
+  readonly guesses: (boolean | undefined)[] = [];
+  readonly observed: boolean[];
+  abstract get comparison(): Symbol[];
+  abstract get prediction(): Prediction;
+  abstract get matched(): boolean;
+  protected abstract observe(): void;
+  protected abstract changeStage(): void;
+  protected abstract step(): void;
+  constructor(readonly level: Plan<T>) {
+    this.observed = Array(level.id === 6 ? 3 : 2).fill(false);
+  }
   get stage() {
     return this.level.stages[this.index];
+  }
+  get asking() {
+    return !this.started && !this.next && !this.result && this.guesses[this.index] === undefined;
+  }
+  get predictions() {
+    return this.guesses.filter(Boolean).length;
+  }
+  get needed() {
+    return Math.floor(this.level.stages.length / 2) + 1;
+  }
+  predict(index: number) {
+    if (!this.asking || !this.prediction.choices[index]) return;
+    this.picked = index;
+    this.guesses[this.index] = this.prediction.key === index;
+    this.idle = 0;
+  }
+  begin() {
+    this.started = true;
+    this.moves++;
+    this.guesses[this.index] ??= false;
   }
   get compared() {
     return this.observed.every(Boolean);
   }
-  protected notice(first: boolean, second: boolean) {
-    this.observed[0] ||= first;
-    this.observed[1] ||= second;
+  protected notice(...samples: boolean[]) {
+    samples.forEach((seen, i) => {
+      this.observed[i] ||= seen;
+    });
   }
-  abstract get comparison(): 'slide' | 'height' | 'turn' | 'pair' | 'material' | 'sight' | 'shade';
-  protected abstract observe(): void;
-  abstract get matched(): boolean;
-  abstract get accuracy(): number;
-  protected abstract changeStage(): void;
-  protected abstract step(): void;
   protected check() {
-    if (!this.matched) this.held = this.best = 0;
+    if (!this.matched) this.held = 0;
   }
   private advance() {
     this.next = 0;
     if (this.index + 1 === this.level.stages.length) {
       this.result = {
-        stars: [true, this.precision >= bullseye, this.compared],
+        stars: [true, this.predictions >= this.needed, this.compared],
         seconds: Math.round(this.elapsed * 10) / 10,
         moves: this.moves,
-        accuracy: this.precision,
+        predictions: this.predictions,
+        observations: this.observed.filter(Boolean).length,
       };
       return;
     }
     this.index++;
-    this.lit = this.held = this.best = this.idle = this.stageTime = 0;
+    this.picked = undefined;
+    this.lit = this.held = this.idle = this.stageTime = 0;
     this.started = false;
     this.changeStage();
   }
@@ -70,27 +129,18 @@ export abstract class Run<T> {
     this.idle += dt;
     this.stageTime += dt;
     if (this.next) {
-      // Keep the solved picture under the finger. Start the beat on release.
       if (pressed) this.next = this.age + 0.45;
       else if (this.age >= this.next) this.advance();
       return;
     }
     this.step();
-    if (this.showing) return;
-    if (this.started) {
-      this.elapsed += dt;
-      // Count the visible effects of the player's own actions. The guide
-      // cannot collect an observation, and neither time nor retries cost one.
-      if (!this.compared) this.observe();
-    }
-    this.lit = clamp(this.lit + dt * (this.matched ? 1 / 0.16 : -1 / 0.1));
-    if (!this.matched || !this.started) return;
+    if (!this.started) return;
+    this.elapsed += dt;
+    if (!this.compared) this.observe();
+    this.lit = Math.max(0, Math.min(1, this.lit + dt * (this.matched ? 1 / 0.16 : -1 / 0.1)));
+    if (!this.matched) return;
     this.held += dt;
-    this.best = Math.max(this.best, this.accuracy);
     if (this.held + 1e-8 < 1) return;
-    // Precision uses the best aim in each completed hold.
-    this.aims.push(this.best);
-    this.precision = Math.min(this.precision, this.best);
     if (pressed || this.index + 1 < this.level.stages.length) this.next = this.age + 0.45;
     else this.advance();
   }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { levels } from '../../games/light/levels';
 import { cast, expose, match, project } from './optics';
 import { Trial, dt, value } from './trial';
+import { halfBand, travel } from './rail';
 
 describe('the receiving screen', () => {
   it('maps every corner onto a straight ray before clipping the shadow at the table', () => {
@@ -28,96 +29,123 @@ describe('the receiving screen', () => {
   });
   it('requires an uninterrupted second, even if a drag leaves and re-enters between ticks', () => {
     const p = new Trial(levels[0]),
-      k = value(p.stage.goal, p.stage.axis);
-    p.started = true;
-    p.set(k);
-    for (let i = 0; i < 59; i++) p.tick();
+      k = p.position(0, p.stage.goal);
+    p.begin();
+    p.move(k);
+    for (let j = 0; j < 59; j++) p.tick();
     expect(p.next).toBe(0);
     expect(p.held).toBeCloseTo(1 - dt);
-    p.set(57);
-    p.set(k);
+    p.move(1);
+    p.move(k);
     expect(p.held).toBe(0);
-    for (let i = 0; i < 60; i++) p.tick();
+    for (let j = 0; j < 60; j++) p.tick();
     expect(p.next).toBeGreaterThan(p.age);
   });
-  it('cannot solve the opening by watching the demonstration', () => {
-    const p = new Trial(levels[0]);
-    p.set(value(p.stage.goal, p.stage.axis));
-    for (let i = 0; i < 900; i++) p.tick();
-    expect(p.held).toBe(0);
-    expect(p.result).toBeUndefined();
-    expect(p.elapsed).toBe(0);
-  });
 });
 
-describe('measurement on the distance rails', () => {
-  it('doubles the real height by moving only the light source', () => {
+describe('Rails and rulers', () => {
+  it('doubles the actual height, then shortens the shadow by raising the lamp', () => {
+    const [first, rise] = levels[1].stages;
     const p = new Trial(levels[1]);
-    expect(p.height).toBe(175);
-    expect(p.wanted).toBe(350);
-    const piece = structuredClone(p.frame.pieces);
-    let h = p.height;
-    for (let k = 0; k <= 304; k += 4) {
-      p.set(k);
-      expect(p.height).toBeGreaterThanOrEqual(h);
-      h = p.height;
+    const before = p.height;
+    p.move(p.position(0, first.goal));
+    expect(p.frame.pieces).toEqual(first.start.pieces);
+    expect(p.height).toBe(2 * before);
+    expect(first.goal).toEqual(rise.start);
+    const q = new Trial({ id: 2, stages: [rise] });
+    const initial = q.height;
+    q.move(q.position(0, rise.goal));
+    expect(q.frame.lamp.h).toBeGreaterThan(rise.start.lamp.h);
+    expect(q.height).toBeLessThan(initial);
+    expect(q.frame.lamp.d).toBe(rise.start.lamp.d);
+  });
+  it('resolves even the final tiny motion instead of jumping the lamp to the answer', () => {
+    for (const stage of levels[1].stages) {
+      const p = new Trial({ id: 2, stages: [stage] });
+      const to = p.position(0, stage.goal);
+      let last = -Infinity;
+      for (const t of [0, to - 0.105, to - 0.099, to - 0.04, to, to + 0.04, to + 0.099, to + 0.105, 1]) {
+        p.move(t);
+        const k = value(p.frame, stage.axis);
+        expect(k).toBeGreaterThan(last);
+        expect(p.position()).toBeCloseTo(t, 8);
+        expect(p.matched).toBe(Math.abs(t - to) < 0.1);
+        if (t !== to) expect(k).not.toEqual(value(stage.goal, stage.axis));
+        last = k;
+      }
+      expect(p.height).toBeLessThan(400);
     }
-    expect(p.frame.pieces).toEqual(piece);
-    expect(p.frame.screen).toBe(594);
   });
-  it('makes a smaller, sharper shadow as the card approaches the screen', () => {
-    const p = new Trial(levels[2]);
-    p.set(158);
-    const before = p.shadows[0],
-      h = p.height;
-    p.set(355);
-    expect(p.height).toBeLessThan(h);
-    expect(p.shadows[0].blur).toBeLessThan(before.blur);
-    expect(p.frame.screen).toBe(594);
-    expect(p.frame.lamp).toEqual(p.stage.start.lamp);
-  });
-  it('keeps the comparison fixed when moving the screen itself', () => {
-    const p = new Trial({ ...levels[2], stages: levels[2].stages.filter((s) => s.axis === 'wall') });
-    const wanted = p.wanted,
-      h = p.height;
-    p.set(p.stage.goal.screen);
-    expect(p.wanted).toBe(wanted);
-    expect(p.height).toBeLessThan(h);
-    expect(p.score).toBe(1);
-    expect(p.frame.pieces).toEqual(p.stage.start.pieces);
-  });
-});
-
-describe('ruler detents', () => {
-  it('uses the same five percent band for every height and centres both the picture and the labels', () => {
-    for (const level of levels.slice(1, 3))
-      for (const s of level.stages) {
-        const trial = new Trial({ ...level, stages: [s] });
-        let inside = false,
-          outside = false;
-        for (let k = s.range[0]; k <= s.range[1]; k += 0.5) {
-          trial.set(k);
-          const error = trial.error;
-          if (error < 0.042 || error > 0.061) continue;
-          trial.set(k, 0, true);
-          if (error <= 0.05) {
-            expect(trial.height).toBe(trial.wanted);
-            expect(trial.score).toBe(1);
-            expect(trial.accuracy).toBeLessThan(0.94);
-            inside = true;
-          } else {
-            expect(trial.matched).toBe(false);
-            outside = true;
+  it('skips the end stops and leaves a finger-sized match on every continuous rail', () => {
+    for (const level of levels.slice(0, 5))
+      for (const stage of level.stages) {
+        const p = new Trial({ ...level, stages: [stage] });
+        expect(p.matched).toBe(false);
+        if (stage.axis === 'distance')
+          for (const a of [0, 1])
+            for (const b of [0, 1]) {
+              p.move(a);
+              p.move(b, 1);
+              expect(p.matched).toBe(false);
+            }
+        if (stage.axis === 'turn') p.select(p.prediction.key);
+        const targets = stage.second
+          ? [p.position(0, stage.goal), p.position(1, stage.goal)]
+          : [p.position(0, stage.goal)];
+        targets.forEach((k, i) => p.move(k, i));
+        targets.forEach((t, i) => {
+          const [lo, hi] = i ? stage.second! : stage.range;
+          const physical = (value(stage.goal, stage.axis, i) - lo) / (hi - lo);
+          for (const v of [physical, t]) {
+            expect(v).toBeGreaterThan(0.15);
+            expect(v).toBeLessThan(0.85);
           }
-        }
-        expect(inside && outside, s.axis).toBe(true);
+          for (const step of [-1, 1]) {
+            p.move(t + step * halfBand, i);
+            expect(p.matched, level.id + ' boundary on ' + stage.axis).toBe(true);
+            p.move(t + step * (halfBand + 0.001), i);
+            expect(p.matched).toBe(false);
+            p.move(t, i);
+          }
+          for (const unit of [320 / 1024, 261 / 844, 324 / 844, 702 / 844, 1, 1.5]) {
+            const length = travel * unit,
+              band = 2 * halfBand * length;
+            expect(band).toBeGreaterThanOrEqual(24);
+            expect(band).toBeLessThanOrEqual(length / 4);
+          }
+        });
       }
   });
-  it('ends the lamp rail at double height, without overrunning the screen', () => {
-    const p = new Trial(levels[1]);
-    p.set(1e3);
-    expect(p.height).toBe(350);
-    expect(p.frame.pieces[0].d - p.frame.lamp.d).toBeGreaterThan(72);
-    expect(Math.max(...p.shadows[0].shadow.map((point) => point.y))).toBeCloseTo(350);
+  it('moving the card away shortens and sharpens the shadow, moving the screen away enlarges it', () => {
+    const p = new Trial(levels[2]),
+      h = p.height,
+      blur = p.shadows[0].blur;
+    p.move(1);
+    expect(p.height).toBeLessThan(h);
+    expect(p.shadows[0].blur).toBeLessThan(blur);
+    const card = structuredClone(p.frame.pieces),
+      height = p.height;
+    p.move(1, 1);
+    expect(p.height).toBeGreaterThan(height);
+    expect(p.frame.pieces).toEqual(card);
+    expect(p.frame.lamp).toEqual(p.stage.start.lamp);
+  });
+  it('offers two solutions, then needs both handles and never a shove to the end', () => {
+    expect(levels[2].stages).toHaveLength(3);
+    levels[2].stages.forEach((stage, n) => {
+      for (const i of [0, 1]) {
+        const p = new Trial({ id: 3, stages: [stage] });
+        const delta = p.position(1, stage.goal) - p.position(0, stage.goal);
+        p.move(p.position(1 - i) + (i ? delta : -delta), i);
+        expect(p.matched).toBe(n < 2);
+        p.move(0, i);
+        expect(p.matched).toBe(false);
+        p.move(1, i);
+        expect(p.matched).toBe(false);
+        p.move(p.position(0, stage.goal));
+        p.move(p.position(1, stage.goal), 1);
+        expect(p.matched).toBe(true);
+      }
+    });
   });
 });

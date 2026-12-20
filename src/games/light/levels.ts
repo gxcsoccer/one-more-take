@@ -10,54 +10,53 @@ const table = (z: number): Frame => ({
 const slide = (from: number, to: number): Task => ({
   start: table(from),
   goal: table(to),
-  range: [-87, 93],
+  range: [-86, 86],
   axis: 'slide',
 });
 
-// H = post + (post - lamp) · (screen - post distance) / (post distance - lamp distance).
-// The stop at 350 doubles the 175 cm start and keeps the lamp clear of the card.
-const postHeight = 60 + (115 * 360) / 594;
-const twice = 360 - (234 * (postHeight - 60)) / (350 - postHeight);
-function experiment(axis: 'lamp' | 'rise' | 'object' | 'wall', from: number, to: number, fixed: number): Task {
-  const frame = (k: number): Frame => {
-    const beam = axis === 'lamp' || axis === 'rise';
-    const lamp = beam
-      ? { d: axis === 'rise' ? fixed : k, z: 0, h: axis === 'rise' ? k : fixed, size: 60 / 145 }
-      : { d: 0, z: 0, h: 97 };
-    const screen = beam ? 594 : axis === 'wall' ? k : fixed;
-    return {
-      lamp,
-      screen,
-      pieces: [
-        {
-          d: beam ? 360 : axis === 'wall' ? fixed : k,
-          z: 0,
-          scale: (beam ? postHeight : 166) / 215,
-          outline: post,
-          sprite: 'post-opaque',
-          opacity: 0.99,
-        },
-      ],
-    };
-  };
-  const range: [number, number] =
-    axis === 'lamp'
-      ? [0, twice]
-      : axis === 'rise'
-        ? [60, 128]
-        : axis === 'object'
-          ? [155, Math.min(fixed - 204, 380)]
-          : [Math.max(fixed + 207, 418), 600];
-  return { start: frame(from), goal: frame(to), axis, range };
+// First double a 120 cm shadow, then raise the light to shorten it.
+// The lamp still has room to travel in both directions at every match.
+const distance = 216,
+  wall = 594;
+const postHeight = 40 + (80 * distance) / wall;
+const twice = distance - ((wall - distance) * (postHeight - 40)) / (240 - postHeight);
+const higher = postHeight - ((160 - postHeight) * (distance - twice)) / (wall - distance);
+
+function experiment(axis: 'lamp' | 'rise', from: number, to: number, fixed: number): Task {
+  const frame = (k: number): Frame => ({
+    lamp: { d: axis === 'rise' ? fixed : k, z: 0, h: axis === 'rise' ? k : fixed, size: 0.34 },
+    screen: wall,
+    pieces: [{ d: distance, z: 0, scale: postHeight / 215, outline: post, sprite: 'post-opaque', opacity: 0.99 }],
+  });
+  return { start: frame(from), goal: frame(to), axis, range: axis === 'rise' ? [36, 68] : [0, 182] };
 }
 
-function turn(a: number, angle: number, b: number, goal: number): Task {
+// The first two outlines each have a solution with either handle alone.
+// The last starts with a small gap and needs both a nearer card and a
+// farther screen. The lamp never moves during these three experiments.
+function distances(a: number, b: number, u: number, v: number): Task {
+  const span = 1.44;
+  const frame = (x: number, y: number): Frame => ({
+    lamp: { d: 0, z: 0, h: 96 },
+    screen: 424 * span ** y,
+    pieces: [{ d: 170 * span ** x, z: 0, scale: 153 / 215, outline: post, sprite: 'post-opaque', opacity: 0.99 }],
+  });
+  return {
+    start: frame(a, b),
+    goal: frame(u, v),
+    axis: 'distance',
+    range: [170, 170 * span],
+    second: [424, 424 * span],
+  };
+}
+
+function turn(a: number, b: number, degrees: number): Task {
   const frame = (i: number, yaw: number): Frame => ({
     lamp: { d: 0, z: 0, h: 145 },
     screen: 594,
     pieces: [{ ...selection[i], yaw }],
   });
-  return { start: frame(a, angle), goal: frame(b, goal), axis: 'turn', range: [0, Math.PI / 2] };
+  return { start: frame(a, 0), goal: frame(b, (degrees * Math.PI) / 180), axis: 'turn', range: [0, Math.PI / 2] };
 }
 function pair(a: number, b: number, x: number, y: number): Task {
   const frame = (u: number, v: number): Frame => ({
@@ -95,33 +94,21 @@ function material(a: number, b: number, x: number, y: number): Task {
   };
   return { start: frame(a, b), goal: frame(x, y), axis: 'material', range: [0, 2] };
 }
-const edge = Math.PI / 2;
 export const levels: Level[] = [
-  { id: 1, objectives: ['L02'], stages: [slide(54, -18.5), slide(-18.5, 69), slide(69, -74)] },
+  { id: 1, stages: [slide(54, -16), slide(-16, 46), slide(46, -48)] },
   {
     id: 2,
-    objectives: ['L04', 'L05', 'I03'],
-    stages: [experiment('lamp', 0, twice, 60), experiment('rise', 60, 101, twice), experiment('lamp', twice, 122, 101)],
-  },
-  {
-    id: 3,
-    objectives: ['L04', 'L05', 'I03'],
     stages: [
-      experiment('object', 360, 174, 594),
-      experiment('wall', 594, 451, 174),
-      experiment('object', 174, 235, 451),
-      experiment('wall', 451, 579, 235),
+      experiment('lamp', 0, twice, 40),
+      experiment('rise', 40, higher, twice),
+      experiment('lamp', twice, 89, higher),
     ],
   },
   {
-    id: 4,
-    objectives: ['L03'],
-    stages: [turn(2, 0.6, 0, 0), turn(0, 0, 0, edge), turn(0, edge, 1, 0), turn(1, 0, 2, 0)],
+    id: 3,
+    stages: [distances(0.75, 0.23, 0.59, 0.41), distances(0.19, 0.76, 0.41, 0.59), distances(0.86, 0.14, 0.29, 0.71)],
   },
-  {
-    id: 5,
-    objectives: ['L03'],
-    stages: [pair(191, 266, 78, 360), pair(78, 360, 130, 328), pair(130, 328, 88, 270)],
-  },
-  { id: 6, objectives: ['L02'], stages: [material(2, 0, 0, 1), material(0, 1, 1, 0), material(1, 0, 2, 1)] },
+  { id: 4, stages: [turn(2, 0, 54), turn(0, 0, 72), turn(0, 1, 48), turn(1, 2, 62)] },
+  { id: 5, stages: [pair(191, 266, 102, 345), pair(102, 345, 146, 315), pair(146, 315, 113, 291)] },
+  { id: 6, stages: [material(2, 0, 0, 1), material(0, 1, 1, 2), material(1, 2, 0, 1)] },
 ];

@@ -1,7 +1,7 @@
 import { materials, densities } from '../../sim/light/cards';
 import type { Control } from './control';
 import { dot, glow, type Brush } from '../../kit/sprites';
-import { clamp, ease, type Cast, type Frame, type Piece, type Source } from '../../sim/light/optics';
+import { clamp, ease, width, height, type Cast, type Frame, type Piece, type Source } from '../../sim/light/optics';
 import type { Trial } from '../../sim/light/trial';
 import { distance, type Point } from '../../sim/beam';
 import { at, gradient, path, stroke, type Art } from './art';
@@ -60,7 +60,7 @@ function trace(c: Brush, p: Trial, control: Control) {
         return dx > 1e-6 || (Math.abs(dx) < 1e-6 && a.end.y > b.end.y) ? a : b;
       });
       const q = best.end;
-      if (q.y < 0 || q.y > 400 || Math.abs(q.x) > 159) continue;
+      if (q.y < 0 || q.y > height || Math.abs(q.x) > width / 2) continue;
       c.save();
       c.globalAlpha = control.rays * s.opacity;
       const line = path([l, best.wall], false);
@@ -175,10 +175,12 @@ function screen(c: Brush, art: Art, p: Trial) {
   const f = p.frame,
     w = at(f.screen),
     { x, y } = w;
-  art.draw(c, 'screen', x, y);
-  const plane = (art.assets.screen as { plane?: number[][] }).plane!;
+  // The sprite includes a seven-unit bottom lip. The active plane
+  // uses the identical 0..height rectangle sampled by expose().
+  art.draw(c, 'screen', x, y + 7);
+  const half = width / 2;
   c.save();
-  c.clip(path(plane.map(([u, v]) => ({ x: x + u, y: y + v }))));
+  c.clip(path([at(f.screen, -half, height), at(f.screen, half, height), at(f.screen, half), at(f.screen, -half)]));
   c.fillStyle = gradient(c, at(f.screen, -150, 396), w, '#777c79', '#baab7c', '#ba9961');
   c.fillRect(x - 167, y - 456, 336, 504);
   glow(c, x - 35, y - 177, 320, '255,224,148', 0.83, 1.06);
@@ -203,7 +205,7 @@ function screen(c: Brush, art: Art, p: Trial) {
   const goals = both ? [union(targets)] : targets;
   masks.forEach((solid, i) => {
     const s = p.shadows[i],
-      clear = p.material && s.opacity < 0.14;
+      clear = p.material && s.opacity <= densities[2] + 0.005;
     c.save();
     c.globalAlpha = both ? 1 : s.opacity;
     c.shadowBlur = s.blur * Math.abs(c.getTransform().a) * 2;
@@ -269,7 +271,7 @@ function piece(c: Brush, art: Art, q: Piece) {
   } else {
     const family = q.sprite.split('-')[0];
     if (art.images[family + '-frost']) {
-      const group = q.opacity <= 0.46 ? 1 : 0;
+      const group = q.opacity <= densities[1] ? 1 : 0;
       const u = clamp((q.opacity - densities[group + 1]) / (densities[group] - densities[group + 1]));
       art.draw(c, family + '-' + materials[group + 1], foot.x, foot.y, q.scale, q.scale, 1 - u);
       art.draw(c, family + '-' + materials[group], foot.x, foot.y, q.scale, q.scale, u);
@@ -279,7 +281,7 @@ function piece(c: Brush, art: Art, q: Piece) {
 }
 function preview(c: Brush, art: Art, p: Trial) {
   c.save();
-  c.translate(802, 667);
+  c.translate(802, 631);
   c.scale(0.43, 0.43);
   c.fillStyle = '#ffe7a9';
   c.strokeStyle = '#efb973';
@@ -294,13 +296,13 @@ function preview(c: Brush, art: Art, p: Trial) {
     c.globalAlpha = target.opacity;
     const sample = path(target.shadow.map((q) => ({ x: q.x, y: 98 - 0.79 * Math.max(0, q.y) })));
     c.fill(sample);
-    if (target.opacity < 0.12) {
+    if (target.opacity <= densities[2] + 0.005) {
       c.globalAlpha = 0.82;
       stroke(c, sample, '#664f3c', 4.7);
     }
   }
   c.restore();
-  art.draw(c, 'join', 802, 604, 0.57);
+  art.draw(c, 'join', 802, 568, 0.57);
 }
 
 export function projector(c: Brush, art: Art, p: Trial, control: Control) {
@@ -323,8 +325,9 @@ export function projector(c: Brush, art: Art, p: Trial, control: Control) {
     c.restore();
   };
   if (axis === 'slide') art.draw(c, 'rail', 169, 595, 0.86, 0.91);
-  else if (p.measuring && axis !== 'rise') rail(...p.stage.range, 0, axis === 'lamp' ? -40 * scale : 0);
-  else if (axis === 'pair') f.pieces.forEach((q, i) => rail(...p.range(i), q.z));
+  else if (axis === 'lamp') rail(...p.stage.range, 0, -40 * scale);
+  else if (axis === 'distance') rail(...p.stage.range);
+  else if (axis === 'pair') f.pieces.forEach((q, i) => rail(...(i ? p.stage.second! : p.stage.range), q.z));
   cone(c, f, p.shadows, p.age);
   const wobble = shake(control.warning, p.age);
   c.save();
@@ -338,10 +341,10 @@ export function projector(c: Brush, art: Art, p: Trial, control: Control) {
     c.restore();
   }
   if (p.measuring) measure(c, art, p);
-  if (p.material) preview(c, art, p);
+  if (p.material && !p.result) preview(c, art, p);
   trace(c, p, control);
-  if (grip && !reduced.matches && (axis === 'wall' || axis === 'object')) {
-    const q = axis === 'wall' ? at(f.screen, 0, 16) : at(f.pieces[0].d, 0, 8);
+  if (grip && !reduced.matches && axis === 'distance') {
+    const q = control.drag?.index ? at(f.screen, 0, 16) : at(f.pieces[0].d, 0, 8);
     glow(c, q.x, q.y, 79, '255,220,129', 0.36 * grip);
   }
   if (f.lamp.size) {
@@ -376,9 +379,9 @@ function measure(c: Brush, art: Art, p: Trial) {
     [p.height, -1],
     [p.wanted, 1],
   ]) {
-    const a = at(wall, side * 128, n),
+    const a = at(wall, side * 92, n),
       b = at(wall, side * 23, n);
-    const x = a.x + side * 14,
+    const x = a.x + side * 7,
       y = a.y;
     c.save();
     if (side === 1) c.setLineDash([6, 5]);

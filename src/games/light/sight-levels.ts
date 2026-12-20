@@ -5,59 +5,56 @@ const targets: Subject[] = [
   { kind: 'vessel', x: 610, y: 287 },
   { kind: 'sphere', x: 888, y: 451 },
 ];
+
 const seeing: Route[] = [
   {
     targets: targets.slice(0, 2),
+    ask: 'vessel',
     tools: ['lamp'],
     start: {
       lamp: { x: 265, y: 254 },
       eye: { x: 713, y: 475 },
       gate: { x: 610, y: 364, scale: 0.9 },
     },
-    demo: [{ x: 410, y: 431 }],
   },
   {
     targets,
+    ask: 'sphere',
     tools: ['gate'],
     start: {
       lamp: { x: 550, y: 598 },
-      eye: { x: 790, y: 518 },
-      gate: { x: 597, y: 382, scale: 0.9 },
+      eye: { x: 780, y: 590 },
+      gate: { x: 700, y: 339, scale: 0.92 },
     },
-    demo: [{ x: 614, y: 195.7 }],
   },
 ];
 
-function night(tools: Route['tools'], x: number, y: number, top: number, h: number, demo: Route['demo']): Route {
+function night(ask: Route['ask'], tools: Route['tools'], x: number, y: number, top: number, h: number): Route {
   return {
+    ask,
     tools,
-    demo,
     targets: [
       { kind: 'vessel', x: 568, y: 285 },
-      { kind: 'sphere', x: 893, y: 335 },
+      { kind: 'sphere', x: 893, y: 257 },
     ],
     start: {
       lamp: { x, y },
-      eye: { x: 616, y: 544 },
+      eye: { x: 623, y: 601 },
       gate: { x: 568, y: 350, scale: 0.8 },
       shield: { x: 733, y: top, w: 26, h },
-      photo: { x: 889, y: 537 },
+      flower: { x: 889, y: 564 },
     },
   };
 }
 export const sightLevels: SightLevel[] = [
-  { id: 7, sight: true, objectives: ['L01'], stages: seeing },
+  { id: 7, sight: true, stages: seeing },
   {
     id: 8,
     sight: true,
-    objectives: ['L01', 'L02', 'I04'],
     stages: [
-      night(['shield'], 470, 576, 341, 143, [{ x: 746, y: 555 }]),
-      night(['lamp'], 514, 414, 493, 108, [{ x: 495, y: 454 }]),
-      night(['lamp', 'shield'], 155, 455, 343, 119, [
-        { x: 366, y: 531 },
-        { x: 746, y: 465 },
-      ]),
+      night('sphere', ['shield'], 470, 576, 341, 212),
+      night('vessel', ['lamp'], 514, 414, 493, 108),
+      night('sphere', ['lamp', 'shield'], 155, 455, 343, 143),
     ],
   },
 ];
