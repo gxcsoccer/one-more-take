@@ -173,7 +173,6 @@ export function display(art: Art, choose: Choose) {
       result: p.won && {
         stars: p.won.stars,
         time: p.age - p.won.age,
-        y: -244 * p.level.scale,
         shortfall: (i) => (i === 2 ? Math.floor(p.store) + ' / ' + mark(p) : '0 / 1'),
         detail(ctx) {
           ctx.scale(1.25, 1.25);
