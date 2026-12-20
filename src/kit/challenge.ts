@@ -1,18 +1,9 @@
 import './challenge.css';
 import type { Question } from './quiz';
 import { settings, storeSettings } from './save';
-import { challengeBook } from './world';
+import { challengeBook, positions } from './world';
 
-function order(q: Question) {
-  const out = q.options.map((_, i) => i);
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-// Opened explicitly after the final bloom. Language changes, retries and a
+// Opened explicitly after a world's last level. Language changes, retries and a
 // second visit keep the original answers independent of the shuffled positions.
 export function challenge(id: string, bank: Question[], picture: (q: Question) => HTMLElement | undefined) {
   const book = challengeBook(id, bank);
@@ -20,6 +11,7 @@ export function challenge(id: string, bank: Question[], picture: (q: Question) =
   panel.className = 'challenge';
   panel.setAttribute('aria-labelledby', 'challenge-title');
   const prefs = settings();
+  let order = positions(bank);
   let n = 0,
     choices: number[] = [],
     selection: number | undefined;
@@ -32,7 +24,7 @@ export function challenge(id: string, bank: Question[], picture: (q: Question) =
   }
   function show(index: number) {
     n = index;
-    choices = bank[n] ? order(bank[n]) : [];
+    choices = order[n] ?? [];
     selection = undefined;
     render();
   }
@@ -64,7 +56,7 @@ export function challenge(id: string, bank: Question[], picture: (q: Question) =
     if (!q) {
       title.textContent = say('首次答对 ', 'Right on the first try ') + book.score + ' / ' + bank.length;
       const ask = document.createElement('label');
-      ask.textContent = say('关于植物，你还想知道什么？', 'What else do you want to find out?');
+      ask.textContent = say('你还想知道什么？', 'What else do you want to find out?');
       const note = document.createElement('textarea');
       note.rows = 3;
       note.maxLength = 280;
@@ -77,7 +69,14 @@ export function challenge(id: string, bank: Question[], picture: (q: Question) =
       where.textContent = say('这个问题只留在这台设备上。', 'Your question stays on this device.');
       const row = document.createElement('footer');
       row.append(
-        button(say('再练一次', 'Practise again'), () => show(0), 'review'),
+        button(
+          say('再练一次', 'Practise again'),
+          () => {
+            order = positions(bank);
+            show(0);
+          },
+          'review'
+        ),
         button(say('完成', 'Done'), () => panel.close(), 'go')
       );
       panel.append(title, ask, where, row);

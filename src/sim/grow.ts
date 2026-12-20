@@ -5,7 +5,9 @@ export const capacity = 48,
   bloomCost = 8,
   starMark = 23;
 export const flowSpeed = 306;
-export const leafCost = 4;
+export const leafCost = 4,
+  seedReserve = 14;
+export const mark = (p: Plant) => p.level.mark ?? starMark;
 export type Point = { x: number; y: number };
 export type Oval = Point & { rx: number; ry: number };
 export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
@@ -53,6 +55,10 @@ export interface Level {
   rocks: Oval[];
   goals: Point[];
   fork?: number;
+  starter?: boolean;
+  span?: number;
+  depth?: number;
+  mark?: number;
   gust: number;
   store: number;
   stemCost: number;
@@ -83,7 +89,8 @@ type Drag = {
   shoot?: Shoot;
   leaf?: Leaf;
   kind: 'ready' | 'root' | 'stem' | 'leaf';
-  blocked?: 'sugar' | 'stone' | 'water';
+  blocked?: 'sugar' | 'stone' | 'water' | 'occupied';
+  refused?: boolean;
 };
 export type Stars = [boolean, boolean, boolean];
 export type Sample = [number, number, number]; // available light, water at the stem, stored sugar
@@ -110,6 +117,14 @@ export interface Plant {
   won?: { age: number; stars: Stars };
   income: number;
   refusal: number;
+  reserve: number;
+  paying: number;
+  paidAt: number;
+  hungry: number;
+  reminded: boolean;
+  remind?: Bud & { at: number };
+  flash?: { at: number; rock: Oval };
+  need?: Point & { at: number; kind: 'water' | 'occupied' };
   dim?: Shoot | Axis;
   shortAt?: Point;
   ripple?: Point & { at: number };
@@ -122,7 +137,7 @@ export function sprout(level: Level): Plant {
     path = [seed];
   for (let i = 1; i <= 19; i++) push(stem, { x: -5 * Math.sin(i * 0.25), y: -4 * i });
   for (let i = 1; i <= 13; i++) push(path, { x: 4 * Math.sin(i / 3) - i * 0.52, y: 3.6 * i });
-  return {
+  const p: Plant = {
     level,
     shoots: [{ path: stem, start: 0, goal: level.goals[0] }],
     roots: [{ path, start: 0 }],
@@ -142,26 +157,66 @@ export function sprout(level: Level): Plant {
     flattened: false,
     income: -1,
     refusal: -1,
+    reserve: seedReserve,
+    paying: 0,
+    paidAt: -1,
+    hungry: 0,
+    reminded: false,
     samples: [],
     stride: 30,
   };
+  if (level.starter) {
+    // A second root, visibly reaching a small spring, keeps the first
+    // blade working while the child experiments with the loose root.
+    const w = p.water[1];
+    const extra = [seed];
+    for (let i = 1; i <= 30; i++) push(extra, { x: (w.x * i) / 30, y: w.y * Math.sqrt(i / 30) });
+    p.roots.push({ path: extra, start: 0 });
+    w.route = extra.slice();
+    w.since = -1;
+    p.spread.right = w.x;
+    p.leaves.push({
+      joint: along(stem, 55),
+      shoot: p.shoots[0],
+      side: 1,
+      length: 131,
+      open: 1,
+      droop: 0,
+      lit: true,
+      shade: 0,
+      wet: true,
+      made: 0.83,
+    });
+  }
+  return p;
 }
 export const phase = (p: Plant) => p.time % (p.level.day + p.level.night);
 export const night = (p: Plant) => phase(p) >= p.level.day;
 export function sun(p: Plant) {
-  const k = clamp(phase(p) / p.level.day);
+  const time = phase(p);
+  const k = clamp(time / p.level.day);
   const arc = Math.sin(Math.PI * k);
-  if (p.level.light === 'low') return { x: 399 - 34 * k, y: -263 - 6 * arc };
-  if (p.level.light === 'ridge') return { x: 478 - 202 * k, y: -303 - 85 * arc };
-  return { x: 401 - 802 * k, y: -292 - 77 * arc };
+  const disc =
+    p.level.light === 'low'
+      ? { x: 399 - 34 * k, y: -263 - 6 * arc }
+      : p.level.light === 'ridge'
+        ? { x: 478 - 202 * k, y: -303 - 85 * arc }
+        : { x: 401 - 802 * k, y: -292 - 77 * arc };
+  // The low and ridge paths stay on the right. They still have to
+  // disappear behind the hills before nightfall.
+  const descent = smooth((k - 0.81) / 0.19);
+  disc.y += (-42 - disc.y) * descent;
+  return disc;
 }
-export function shadow(p: Plant, x: number) {
-  const w = p.level.wall,
-    light = sun(p);
-  if (light.x <= w.x || light.y >= w.y || x > w.x) return Infinity;
+export function shadow(p: Plant, x: number, light = sun(p)) {
+  const w = p.level.wall;
+  if (light.x <= w.x || x > w.x) return Infinity;
   return w.y + ((w.x - x) * (w.y - light.y)) / (light.x - w.x);
 }
-export const lit = (p: Plant, q: Point) => !night(p) && q.y < shadow(p, q.x);
+export function lit(p: Plant, q: Point) {
+  const light = sun(p);
+  return !night(p) && light.y < -106 * p.level.scale && q.y < shadow(p, q.x, light);
+}
 export const height = (p: Plant) => Math.max(...p.shoots.map((s) => -tip(s.path).y));
 export function warning(p: Plant) {
   if (!p.level.gust || p.won) return 0;
@@ -170,11 +225,11 @@ export function warning(p: Plant) {
 export function world(p: Plant, q: Point): Point {
   const k = clamp(-q.y / 360);
   const sway = 5.7 * Math.sin(1.91 * p.age + 1.6 * k) * k;
-  const stop = q.x < 0 ? Math.max(0, Math.atan2(-q.y, -q.x) - 0.12) : 1.42;
+  const stop = q.x > 0 ? Math.max(0, Math.atan2(-q.y, q.x) - 0.12) : 1.42;
   const angle = Math.min(stop, p.wind * (0.92 + 0.57 * k)),
     c = Math.cos(angle),
     s = Math.sin(angle);
-  return { x: q.x * c + q.y * s + sway, y: q.y * c - q.x * s };
+  return { x: q.x * c - q.y * s + sway, y: q.y * c + q.x * s };
 }
 export function blade(p: Plant, leaf: Leaf) {
   const anchor = world(p, leaf.joint);
@@ -182,7 +237,7 @@ export function blade(p: Plant, leaf: Leaf) {
   const w = warning(p);
   const flutter = (w * (1 + 2 * w) * Math.sin(39 * p.age)) / leaf.length;
   const angle =
-    -0.35 + leaf.droop * 1.04 + flutter + 0.04 * Math.sin(3.08 * p.age + leaf.joint.s) - p.wind * leaf.side * 0.46;
+    -0.35 + leaf.droop * 1.04 + flutter + 0.04 * Math.sin(3.08 * p.age + leaf.joint.s) + p.wind * leaf.side * 0.46;
   const reach = (0.28 + smooth(leaf.open) * 0.72) * leaf.length;
   return {
     anchor,
@@ -205,13 +260,39 @@ export function scores(p: Plant): Stars {
   return [
     p.shoots.length === p.level.goals.length && p.shoots.every((s) => s.opened !== undefined),
     !p.wilted,
-    p.store > starMark,
+    p.store >= mark(p),
   ];
+}
+
+export type Bud = { shoot: Shoot; joint: Node; side: number };
+export function buds(p: Plant) {
+  const options: Bud[] = [];
+  for (const shoot of p.shoots) {
+    const end = tip(shoot.path);
+    for (let s = 55; s <= end.s - 12; s += 62) {
+      if (s < shoot.start) continue;
+      const joint = along(shoot.path, s);
+      for (const side of [-1, 1]) if (free(p, joint, side)) options.push({ shoot, joint, side });
+    }
+  }
+  return options;
+}
+export function budPoint(p: Plant, b: Bud) {
+  const a = world(p, b.joint);
+  return { x: a.x + b.side * 16, y: a.y - 6 };
+}
+function suggestLeaf(p: Plant, shoot: Shoot) {
+  if (p.reminded) return;
+  const where = tip(shoot.path);
+  const list = buds(p).sort((a, b) => dist(a.joint, where) - dist(b.joint, where));
+  if (!list.length) return;
+  p.remind = { ...list[0], at: p.age };
+  p.reminded = true;
 }
 
 // Hit testing projects every joint with the same wind transform used to draw it.
 // Direction, not which side of a tiny bud the finger landed on, chooses the move.
-export function begin(p: Plant, pos: Point, radius = 34) {
+export function begin(p: Plant, pos: Point, radius = 48) {
   if (p.won || p.drag) return false;
   let best = Infinity,
     closest = pos;
@@ -230,9 +311,24 @@ export function begin(p: Plant, pos: Point, radius = 34) {
   };
   for (const r of p.roots) test(r);
   for (const s of p.shoots) test(s, s);
+  for (const b of buds(p)) {
+    const display = budPoint(p, b);
+    const d = dist(display, pos);
+    if (d >= best) continue;
+    best = d;
+    closest = display;
+    hit = { from: pos, to: pos, kind: 'ready', moved: p.age, anchor: b.joint, shoot: b.shoot };
+  }
   if (!hit || best > radius || (p.flattened && pos.y < 0)) {
     p.ripple = { ...closest, at: p.age };
     return false;
+  }
+  p.remind = undefined;
+  // A forgiving press takes hold of the actual handle. Preserve the
+  // relative motion rather than teleporting the end to the finger.
+  if (best > 19) {
+    hit.from = closest;
+    hit.to = closest;
   }
   p.drag = hit;
   p.ripple = { ...closest, at: p.age };
@@ -264,12 +360,17 @@ export function release(p: Plant) {
     const at = d.shoot ? world(p, tip(d.shoot.path)) : tip(d.root!.path);
     p.ripple = { ...at, at: p.age };
   }
+  if (d?.kind === 'stem' && d.refused) {
+    if (++p.hungry >= 2) suggestLeaf(p, d.shoot!);
+  } else if (d && d.kind !== 'ready') p.hungry = 0;
   p.drag = undefined;
 }
 function spend(p: Plant, d: Drag, units: number) {
   // After bumping an empty store wait for a visible piece of growth. A
   // finger held down at zero must not swallow each arriving drop unseen.
-  if (p.store + 1e-6 < Math.max(units, d.blocked === 'sugar' ? 2.2 : 0)) {
+  const protect = d.kind !== 'leaf' && p.store + p.reserve - units < leafCost;
+  if (protect || p.store + 1e-6 < Math.max(units, d.blocked === 'sugar' ? 2.2 : 0)) {
+    d.refused = true;
     if (d.blocked !== 'sugar') {
       p.refusal = p.age;
       p.dim = d.shoot ?? d.root;
@@ -296,7 +397,9 @@ function rootStep(p: Plant, d: Drag) {
   // Compare headings before spending, independent of either step length.
   const reverses =
     prev && (q.x - a.x) * (a.x - prev.x) + (q.y - a.y) * (a.y - prev.y) < -0.72 * distance * dist(a, prev);
-  if (reverses || p.level.rocks.some((r) => inside(q, r, 6))) {
+  const rock = p.level.rocks.find((r) => inside(q, r, 6));
+  if (reverses || rock) {
+    if (rock && d.blocked !== 'stone') p.flash = { at: p.age, rock };
     if (d.blocked !== 'stone') p.ripple = { ...a, at: p.age };
     d.blocked = 'stone';
     return;
@@ -314,7 +417,7 @@ function rootStep(p: Plant, d: Drag) {
   span.left = Math.min(span.left, q.x);
   span.right = Math.max(span.right, q.x);
   span.depth = Math.max(span.depth, q.y);
-  p.support = clamp(Math.max((span.right - span.left) / 182, span.depth / 164));
+  p.support = clamp(Math.max((span.right - span.left) / (p.level.span ?? 182), span.depth / (p.level.depth ?? 164)));
   for (const w of p.water)
     if (inside(q, w, 0)) {
       if (!w.route) {
@@ -346,7 +449,10 @@ function stemStep(p: Plant, d: Drag) {
   const endY = split ? -p.level.fork! : g.y;
   if (shoot.opened !== undefined || a.y <= endY || d.to.y >= a.y) return;
   if (wetHeight(p) < 0) {
-    if (d.blocked !== 'water') p.ripple = { ...tip(p.roots[0].path), at: p.age };
+    if (d.blocked !== 'water') {
+      p.ripple = { ...tip(p.roots[0].path), at: p.age };
+      p.need = { ...d.to, at: p.age, kind: 'water' };
+    }
     d.blocked = 'water';
     return;
   }
@@ -368,7 +474,16 @@ function leafStep(p: Plant, d: Drag) {
   const side = Math.sign(d.to.x - d.from.x),
     joint = d.anchor;
   if (!d.leaf) {
-    if (!side || !free(p, joint, side) || !spend(p, d, leafCost)) return;
+    if (!side) return;
+    if (!free(p, joint, side)) {
+      if (d.blocked !== 'occupied') {
+        p.need = { ...d.to, at: p.age, kind: 'occupied' };
+        p.ripple = { ...world(p, joint), at: p.age };
+      }
+      d.blocked = 'occupied';
+      return;
+    }
+    if (!spend(p, d, leafCost)) return;
     d.leaf = {
       joint,
       shoot: d.shoot!,
@@ -391,7 +506,8 @@ function gust(p: Plant) {
   if (!period || p.ticks < period) return;
   const t = (p.ticks % period) * dt;
   if (t === 0) {
-    p.flattened = height(p) > 164 && p.support < 0.81;
+    const exposed = p.level.span ? height(p) > 112 || p.leaves.length >= 2 : height(p) > 164;
+    p.flattened = exposed && p.support < 0.81;
     if (p.flattened) {
       release(p);
       const top = p.leaves.reduce<Leaf | undefined>((a, b) => (!a || a.joint.y > b.joint.y ? b : a), undefined);
@@ -443,11 +559,21 @@ function supply(p: Plant) {
       p.gold.splice(i, 1);
     }
   }
-  // A seed can remobilise its reserves for a rescue root, a first leaf
-  // or a shoot trapped below the permanent shadow. No sugar is made by a
-  // dry or shaded leaf and the seed alone cannot pay for a bloom.
-  const rescue = wet < 0 || !p.leaves.length || (p.level.light === 'low' && !working);
-  if (rescue && !night(p) && p.store < leafCost + 1) p.store = Math.min(leafCost + 1, p.store + dt * 2.5);
+  // A visible, finite reserve is separate from photosynthesis. Credits
+  // arrive in half-unit pulses and are debited from the inner seed ring.
+  // A segment may cost less than one unit. Pay out the last fraction
+  // when the combined balance is already too small for another segment.
+  const limit = p.reserve < 1.5 ? leafCost + 1.5 : leafCost;
+  if (!working && !night(p) && p.reserve > 0 && p.store < limit) {
+    p.paying += dt;
+    if (p.paying >= 0.25) {
+      p.paying = 0;
+      const amount = Math.min(0.5, p.reserve, limit - p.store);
+      p.reserve -= amount;
+      p.store += amount;
+      p.paidAt = p.age;
+    }
+  } else p.paying = 0;
 }
 function observe(p: Plant) {
   // Sample the actual conditions at the plant, not the brightness of the
@@ -464,7 +590,10 @@ export function step(p: Plant) {
   p.age += dt;
   if (p.won) return;
   p.idle += dt;
-  if (!p.started) return;
+  if (!p.started) {
+    if (p.level.starter) supply(p);
+    return;
+  }
   p.time = ++p.ticks * dt;
   for (const w of p.water)
     if (w.route && w.stock > 0) {

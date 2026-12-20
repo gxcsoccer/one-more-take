@@ -4,6 +4,10 @@ import { levels } from '../games/grow/levels';
 import {
   along,
   begin,
+  buds,
+  leafCost,
+  seedReserve,
+  mark,
   bloomCost,
   capacity,
   dist,
@@ -29,7 +33,8 @@ import {
   type Shoot,
 } from './grow';
 
-const grow = (n = 1) => sprout(levels[n - 1]);
+// Exercise the bare seed on level 2. Level 1 now starts with a working leaf.
+const grow = (n = 2) => sprout(levels[n - 1]);
 function wait(p: Plant, t: number) {
   for (let i = 0; i < Math.round(t / dt); i++) step(p);
 }
@@ -82,7 +87,7 @@ describe('the three drags', () => {
       }
       expect(guide.alpha).toBe(0);
       expect(height(guide.p)).toBeGreaterThan(height(real));
-      expect(guide.p.leaves.length, 'level ' + level.id).toBe(1);
+      expect(guide.p.leaves.length, 'level ' + level.id).toBe(real.leaves.length + 1);
       expect(gold, 'level ' + level.id).toBe(true);
       expect(real).toEqual(sprout(level));
     }
@@ -203,7 +208,7 @@ describe('pressure, light and recovery', () => {
     expect(p.leaves[0].made).toBe(0);
   });
   it('keeps the visible sun below the level controls and makes no sugar at night', () => {
-    const p = grow();
+    const p = grow(1);
     drink(p);
     leaf(p);
     wait(p, p.level.day / 2 - p.time);
@@ -253,7 +258,7 @@ describe('pressure, light and recovery', () => {
     wait(p, 3);
     expect(p.flattened).toBe(false);
     expect(bud(p).y).toBeLessThan(-170);
-    const first = grow();
+    const first = grow(1);
     drink(first);
     wait(first, 19.8 - first.time);
     expect(warning(first)).toBe(0);
@@ -283,6 +288,9 @@ it.each(levels)('level $id can bloom with all three stars by dragging only', (le
       drag(p, end(p), { x: -145, y: 200 });
       drag(p, end(p), { x: -165, y: 226 });
       drag(p, end(p), p.water[2], 1.1);
+    } else if (n === 4) {
+      drag(p, p.roots[0].path[10], { x: 201, y: 45 }, 1);
+      drag(p, tip(p.roots[1].path), p.water[1], 0.86);
     } else if (n === 5) {
       drag(p, end(p), { x: -124, y: 154 });
       drag(p, end(p), { x: -163, y: 187 });
@@ -311,4 +319,163 @@ it.each(levels)('level $id can bloom with all three stars by dragging only', (le
   const at = p.time;
   wait(p, 10);
   expect(p.time).toBe(at);
+});
+
+describe('Cold starts and recoveries', () => {
+  it('shows gold coming from a lit working leaf in the first second without advancing the day', () => {
+    const p = grow(1);
+    expect(p.leaves[0]).toMatchObject({ open: 1, lit: true, wet: true });
+    expect(lit(p, { x: 78, y: -79 })).toBe(true);
+    expect(p.water[0].route).toBeUndefined();
+    expect(wetHeight(p)).toBeGreaterThan(55);
+    const seed = p.store;
+    wait(p, 0.19);
+    expect(p.gold[0].leaf).toBe(p.leaves[0]);
+    expect(p.store).toBe(seed);
+    wait(p, 0.81);
+    expect(p.income).toBeGreaterThan(0);
+    expect(p.store).toBeGreaterThan(seed);
+    expect(p.time).toBe(0);
+    expect(p.reserve).toBe(seedReserve);
+  });
+  it('demonstrates a second leaf, credits its own drop, then lifts the shoot', () => {
+    const g = demo(levels[0]);
+    const p = g.p;
+    const verbs = new Set<string>();
+    let first = -1,
+      arrived = false,
+      grew = false;
+    while (!g.done) {
+      g.tick();
+      if (p.drag && p.drag.kind !== 'ready') verbs.add(p.drag.kind);
+      const drop = p.leaves[1] && p.gold.find((d) => d.leaf === p.leaves[1]);
+      if (drop && first < 0) first = drop.start + drop.duration;
+      if (first > 0 && p.income >= first) arrived = true;
+      if (height(p) > 77) {
+        expect(arrived).toBe(true);
+        grew = true;
+      }
+    }
+    expect([...verbs]).toEqual(['root', 'leaf', 'stem']);
+    expect(grew).toBe(true);
+    expect(p.water[0].route).toBeDefined();
+  });
+  it('drains the finite reserve, protects one leaf, never refills from darkness, and can recover', () => {
+    const p = grow();
+    drink(p);
+    p.store = 0;
+    const initial = p.reserve;
+    wait(p, 4);
+    expect(p.store + p.reserve).toBeCloseTo(initial);
+    expect(p.reserve).toBeLessThan(initial);
+    for (let i = 0; i < 10; i++) {
+      up(p, -165);
+      wait(p, 1.35);
+    }
+    expect(p.reserve).toBe(0);
+    expect(p.store).toBeGreaterThanOrEqual(leafCost);
+    const remain = p.store;
+    wait(p, 1);
+    expect(p.store).toBe(remain);
+    leaf(p);
+    wait(p, 2.31);
+    expect(p.income).toBeGreaterThan(0);
+    expect(p.reserve).toBe(0);
+  });
+  it('can finish the first level with a spent reserve by pulling a free bud', () => {
+    const p = grow(1);
+    p.store = leafCost;
+    p.reserve = 0;
+    leaf(p, -1, 158);
+    expect(p.leaves).toHaveLength(2);
+    for (let n = 0; n < 7 && !p.won; n++) {
+      wait(p, 15);
+      up(p, Math.max(-355, -height(p) - 65));
+    }
+    expect(p.won).toBeTruthy();
+    expect(p.reserve).toBe(0);
+  });
+  it('points to a real free bud once after two blocked climbs', () => {
+    const p = grow(1);
+    up(p, -355);
+    expect(p.remind).toBeUndefined();
+    up(p, -355);
+    expect(p.remind).toBeDefined();
+    expect(buds(p).some((b) => b.side === p.remind!.side && b.joint.s === p.remind!.joint.s)).toBe(true);
+    up(p, -355);
+    up(p, -355);
+    expect(p.remind).toBeUndefined();
+    expect(p.reminded).toBe(true);
+  });
+  it('acquires the tip at 48, flashes the exact rock and reports a refused leaf at the finger', () => {
+    const p = grow(2);
+    const a = bud(p);
+    expect(begin(p, { x: a.x, y: a.y - 48 })).toBe(true);
+    expect(p.drag!.from).toEqual(a);
+    release(p);
+    expect(begin(p, { x: a.x, y: a.y - 49 })).toBe(false);
+    drag(p, end(p), p.level.rocks[0]);
+    expect(p.flash?.rock).toBe(p.level.rocks[0]);
+    p.store = 0;
+    leaf(p);
+    expect(p.refusal).toBeGreaterThan(0);
+    expect(p.shortAt).toBeDefined();
+  });
+  it('holds at a flower without sugar and opens on the first qualifying arrival', () => {
+    const p = grow(1);
+    drink(p);
+    leaf(p);
+    wait(p, 14);
+    up(p, -177);
+    wait(p, 14);
+    up(p, -271);
+    wait(p, 9);
+    up(p, -355);
+    expect(dist(tip(p.shoots[0].path), p.level.goals[0])).toBeLessThan(22);
+    expect(p.store).toBeLessThan(bloomCost);
+    expect(p.won).toBeUndefined();
+    wait(p, 17);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
+  it('makes the old level 2 detour meet a rock and requires spread or depth on the windy slope', () => {
+    const p = grow(4);
+    drink(p);
+    leaf(p);
+    leaf(p, 1);
+    drag(p, end(p), { x: -119, y: 178 });
+    expect(p.flash).toBeDefined();
+    expect(p.support).toBeLessThan(0.81);
+    wait(p, 19.8 - p.time);
+    expect(warning(p)).toBeGreaterThan(0.5);
+    wait(p, 1);
+    expect(p.fallen).toBeDefined();
+    expect(p.flattened).toBe(true);
+    expect(p.shoots[0].goal.y).toBeLessThan(-400);
+  });
+  it('can keep the marked amount with a direct spring connection and two high blades in level 5', () => {
+    const p = grow(5);
+    drag(p, end(p), p.water[2], 1.24);
+    wait(p, 1.45);
+    expect(p.water[2].route).toBeDefined();
+    up(p, -142);
+    leaf(p);
+    leaf(p, 1);
+    expect(p.leaves).toHaveLength(2);
+    expect(p.leaves.every((l) => l.joint.y < -136)).toBe(true);
+    wait(p, 18);
+    up(p, -211);
+    wait(p, 16);
+    up(p, -288);
+    wait(p, 18);
+    up(p, -355);
+    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.store).toBeGreaterThanOrEqual(mark(p));
+  });
+  it.each([3, 6])('sets the sun on the right at dusk on level %i', (n) => {
+    const p = grow(n);
+    const noon = sun(p);
+    p.time = p.level.day - 0.02;
+    expect(sun(p).y).toBeGreaterThan(noon.y + 164);
+    expect(sun(p).y).toBeGreaterThan(p.level.wall.y);
+  });
 });

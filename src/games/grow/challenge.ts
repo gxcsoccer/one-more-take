@@ -185,7 +185,7 @@ export const questions: Question[] = [
 export function diagram(art: Art) {
   // The question opens with the finale's sprites resident. The diagram
   // uses that leaf on a simple plant with one stem.
-  const p = sprout({ ...levels[0], leaf: levels.at(-1)!.leaf });
+  const p = sprout({ ...levels[0], starter: false, leaf: levels.at(-1)!.leaf });
   function stroke(x: number, y: number, dx: number, dy: number) {
     begin(p, { x, y });
     for (let i = 1; i <= 45; i++) {

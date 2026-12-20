@@ -39,7 +39,12 @@ const rain = pool(166, 160, 65, 32, 86, true);
 // The spring in each landscape stays live after the temporary pools dry up.
 // Amounts are seconds of supply once a root first finds that pocket.
 export const levels: readonly Level[] = [
-  meadow,
+  {
+    ...meadow,
+    starter: true,
+    wall: { x: 253, y: -156 },
+    water: [...meadow.water, pool(114, 49, 34, 17, 59, true)],
+  },
   { ...meadow, id: 2, water: [shallow, deep, rain], leaf: 'lance', store: 25 },
   {
     ...meadow,
@@ -52,15 +57,28 @@ export const levels: readonly Level[] = [
     wall: { x: 203, y: -215 },
     water: [pool(-99, 101, 54, 25, 138, true), rain],
   },
-  { ...meadow, id: 4, gust: 20, store: 32, water: [pool(-104, 104, 53, 24, 137, true), deep, rain] },
+  {
+    ...meadow,
+    id: 4,
+    gust: 20,
+    scale: 1.14,
+    store: 36,
+    stemCost: 0.29,
+    span: 254,
+    depth: 239,
+    goals: [{ x: -49, y: -416 }],
+    rocks: [...stones.slice(0, 4), rock(-153, 177, 62, 26)],
+    water: [pool(-104, 104, 53, 24, 137, true), pool(217, 159, 54, 25, 95, true)],
+  },
   {
     ...meadow,
     id: 5,
     day: 34,
-    store: 27,
+    store: 48,
     leaf: 'lance',
-    stemCost: 0.33,
-    water: [pool(-90, 87, 41, 20, 18), pool(173, 104, 42, 20, 24), pool(-283, 189, 47, 22, 32, true)],
+    stemCost: 0.3,
+    mark: 16,
+    water: [pool(-90, 87, 41, 20, 18), pool(173, 104, 42, 20, 24), pool(-265, 178, 55, 27, 62, true)],
     rocks: [...stones, rock(100, 181, 38, 25)],
   },
   {

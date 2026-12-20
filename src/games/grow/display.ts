@@ -1,6 +1,6 @@
 import { challenge } from '../../kit/challenge';
 import { diagram, questions } from './challenge';
-import { capacity, clamp, scores, smooth, starMark, type Plant, type Sample, type Stars } from '../../sim/grow';
+import { capacity, clamp, mark, smooth, type Plant, type Sample, type Stars } from '../../sim/grow';
 import { worldBook } from '../../kit/world';
 import { dot, tau, type Art, type Brush } from './art';
 import { levels } from './levels';
@@ -67,16 +67,18 @@ function icon(c: Brush, art: Art, n: number, p: Plant) {
     art.draw(c, p.won ? 'flower-4' : 'flower-0', 0, 0, 0.25);
   } else if (n === 1) {
     c.rotate(-0.71);
-    art.draw(c, p.wilted ? 'leaf-oval-drooping' : 'leaf-oval-lit', -13, 0, 0.27, 0.35);
-    if (p.wilted) shape(c, 'M-4 -8 L-1 -1L-5 0L3 8L1 2L5 0Z', '#433135');
+    if (p.wilted) {
+      shape(c, 'M-13 0Q-2 -16 14 -4Q8 12 -13 0Z', '#a65e36', '#ffc771');
+      shape(c, 'M-13 0L4 -2L-3 0L4 4Z', '#5a3327');
+    } else art.draw(c, 'leaf-oval-lit', -13, 0, 0.27, 0.35);
   } else {
     droplet(c, '#ffce2c', '#fff2ac', p.store / capacity);
     c.fillStyle = '#fff9d4';
-    c.fillRect(-10, 11 - (22 * starMark) / capacity, 20, 1.8);
+    c.fillRect(-10, 11 - (22 * mark(p)) / capacity, 20, 1.8);
   }
 }
 function badge(c: Brush, art: Art, p: Plant, x: number, y: number, scale: number, i: number, at?: number) {
-  const on = !!p.won && scores(p)[i];
+  const on = p.won?.stars[i] ?? false;
   const k = at === undefined ? 1 : smooth(at / 0.24);
   c.save();
   c.translate(x, y);
@@ -85,11 +87,11 @@ function badge(c: Brush, art: Art, p: Plant, x: number, y: number, scale: number
   c.translate(-11, 0);
   icon(c, art, i, p);
   c.restore();
-  art.draw(c, 'star-empty', 14, 0, 0.64);
+  if (!on) art.draw(c, 'star-empty', 14, 0, 0.64);
   if (on) art.draw(c, 'star-full', 14, 0, 0.73 * (k + 0.24 * Math.sin(k * Math.PI)));
   c.restore();
 }
-function evidence(c: Brush, p: Plant) {
+function evidence(c: Brush, p: Pick<Strip, 'samples'>) {
   c.save();
   c.translate(-73, -21);
   for (let i = 0; i < 3; i++) {
@@ -142,10 +144,23 @@ export function display(art: Art, start: (n: number) => void) {
   buttons.className = 'finish';
   buttons.hidden = true;
   document.body.append(row, replay, buttons);
+  let review: Strip | undefined,
+    selected = 0,
+    fromTab = 0;
   const tabs = levels.map(({ id }) => {
     const el = document.createElement('button');
     el.textContent = String(id);
-    el.onclick = () => start(id);
+    el.onclick = () => {
+      const record = book.get(id);
+      const best =
+        record?.bestRun ?? (record?.last.stars.filter(Boolean).length === record?.best ? record?.last : undefined);
+      if (id === selected && best && buttons.hidden) {
+        review = review ? undefined : best;
+        return;
+      }
+      fromTab = id;
+      start(id);
+    };
     row.append(el);
     return el;
   });
@@ -160,6 +175,9 @@ export function display(art: Art, start: (n: number) => void) {
     });
   }
   function reset(n: number) {
+    selected = n;
+    review = fromTab === n ? book.get(n)?.bestRun : undefined;
+    fromTab = 0;
     buttons.hidden = true;
     document.body.append(replay);
     next.setAttribute('aria-label', n === levels.length ? 'Challenge' : 'Next');
@@ -176,6 +194,22 @@ export function display(art: Art, start: (n: number) => void) {
     const size = clamp(1 / v.unit, 0.93, 1.35);
     const y = v.top + 35 * size;
     if (!p.won) {
+      if (p.drag) review = undefined;
+      if (review) {
+        c.save();
+        c.translate(v.half - 134 * size, v.top + 143 * size);
+        c.scale(size, size);
+        c.fillStyle = '#102c3bed';
+        c.beginPath();
+        c.roundRect(-111, -68, 222, 133, 23);
+        c.fill();
+        for (let i = 0; i < 3; i++)
+          art.draw(c, review.stars[i] ? 'star-full' : 'star-empty', 34 * (i - 1), -45, 0.64);
+        c.translate(0, 13);
+        c.scale(1.12, 1.12);
+        evidence(c, review);
+        c.restore();
+      }
       c.save();
       c.fillStyle = '#11354168';
       c.beginPath();
@@ -186,27 +220,30 @@ export function display(art: Art, start: (n: number) => void) {
       return;
     }
     const t = p.age - p.won.age;
-    if (t < 0.83) return;
+    if (t < 0.52) return;
     const x = v.half - 142 * size,
       top = -244 * p.level.scale;
     c.save();
     c.translate(x, top);
     c.scale(size, size);
-    c.globalAlpha = smooth((t - 0.83) / 0.32);
+    c.globalAlpha = smooth((t - 0.52) / 0.24);
     c.fillStyle = '#102c3bcf';
     c.beginPath();
-    c.roundRect(-112, -98, 224, 216, 29);
+    c.roundRect(-124, -107, 248, 240, 28);
     c.fill();
-    for (let i = 0; i < 3; i++) badge(c, art, p, 63 * (i - 1), -65, 1.09, i, t - 0.99 - i * 0.23);
+    for (let i = 0; i < 3; i++) badge(c, art, p, 68 * (i - 1), -73, 1.1, i, t - 0.49 - i * 0.14);
+    c.save();
+    c.scale(1.25, 1.25);
     evidence(c, p);
     c.restore();
-    if (t >= 1.78) {
+    c.restore();
+    if (t >= 1.17) {
       if (buttons.hidden) {
         buttons.append(replay, next);
         buttons.hidden = false;
       }
       buttons.style.left = (x + v.half) * v.unit + 'px';
-      buttons.style.top = (top + 74 * size - v.top) * v.unit + 'px';
+      buttons.style.top = (top + 86 * size - v.top) * v.unit + 'px';
     }
   }
   return { reset, remember, draw };

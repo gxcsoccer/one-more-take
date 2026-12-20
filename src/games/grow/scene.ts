@@ -58,6 +58,7 @@ async function run() {
     queue();
   }
   let ticket = 0;
+  const visited = new Set<number>();
   function start(id: number) {
     cancel();
     const token = ++ticket;
@@ -80,7 +81,8 @@ async function run() {
     canvas.inert = false;
     document.body.removeAttribute('aria-busy');
     p = sprout(levels[id - 1]);
-    guide = first ? demo(p.level) : undefined;
+    guide = first || !visited.has(id) ? demo(p.level) : undefined;
+    visited.add(id);
     const url = new URL(location.href);
     url.searchParams.set('level', String(id));
     history.replaceState(null, '', url);
@@ -89,16 +91,22 @@ async function run() {
     resize();
   }
   function draw() {
+    const shown = guide?.p ?? p;
     ground(c, p, v);
-    if (guide && guide.alpha > 0) {
+    if (guide) {
       c.save();
       c.globalAlpha = guide.alpha;
-      paint(c, art, guide.p, true);
+      paint(c, art, guide.p);
       c.restore();
-    }
-    paint(c, art, p);
+      if (guide.alpha < 1) {
+        c.save();
+        c.globalAlpha = 1 - guide.alpha;
+        paint(c, art, p);
+        c.restore();
+      }
+    } else paint(c, art, p);
     if (guide?.hand.alpha) art.draw(c, 'hand', guide.hand.x, guide.hand.y, 1, 1, guide.hand.alpha);
-    hud.draw(c, p, v);
+    hud.draw(c, shown, v);
   }
   function tick(now: number) {
     raf = 0;
@@ -107,7 +115,7 @@ async function run() {
     last = now;
     while (carry >= dt) {
       const won = p.won;
-      step(p);
+      if (!guide) step(p);
       carry -= dt;
       if (!won && p.won) hud.remember(p);
       if (guide) {

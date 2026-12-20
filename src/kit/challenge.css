@@ -120,6 +120,8 @@ dialog.challenge p {
   margin: 0.4em 0;
 }
 dialog.challenge .go {
+  flex: none;
+  width: max-content;
   background: #166355;
   color: white;
 }

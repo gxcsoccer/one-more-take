@@ -2,7 +2,7 @@ import type { Question } from './quiz';
 
 // Each world's best stars and its last observations survive independently
 // of the numbered film scenes. A blocked or full device keeps a session copy.
-export type Result<T> = { best: number; last: T };
+export type Result<T> = { best: number; last: T; bestRun?: T };
 export function worldBook<T>(
   id: string,
   count: number,
@@ -19,7 +19,7 @@ export function worldBook<T>(
         const row = rows[i],
           last = decode(row?.last);
         if (last && Number.isInteger(row?.best) && row.best >= 1 && row.best <= 3)
-          records.set(i + 1, { best: row.best, last });
+          records.set(i + 1, { best: row.best, last, bestRun: decode(row.bestRun) ?? undefined });
       }
   } catch {
     /* no local data */
@@ -27,7 +27,10 @@ export function worldBook<T>(
   return {
     get: (n: number) => records.get(n),
     save(n: number, stars: number, last: T) {
-      records.set(n, { best: Math.max(stars, records.get(n)?.best ?? 0), last });
+      const prior = records.get(n);
+      const best = Math.max(stars, prior?.best ?? 0);
+      const bestRun = stars === best ? last : prior?.bestRun;
+      records.set(n, { best, last, bestRun });
       try {
         store?.setItem(key, JSON.stringify(Array.from({ length: count }, (_, i) => records.get(i + 1))));
       } catch {
@@ -35,6 +38,26 @@ export function worldBook<T>(
       }
     },
   };
+}
+
+// Balance the four possible key positions across a complete set.
+// Answers remain indexed by the bank, including after a language swap.
+export function positions(bank: Question[]) {
+  const shuffle = (a: number[]) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  let keys: number[] = [];
+  return bank.map((q) => {
+    const options = q.options.map((_, i) => i);
+    if (!keys.length) keys = shuffle(options.slice());
+    const distractors = shuffle(options.slice(1));
+    distractors.splice(keys.pop()!, 0, 0);
+    return distractors;
+  });
 }
 
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;

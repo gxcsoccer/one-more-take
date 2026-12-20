@@ -7,13 +7,20 @@ export function demo(level: Level) {
   const first = tip(p.roots[0].path),
     pocket = p.water[0];
   const top = tip(p.shoots[0].path);
-  const lift = level.light === 'low' ? -174 : -116;
-  const middle = { x: -9, y: lift },
-    end = { x: -146, y: lift - 40 };
+  const high = level.light !== 'arc';
+  const middle = { x: 0, y: level.light === 'low' ? -166 : -149 };
+  const leaf = high ? middle : { x: -17, y: -61 };
+  const sideways: [number, number, Point, Point] = [2.38, 3.72, leaf, { x: -163, y: leaf.y - 32 }];
+  // On the two shaded hills a low leaf could never earn its first
+  // drop. Demonstrate growing into sunlight before pulling sideways.
   const actions: [number, number, Point, Point][] = [
-    [0.37, 1.39, first, pocket],
-    [1.96, 2.86, top, middle],
-    [3.09, 3.87, middle, end],
+    [0.36, 1.58, first, pocket],
+    ...(high
+      ? ([
+          [2.27, 3.57, top, middle],
+          [4.08, 5.24, leaf, sideways[3]],
+        ] as (typeof sideways)[])
+      : ([sideways, [5.62, 6.91, top, { x: 0, y: level.starter ? -132 : -121 }]] as (typeof sideways)[])),
   ];
   let hand = { x: first.x, y: first.y, alpha: 0 };
   function tick() {
@@ -40,10 +47,10 @@ export function demo(level: Level) {
       return hand;
     },
     get alpha() {
-      return 0.74 * smooth(p.age / 0.38) * (1 - smooth((p.age - 5.21) / 0.58));
+      return 1 - smooth((p.age - 7.45) / 0.68);
     },
     get done() {
-      return p.age >= 5.8;
+      return p.age >= 8.14;
     },
   };
 }

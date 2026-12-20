@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { questions } from '../games/grow/challenge';
 import { decodeStrip, type Strip } from '../games/grow/display';
-import { challengeBook, worldBook } from './world';
+import { challengeBook, positions, worldBook } from './world';
 
 function memory(raw: string) {
   const data = new Map<string, string>();
@@ -16,6 +16,13 @@ function memory(raw: string) {
 }
 const result: Strip = { stars: [true, true, true], samples: [[1, 1, 38.7]], seconds: 81.2 };
 describe('local observations', () => {
+  it('shows each key position before repeating it, while retaining all distractors', () => {
+    for (let i = 0; i < 40; i++) {
+      const trial = positions(questions);
+      expect(new Set(trial.slice(0, 4).map((row) => row.indexOf(0))).size).toBe(4);
+      for (const row of trial) expect(row.slice().sort()).toEqual([0, 1, 2, 3]);
+    }
+  });
   it('keeps the last observations separate from the best stars', () => {
     const store = memory('invalid');
     const b = worldBook('grow', 6, decodeStrip, store);
@@ -23,6 +30,7 @@ describe('local observations', () => {
     b.save(3, 1, { stars: [true, false, false], samples: [[0, 1, 9]], seconds: 97.1 });
     expect(worldBook('grow', 6, decodeStrip, store).get(3)).toEqual({
       best: 3,
+      bestRun: result,
       last: { stars: [true, false, false], samples: [[0, 1, 9]], seconds: 97.1 },
     });
     expect(worldBook('other', 6, decodeStrip, store).get(3)).toBeUndefined();

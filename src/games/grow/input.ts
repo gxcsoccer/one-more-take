@@ -26,7 +26,7 @@ export function controls(
     if (!e.isPrimary || e.button !== 0 || contact !== undefined || plant().won) return;
     const p = plant(),
       pos = point(e);
-    const radius = Math.max(34, 25 / view().unit);
+    const radius = Math.max(48, 48 / view().unit);
     const ghost = guide()?.p;
     let hit = pos;
     if (ghost) {
@@ -36,7 +36,8 @@ export function controls(
       if (pos.y > 0 && pos.y > tip(p.roots[0].path).y && ghost.roots[0].path.some(near)) hit = tip(p.roots[0].path);
     }
     if (!begin(p, hit, radius)) return;
-    adjustment = { x: hit.x - pos.x, y: hit.y - pos.y };
+    const snapped = p.drag!.from;
+    adjustment = { x: snapped.x - pos.x, y: snapped.y - pos.y };
     contact = e.pointerId;
     canvas.setPointerCapture(contact);
     canvas.style.cursor = 'grabbing';

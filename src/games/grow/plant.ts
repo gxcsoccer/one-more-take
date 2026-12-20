@@ -5,9 +5,13 @@ import {
   capacity,
   clamp,
   flowSpeed,
-  free,
+  buds,
+  budPoint,
+  mark,
+  night,
+  seedReserve,
+  warning,
   smooth,
-  starMark,
   sun,
   tip,
   wetHeight,
@@ -85,11 +89,12 @@ function pulse(c: Brush, art: Art, q: Point, seconds: number) {
 function roots(c: Brush, p: Plant, art: Art) {
   const strain = p.wind * (1 - p.support);
   const soil = (q: Point) => ({
-    x: q.x - 9 * strain * Math.sin(Math.min(1, q.y / 115) * Math.PI),
+    x: q.x + 9 * strain * Math.sin(Math.min(1, q.y / 115) * Math.PI),
     y: q.y - 11 * strain * clamp(q.x / 60 + 0.4),
   });
   for (const r of p.roots) {
     const pts = r.path.filter((a) => a.s >= r.start).map(soil);
+    if (p.level.gust && p.support >= 0.81) ribbon(c, pts, '#bbff875e', 21, 12);
     ribbon(c, pts, '#120e269e', 13, 6);
     ribbon(c, pts, '#deb56c', 10.3, 3.3);
     ribbon(c, pts, '#ffdc88', 1.1, 0.63, -1.61);
@@ -109,6 +114,29 @@ function roots(c: Brush, p: Plant, art: Art) {
       });
       ribbon(c, hair, '#e7c484', 1.7, 0);
     }
+  }
+  if (p.level.gust) {
+    const { left, right, depth } = p.spread;
+    const secure = p.support >= 0.81;
+    c.save();
+    c.globalAlpha *= secure ? 0.84 : 0.24 + 0.54 * warning(p);
+    const tint = secure ? '#c6ff84' : '#ffad5d';
+    // Follow the actual root footprint. The downward teeth are part of
+    // the soil surface, so extending either side visibly widens the grip.
+    c.beginPath();
+    for (let x = left; x <= right; x += 3) c.lineTo(x, 5 + 1.8 * Math.sin(x * 0.08));
+    c.strokeStyle = tint;
+    c.lineWidth = 3.6;
+    c.stroke();
+    for (let x = left; x <= right; x += 18) {
+      c.beginPath();
+      c.moveTo(x - 4, 5);
+      c.lineTo(x, 6 + Math.min(16, depth * 0.089));
+      c.lineTo(x + 5, 5);
+      c.fillStyle = tint;
+      c.fill();
+    }
+    c.restore();
   }
   for (const w of p.water) {
     if (!w.route || w.stock <= 0) continue;
@@ -130,7 +158,8 @@ function roots(c: Brush, p: Plant, art: Art) {
   for (const r of p.roots) {
     const q = soil(tip(r.path));
     const dim = (p.drag?.root === r && p.drag.blocked === 'sugar') || (p.dim === r && p.age - p.refusal < 0.56);
-    art.draw(c, 'root-tip', q.x, q.y, 1, 1, dim ? 0.3 : 1);
+    if (night(p)) dot(c, '#b79a63', q.x, q.y, 5);
+    else art.draw(c, 'root-tip', q.x, q.y, 1, 1, dim ? 0.3 : 1);
     if (p.idle > 10) pulse(c, art, q, (p.idle - 10) % 1.45);
   }
 }
@@ -219,31 +248,99 @@ function stem(c: Brush, art: Art, p: Plant, s: Shoot) {
       true,
       4
     );
-  // Marks stay at their original joints as the shoot extends.
-  for (let k = 55; k < tip(s.path).s - 13; k += 62) {
-    if (k < s.start) continue;
-    const q = along(s.path, k),
-      a = world(p, q);
-    for (const side of [-1, 1])
-      if (free(p, q, side)) {
-        c.save();
-        c.translate(a.x, a.y);
-        c.rotate(-0.38 * side);
-        c.scale(side, 1);
-        art.draw(c, 'leaf-oval-lit', 0, 0, 0.27);
-        glow(c, 23, 0, 12, '255,230,84', 0.74);
-        dot(c, '#fff6a4', 23, 0, 2.6);
-        c.restore();
-      }
-  }
   if (s.opened === undefined) {
     const dim = (p.drag?.shoot === s && p.drag.blocked) || (p.dim === s && p.age - p.refusal < 0.56);
-    art.draw(c, 'shoot-tip', apex.x, apex.y, 1, 1, dim ? 0.3 : 1);
+    if (night(p)) {
+      c.save();
+      c.translate(apex.x, apex.y);
+      c.beginPath();
+      c.moveTo(0, -17);
+      c.bezierCurveTo(18, -4, 6, 5, 0, 8);
+      c.bezierCurveTo(-6, 5, -18, -4, 0, -17);
+      c.fillStyle = '#54866b';
+      c.fill();
+      c.strokeStyle = '#79a086';
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.restore();
+    } else art.draw(c, 'shoot-tip', apex.x, apex.y, 1, 1, dim ? 0.3 : 1);
     if (dim) arc(c, apex.x, apex.y, 14, '#f7935a', 2);
     if (p.idle > 10) pulse(c, art, apex, (p.idle - 10) % 1.45);
   }
 }
 
+function sockets(c: Brush, art: Art, p: Plant) {
+  const dark = night(p);
+  for (const b of buds(p)) {
+    const a = world(p, b.joint);
+    const low = p.store < 9;
+    const k = low ? 0.5 + 0.5 * Math.sin(5.3 * p.age + b.joint.s * 0.06) : 0.21;
+    c.save();
+    c.translate(a.x, a.y);
+    c.scale(b.side, 1);
+    c.rotate(-0.36);
+    const zoom = 1 + 0.13 * k;
+    c.scale(zoom, zoom);
+    if (!dark) glow(c, 18, -2, 14 + 10 * k, '255,233,94', 0.39 + 0.36 * k);
+    for (const sign of [-1, 1]) {
+      c.save();
+      c.scale(1, sign);
+      c.beginPath();
+      c.moveTo(4, 0);
+      c.bezierCurveTo(11, 9, 17, 8, 25, 0);
+      c.quadraticCurveTo(13, -2, 4, 0);
+      c.fillStyle = dark ? '#315c54' : sign > 0 ? '#629634' : '#acd64a';
+      c.fill();
+      c.strokeStyle = dark ? '#487457' : '#254a3b';
+      c.lineWidth = 1;
+      c.stroke();
+      c.restore();
+    }
+    if (!dark) {
+      dot(c, '#ffea89', 23, 0, 2.7);
+      if (low) arc(c, 20, 0, 11 + 7 * k, 'rgba(255,233,109,' + (1 - k) + ')', 1.7);
+    }
+    c.restore();
+  }
+  if (p.remind && !p.drag && !p.won) {
+    const b = p.remind,
+      t = p.age - b.at;
+    if (t > 2.63) return;
+    const start = budPoint(p, b),
+      a = world(p, b.joint);
+    const pull = smooth((t - 0.34) / 1.43),
+      vis = smooth(t / 0.27) * (1 - smooth((t - 2.07) / 0.54));
+    const length = 17 + 131 * pull;
+    c.save();
+    c.translate(a.x, a.y);
+    c.rotate(-b.side * 0.27);
+    art.draw(c, 'leaf-' + p.level.leaf + '-lit', 0, 0, (b.side * length) / 100, length / 100, 0.63 * vis * pull);
+    c.restore();
+    art.draw(c, 'hand', start.x + 124 * b.side * pull, start.y - 33 * pull, 1, 1, 0.85 * vis);
+  }
+}
+function missing(c: Brush, amount: number) {
+  c.save();
+  c.beginPath();
+  c.arc(0, 0, 20, 0, tau);
+  c.fillStyle = '#133848e8';
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = '#ffe699';
+  c.stroke();
+  c.beginPath();
+  c.moveTo(-8, -9);
+  c.bezierCurveTo(-12, -3, -18, 6, -8, 7);
+  c.bezierCurveTo(1, 6, -4, -3, -8, -9);
+  c.fillStyle = '#ffce4d';
+  c.fill();
+  c.font = '700 17px ui-rounded, system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = '#fff9cb';
+  c.fillText(String(Math.ceil(amount)), 7, 0);
+  c.restore();
+}
 function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
   if (!s || s.opened === undefined) {
     const light = sun(p);
@@ -251,7 +348,26 @@ function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
     if (backlit > 0) {
       art.rim(c, goal.x, goal.y, backlit);
     }
-    art.draw(c, 'flower-0', goal.x, goal.y);
+    const ratio = clamp(p.store / bloomCost);
+    const short = s && ratio < 1 && Math.hypot(tip(s.path).x - goal.x, tip(s.path).y - goal.y) < 29;
+    const size = short ? 1.04 + 0.07 * Math.sin(p.age * 7) : 1;
+    c.save();
+    c.translate(goal.x, goal.y);
+    if (night(p)) c.globalAlpha *= 0.54;
+    c.scale(size, size);
+    // A circular reveal stays inside the petal print. Reaching the
+    // outline still needs the shoot and a full bloom's worth of sugar.
+    if (ratio > 0) {
+      c.save();
+      c.beginPath();
+      c.arc(0, 0, 52 * ratio, 0, tau);
+      c.clip();
+      art.draw(c, 'flower-4', 0, 0, 1, 1, 0.36 + backlit * 0.14);
+      c.restore();
+    }
+    art.draw(c, 'flower-0');
+    if (short) missing(c, bloomCost - p.store);
+    c.restore();
     return;
   }
   const a = world(p, tip(s.path));
@@ -284,30 +400,33 @@ function seed(c: Brush, art: Art, p: Plant) {
   const k = 1 + 0.09 * (deposit < 0.06 ? smooth(deposit / 0.06) : 1 - smooth((deposit - 0.06) / 0.12));
   c.save();
   c.translate(shake, 0);
-  c.scale(k, k);
+  c.scale(k * 1.14, k * 1.14);
   art.draw(c, 'seed');
+  arc(c, 0, 0, 15.8, '#804623', 1.9);
+  arc(c, 0, 0, 15.8, '#fff1bf', 2.1, p.reserve / seedReserve);
   arc(c, 0, 0, 21, time < 0.24 ? '#ff7c48' : '#ffcf21', 4.45, p.store / capacity);
-  for (const m of [bloomCost, starMark]) {
+  for (const m of [bloomCost, mark(p)]) {
     c.save();
     c.rotate((tau * m) / capacity);
     c.beginPath();
     c.moveTo(-3.2, -27);
     c.lineTo(0, -17.6);
     c.lineTo(3.2, -27);
-    c.fillStyle = m === bloomCost ? '#fffde1' : '#ffaf13';
+    c.strokeStyle = '#3b2e22';
+    c.lineWidth = 1.9;
+    c.closePath();
+    c.stroke();
+    c.fillStyle = m === bloomCost ? '#fffde1' : '#ffd260';
     c.fill();
     c.restore();
   }
-  if (p.level.gust) {
-    arc(c, 0, 0, 36, '#1a2946', 5, 0.39, 0.055);
-    arc(c, 0, 0, 36, p.support >= 0.81 ? '#b9ed78' : '#f0ab5e', 3.35, p.support * 0.39, 0.055);
-    c.save();
-    c.rotate((0.055 + 0.39 * 0.81) * tau);
-    dot(c, '#ffffe1', 36, 0, 2.2);
-    c.restore();
+  const paid = p.age - p.paidAt;
+  if (paid < 0.36) {
+    const u = smooth(paid / 0.36);
+    dot(c, '#fff0ba', 14 + 20 * u, 4 - 31 * u, 4 * Math.sin(u * Math.PI));
   }
   c.fillStyle = '#fffae4';
-  c.font = '600 19px ui-rounded,system-ui,sans-serif';
+  c.font = '600 17px ui-rounded,system-ui,sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText(String(Math.floor(p.store + 1e-5)), 0, 0.48);
@@ -316,16 +435,17 @@ function seed(c: Brush, art: Art, p: Plant) {
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)');
 function wind(c: Brush, p: Plant) {
   if (reduced && reduced.matches) return;
-  const t = p.time % p.level.gust;
-  if (!p.level.gust || p.time < p.level.gust || t > 1.94) return;
-  for (let i = 0; i < 21; i++) {
-    const u = (t - (i % 7) * 0.21) / 0.54;
+  if (!p.level.gust) return;
+  const t = (p.time + 1) % p.level.gust;
+  if (p.time < p.level.gust - 1 || t > 2.94) return;
+  for (let i = 0; i < 26; i++) {
+    const u = (t - i * 0.071) / 1.12;
     if (u < 0 || u > 1) continue;
-    const x = (i % 3) * 315 - 200 - u * 280,
-      y = -39 - ((i * 137) % 282);
+    const x = -660 + u * 1340,
+      y = -39 - ((i * 137) % 335);
     const len = 58 + ((i * 53) % 86);
     c.save();
-    c.globalAlpha *= 0.52 * Math.sin(Math.PI * u);
+    c.globalAlpha *= 0.76 * Math.sin(Math.PI * u);
     ribbon(
       c,
       Array.from({ length: 10 }, (_, j) => ({ x: x + (len * j) / 9, y: y + 9 * Math.sin(j * 0.35) })),
@@ -344,11 +464,12 @@ export function paint(c: Brush, art: Art, p: Plant, ghost = false) {
   roots(c, p, art);
   for (const s of p.shoots) stem(c, art, p, s);
   for (const l of p.leaves) leafImage(c, art, p, l);
+  sockets(c, art, p);
   if (p.fallen) {
     const { at, time } = p.fallen,
       u = clamp((p.age - time) / 2.16);
     c.save();
-    c.translate(at.x - u * 257, at.y * (1 - u * u));
+    c.translate(at.x + u * 257, at.y * (1 - u * u));
     c.rotate(u * 6.34);
     art.draw(c, 'leaf-' + p.level.leaf + '-shaded', -49, 0, 1, 1, 1 - u);
     c.restore();
@@ -361,11 +482,21 @@ export function paint(c: Brush, art: Art, p: Plant, ghost = false) {
   if (ghost) return;
   for (let i = 0; i < p.level.goals.length; i++) bloom(c, art, p, p.level.goals[i], p.shoots[i]);
   seed(c, art, p);
+  if (p.need && p.age - p.need.at < 0.67) {
+    const { x, y, kind } = p.need;
+    c.save();
+    c.globalAlpha *= 1 - smooth((p.age - p.need.at) / 0.67);
+    if (kind === 'water') drop(c, { x: x + 22, y: y - 20 }, false, { x: x + 22, y: y - 39 }, 1.9);
+    else art.draw(c, 'leaf-' + p.level.leaf + '-shaded', x + 9, y - 21, 0.34);
+    arc(c, x + 24, y - 22, 20, kind === 'water' ? '#59e8ff' : '#ffa575', 2.3);
+    c.restore();
+  }
   if (p.shortAt && p.age - p.refusal < 0.58) {
     const t = (p.age - p.refusal) / 0.58;
     c.save();
     c.globalAlpha = 1 - t;
     arc(c, p.shortAt.x, p.shortAt.y, 14 + 12 * t, '#ffd26a', 2.8, 0.78, 0.04);
+    drop(c, { x: p.shortAt.x + 23, y: p.shortAt.y - 22 }, true, { x: p.shortAt.x + 23, y: p.shortAt.y - 40 }, 1.7);
     c.restore();
   }
   if (p.ripple && p.age - p.ripple.at < 0.6) pulse(c, art, p.ripple, (p.age - p.ripple.at) * 2.4);

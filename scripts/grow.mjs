@@ -67,13 +67,19 @@ try {
   await page.locator('nav').waitFor({ state: 'attached' });
   await wait(1.1);
   await shot('guide');
-  await wait(5);
+  await wait(2.32);
+  await shot('guide-leaf');
+  await wait(0.47);
+  await shot('guide-gold');
+  await wait(2.6);
+  await shot('guide-shoot');
+  await wait(2.13);
   const stages = await page.locator('nav button').count();
   assert.equal(stages, 6);
   let n = 1;
   async function drag(a, b, duration = 0.76, mouse = false) {
     const count = Math.ceil(duration * 26),
-      u = height / 720 / (n === 6 ? 1.2 : 1);
+      u = height / 720 / (n === 6 ? 1.2 : n === 4 ? 1.14 : 1);
     for (let i = 0; i <= count; i++) {
       const x = width / 2 + (a[0] + ((b[0] - a[0]) * i) / count) * u;
       const y = (height * 2) / 3 + (a[1] + ((b[1] - a[1]) * i) / count) * u;
@@ -94,23 +100,22 @@ try {
   for (n = 1; n <= stages; n++) {
     assert.equal(await page.locator('nav [aria-current]').textContent(), String(n));
     assert.doesNotMatch(await page.locator('body').innerText(), /[^\d\s]/u);
-    const pool = n === 5 ? [-90, 87] : [-104, 104];
-    await drag([-11, 47], pool);
-    await wait(0.74);
-    const y = n === 3 ? -166 : -76;
-    if (n === 3) await drag([4, -76], [0, y], 0.92);
+    const pool = n === 5 ? [-265, 178] : [-104, 104];
+    await drag([-11, 47], pool, n === 5 ? 1.24 : 0.76);
+    await wait(n === 5 ? 1.45 : 0.74);
+    const y = n === 3 ? -166 : n === 5 ? -142 : -76;
+    if (n === 3 || n === 5) await drag([4, -76], [0, y], 0.92);
     await drag([1, y], [-129, y - 29], 0.55);
     await wait(n === 3 ? 2.3 : 0.65);
-    await drag([1, y], [131, y - 30], 0.55, true);
+    if (n !== 1) await drag([1, y], [131, y - 30], 0.55, true);
     await wait(9.7);
-    if (n === 2 || n === 4) {
+    if (n === 2) {
       await drag(pool, [-119, 178]);
       await drag([-119, 178], [-267, 186]);
     }
-    if (n === 5) {
-      await drag(pool, [-124, 154]);
-      await drag([-124, 154], [-163, 187]);
-      await drag([-163, 187], [-283, 189]);
+    if (n === 4) {
+      await drag([-6, 36], [201, 45], 1.12);
+      await drag([201, 45], [217, 159], 0.87);
     }
     if (n === 6) {
       await drag(pool, [-145, 200]);
@@ -129,8 +134,26 @@ try {
       await wait(16);
       await shot('first-flower');
       await drag([28, -196], [96, -286], 0.94);
-      await wait(15);
+      await wait(20);
       await drag([95, -286], [104, -355], 0.87);
+    } else if (n === 4) {
+      await wait(11);
+      await drag([0, -76], [-11, -163], 0.89);
+      await wait(17);
+      await drag([-11, -163], [-26, -244], 0.83);
+      await wait(21);
+      await drag([-26, -244], [-37, -318], 0.9);
+      await wait(16);
+      await drag([-37, -318], [-42, -374], 0.7);
+      await wait(10);
+      await drag([-42, -374], [-49, -420], 0.78);
+    } else if (n === 5) {
+      await wait(9);
+      await drag([0, y], [0, -211], 0.86);
+      await wait(16);
+      await drag([0, -211], [0, -288], 0.8);
+      await wait(18);
+      await drag([0, -288], [0, -355], 0.8);
     } else {
       if (n === 3) {
         await wait(23);
@@ -203,6 +226,9 @@ try {
     /The stem carries water/,
   ]) {
     await answer(text);
+    const fit = await panel.locator('.go').evaluate((button) => button.clientWidth >= button.scrollWidth);
+    assert(fit, 'Next button clips the label');
+    if (text.source.includes('supports')) await shot('challenge-next');
     await press('.challenge .go');
   }
   assert.match(await panel.locator('h2').textContent(), /4 \/ 5/);
@@ -223,6 +249,8 @@ try {
   assert.equal(saved.first['grow-P1'], 1);
   await press('nav button:first-child');
   assert.equal(await page.locator('nav [aria-current]').textContent(), '1');
+  await shot('previous-strip');
+  assert.deepEqual((await record())[0].bestRun.stars, [true, true, true]);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
