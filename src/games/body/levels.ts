@@ -1,3 +1,4 @@
+import type { IntestineLevel } from '../../sim/body/absorption';
 import type { StomachLevel } from '../../sim/body/stomach';
 import type { GulletLevel } from '../../sim/body/gullet';
 import type { MouthLevel } from '../../sim/body/digest';
@@ -39,4 +40,28 @@ export const churning: StomachLevel = {
   turns: 3,
   pockets: [0.74, 2.84, 4.94],
 };
-export const levels = [chewing, squeezing, churning];
+export const nutrients: IntestineLevel = {
+  id: 4,
+  region: 'small',
+  objectives: ['H02', 'I04'],
+  goal: 'nutrient',
+  origin: { x: 0, y: 0 },
+  zoom: 1,
+  flow: 30,
+  fractions: [0.052, 0.145, 0.245, 0.425, 0.561, 0.742, 0.838],
+  needed: 4,
+  high: 5,
+};
+export const water: IntestineLevel = {
+  id: 5,
+  region: 'large',
+  objectives: ['H02', 'I04'],
+  goal: 'water',
+  origin: { x: 625, y: 350 },
+  zoom: 1.17,
+  flow: 26,
+  fractions: [0.091, 0.238, 0.387, 0.602, 0.794],
+  needed: 3,
+  high: 4,
+};
+export const levels = [chewing, squeezing, churning, nutrients, water];

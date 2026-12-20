@@ -2,7 +2,8 @@ import { worldHud } from '../../kit/world-hud';
 import { worldBook } from '../../kit/world';
 import type { Choose, View } from '../../kit/world-scene';
 import { type Organ, type Mark, clamp } from '../../sim/body';
-import { arc, type Art, type Brush } from './art';
+import { Intestine } from '../../sim/body/absorption';
+import { number, arc, type Art, type Brush } from './art';
 import { levels } from './levels';
 
 function icon(c: Brush, art: Art, m: Mark) {
@@ -29,6 +30,10 @@ function icon(c: Brush, art: Art, m: Mark) {
     c.lineTo(-2, -7);
     c.lineTo(2, -4);
     c.stroke();
+  } else if (m.icon === 'nutrient' || m.icon === 'water') {
+    if (m.icon === 'nutrient') art.draw(c, 'nutrient', -7, 0, 0.63);
+    else art.icon(c, m.icon, -6, 0, 16);
+    number(c, m.target, 5, 0, colour, 14);
   } else art.icon(c, m.icon, 0, 0, 24);
   arc(c, 0, 0, 15, '#bce7d548', 1.6);
   arc(c, 0, 0, 15, colour, 2.6, part);
@@ -46,7 +51,16 @@ export function controls(art: Art, choose: Choose) {
   function paint(c: Brush, p: Organ, view: View) {
     const marks = p.marks();
     hud.draw(c, view, {
-      icon: (ctx, i) => icon(ctx, art, i ? marks[i - 1] : { icon: p.level.goal, count: p.won ? 1 : 0, target: 1 }),
+      icon: (ctx, i) =>
+        icon(
+          ctx,
+          art,
+          i
+            ? marks[i - 1]
+            : p instanceof Intestine
+              ? p.threshold
+              : { icon: p.level.goal, count: p.won ? 1 : 0, target: 1 }
+        ),
       result: p.won && {
         time: p.age - p.won.at,
         stars: p.won.stars,
