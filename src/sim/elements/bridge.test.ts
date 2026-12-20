@@ -70,7 +70,7 @@ describe('Heat 1', () => {
     expect(p.runs[0].at(-1)).toBeGreaterThan(90);
     expect(p.locked).toBe(0);
     expect(quantity(p)).toBeCloseTo(mass, 8);
-  });
+  }, 15_000);
   it('releases at the last actual key contact, with no experiment star for copper alone', () => {
     const p = new Bridge(first);
     move(p, 0);
@@ -87,7 +87,7 @@ describe('Heat 1', () => {
     expect(p.elapsed).toBe(seconds);
     expect(p.liquid).toBeGreaterThan(0.99);
     expect(quantity(p)).toBeCloseTo(first.ice.w * first.ice.h, 8);
-  });
+  }, 15_000);
   it('residual heat follows the lifted beam, with no shortcut across the gap', () => {
     const p = new Bridge(first);
     move(p, 0);

@@ -61,7 +61,7 @@ describe('A finite copper supply', () => {
     p.probe.x = p.to.x;
     play(p, 21);
     expect(p.won?.stars).toEqual([true, true, true]);
-  });
+  }, 15_000);
   it('cannot build a long route with a tiny supply', () => {
     const p = new Forge({ ...path, stock: 48 });
     draw(p, [

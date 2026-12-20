@@ -88,19 +88,24 @@ try {
     else await page.mouse.up();
     await wait(25);
   }
-  const tap = async (selector) => {
+  const tap = async (selector, pointer = page.touchscreen) => {
     const b = await page.locator(selector).boundingBox();
     assert(b && b.width >= 44 && b.height >= 44, selector);
-    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    const x = b.x + b.width / 2,
+      y = b.y + b.height / 2;
+    if (pointer === page.mouse) await page.mouse.click(x, y);
+    else await page.touchscreen.tap(x, y);
     await page.locator('body:not([aria-busy])').waitFor({ state: 'attached' });
     await wait(120);
   };
   const record = (name = world) =>
     page.evaluate((name) => JSON.parse(localStorage.getItem('omt.world.' + name + '.v1') || '[]'), name);
 
-  const level = async (n, skip = 3400) => {
+  // Drive the tabs with the mouse right after a drag, and also check the
+  // same 1 → 2 transition by touch on the reloaded, completed world.
+  const level = async (n, skip = 3400, pointer = page.mouse) => {
     const tab = 'nav button:nth-child(' + n + ')';
-    await tap(tab);
+    await tap(tab, pointer);
     // A mobile click can follow touchend. An idle body alone also
     // matches the old level before the new images start decoding.
     const selected = page.locator('body:not([aria-busy]) ' + tab + '[aria-current="step"]');
@@ -488,6 +493,9 @@ try {
   await page.reload();
   await page.locator('#again img').waitFor({ state: 'attached' });
   await wait(860);
+  assert.equal(await page.locator('nav img').count(), world === 'heat' ? 24 : 21);
+  await level(1, 400, page.touchscreen);
+  await level(2, 400, page.touchscreen);
   assert.equal(await page.locator('nav img').count(), world === 'heat' ? 24 : 21);
   assert.deepEqual(
     await page.evaluate((ids) => ids.map((id) => JSON.parse(localStorage.getItem(id))?.marker), earlier),
