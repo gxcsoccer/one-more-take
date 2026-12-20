@@ -1,7 +1,7 @@
-import { type Bridge } from '../../sim/elements/bridge';
+import type { Lab } from '../../sim/elements/lab';
 import type { View } from './bench';
 
-export function input(canvas: HTMLCanvasElement, game: () => Bridge, view: () => View, dismiss: () => void) {
+export function input(canvas: HTMLCanvasElement, game: () => Lab, view: () => View, dismiss: () => void) {
   let finger: number | undefined;
   function point(e: PointerEvent) {
     const v = view();

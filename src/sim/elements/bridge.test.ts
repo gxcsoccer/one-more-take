@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { first } from '../../games/elements/levels/heat';
 import { dt, M, h2o } from '../elements';
-import { Bridge, centre } from './bridge';
+import { Bridge } from './bridge';
+import { centre } from './lab';
 
 function pass(p: Bridge, seconds: number) {
   for (let n = 0; n < Math.round(seconds / dt); n++) p.step();
@@ -106,4 +107,18 @@ describe('Heat 1', () => {
     expect(p.won).toBeUndefined();
     expect(f.temperature[f.at(p.racks[0].x + 27, p.racks[0].y + 2)]).toBeGreaterThan(mid);
   });
+});
+
+it('turns up only the held flame, then settles back to its original setting', () => {
+  const p = new Bridge(first),
+    i = p.field.at(first.flame.x, first.flame.y);
+  const base = p.field.temperature[i];
+  p.down({ x: 196, y: 300 });
+  pass(p, 0.8);
+  expect(p.boost).toBe(1);
+  expect(p.field.temperature[i]).toBeGreaterThan(base);
+  p.up(true);
+  pass(p, 0.35);
+  expect(p.boost).toBe(0);
+  expect(p.field.temperature[i]).toBe(base);
 });

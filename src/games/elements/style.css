@@ -37,3 +37,80 @@ body.elements {
   width: clamp(52px, 8vh, 78px);
   height: clamp(52px, 8vh, 78px);
 }
+
+.elements #next {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(52px, 8vh, 78px);
+  height: clamp(52px, 8vh, 78px);
+  border-radius: 50%;
+  padding: 0;
+  background: none;
+}
+.elements nav {
+  position: absolute;
+  display: flex;
+  right: max(91px, env(safe-area-inset-right));
+  top: max(18px, env(safe-area-inset-top));
+  height: 48px;
+  background: #0d243881;
+  border: 1px solid #b5dfde33;
+  border-radius: 25px;
+  padding: 0 4px;
+}
+.elements nav button {
+  position: relative;
+  width: clamp(44px, 4.05vw, 54px);
+  height: 46px;
+  background: none;
+  color: #fff3d4;
+  font: 600 17px system-ui;
+  line-height: 38px;
+  padding: 0 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+.elements nav button:before {
+  content: '';
+  position: absolute;
+  inset: 4px auto auto 50%;
+  margin-left: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  z-index: -1;
+}
+.elements nav button[aria-current] {
+  color: #123347;
+}
+.elements nav button[aria-current]:before {
+  background: #fff3c9;
+}
+.elements nav button span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  top: 31px;
+}
+.elements nav button span img {
+  width: 12px;
+  height: 12px;
+  margin: 0 -1px;
+}
+.elements nav {
+  isolation: isolate;
+}
+.elements button:focus-visible {
+  outline: 2px solid #ffe394;
+}
+.elements button:active {
+  scale: 0.95;
+}
+@media (max-width: 975px) {
+  .elements nav {
+    right: 50%;
+    transform: translateX(50%);
+    top: auto;
+    bottom: 1px;
+  }
+}

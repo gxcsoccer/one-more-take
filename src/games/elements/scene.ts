@@ -1,12 +1,14 @@
 import './style.css';
 import { dt } from '../../sim/elements';
 import { Bridge } from '../../sim/elements/bridge';
+import { Forge } from '../../sim/elements/forge';
+import { forge } from './forge';
+import { heat, createHeat } from './world';
 import { artFor } from './art';
 import { bench, instrument, tutorial, type View } from './bench';
 import { painting } from './paint';
 import { input } from './input';
 import { controls } from './display';
-import { first } from './levels/heat';
 
 document.title = 'Heat';
 document.body.className = 'elements';
@@ -15,8 +17,11 @@ const c = canvas.getContext('2d', { alpha: false })!;
 document.body.replaceChildren(canvas);
 
 async function run() {
+  const url = new URL(location.href);
+  const requested = Number(url.searchParams.get('level'));
+  const first = heat.find((l) => l.id === requested) ?? heat[0];
   const art = await artFor('heat', first.id);
-  let game = new Bridge(first),
+  let game = createHeat(first),
     v: View,
     guide = true;
   const cancel = input(
@@ -29,13 +34,40 @@ async function run() {
   );
   const ground = bench(art),
     objects = painting(art);
-  const hud = controls(art, () => {
+  let change = 0;
+  const visited = new Set([first.id]);
+  const hud = controls(art, 'heat', heat.length, select);
+  hud.select(first.id);
+  function select(id: number) {
+    const level = heat[id - 1];
+    if (!level) return;
     cancel();
-    game = new Bridge(first);
-    guide = false;
-    last = carry = 0;
-    queue();
-  });
+    const token = ++change;
+    document.body.setAttribute('aria-busy', 'true');
+    canvas.inert = true;
+    void art
+      .select(id)
+      .then((active) => {
+        if (!active || token !== change) return;
+        guide = !visited.has(id);
+        visited.add(id);
+        game = createHeat(level);
+        url.searchParams.set('level', String(id));
+        history.replaceState(null, '', url);
+        hud.select(id);
+        last = carry = 0;
+        queue();
+      })
+      .catch(() => {
+        if (token === change) game.hint = game.age + 0.58;
+      })
+      .finally(() => {
+        if (token === change) {
+          canvas.inert = false;
+          document.body.removeAttribute('aria-busy');
+        }
+      });
+  }
   let last = 0,
     carry = 0,
     raf = 0;
@@ -70,8 +102,12 @@ async function run() {
       if (!before && game.won) hud.remember(game);
     }
     ground(c, game, v);
-    objects(c, game);
-    instrument(c, art, game);
+    if (game instanceof Bridge) objects.bridge(c, game);
+    else if (game instanceof Forge) {
+      forge(c, art, game);
+      objects.frozen(c, game);
+    }
+    if (game.level.probe) instrument(c, art, game);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);
     if (!game.settled) queue();

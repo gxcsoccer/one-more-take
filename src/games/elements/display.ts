@@ -1,5 +1,5 @@
 import { worldBook } from '../../kit/world';
-import { type Bridge, type Stars } from '../../sim/elements/bridge';
+import type { Lab, Stars } from '../../sim/elements/lab';
 import { arc, tau, type Brush, type Art } from './art';
 import { ease, type View } from './bench';
 
@@ -30,14 +30,18 @@ export function parseRun(raw: unknown): Run | null {
   return r;
 }
 
-function symbols(c: Brush, art: Art, i: number, p: Bridge) {
+function symbols(c: Brush, art: Art, i: number, p: Lab) {
   c.save();
   c.strokeStyle = '#fff1c1';
   c.lineWidth = 2;
   c.lineCap = 'round';
-  if (i === 0) {
-    c.rotate(-0.53);
-    art.draw(c, 'key', 0, 0, 0.218);
+  const id = i === 0 ? p.level.goalIcon : p.level.bonusIcon;
+  if (i < 2 && id !== 'both') {
+    const a = art.assets[id];
+    const scale = 31 / Math.max(a.w, a.h);
+    if (id === 'key') c.rotate(-0.53);
+    if (id === 'probe') c.rotate(0.55);
+    art.draw(c, id, (a.ax - a.w / 2) * scale, (a.ay - a.h / 2) * scale, scale);
   } else if (i === 1) {
     c.rotate(-0.27);
     for (let j = 0; j < 2; j++) {
@@ -62,15 +66,42 @@ function symbols(c: Brush, art: Art, i: number, p: Bridge) {
   c.restore();
 }
 
-export function controls(art: Art, reset: () => void) {
-  const book = worldBook<Run>('heat', 8, parseRun);
+export function controls(art: Art, world: 'heat' | 'matter', count: number, choose: (id: number) => void) {
+  const book = worldBook<Run>(world, world === 'heat' ? 8 : 7, parseRun);
+  let current = 0;
+  const nav = document.createElement('nav');
+  const tabs = Array.from({ length: count }, (_, i) => {
+    const el = document.createElement('button');
+    el.textContent = String(i + 1);
+    el.onclick = () => choose(i + 1);
+    nav.append(el);
+    return el;
+  });
+  const next = document.createElement('button');
+  next.id = 'next';
+  next.hidden = true;
+  next.setAttribute('aria-label', 'Next');
+  next.innerHTML =
+    '<svg viewBox="0 0 76 76"><circle cx="38" cy="39" r="31" fill="#224b47"/><circle cx="38" cy="36" r="31" fill="#ffdb70"/><path stroke="#235755" stroke-width="6" stroke-linecap="round" fill="none" d="M22 36H53M40 23L53 36L40 49"/></svg>';
+  next.onclick = () => choose(current + 1);
+  function select(id: number) {
+    current = id;
+    tabs.forEach((b, i) => {
+      if (i + 1 === id) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
+      const stars = document.createElement('span');
+      for (let n = 0; n < (book.get(i + 1)?.best ?? 0); n++) stars.append(art.images['star-full'].cloneNode());
+      b.querySelector('span')?.remove();
+      b.append(stars);
+    });
+  }
   const replay = document.createElement('button');
   replay.id = 'again';
   replay.setAttribute('aria-label', 'Replay');
   replay.append(art.images.replay.cloneNode());
-  replay.onclick = reset;
-  document.body.append(replay);
-  function remember(p: Bridge) {
+  replay.onclick = () => choose(current);
+  document.body.append(nav, replay, next);
+  function remember(p: Lab) {
     const stars = p.won!.stars;
     book.save(p.level.id, stars.filter(Boolean).length, {
       stars,
@@ -78,8 +109,9 @@ export function controls(art: Art, reset: () => void) {
       used: [...p.tried],
       runs: p.runs.map((v) => v.slice()),
     });
+    select(p.level.id);
   }
-  function draw(c: Brush, p: Bridge, v: View) {
+  function draw(c: Brush, p: Lab, v: View) {
     const t = p.won ? p.age - p.won.at : 0;
     const end = t > 0.65;
     const stars = p.won?.stars ?? p.stars();
@@ -105,20 +137,23 @@ export function controls(art: Art, reset: () => void) {
       symbols(c, art, i, p);
       c.globalAlpha = 1;
       const time = end ? ease((t - 0.76 - 0.22 * i) / 0.25) : 1;
-      const on = (end || i === 1) && stars[i];
+      const on = (end || (i === 1 && !!p.tried.size)) && stars[i];
       art.draw(c, 'star-empty', 33, 0, 0.75);
       if (on) art.draw(c, 'star-full', 33, 0, 0.86 * (time + 0.31 * Math.sin((tau * time) / 2)));
       c.restore();
     }
     c.restore();
     replay.classList.toggle('end', end);
+    next.hidden = !end || current === count;
     if (end) {
-      replay.style.left = ((v.left + x * v.scale) / v.width) * 100 + '%';
-      replay.style.top = ((v.top + 628 * v.scale) / v.height) * 100 + '%';
+      const offset = next.hidden ? 0 : 42;
+      replay.style.left = ((v.left + (x - offset) * v.scale) / v.width) * 100 + '%';
+      next.style.left = ((v.left + (x + offset) * v.scale) / v.width) * 100 + '%';
+      next.style.top = replay.style.top = ((v.top + 628 * v.scale) / v.height) * 100 + '%';
     } else if (replay.style.top) {
       replay.style.top = '';
       replay.style.left = '';
     }
   }
-  return { remember, draw };
+  return { remember, draw, select };
 }

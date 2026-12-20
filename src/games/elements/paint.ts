@@ -1,5 +1,6 @@
 import { M, type Box, type Field } from '../../sim/elements';
-import { clamp, turn, type Bridge } from '../../sim/elements/bridge';
+import { turn, type Bridge, type IceLab } from '../../sim/elements/bridge';
+import { clamp } from '../../sim/elements/lab';
 import { glow, layer, dot, tau, type Art, type Brush } from './art';
 import { ease } from './bench';
 
@@ -38,7 +39,7 @@ export function painting(art: Art) {
     delta = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  function update(f: Field, b: Box, wood: boolean) {
+  function update(f: Field, b: Box) {
     const data = texture.data;
     for (let y = b.y; y < b.y + b.h; y++)
       for (let x = b.x; x < b.x + b.w; x++) {
@@ -46,10 +47,10 @@ export function painting(art: Art) {
           j = 4 * i;
         const t = f.temperature[i];
         const k = 4 * clamp(Math.round(t) + 24, 0, 255);
-        data[j] = wood ? 134 : palette[k];
-        data[j + 1] = wood ? 52 : palette[k + 1];
-        data[j + 2] = wood ? 19 : palette[k + 2];
-        data[j + 3] = wood ? 175 * clamp((t - 21) / 145) : palette[k + 3];
+        data[j] = palette[k];
+        data[j + 1] = palette[k + 1];
+        data[j + 2] = palette[k + 2];
+        data[j + 3] = palette[k + 3];
       }
     map.putImageData(texture, 0, 0, b.x, b.y, b.w, b.h);
   }
@@ -60,7 +61,7 @@ export function painting(art: Art) {
     const wood = p.level.bars[index].material === M.Wood;
     const picked = p.grip?.part === index;
     if (picked) glow(c, q.x, q.y, 305, '255,226,142', 0.21, 0.25);
-    update(f, b, wood);
+    update(f, b);
     c.save();
     c.translate(q.x, q.y);
     beam.clearRect(0, 0, 876, 116);
@@ -74,16 +75,16 @@ export function painting(art: Art) {
       for (let x = 0; x < b.w; x += 6) {
         const temp = f.temperature[f.at(b.x + x, b.y + 3)];
         const a = clamp((temp - 32) / 130);
-        if (a > 0) glow(c, -210 + x * 6.4, 0, 71, '255,165,49', a * (wood ? 0.16 : 0.44), 0.99);
+        if (a > 0) glow(c, -210 + x * 6.4, 0, 71, '255,165,49', a * 0.44, 0.99);
       }
       c.restore();
     }
     const sprite = wood ? 'wood' : 'metal';
     art.draw(c, sprite);
-    if (wood) c.globalCompositeOperation = 'multiply';
+
     c.drawImage(beam.canvas, -219, -29, 438, 58);
     c.globalCompositeOperation = 'soft-light';
-    art.draw(c, sprite, 0, 0, 1, 1, wood ? 0.66 : 0.28);
+    art.draw(c, sprite, 0, 0, 1, 1, wood ? 0.4 : 0.28);
     c.globalCompositeOperation = 'source-over';
     // Show only positive changes on the same physical bar. A beam
     // taken off the stove keeps conducting towards its cooler end.
@@ -112,13 +113,25 @@ export function painting(art: Art) {
     }
     c.restore();
   }
-  function frozen(c: Brush, p: Bridge) {
-    const { x, y } = p.level.key;
+  const beads: { x: number; top: number; at: number; hit?: number }[] = [];
+  let wet: IceLab | undefined,
+    lastDrip = -1;
+  function frozen(c: Brush, p: IceLab) {
+    if (p !== wet) {
+      wet = p;
+      beads.length = 0;
+      lastDrip = -1;
+    }
+    c.save();
+    c.translate(0, p.level.key.y - 338);
+    const x = p.level.key.x,
+      y = 338;
+
     const full = p.level.ice,
       finish = p.won ? p.age - p.won.at : 0;
     const fluid = p.liquid,
-      top = y - 101,
-      bottom = y + 100,
+      top = y - 101 + p.sink,
+      bottom = y + 100 + p.sink,
       left = x - 102,
       w = 204;
     const surface = p.surface,
@@ -158,15 +171,16 @@ export function painting(art: Art) {
       c.stroke();
       c.restore();
     }
-    art.draw(
-      c,
-      'melt',
-      x + 1,
-      440,
-      0.65 + 0.41 * Math.sqrt(fluid),
-      0.62 + 0.47 * Math.sqrt(fluid),
-      0.46 + 0.54 * ease(fluid * 4)
-    );
+    if (fluid > 0.00001)
+      art.draw(
+        c,
+        'melt',
+        x + 1,
+        440,
+        0.65 + 0.41 * Math.sqrt(fluid),
+        0.62 + 0.47 * Math.sqrt(fluid),
+        ease(fluid * 38) * (0.46 + 0.54 * ease(fluid * 4))
+      );
     // Join the interpolated, fractional melt heights with a tangent
     // continuous edge. Both ice layers share this clip and the wet rim.
     const curve = new Path2D();
@@ -185,7 +199,7 @@ export function painting(art: Art) {
       if (p.solid < 0.0001) return;
       c.save();
       if (fluid > 0) c.clip(cap);
-      art.draw(c, id, x, y);
+      art.draw(c, id, x, y + p.sink);
       c.restore();
     }
     part('ice');
@@ -194,16 +208,8 @@ export function painting(art: Art) {
       c.beginPath();
       c.roundRect(left + 2, top + 5, w - 4, bottom - top - 8, 22);
       c.clip();
-      const wet = new Path2D(curve);
-      wet.lineTo(left + w + 6, 452);
-      wet.lineTo(left - 5, 452);
-      wet.closePath();
-      const tint = c.createLinearGradient(0, top, 0, bottom);
-      tint.addColorStop(0, '#6fe7ff00');
-      tint.addColorStop(0.67, '#6fe7ff23');
-      tint.addColorStop(1, '#1bbdfe84');
-      c.fillStyle = tint;
-      c.fill(wet);
+      // A narrow wet edge, never a tinted rectangle in the air.
+      c.clip(cap);
       c.strokeStyle = '#66eafa8a';
       c.lineWidth = 6;
       c.stroke(curve);
@@ -211,21 +217,31 @@ export function painting(art: Art) {
       c.lineWidth = 2;
       c.stroke(curve);
       c.restore();
-      if (!reduced.matches) {
-        let used = 0;
-        // Three beads start at the wet edge and accelerate downwards.
-        for (let i = 1; i < full.w - 1 && used < 3; i++) {
-          const j = (i * 7) % full.w,
+      if (!reduced.matches && beads.length < 3 && p.age - lastDrip > 0.29 && !p.won) {
+        const k = Math.floor(p.age * 7);
+        for (let i = 0; i < full.w; i++) {
+          const j = (i * 7 + k) % full.w;
+          const x = left + (j + 0.5) * dx,
             edge = row(j);
-          if (edge < top + 7 || edge > pool - 4) continue;
-          const t = (p.age - p.wetAt + used * 0.18) % 0.68;
-          const size = 0.15 + 0.3 * ease(t / 0.18);
-          const travel = Math.min(26, pool - edge);
-          const y1 = edge + travel * clamp((t - 0.18) / 0.24) ** 2;
-          art.draw(c, 'droplet', left + (j + 0.5) * dx, y1, size, size, 1 - ease((t - 0.42) / 0.12));
-          used++;
+          if (edge < top + 9 || edge > pool - 6 || beads.some((b) => Math.abs(b.x - x) < 25)) continue;
+          beads.push({ x, top: edge, at: p.age });
+          lastDrip = p.age;
+          break;
         }
       }
+    }
+    for (let i = beads.length - 1; i >= 0; i--) {
+      const drop = beads[i],
+        t = p.age - drop.at;
+      const d = drop.top + 416.67 * Math.max(t - 0.18, 0) ** 2;
+      if (d >= pool) drop.hit ??= p.age;
+      const phase = drop.hit === undefined ? 0 : (p.age - drop.hit) / 0.12;
+      if (phase >= 1) {
+        beads.splice(i, 1);
+        continue;
+      }
+      const size = 0.14 + 0.29 * ease(t / 0.18);
+      if (!reduced.matches) art.draw(c, 'droplet', drop.x, Math.min(pool, d), size, size, 1 - ease(phase));
     }
     // The key is supported by the remaining ice until its last contact
     // melts. It falls from rest and makes a short, damped bounce.
@@ -252,8 +268,9 @@ export function painting(art: Art) {
         );
       }
     }
+    c.restore();
   }
-  return (c: Brush, p: Bridge) => {
+  function bridge(c: Brush, p: Bridge) {
     if (p !== last) {
       last = p;
       signal.fill(0);
@@ -266,5 +283,10 @@ export function painting(art: Art) {
     for (let i = 0; i < p.racks.length; i++) if (i !== n) bar(c, p, i);
     frozen(c, p);
     if (typeof n === 'number') bar(c, p, n);
-  };
+  }
+  return { bridge, frozen };
+}
+export function thermalColor(t: number) {
+  const i = 4 * clamp(Math.round(t) + 24, 0, 255);
+  return 'rgb(' + palette[i] + ',' + palette[i + 1] + ',' + palette[i + 2] + ')';
 }
