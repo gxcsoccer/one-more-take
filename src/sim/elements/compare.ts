@@ -53,6 +53,9 @@ export class Sources extends Lab<SourceLevel> {
     }
     return this.station;
   }
+  get hintIcon() {
+    return this.wrapped ? 'blanket' : 'ice';
+  }
   guide() {
     if (this.wrapped) return [this.ice];
     return [this.ice, { x: this.level.stations[2].x, y: 399 }];
@@ -74,24 +77,38 @@ export class Sources extends Lab<SourceLevel> {
   drop(g: Grip) {
     if (g.part === 'cloth') {
       if (!g.lifted || near(g.point, this.ice, 160)) this.wrap(!this.wrapped);
+      else this.reject(g.point, 'ice');
       return;
     }
     if (!g.lifted) {
       if (this.wrapped) this.wrap(false);
+      else this.reject(g.start, 'hot-plate');
       return;
     }
     if (rect(g.point, this.level.blanket, 186, 261)) this.wrap(!this.wrapped);
     else {
       const index = this.level.stations.findIndex((s) => rect(g.point, { x: s.x, y: 467 }, 187, 355));
+      if (index < 0) {
+        this.reject(g.point, 'hot-plate');
+        return;
+      }
       this.station = index;
-      if (index >= 0) this.tried.add(index);
+      this.tried.add(index);
     }
+  }
+  // Only the floor is heated. Each column has a solid upper part and
+  // a liquid lower part. Use the same cell boundaries for art and probe.
+  readonly pitch = 136 / 16;
+  interfaceAt(col: number) {
+    let depth = 0;
+    for (let i = 0; i < 16; i++) depth += this.field.solid(this.field.at(col, i));
+    return this.ice.y - 68 + depth * this.pitch;
   }
   reading() {
     const p = this.probe;
-    if (rect(p, this.ice, 148, 148)) {
-      const col = clamp(Math.floor(8 + (p.x - this.ice.x) / 9), 0, 15);
-      const row = clamp(Math.floor(8 + (p.y - this.ice.y) / 9), 0, 15);
+    if (rect(p, this.ice, 136, 136)) {
+      const col = clamp(Math.floor(8 + (p.x - this.ice.x) / this.pitch), 0, 15);
+      const row = clamp(Math.floor(8 + (p.y - this.ice.y) / this.pitch), 0, 15);
       return this.field.temperature[this.field.at(col, row)];
     }
     for (const s of this.level.stations) {
@@ -168,13 +185,17 @@ export class Cups extends Lab<CupLevel> {
     g.point = { x: clamp(g.point.x, 75, 949), y: clamp(g.point.y, 125, 678) };
   }
   drop(g: Grip) {
-    if (!g.lifted || typeof g.part !== 'number') return;
+    if (!g.lifted) {
+      this.reject(g.start, 'cup');
+      return;
+    }
+    if (typeof g.part !== 'number') return;
     const i = g.part,
       j = this.level.cups.findIndex(
         (p, k) => this.slots[k] === -1 && rect(g.point, { x: p.x, y: p.y - 21 }, 237, 251)
       );
     if (j < 0) {
-      this.hint = this.age + 0.54;
+      this.reject(g.point, 'cup');
       return;
     }
     this.slots[j] = i;
@@ -215,6 +236,9 @@ export class Mixing extends Lab<MixLevel> {
   get bonus() {
     return this.tried.size >= 2;
   }
+  get hintIcon() {
+    return 'gate';
+  }
   guide() {
     const i = this.level.feeds.findIndex((_, i) => i !== this.active && !this.tried.has(i));
     return [this.level.feeds[i < 0 ? 0 : i].valve];
@@ -229,7 +253,10 @@ export class Mixing extends Lab<MixLevel> {
   }
   drag(_g: Grip) {}
   drop(g: Grip) {
-    if (!near(g.point, g.from, 86)) return;
+    if (!near(g.point, g.from, 86)) {
+      this.reject(g.point, 'gate');
+      return;
+    }
     if (g.part === 'gate') {
       this.paused = !this.paused;
       return;

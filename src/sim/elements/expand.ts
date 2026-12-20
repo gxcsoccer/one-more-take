@@ -85,6 +85,9 @@ export class Expand extends Lab<ExpandLevel> {
     if (this.stage === 0) return this.field.temperature[this.field.at(32, 3)];
     return this.bodies.temperature[this.stage === 1 ? (this.pressure === 1 ? 1 : 0) : 2];
   }
+  get hintIcon() {
+    return this.stage === 2 && !this.attached ? 'tube-stem' : 'hot-plate';
+  }
   guide() {
     if (this.crossed || this.through || this.pastMark) return [];
     if (this.stage === 2 && !this.attached) return [this.level.stem, this.target];
@@ -114,14 +117,18 @@ export class Expand extends Lab<ExpandLevel> {
     g.point = { x: clamp(g.point.x, 74, 950), y: clamp(g.point.y, 114, 645) };
   }
   drop(g: Grip) {
-    if (!g.lifted || this.attached || this.stage !== 2) return;
+    if (this.attached || this.stage !== 2) return;
+    if (!g.lifted) {
+      this.reject(g.start, 'tube');
+      return;
+    }
     if (
       (g.part === 'stem' && rect(g.point, this.target, 168, 352)) ||
       (g.part === 'bulb' && rect(g.point, this.level.stem, 155, 410))
     ) {
       this.attached = true;
       this.demonstrate();
-    }
+    } else this.reject(g.point, 'tube');
   }
   private next() {
     this.stage++;

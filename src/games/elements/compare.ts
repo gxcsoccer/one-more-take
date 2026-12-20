@@ -1,5 +1,5 @@
 import { type Sources, type Cups, type Mixing } from '../../sim/elements/compare';
-import { clamp, mix } from '../../sim/elements/lab';
+import { clamp } from '../../sim/elements/lab';
 import { arc, dot, glow, type Brush, type Art } from './art';
 import { halo, liquidGlass, logger, number, probe, temperature } from './instruments';
 import { ease } from './bench';
@@ -56,34 +56,74 @@ export function comparisons(art: Art) {
     if (p.wrapped || held) halo(c, blanket.x, blanket.y, 171, 91, p.wrapped);
     if (!held) draw(c, 'blanket', wrap.x, wrap.y, 0.83, 0.83, p.wrapped ? 0.29 : 1);
 
-    const liquid = p.melted,
-      solid = 1 - liquid;
     const x = ice.x,
-      base = ice.y + 68;
-    if (liquid > 0) draw(c, 'melt', x, base + 1, 0.56 * Math.sqrt(liquid), 0.75 * Math.sqrt(liquid));
-    if (solid > 0) {
+      base = ice.y + 68,
+      left = x - 68,
+      top = ice.y - 68;
+    const edge = Array.from({ length: 16 }, (_, i) => p.interfaceAt(i));
+    const line = () => {
+      for (let i = 0; i < edge.length; i++) {
+        c.lineTo(left + i * p.pitch, edge[i]);
+        c.lineTo(left + (i + 1) * p.pitch, edge[i]);
+      }
+    };
+    if (p.melted > 0) {
       c.save();
-      const rim = base - 136 * solid;
       c.beginPath();
-      c.rect(x - 78, rim - 2, 156, base - rim + 5);
-      c.clip();
-      draw(c, 'ice', x, rim + 68, 0.674);
-      draw(c, 'ice-face', x, rim + 68, 0.674);
+      line();
+      c.lineTo(x + 68, base);
+      c.lineTo(left, base);
+      c.closePath();
+      const grad = c.createLinearGradient(0, Math.min(...edge), 0, base);
+      grad.addColorStop(0, '#67e7fb');
+      grad.addColorStop(0.34, '#35abdeef');
+      grad.addColorStop(1, '#1463adde');
+      c.fillStyle = grad;
+      c.fill();
+      c.strokeStyle = '#ccfbfc97';
+      c.lineWidth = 2;
+      c.stroke();
+      draw(c, 'melt', x, base - 4, 0.54, 0.45 * Math.sqrt(p.melted));
       c.restore();
-      if (liquid > 0.008) {
-        c.strokeStyle = '#b7faff';
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(x - 61, rim);
-        c.lineTo(x + 61, rim);
-        c.stroke();
-        for (let i = 0; i < 3; i++) {
-          const u = (p.age * 1.1 + i * 0.68) % 1;
-          const size = Math.min(0.35, liquid * 5, solid * 3) * ease(u / 0.2) * (1 - ease((u - 0.9) / 0.1));
-          draw(c, 'droplet', x - 53 + i * 50, mix(rim, base, u * u), size);
-        }
+    }
+    if (p.melted < 1) {
+      c.save();
+      c.beginPath();
+      line();
+      c.lineTo(x + 68, top);
+      c.lineTo(left, top);
+      c.closePath();
+      c.clip();
+      draw(c, 'ice', x, ice.y, 0.674);
+      draw(c, 'ice-face', x, ice.y, 0.674);
+      c.restore();
+    }
+    if (p.melted > 0 && p.melted < 1) {
+      c.beginPath();
+      line();
+      c.strokeStyle = '#e4fffe';
+      c.lineWidth = 2;
+      c.stroke();
+      for (const col of [2, 7, 13]) {
+        const y = edge[col],
+          depth = base - y;
+        const k = (p.age + col * 0.13) % 0.7;
+        const size = Math.min(0.31, depth * 0.065, (y - top) * 0.05) * ease(k / 0.18) * (1 - ease((k - 0.42) / 0.12));
+        const dy = Math.min(depth * 0.85, 20) * clamp((k - 0.18) / 0.24) ** 2;
+        draw(c, 'droplet', left + (col + 0.5) * p.pitch, y + dy, size);
       }
     }
+    // The sample moves with this glass sleeve and never changes size.
+    c.save();
+    c.strokeStyle = '#d5faff8a';
+    c.lineWidth = 2.1;
+    c.beginPath();
+    c.moveTo(left - 3, top + 5);
+    c.lineTo(left - 3, base + 1);
+    c.lineTo(x + 71, base + 1);
+    c.lineTo(x + 71, top + 5);
+    c.stroke();
+    c.restore();
     if (p.wrapped) draw(c, 'blanket-wrap', x, ice.y, 0.704);
     if (held) draw(c, 'blanket', wrap.x, wrap.y, 0.83, 0.83, 0.84);
     if (p.station === -1 && !p.grip) draw(c, 'droplet', x - 104, ice.y + 11, 0.84);
@@ -164,6 +204,18 @@ export function comparisons(art: Art) {
       gate = p.gate;
     const hot = p.water(0),
       cold = p.water(1);
+    const base = 578,
+      level = 146 * gate;
+    const valve = (x: number, y: number, u: number) => {
+      c.save();
+      c.translate(x, y);
+      if (u >= 1) draw(c, 'gate-open');
+      else {
+        c.rotate(-Math.PI * 0.5 * u);
+        draw(c, 'gate');
+      }
+      c.restore();
+    };
     logger(c, art, p, 6, 90, mark);
     for (const [i, feed] of feeds.entries()) {
       const { x, y } = feed.valve;
@@ -174,18 +226,18 @@ export function comparisons(art: Art) {
         c.save();
         c.beginPath();
         c.moveTo(x, y + 20);
-        c.bezierCurveTo(x, 310, 233, 280, 233, 532 - 100 * gate);
+        c.bezierCurveTo(x, 310, 233, 280, 233, base - level + 3);
+        c.lineCap = 'round';
         c.strokeStyle = 'rgba(' + temperature(feed.temp) + ')';
         c.lineWidth = 14 * Math.sin(Math.PI * gate);
         c.stroke();
         c.restore();
       }
       if (on || p.grip?.part === i) glow(c, x, y, 67, '255,200,101', 0.58);
-      draw(c, on ? 'gate-open' : 'gate', x, y, 1);
+      valve(x, y, on ? gate : 0);
       if (p.tried.has(i)) dot(c, '#ffe188', x - 65, y + 19, 5);
     }
     const pulse = clamp(p.gap / 32);
-    const base = 578;
     // The water bands meet the sluice precisely at the two ports.
     const pipe = c.createLinearGradient(358, 0, 495, 0);
     pipe.addColorStop(0, 'rgba(' + temperature(hot) + ')');
@@ -195,12 +247,11 @@ export function comparisons(art: Art) {
     draw(c, 'sluice', 426.5, 516);
     const lift = p.paused ? 0 : gate;
     const gateY = 516 - 10 * lift;
-    draw(c, 'gate', 426.5, gateY, 1, 1, 1 - lift);
-    draw(c, 'gate-open', 426.5, gateY, 1, 1, lift);
+    valve(426.5, gateY, lift);
     for (const j of [0, 1]) {
       const x = 233 + 387 * j;
       const t = j ? cold : hot;
-      glass(c, 'tank', x, base, 1, 146 * (j ? 1 : gate), t, p.age, (b) => {
+      glass(c, 'tank', x, base, 1, j ? 146 : level, t, p.age, (b) => {
         b.save();
         b.globalAlpha = pulse * lift;
         for (let k = 0; k < 8; k++) {
@@ -212,7 +263,7 @@ export function comparisons(art: Art) {
         b.restore();
       });
       if (!j && !open) continue;
-      probe(c, art, { x: x + (j ? 84 : -84), y: 463 }, t, j ? -0.39 : 0.39);
+      probe(c, art, { x: x + (j ? 84 : -84), y: j ? 463 : Math.max(463, base - level * 0.82) }, t, j ? -0.39 : 0.39);
     }
     const cx = 887,
       by = 588;

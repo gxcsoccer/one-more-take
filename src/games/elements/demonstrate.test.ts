@@ -1,0 +1,43 @@
+import { describe, it, expect } from 'vitest';
+import kit from '../../../public/assets/matter/kit.json';
+import { heat, matter } from './world';
+import { Demonstration } from './demonstrate';
+import { Bridge } from '../../sim/elements/bridge';
+import { Solids } from '../../sim/elements/solids';
+import { Pressure } from '../../sim/elements/pressure';
+import { Air } from '../../sim/elements/air';
+import { Balance } from '../../sim/elements/balance';
+import { Pour } from '../../sim/elements/pour';
+
+describe('First gestures', () => {
+  for (const level of [...heat, ...matter])
+    it('can actually operate ' + level.kind + ' ' + level.id, () => {
+      const d = new Demonstration(level, kit.assets),
+        p = d.lab;
+      let highest = 0,
+        contact = 0;
+      while (!d.done && p.age < 11) {
+        d.step();
+        highest = Math.max(highest, p.reading());
+        if (d.contact) contact++;
+      }
+      expect(d.done).toBe(true);
+      expect(d.misses).toBe(0);
+      expect(p.started).toBe(true);
+      expect(contact).toBeGreaterThan(12);
+      expect(p.won).toBeUndefined();
+      if (p instanceof Bridge) {
+        expect(p.probeMoved).toBe(true);
+        expect(p.tried.size).toBe(2);
+        expect(highest).toBeGreaterThan(55);
+      }
+      if (p instanceof Solids) {
+        expect(p.bonus).toBe(true);
+        expect(p.load).toBeGreaterThan(0);
+      }
+      if (p instanceof Air) expect(p.bonus && p.docked).toBe(true);
+      if (p instanceof Pressure) expect(p.ready && p.bonus).toBe(true);
+      if (p instanceof Balance) expect(p.bonus && p.open).toBe(true);
+      if (p instanceof Pour) expect(p.relay ? p.compared : p.tank > 10).toBe(true);
+    });
+});

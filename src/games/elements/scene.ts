@@ -27,6 +27,7 @@ import { artFor } from './art';
 import { bench, tutorial, type View } from './bench';
 import { painting } from './paint';
 import { instrument } from './instruments';
+import { Demonstration } from './demonstrate';
 import { input } from './input';
 import { controls } from './display';
 
@@ -45,13 +46,13 @@ async function run() {
   const art = await artFor(world, first.id);
   let game = create(first, art.kit.assets),
     v: View,
-    guide = true;
+    guide: Demonstration | undefined = new Demonstration(first, art.kit.assets);
   const cancel = input(
     canvas,
     () => game,
     () => v,
     () => {
-      guide = false;
+      guide = undefined;
     }
   );
   const ground = world === 'heat' ? bench(art) : coast(art),
@@ -77,7 +78,7 @@ async function run() {
       .select(id)
       .then((active) => {
         if (!active || token !== change) return;
-        guide = !visited.has(id);
+        guide = visited.has(id) ? undefined : new Demonstration(level, art.kit.assets);
         visited.add(id);
         game = create(level, art.kit.assets);
         url.searchParams.set('level', String(id));
@@ -126,26 +127,31 @@ async function run() {
     while (carry >= dt) {
       const before = game.won;
       game.step();
+      if (guide) {
+        guide.step();
+        if (guide.done) guide = undefined;
+      }
       carry -= dt;
       if (!before && game.won) hud.remember(game);
     }
-    ground(c, game, v);
-    if (game instanceof Bridge) objects.bridge(c, game);
-    else if (game instanceof Forge) {
-      forge(c, art, game);
-      objects.frozen(c, game);
-    } else if (game instanceof Sources) tests.sources(c, game);
-    else if (game instanceof Cups) tests.cups(c, game);
-    else if (game instanceof Mixing) tests.mixing(c, game);
-    else if (game instanceof Expand) expand(c, art, game, objects.beam);
-    else if (game instanceof States) phases(c, game);
-    else if (game instanceof Solids) shapes(c, art, game);
-    else if (game instanceof Pour) pours(c, game);
-    else if (game instanceof Air) diving(c, game);
-    else if (game instanceof Pressure) pistons(c, art, game);
-    else if (game instanceof Balance) balance(c, art, game);
-    else if (game instanceof Delivery) sorting(c, game);
-    if (game.level.probe) instrument(c, art, game);
+    const visible = guide?.lab ?? game;
+    ground(c, visible, v);
+    if (visible instanceof Bridge) objects.bridge(c, visible);
+    else if (visible instanceof Forge) {
+      forge(c, art, visible);
+      objects.frozen(c, visible);
+    } else if (visible instanceof Sources) tests.sources(c, visible);
+    else if (visible instanceof Cups) tests.cups(c, visible);
+    else if (visible instanceof Mixing) tests.mixing(c, visible);
+    else if (visible instanceof Expand) expand(c, art, visible, objects.beam);
+    else if (visible instanceof States) phases(c, visible);
+    else if (visible instanceof Solids) shapes(c, art, visible);
+    else if (visible instanceof Pour) pours(c, visible);
+    else if (visible instanceof Air) diving(c, visible);
+    else if (visible instanceof Pressure) pistons(c, art, visible);
+    else if (visible instanceof Balance) balance(c, art, visible);
+    else if (visible instanceof Delivery) sorting(c, visible);
+    if (visible.level.probe) instrument(c, art, visible);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);
     if (!game.settled) queue();

@@ -103,8 +103,7 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
   }
   return (c: Brush, p: Delivery) => {
     conveyor(c, p);
-    const { docks, level } = p,
-      t = p.transition;
+    const { docks, level } = p;
     const focus = typeof p.grip?.part === 'number' ? p.target(p.grip.point) : -1;
     for (const [i, q] of level.supplies.entries()) {
       dot(c, '#163a4a65', q.x, q.y, 84);
@@ -119,7 +118,7 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
       }
     }
     c.save();
-    c.globalAlpha *= 1 - t;
+    c.globalAlpha *= p.parked;
     for (let i = 0; i < 3; i++) {
       if (p.bay === i) continue;
       const q = p.home(i);

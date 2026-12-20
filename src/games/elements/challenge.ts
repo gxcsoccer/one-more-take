@@ -244,8 +244,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
         },
       ],
       why: {
-        zh: '杯里的空气占着空间，水进不去。',
-        en: 'The air in the glass takes up space, so water cannot enter.',
+        zh: '杯里的空气占着空间，水没有升到纸巾那么高。',
+        en: 'The trapped air takes up space, so the water stays below the towel.',
       },
       caption: {
         zh: '物质',

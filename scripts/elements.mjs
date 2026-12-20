@@ -61,6 +61,12 @@ try {
       }
     };
   });
+  // The new storage keys coexist with earlier scene books on the same device.
+  const earlier = ['bath', 'ice', 'mail'].map((id) => 'omt.scene.' + id + '.v1');
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.evaluate((ids) => {
+    for (const id of ids) localStorage.setItem(id, JSON.stringify({ v: 1, entries: [], marker: id }));
+  }, earlier);
   await load();
   const wait = (ms) => page.evaluate((n) => window.advance(n), ms);
   async function sw(a, b, ms = 660, touch = true) {
@@ -203,10 +209,6 @@ try {
     await wait(7630);
     await capture('1-win');
     const first = (await record())[0];
-    assert.equal(
-      await page.evaluate((name) => localStorage.getItem(name), 'omt.world.' + world + '.challenge.v1'),
-      previous
-    );
     assert.deepEqual(errors, []);
     assert.deepEqual(first.last.used, [1, 0]);
     assert(first.last.runs.every((v) => v.length >= 30));
@@ -472,7 +474,15 @@ try {
   await page.locator('#again img').waitFor({ state: 'attached' });
   await wait(860);
   assert.equal(await page.locator('nav img').count(), world === 'heat' ? 24 : 21);
+  assert.deepEqual(
+    await page.evaluate((ids) => ids.map((id) => JSON.parse(localStorage.getItem(id))?.marker), earlier),
+    earlier
+  );
   assert.deepEqual(errors, []);
+  assert.equal(
+    await page.evaluate((name) => localStorage.getItem(name), 'omt.world.' + world + '.challenge.v1'),
+    previous
+  );
   console.log(world, 'all levels, stars, bilingual challenge, first try, note, reload');
 } finally {
   await browser.close();

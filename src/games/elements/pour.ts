@@ -20,7 +20,10 @@ export function pourGlass(art: Art) {
     if (handle) {
       c.save();
       c.scale(-1, 1);
-      draw(c, 'jug-grip', v.width - 6, -v.height * 0.48 - 41, 0.93);
+      const [a, b] = v.mounting();
+      // Sprite terminals are at (3,0) and (3,91) from its anchor.
+      c.transform(0.93, 0, (b.x - a.x) / 91, (b.y - a.y) / 91, a.x - 3 * 0.93, a.y);
+      draw(c, 'jug-grip');
       c.restore();
     }
     if (amount > 0.000001) {

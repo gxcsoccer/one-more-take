@@ -68,6 +68,9 @@ export class Forge extends IceLab<ForgeLevel> {
     if (this.grip?.part === i && this.grip.lifted) return this.grip.point;
     return i === this.shield ? this.target : this.level.mats[i];
   }
+  get hintIcon() {
+    return this.level.statue ? 'rubber-mat' : this.stock ? 'copper-cell' : 'replay';
+  }
   guide() {
     if (this.level.statue) return [this.level.mats[0], this.target];
     if (!this.stock || (this.strokes.length && this.idle > 10 && this.temperatureAt(this.to) > 29)) {
@@ -116,9 +119,9 @@ export class Forge extends IceLab<ForgeLevel> {
       y > 86 ||
       (x > b.x - 3 && x < b.x + b.w + 3 && y > b.y - 3 && y < b.y + b.h + 3);
     if (blocked) {
+      this.reject(p, 'stone-block');
       if (this.path) {
         this.stop = this.path.at(-1);
-        this.hint = this.age + 0.5;
       }
       this.path = undefined;
       return;
@@ -133,7 +136,7 @@ export class Forge extends IceLab<ForgeLevel> {
       }
     if (paint.length > this.stock) {
       this.stock = 0;
-      this.hint = this.age + 0.58;
+      this.reject(p, 'replay');
       this.path = undefined;
       return;
     }
@@ -147,6 +150,10 @@ export class Forge extends IceLab<ForgeLevel> {
     this.stock -= paint.length;
   }
   private ink(to: Point) {
+    if (!this.stock) {
+      this.reject(to, 'replay');
+      return;
+    }
     const from = this.last ?? to;
     const n = Math.max(1, Math.ceil(Math.hypot(from.x - to.x, from.y - to.y) / 3.1));
     for (let j = 1; j <= n && this.stock > 0; j++)
@@ -186,9 +193,15 @@ export class Forge extends IceLab<ForgeLevel> {
       this.protect(-1);
   }
   drop(g: Grip) {
-    if (typeof g.part !== 'number' || !g.lifted) return;
-    if (rect(g.point, this.target, 353, 190)) this.protect(g.part);
-    else this.hint = this.age + 0.58;
+    if (g.part === 'pen' && !g.lifted) this.reject(g.start, 'copper-cell');
+    if (g.part === 'lift' && !g.lifted) this.reject(g.start, 'wax-figure');
+    if (typeof g.part !== 'number') return;
+    if (this.damaged) {
+      this.reject(g.point, 'replay');
+      return;
+    }
+    if (g.lifted && rect(g.point, this.target, 353, 190)) this.protect(g.part);
+    else this.reject(g.point, 'wax-figure');
   }
   advance() {
     const done = super.advance();

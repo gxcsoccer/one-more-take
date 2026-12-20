@@ -119,6 +119,9 @@ export class Bridge extends IceLab<BridgeLevel> {
   get bonus() {
     return this.tried.size === this.racks.length;
   }
+  get hintIcon() {
+    return this.bar === -1 ? 'wood' : 'probe';
+  }
   guide() {
     return [this.level.bars[1].rack, centre(this.level.slot)];
   }
@@ -189,9 +192,13 @@ export class Bridge extends IceLab<BridgeLevel> {
   }
 
   drop(g: Grip) {
-    if (!g.lifted || typeof g.part !== 'number') return;
+    if (typeof g.part !== 'number') return;
+    if (!g.lifted) {
+      this.reject(g.start, 'rests');
+      return;
+    }
     const c = centre(this.level.slot);
     if (Math.abs(g.point.x - c.x) < 192 && Math.abs(g.point.y - c.y) < 88) this.seat(g.part);
-    else this.hint = this.age + 0.6;
+    else this.reject(g.point, 'rests');
   }
 }

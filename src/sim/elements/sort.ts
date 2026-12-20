@@ -22,7 +22,8 @@ export const STONE = 0,
 export const laneStart = 145,
   laneEnd = 879;
 const track = laneEnd - laneStart;
-const stages = [0.53, 3.45, 0.66];
+const stages = [0.53, 3.45, 0.66],
+  fade = 0.17;
 
 export class Delivery extends Lab<DeliveryLevel> {
   readonly vessels: Vessel[];
@@ -86,7 +87,15 @@ export class Delivery extends Lab<DeliveryLevel> {
   }
   get transition() {
     if (!this.travelling) return 0;
-    return smooth(this.ride / stages[0]) * (1 - smooth((this.ride - stages[0] - stages[1]) / stages[2]));
+    return (
+      smooth((this.ride - fade) / (stages[0] - fade)) *
+      (1 - smooth((this.ride - stages[0] - stages[1]) / (stages[2] - fade)))
+    );
+  }
+  get parked() {
+    if (!this.travelling) return 1;
+    const left = stages[0] + stages[1] + stages[2] - this.ride;
+    return 1 - smooth(Math.min(left, this.ride) / fade);
   }
   get travelled() {
     return this.phase * track;

@@ -1,3 +1,4 @@
+import type { Demonstration } from './demonstrate';
 import { Bridge } from '../../sim/elements/bridge';
 import { centre, clamp, type Lab } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Art, type Brush } from './art';
@@ -132,7 +133,15 @@ export function bench(art: Art) {
   };
 }
 
-export function tutorial(c: Brush, art: Art, p: Lab, show: boolean) {
+export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
+  if (demo) {
+    const q = demo.cursor;
+    if (q) {
+      if (demo.contact) arc(c, q.x, q.y, 19, '#fff3ae', 2.5);
+      art.draw(c, 'hand', q.x, q.y, 1, 1, 0.92 * demo.fade);
+    }
+    return;
+  }
   if (p.refusal && p.hint > p.age) {
     const { where, icon } = p.refusal;
     const k = clamp(1 - (p.hint - p.age) / 0.72);
@@ -149,46 +158,26 @@ export function tutorial(c: Brush, art: Art, p: Lab, show: boolean) {
     }
     c.restore();
   }
-  if (!(p instanceof Bridge)) {
-    if (p.won || p.grip) return;
-    const points = p.guide();
-    if (!points.length) return;
-    const demo = p.age - p.introduction;
-    const t = demo < 3.25 ? demo : p.age;
-    if (demo < 3.25 || (show && !p.started && t < 3.25)) {
-      const progress = ease((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
-      const n = Math.floor(progress);
-      const a = points[n],
-        b = points[n + 1] ?? a;
-      const visible = ease((t - 0.08) / 0.26) * (1 - ease((t - 2.56) / 0.5));
-      const x = a.x + (b.x - a.x) * (progress - n),
-        y = a.y + (b.y - a.y) * (progress - n);
-      if (t > 0.2 && t < 0.93) arc(c, x, y, 5 + 20 * ease((t - 0.2) / 0.73), '#fff1ae', 2);
-      art.draw(c, 'hand', x, y, 1, 1, 0.88 * visible);
-    } else if (p.hint > t || p.idle > 10) {
-      const phase = p.hint > t ? 1 - (p.hint - t) / 0.6 : ((p.idle - 10) / 1.65) % 1;
-      art.draw(c, 'pulse', points[0].x, points[0].y, 0.66 + phase, 0.66 + phase, 1 - phase);
-    }
-    return;
-  }
   if (p.won || p.grip) return;
-  const t = p.age,
-    r = p.level.bars[1].rack;
-  if (show && !p.started && t < 3.3) {
-    const lift = ease((t - 0.58) / 1.65),
-      q = centre(p.level.slot);
-    const visible = ease((t - 0.12) / 0.28) * (1 - ease((t - 2.52) / 0.7));
-    const x = r.x + (q.x - r.x) * lift,
-      y = r.y + (q.y - r.y) * lift;
-    if (lift > 0) art.draw(c, 'wood', x, y, 1, 1, 0.55 * visible);
-    if (t > 0.3 && t < 0.96) arc(c, x + 113, y, 7 + 18 * ease((t - 0.3) / 0.66), '#fff1ae', 2.5);
-    art.draw(c, 'hand', x + 113, y, 1, 1, 0.85 * visible);
-  } else if (p.hint > t || p.idle > 10) {
-    const phase = p.hint > t ? 1 - (p.hint - t) / 0.6 : ((p.idle - 10) / 1.65) % 1;
-    for (let i = 0; i < p.racks.length; i++) {
-      if (p.bar === i) continue;
-      const q = p.position(i);
-      art.draw(c, 'pulse', q.x, q.y, 0.55 + phase, 0.55 + phase, 1 - phase);
-    }
+  const points = p.guide();
+  if (!points.length) return;
+  const t = p.age - p.introduction;
+  if (t < 3.25) {
+    const progress = ease((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
+    const n = Math.floor(progress);
+    const a = points[n],
+      b = points[n + 1] ?? a;
+    const visible = ease((t - 0.08) / 0.26) * (1 - ease((t - 2.56) / 0.5));
+    const x = a.x + (b.x - a.x) * (progress - n),
+      y = a.y + (b.y - a.y) * (progress - n);
+    if (t > 0.2 && t < 0.93) arc(c, x, y, 5 + 20 * ease((t - 0.2) / 0.73), '#fff1ae', 2);
+    art.draw(c, 'hand', x, y, 1, 1, 0.88 * visible);
+  } else if (p.hint > p.age || p.idle > 10) {
+    const phase = p.hint > p.age ? clamp(1 - (p.hint - p.age) / 0.72) : ((p.idle - 10) / 1.65) % 1;
+    const pulse = (q: { x: number; y: number }) =>
+      art.draw(c, 'pulse', q.x, q.y, 0.58 + phase, 0.58 + phase, 1 - phase);
+    if (p instanceof Bridge) {
+      for (let i = 0; i < p.racks.length; i++) if (p.bar !== i) pulse(p.position(i));
+    } else pulse(points[0]);
   }
 }

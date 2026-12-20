@@ -21,6 +21,25 @@ export class Vessel {
   readonly scale: number;
   readonly width: number;
   readonly height: number;
+  // Mount each end on the local wall at its own height. The two
+  // points rarely have the same x coordinate on a sloping profile.
+  mounting() {
+    const span: Record<string, number[]> = {
+      bowl: [-100, -39],
+      flask: [-145, -61],
+      stepped: [-166, -107],
+      bottle: [-127, -44],
+    };
+    const points = span[this.id] ?? [-this.height * 0.74, -this.height * 0.3];
+    return points.map((y) => {
+      const wall = below(this.profile, y).filter((q) => Math.abs(q.y - y) < 1e-5);
+      return { x: Math.max(...wall.map((q) => q.x)) + 5, y };
+    });
+  }
+  get grip() {
+    const [a, b] = this.mounting();
+    return { x: -((a.x + b.x) / 2 + 52), y: (a.y + b.y) / 2 };
+  }
   constructor(
     kit: Geometry,
     readonly id: string,
@@ -165,7 +184,7 @@ export class Pour extends Lab<PourLevel> {
     const upper = this.level.receiver.y - this.dest.height - 30;
     const high = upper - Math.max(...verts.map((v) => (v.y - lip.y) * dish.scale));
     // Leave space for the handle when the jug rotates past horizontal.
-    const grip = rotate({ x: -dish.width - 58, y: -dish.height * 0.48 }, angle);
+    const grip = rotate(dish.grip, angle);
     const low = 91 - Math.min((grip.y - lip.y - 41) * dish.scale, ...verts.map((v) => (v.y - lip.y) * dish.scale));
     const pourY = clamp(267, low, Math.max(low, high));
     const start = this.level.receiver;
@@ -177,7 +196,10 @@ export class Pour extends Lab<PourLevel> {
   }
   handle(i = this.index) {
     const dish = this.dishes[i];
-    return transform(this.pose(i), dish, { x: -dish.width - 22, y: -dish.height * 0.48 });
+    return transform(this.pose(i), dish, dish.grip);
+  }
+  get hintIcon() {
+    return this.measuring ? 'hatch' : 'jug-grip';
   }
   guide() {
     if (this.gate || this.flying || this.movingAt >= 0) return [];
@@ -223,6 +245,7 @@ export class Pour extends Lab<PourLevel> {
   drop(g: Grip) {
     if (g.part === 'tap') {
       if (near(g.point, this.valve, 78)) this.valveAt = this.age;
+      else this.reject(g.point, 'hatch');
       return;
     }
     this.released = this.age;

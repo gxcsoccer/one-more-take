@@ -16,6 +16,7 @@ function ride(p: Delivery) {
     p.step();
     if (!p.travelling) break;
     const q = p.pose();
+    expect(p.parked * p.transition).toBeCloseTo(0, 6);
     expect(Number.isFinite(q.x + q.y + q.angle)).toBe(true);
     if (p.current === WATER) {
       expect(p.retained + p.loss).toBeCloseTo(delivery.water, 6);

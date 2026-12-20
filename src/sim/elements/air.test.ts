@@ -44,6 +44,7 @@ describe('An upside down glass', () => {
     expect(p.bubbles.length).toBeGreaterThan(1);
     expect(p.air).toBeLessThan(p.capacity);
     expect(p.high.y).toBeCloseTo(p.line, 2);
+    expect(Math.max(...p.sides.map((q) => q.y))).toBeCloseTo(diving.landing.y, 4);
     for (const b of p.bubbles) {
       expect(b.origin).toEqual(p.high);
       expect(b.origin.y).toBeGreaterThan(diving.outside);

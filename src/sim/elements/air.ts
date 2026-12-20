@@ -47,6 +47,7 @@ export class Air extends Lab<AirLevel> {
   centre: Point;
   tilt = 0;
   initialTilt = 0;
+  depth: number;
   air: number;
   line: number;
   wetAt = -1;
@@ -72,6 +73,7 @@ export class Air extends Lab<AirLevel> {
     ];
     this.lip = lip;
     this.centre = { ...l.start };
+    this.depth = l.start.y;
     this.capacity = area(this.inside);
     this.air = this.capacity;
     this.line = this.centre.y;
@@ -154,7 +156,11 @@ export class Air extends Lab<AirLevel> {
     // The mouth stays on the guide rail. Pull the crown sideways to tip.
     const direction = Math.sign(dx) * Math.max(0, Math.abs(dx) - 18);
     this.tilt = clamp(this.initialTilt + direction / 224, -1.11, 1.11);
-    this.centre = { x: this.level.landing.x, y: clamp(g.point.y, this.level.start.y, this.level.landing.y) };
+    this.depth = clamp(g.point.y, this.level.start.y, this.level.landing.y);
+    this.centre = { x: this.level.landing.x, y: this.safeDepth() };
+  }
+  private safeDepth() {
+    return Math.min(this.depth, this.level.landing.y - this.lip * Math.abs(Math.sin(this.tilt)));
   }
   drop(g: Grip) {
     if (g.part === 'vent') {
@@ -247,12 +253,14 @@ export class Air extends Lab<AirLevel> {
       if (t >= 2.49) {
         this.wetAt = -1;
         this.centre = { ...this.level.start };
+        this.depth = this.level.start.y;
         this.tilt = 0;
         this.demonstrate();
       }
     } else if (!this.grip) {
       this.tilt *= 0.87;
       if (Math.abs(this.tilt) < 0.004) this.tilt = 0;
+      this.centre.y = this.safeDepth();
     }
     this.equilibrium(true);
     for (const [i, q] of this.sides.entries()) {

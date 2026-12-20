@@ -51,6 +51,24 @@ describe('Heat sources and insulators', () => {
     expect(p.probe.y).toBeGreaterThan(460);
     expect(p.runs.every((a) => a.length > 1)).toBe(true);
   });
+  it('keeps positive readings below the visible ice edge as the sample melts', () => {
+    for (const wrapped of [false, true]) {
+      const p = contact(0, wrapped);
+      let warmWithIce = false;
+      for (let k = 0; k < 1400 && !p.won; k++) {
+        if (k === 135 && wrapped) use(p, sources.blanket);
+        p.step();
+        const col = Math.floor(8 + (p.probe.x - p.ice.x) / p.pitch);
+        const line = p.interfaceAt(col);
+        if (p.reading() > 0 && p.melted < 1) {
+          expect(p.probe.y).toBeGreaterThanOrEqual(line);
+          warmWithIce = true;
+        }
+        if (p.probe.y < line) expect(p.reading()).toBeLessThanOrEqual(0);
+      }
+      expect(warmWithIce).toBe(true);
+    }
+  });
   it('leaves a deliberately placed probe where the player put it', () => {
     const p = new Sources(sources);
     use(p, p.dial, { x: p.dial.x + 201, y: p.dial.y + 270 });

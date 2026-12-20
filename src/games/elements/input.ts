@@ -20,8 +20,8 @@ export function input(canvas: HTMLCanvasElement, game: () => Lab, view: () => Vi
   }
   canvas.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || finger !== undefined) return;
-    if (!game().down(point(e))) return;
     dismiss();
+    if (!game().down(point(e))) return;
     finger = e.pointerId;
     canvas.setPointerCapture(finger);
     canvas.style.cursor = 'grabbing';

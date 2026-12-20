@@ -24,6 +24,7 @@ export const near = (p: Point, q: Point, r: number) => Math.hypot(p.x - q.x, p.y
 export interface Grip {
   part: string | number;
   start: Point;
+  touch: Point;
   from: Point;
   point: Point;
   lifted: boolean;
@@ -51,9 +52,12 @@ export abstract class Lab<L extends Level = Level> {
   idle = 0;
   hint = 0;
   refusal?: { where: Point; icon?: string };
-  reject(where: Point, icon?: string) {
+  get hintIcon() {
+    return this.level.goalIcon;
+  }
+  reject(where: Point, icon = this.hintIcon) {
     this.hint = this.age + 0.72;
-    this.refusal = { where: { ...where }, icon };
+    this.refusal = { where: { ...(this.grip?.touch ?? where) }, icon };
   }
   introduction = -Infinity;
   constructor(
@@ -116,7 +120,7 @@ export abstract class Lab<L extends Level = Level> {
     this.introduction = -Infinity;
     this.refusal = undefined;
     const [part, from] = hit;
-    this.grip = { part, start: p, from: { ...from }, point: { ...from }, lifted: false };
+    this.grip = { part, start: p, touch: p, from: { ...from }, point: { ...from }, lifted: false };
     if (part === 'flame') this.started = true;
     else if (part !== 'probe') this.press(this.grip);
     return true;
@@ -125,6 +129,7 @@ export abstract class Lab<L extends Level = Level> {
     const g = this.grip;
     if (!g || this.won) return;
     this.idle = 0;
+    g.touch = p;
     if (!g.lifted && near(p, g.start, 5)) return;
     g.lifted = true;
     this.started = true;

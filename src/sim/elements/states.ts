@@ -68,6 +68,9 @@ export class States extends Lab<StatesLevel> {
   get insulated() {
     return this.wrapped && !(this.grip?.part === 'mat' && this.grip.lifted);
   }
+  get hintIcon() {
+    return this.stage === 2 ? 'rubber-mat' : this.linked ? 'flame-1' : 'copper-cell';
+  }
   guide() {
     if (this.stage < 2 && !this.linked) return [this.link, this.level.dock];
     if (this.stage === 2) return this.insulated || !this.linked ? [] : [this.mat, this.level.seat];
@@ -82,9 +85,20 @@ export class States extends Lab<StatesLevel> {
     g.point = { x: clamp(g.point.x, 110, 916), y: clamp(g.point.y, 156, 689) };
   }
   drop(g: Grip) {
-    if (!g.lifted) return;
-    if (g.part === 'bar') this.linked = rect(g.point, this.level.dock, 338, 160);
-    if (g.part === 'mat') this.wrapped = near(g.point, this.level.seat, 148);
+    if (!g.lifted) {
+      this.reject(g.start);
+      return;
+    }
+    if (g.part === 'bar') {
+      const fits = rect(g.point, this.level.dock, 338, 160);
+      if (!fits && !this.linked) this.reject(g.point, 'copper-cell');
+      this.linked = fits;
+    }
+    if (g.part === 'mat') {
+      const fits = near(g.point, this.level.seat, 148);
+      if (!fits && !this.wrapped) this.reject(g.point, 'rubber-mat');
+      this.wrapped = fits;
+    }
   }
   private next() {
     this.stage++;
