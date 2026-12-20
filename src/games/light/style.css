@@ -10,7 +10,7 @@ body.light {
   cursor: grab;
   -webkit-touch-callout: none;
 }
-.light button {
+.light button:not(.challenge *) {
   background: none;
   display: flex;
   align-items: center;
@@ -23,7 +23,7 @@ body.light {
   outline: 3px solid #ffee91;
   outline-offset: -2px;
 }
-.light button:active {
+.light button:not(.challenge *):active {
   transform: scale(0.94);
 }
 .light nav {
