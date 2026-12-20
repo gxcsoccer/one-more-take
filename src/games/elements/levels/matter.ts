@@ -1,3 +1,4 @@
+import type { BalanceLevel } from '../../../sim/elements/balance';
 import type { PressureLevel } from '../../../sim/elements/pressure';
 import type { AirLevel } from '../../../sim/elements/air';
 import type { PourLevel } from '../../../sim/elements/pour';
@@ -77,4 +78,20 @@ export const squeeze: PressureLevel = {
   chambers: [158, 467, 856],
   base: 663,
   stroke: 11,
+};
+export const mass: BalanceLevel = {
+  id: 6,
+  kind: 'balance',
+  objectives: ['M01', 'M03'],
+  par: 96,
+  goalIcon: 'fulcrum',
+  bonusIcon: 'weight',
+  resultY: 131,
+  axle: { x: 512, y: 325 },
+  pump: { x: 87, y: 640 },
+  shell: 149,
+  weights: [
+    { g: 2, at: { x: 841, y: 690 } },
+    { g: 4, at: { x: 940, y: 690 } },
+  ],
 };
