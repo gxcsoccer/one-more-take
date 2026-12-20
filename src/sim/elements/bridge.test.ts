@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { first } from '../../games/elements/levels/heat';
+import { dt, M, h2o } from '../elements';
+import { Bridge, centre } from './bridge';
+
+function pass(p: Bridge, seconds: number) {
+  for (let n = 0; n < Math.round(seconds / dt); n++) p.step();
+}
+function move(p: Bridge, index: number) {
+  const pos = p.position(index);
+  expect(p.down(pos)).toBe(true);
+  p.move(centre(p.level.slot));
+  p.up();
+  expect(p.bar).toBe(index);
+}
+function probe(p: Bridge, x: number, y: number) {
+  const dial = p.dial;
+  expect(p.down(dial)).toBe(true);
+  p.move({ x: dial.x + x - p.probe.x, y: dial.y + y - p.probe.y });
+  p.up();
+  return p.reading();
+}
+function quantity(p: Bridge) {
+  const f = p.field;
+  return f.amount.reduce((sum, n, i) => sum + (h2o(f.material[i]) ? n : 0), 0);
+}
+describe('Heat 1', () => {
+  it('idles, misses and taps leave the experiment untouched', () => {
+    const p = new Bridge(first);
+    expect(p.down({ x: 5, y: 50 })).toBe(false);
+    p.down(p.position(0));
+    p.up();
+    pass(p, 25);
+    expect(p.tried.size).toBe(0);
+    expect(p.field.ticks).toBe(0);
+    expect(p.bar).toBe(-1);
+    expect(p.solid).toBe(1);
+    expect(p.elapsed).toBe(0);
+  });
+  it('makes the front travel down the beam and rewards trying both materials', () => {
+    const p = new Bridge(first);
+    const mass = quantity(p);
+    move(p, 1);
+    pass(p, 6);
+    expect(probe(p, 306, 415)).toBeGreaterThan(55);
+    expect(probe(p, 643, 415)).toBeLessThan(20);
+    expect(probe(p, 505, 398)).toBeCloseTo(20, 0);
+    expect(p.solid).toBeGreaterThan(0.99);
+    expect(p.stars()).toEqual([false, false, true]);
+    const wood = p.runs[1].slice();
+    move(p, 0);
+    expect(p.stars()).toEqual([false, true, true]);
+    pass(p, 0.7);
+    const left = probe(p, 271, 414),
+      middle = probe(p, 505, 398),
+      far = probe(p, 651, 414);
+    expect(left).toBeGreaterThan(155);
+    expect(left - middle).toBeGreaterThan(120);
+    expect(far).toBeLessThan(24);
+    probe(p, 505, 398);
+    pass(p, 4);
+    expect(p.reading()).toBeGreaterThan(middle + 40);
+    expect(p.solid).toBeLessThan(0.91);
+    expect(p.liquid + p.solid).toBeCloseTo(1, 6);
+    expect(p.locked).toBeGreaterThan(0);
+    pass(p, 6);
+    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.runs[1]).toEqual(wood);
+    expect(p.runs[0].at(-1)).toBeGreaterThan(90);
+    expect(p.locked).toBe(0);
+    expect(quantity(p)).toBeCloseTo(mass, 8);
+  });
+  it('releases at the last actual key contact, with no experiment star for copper alone', () => {
+    const p = new Bridge(first);
+    move(p, 0);
+    pass(p, 9);
+    expect(p.won).toBeUndefined();
+    expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(true);
+    pass(p, 2);
+    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(p.elapsed).toBeCloseTo(10, 0);
+    expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(false);
+    const seconds = p.elapsed;
+    pass(p, 9);
+    expect(p.settled).toBe(true);
+    expect(p.elapsed).toBe(seconds);
+    expect(p.liquid).toBeGreaterThan(0.99);
+    expect(quantity(p)).toBeCloseTo(first.ice.w * first.ice.h, 8);
+  });
+  it('residual heat follows the lifted beam, with no shortcut across the gap', () => {
+    const p = new Bridge(first);
+    move(p, 0);
+    pass(p, 0.75);
+    const f = p.field;
+    const before = f.energy.reduce((s, n) => s + n, 0);
+    const mid = f.temperature[f.at(first.slot.x + 27, first.slot.y + 2)];
+    const a = p.position(0);
+    expect(p.down(a)).toBe(true);
+    p.move({ x: 486, y: 573 });
+    p.up();
+    expect(p.bar).toBe(-1);
+    expect(f.energy.reduce((s, n) => s + n, 0)).toBeCloseTo(before, 7);
+    expect(f.temperature[f.at(p.racks[0].x + 27, p.racks[0].y + 2)]).toBeCloseTo(mid);
+    pass(p, 3);
+    expect(p.solid).toBeGreaterThan(0.95);
+    expect(p.won).toBeUndefined();
+    expect(f.temperature[f.at(p.racks[0].x + 27, p.racks[0].y + 2)]).toBeGreaterThan(mid);
+  });
+});
