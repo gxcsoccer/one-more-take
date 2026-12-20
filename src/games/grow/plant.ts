@@ -120,6 +120,8 @@ function roots(c: Brush, p: Plant, art: Art) {
       y = w.y + w.ry * (1 - (2 * w.stock) / w.seconds);
     if (y > a.y) filled.push({ x: w.x, y: Math.min(y + 3, w.y + w.ry) });
     vein(c, filled);
+    const wave = (p.age - w.since) / 0.16;
+    if (wave <= 1) arc(c, a.x, a.y, 6 + 11 * smooth(wave), 'rgba(134,245,255,' + (1 - smooth(wave)) + ')', 2);
     for (let s = marched % 41; s < Math.min(marched + 0.01, len); s += 41) {
       drop(c, soil(along(w.route, len - s)), false, soil(along(w.route, len - s + 12)));
     }
@@ -235,7 +237,7 @@ function stem(c: Brush, art: Art, p: Plant, s: Shoot) {
   }
   if (s.opened === undefined) {
     const dim = (p.drag?.shoot === s && p.drag.blocked) || (p.dim === s && p.age - p.refusal < 0.56);
-    art.draw(c, 'shoot-tip', apex.x, apex.y, 1, 1, dim ? 0.26 : 1);
+    art.draw(c, 'shoot-tip', apex.x, apex.y, 1, 1, dim ? 0.3 : 1);
     if (dim) arc(c, apex.x, apex.y, 14, '#f7935a', 2);
     if (p.idle > 10) pulse(c, art, apex, (p.idle - 10) % 1.45);
   }
@@ -261,15 +263,16 @@ function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
   if (t < 1) {
     pulse(c, art, pos, t * 1.45);
     art.draw(c, 'flower-0', pos.x, pos.y, 1, 1, 1 - smooth(t / 0.39));
-    for (let i = 0; i < 26; i++) {
-      const angle = i * 2.4,
-        r = 27 + 72 * smooth(t + (i % 3) * 0.045);
-      const x = pos.x + Math.cos(angle) * r,
-        y = pos.y + Math.sin(angle) * r + t * t * 20;
-      const a = Math.sin(t * Math.PI);
-      glow(c, x, y, 8, '255,218,55', a * 0.76);
-      dot(c, '#ffffce', x, y, 1.75 * a);
-    }
+    if (!reduced || !reduced.matches)
+      for (let i = 0; i < 26; i++) {
+        const angle = i * 2.4,
+          r = 27 + 72 * smooth(t + (i % 3) * 0.045);
+        const x = pos.x + Math.cos(angle) * r,
+          y = pos.y + Math.sin(angle) * r + t * t * 20;
+        const a = Math.sin(t * Math.PI);
+        glow(c, x, y, 8, '255,218,55', a * 0.76);
+        dot(c, '#ffffce', x, y, 1.75 * a);
+      }
   }
   for (let i = 1; i <= 4; i++) {
     const alpha = smooth((t - (i - 1) * 0.16) / 0.16) * (i === 4 ? 1 : 1 - smooth((t - i * 0.16) / 0.16));
@@ -279,8 +282,9 @@ function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
 }
 function seed(c: Brush, art: Art, p: Plant) {
   const time = p.age - p.refusal;
-  const shake = time < 0.31 ? 5.3 * Math.sin(time * 69) * (1 - time / 0.31) : 0;
-  const k = 1 + 0.09 * (1 - smooth((p.age - p.income) / 0.18));
+  const shake = (!reduced || !reduced.matches) && time < 0.22 ? 3 * Math.sin(time * 69) * (1 - time / 0.22) : 0;
+  const deposit = p.age - p.income;
+  const k = 1 + 0.09 * (deposit < 0.06 ? smooth(deposit / 0.06) : 1 - smooth((deposit - 0.06) / 0.12));
   c.save();
   c.translate(shake, 0);
   c.scale(k, k);
@@ -312,7 +316,9 @@ function seed(c: Brush, art: Art, p: Plant) {
   c.fillText(String(Math.floor(p.store + 1e-5)), 0, 0.48);
   c.restore();
 }
+const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)');
 function wind(c: Brush, p: Plant) {
+  if (reduced && reduced.matches) return;
   const t = p.time % p.level.gust;
   if (!p.level.gust || p.time < p.level.gust || t > 1.94) return;
   for (let i = 0; i < 21; i++) {

@@ -16,7 +16,8 @@ const c = canvas.getContext('2d', { alpha: false })!;
 const wanted = Number(new URLSearchParams(location.search).get('level'));
 
 async function run() {
-  const art = await loadArt();
+  const initial = levels.some((l) => l.id === wanted) ? wanted : 1;
+  const art = await loadArt(initial);
   const ground = landscape(art);
   const hud = display(art, start);
   let p = sprout(levels[0]),
@@ -53,8 +54,28 @@ async function run() {
     last = 0;
     queue();
   }
-  function start(id: number, first = false) {
+  let ticket = 0;
+  function start(id: number) {
     cancel();
+    const token = ++ticket;
+    canvas.inert = true;
+    document.body.setAttribute('aria-busy', 'true');
+    void art
+      .select(id)
+      .then((current) => {
+        if (token === ticket && current) activate(id);
+      })
+      .catch(() => {
+        if (token !== ticket) return;
+        canvas.inert = false;
+        document.body.removeAttribute('aria-busy');
+        // Leave the previous scenery in place. The selector can retry.
+      });
+  }
+  function activate(id: number, first = false) {
+    cancel();
+    canvas.inert = false;
+    document.body.removeAttribute('aria-busy');
     p = sprout(levels[id - 1]);
     guide = first ? demo(p.level) : undefined;
     const url = new URL(location.href);
@@ -101,7 +122,7 @@ async function run() {
       raf = 0;
     } else resize();
   });
-  start(levels.some((l) => l.id === wanted) ? wanted : 1, true);
+  activate(initial, true);
 }
 
 // An interrupted download should leave an actionable retry, never a blank game.

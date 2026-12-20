@@ -59,6 +59,7 @@ try {
     const b = await page.locator(selector).boundingBox();
     assert(b && b.width >= 44 && b.height >= 44, selector);
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await page.locator('body:not([aria-busy])').waitFor({ state: 'attached' });
     await wait(0.11);
   };
   const url = server.resolvedUrls.local[0] + '?scene=grow';
@@ -176,6 +177,7 @@ try {
   // Keep the first answer after changing language and correcting a miss.
   await press('.finish button:last-child');
   const panel = page.locator('dialog.challenge');
+  assert.deepEqual(errors, []);
   assert(await panel.isVisible());
   if ((await panel.getAttribute('lang')) !== 'en') await press('.challenge .language');
   await shot('plant-question-en');
