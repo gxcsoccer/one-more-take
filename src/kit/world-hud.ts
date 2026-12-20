@@ -34,9 +34,14 @@ function button(label: string) {
     (e) => {
       if (!e.cancelable) return;
       e.preventDefault();
-      if (e.touches.length || e.changedTouches.length !== 1) return;
-      const q = e.changedTouches[0];
-      if (b.contains(document.elementFromPoint(q.clientX, q.clientY))) b.click();
+      // Only the contact ending on this button matters. A resting
+      // thumb can stay on the canvas for the whole level.
+      for (const q of e.changedTouches) {
+        if (b.contains(q.target as Node) && b.contains(document.elementFromPoint(q.clientX, q.clientY))) {
+          b.click();
+          break;
+        }
+      }
     },
     { passive: false }
   );

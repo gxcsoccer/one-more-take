@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { worldPlay } from '../src/kit/world-play.mjs';
 
-async function grow({ page, width, height, load, record, wait: advance, capture: shot, tap: press, sw }) {
+async function grow({ page, width, height, load, record, wait: advance, capture: shot, tap: press, sw, grip }) {
   const wait = (seconds) => advance(Math.round(seconds * 1000));
   await load();
   await wait(1.1);
@@ -22,6 +22,7 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
     const pos = ([x, y]) => [width / 2 + x * u, (height * 2) / 3 + y * u];
     await sw(pos(a), pos(b), duration * 1000, !mouse);
   }
+  await grip(true);
   for (n = 1; n <= stages; n++) {
     assert.equal(await page.locator('nav [aria-current]').textContent(), String(n));
     assert.doesNotMatch(await page.locator('body').innerText(), /[^\d\s]/u);
@@ -107,6 +108,7 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
     assert(result.last.samples.some(([light, wet, sugar]) => light && wet && sugar > 8));
     assert(await page.locator('.finish').isVisible());
     if (n === 1) {
+      await grip(false);
       // After a result stops scheduling animation frames, a resize or a
       // return from the background must still restore the painted canvas.
       await page.setViewportSize({ width: 1180, height: 820 });
@@ -119,11 +121,15 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
       await page.setViewportSize({ width, height });
       await page.evaluate(() => window.dispatchEvent(new Event('resize')));
       await wait(0.25);
+      await grip(true);
     }
     if (n < 6) await press('.finish button:last-child');
+    if (n === 1) await grip(false);
   }
+  await grip(true);
   // Keep the first answer after changing language and correcting a miss.
   await press('.finish button:last-child');
+  await grip(false);
   const panel = page.locator('dialog.challenge');
   assert(await panel.isVisible());
   if ((await panel.getAttribute('lang')) !== 'en') await press('.challenge .language');
@@ -160,7 +166,9 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
   await press('.finish button:last-child');
   assert.equal(await panel.locator('textarea').inputValue(), 'Why do plants growing in shade lean?');
   await press('.challenge .close');
+  await grip(true);
   await press('#again');
+  await grip(false);
   assert(!(await page.locator('.finish').isVisible()));
   await page.reload();
   await page.locator('nav').waitFor({ state: 'attached' });
