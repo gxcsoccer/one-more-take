@@ -1,0 +1,88 @@
+import { phase, smooth, sun, warning, type Plant, type Pocket } from '../../sim/grow';
+import { dot, type Art, type Brush } from './art';
+
+export type View = { half: number; h: number; unit: number; top: number; pixel: number };
+
+export function landscape(art: Art) {
+  const { draw, assets } = art;
+  const tile = document.createElement('canvas');
+  tile.width = 328; tile.height = 176;
+  const water = tile.getContext('2d')!;
+  water.setTransform(2, 0, 0, 2, 164, 88);
+  function pool(c: Brush, w: Pocket, t: number) {
+    c.save(); c.translate(w.x, w.y); c.scale(w.rx / 72, w.ry / 36);
+    draw(c, 'water-rim');
+    if (w.stock > 0) {
+      const h = 36 - 72 * w.stock / w.seconds;
+      water.clearRect(-82,-44,164,88);
+      water.save(); water.beginPath(); water.rect(-82, h, 164, 44 - h); water.clip();
+      draw(water, 'water-fill'); water.restore();
+      draw(water, 'water-surface', 6 * Math.sin(2 * t), h);
+      water.globalCompositeOperation = 'destination-in';
+      draw(water, 'water-mask');
+      water.globalCompositeOperation = 'source-over';
+      c.drawImage(tile, -82, -44, 164, 88);
+    }
+    c.restore();
+  }
+  return (c: Brush, p: Plant, v: View) => {
+    const { half, top, h } = v, { wall, scale, rocks } = p.level;
+    const k = phase(p), t = p.age, light = sun(p);
+    const dusk = smooth((k / p.level.day - 0.76) / 0.24);
+    const night = smooth((k - p.level.day + 0.6) / 0.6) *
+      (1 - smooth((k - p.level.day - p.level.night + 0.6) / 0.6));
+    c.fillStyle = art.gradient(c, dusk, scale);
+    c.fillRect(-half, top, half * 2, h);
+    const width = Math.max(scale, 2 * half / assets.clouds.w);
+    draw(c, 'clouds', 0, 0, width, scale);
+    c.globalCompositeOperation = 'screen';
+    draw(c, 'sun-glow', light.x, light.y, 1, 1, (0.12 + 0.88 * dusk) * (1 - night));
+    c.globalCompositeOperation = 'source-over';
+    draw(c, 'sun', light.x, light.y, 1, 1, 1 - night);
+    for (const name of ['mountains', 'hills']) {
+      draw(c, name, 0, 0, width, scale);
+      draw(c, name + '-dusk', 0, 0, width, scale, dusk);
+    }
+    // Project the ray which grazes the masonry. The simulation uses this
+    // same straight line to decide whether light reaches each blade.
+    let shadow = wall.x;
+    if (light.x > wall.x && light.y < wall.y) {
+      shadow = wall.x + wall.y * (light.x - wall.x) / (wall.y - light.y);
+      const shade = c.createLinearGradient(wall.x, wall.y, shadow, 0);
+      shade.addColorStop(0, '#1e3458da'); shade.addColorStop(0.5, '#152d4ab8'); shade.addColorStop(1, '#163b5389');
+      c.beginPath(); c.moveTo(wall.x, wall.y); c.lineTo(shadow, 0);
+      c.lineWidth = 1; c.strokeStyle = '#f5f2a46e'; c.stroke();
+      c.lineTo(wall.x, 0); c.fillStyle = shade; c.fill();
+    }
+    const wallScale = -wall.y / 211;
+    draw(c, 'wall', wall.x, wall.y, wallScale);
+    c.globalCompositeOperation = 'screen';
+    draw(c, 'wall-rim', wall.x, wall.y, wallScale, wallScale, 0.54 + 0.4 * dusk);
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = '#151625'; c.fillRect(-half, 0, 2 * half, h);
+    function tileRow(id: string) {
+      const w = assets[id].w;
+      for (let x = -Math.ceil((half + 40) / w) * w; x < half + 40; x += w)
+        draw(c, id, x, 0, 1, id === 'soil' ? Math.max(1, (h + top) / 287) : 1);
+    }
+    tileRow('soil'); tileRow('minerals');
+    const lean = 0.43 * warning(p) + 0.61 * p.wind;
+    c.save(); c.transform(1, 0, lean, 1, 0, 0);
+    tileRow('grass');
+    if (shadow < wall.x) {
+      c.save(); c.beginPath(); c.rect(shadow, -30, wall.x - shadow, 50); c.clip();
+      tileRow('grass-shade'); c.restore();
+    }
+    draw(c, 'foliage-left', -half, 0); draw(c, 'foliage-right', half, 0);
+    c.restore();
+    rocks.forEach((r,i) => draw(c, 'rock-' + (1 + i % 6), r.x, r.y, r.rx / 48, r.ry / 32));
+    if (night > 0) {
+      c.save(); c.globalAlpha = night * 0.62; c.fillStyle = '#142044';
+      c.fillRect(-half, top, 2 * half, h);
+      for (let i = 0; i < 30; i++)
+        dot(c,'#fffbd4', half * Math.sin(i * 15.9), top + 18 + (i * 127) % 193, 1.15 + 0.5 * Math.sin(3*t+i));
+      c.restore();
+    }
+    for (const w of p.water) pool(c, w, t);
+  };
+}

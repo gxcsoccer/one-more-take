@@ -7,8 +7,7 @@ import { scenes } from './scenes';
 
 const want = new URLSearchParams(location.search).get('scene');
 const active = scenes.find(scene => scene.id === want);
-// Keep the touch prototype off the slate and out of the numbered scenes.
-if (want === 'grow') void import('./scenes/grow/scene');
+if (want === 'grow') void import('./games/grow/scene');
 else if (active) void active.open();
 else void lot();
 
