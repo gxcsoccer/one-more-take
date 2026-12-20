@@ -23,13 +23,30 @@ describe('First gestures', () => {
       }
       expect(d.done).toBe(true);
       expect(d.misses).toBe(0);
+      if (level.kind === 'states') {
+        expect(contact).toBe(0);
+        expect(p.started).toBe(false);
+        return;
+      }
+      if (level.kind === 'sources') {
+        expect(p.started).toBe(false);
+        expect(contact).toBeGreaterThan(12);
+        return;
+      }
+      if (level.kind === 'forge') {
+        expect(p.won).toBeUndefined();
+        expect(contact).toBeGreaterThan(12);
+        if (level.obstacle) expect(p.started).toBe(false);
+        return;
+      }
       expect(p.started).toBe(true);
       expect(contact).toBeGreaterThan(12);
       expect(p.won).toBeUndefined();
       if (p instanceof Bridge) {
-        expect(p.probeMoved).toBe(true);
-        expect(p.tried.size).toBe(2);
-        expect(highest).toBeGreaterThan(55);
+        expect(p.probeMoved).toBe(false);
+        expect([...p.tried]).toEqual([1]);
+        expect(p.bar).toBe(1);
+        expect(highest).toBeLessThan(24);
       }
       if (p instanceof Solids) {
         expect(p.bonus).toBe(true);

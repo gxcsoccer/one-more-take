@@ -1,6 +1,6 @@
 import { Elements, M, vent } from '../elements';
-import { Lab, near, rect, clamp, mix, type Level, type Point, type Handle, type Grip } from './lab';
-import { Vessel, transform, smooth, type Pose } from './pour';
+import { smooth, GridLab, near, rect, clamp, mix, type Level, type Point, type Handle, type Grip } from './lab';
+import { Vessel, transform, type Pose } from './pour';
 import type { Geometry } from './geometry';
 
 export interface DeliveryLevel extends Level {
@@ -10,7 +10,7 @@ export interface DeliveryLevel extends Level {
   floor: number;
   water: number;
 }
-export interface Spill {
+interface Spill {
   source: Point;
   start: number;
   amount: number;
@@ -19,13 +19,13 @@ export interface Spill {
 export const STONE = 0,
   WATER = 1,
   GAS = 2;
-export const laneStart = 145,
+const laneStart = 145,
   laneEnd = 879;
 const track = laneEnd - laneStart;
 const stages = [0.53, 3.45, 0.66],
   fade = 0.17;
 
-export class Delivery extends Lab<DeliveryLevel> {
+export class Delivery extends GridLab<DeliveryLevel> {
   readonly vessels: Vessel[];
   readonly opening: number[];
   readonly docks = [-1, -1, -1];

@@ -1,5 +1,5 @@
 import { Elements, M, dt, fusion, boiling, pressure, k } from '../elements';
-import { Lab, clamp, rect, near, type Level, type Point, type Grip, type Handle } from './lab';
+import { GridLab, clamp, rect, near, type Level, type Point, type Grip, type Handle } from './lab';
 
 export interface StatesLevel extends Level {
   kind: 'states';
@@ -18,7 +18,7 @@ export interface StatesLevel extends Level {
 // In the closed boiler the batch is well mixed. One specific enthalpy
 // describes ice, liquid and vapour. The condenser returns the steam to
 // the same batch on cooling; moving the dish never refills or resets it.
-export class States extends Lab<StatesLevel> {
+export class States extends GridLab<StatesLevel> {
   readonly batch = new Elements(1, 1);
   readonly air = new Elements(1, 1, M.Air);
   stage = 0;

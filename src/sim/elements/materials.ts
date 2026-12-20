@@ -24,7 +24,7 @@ export const M = {
 } as const;
 export type Material = (typeof M)[keyof typeof M];
 export const dt = 1 / 60;
-export const source = (m: number) => m >= M.Flame;
+export const source = (m: number) => m === M.Room || m >= M.Flame;
 export const gas = (m: number) => m === M.Air || m === M.Steam;
 export const liquid = (m: number) => m === M.Water || m === M.Melt;
 export const h2o = (m: number) => m >= M.Ice && m <= M.Steam;
@@ -35,14 +35,15 @@ export const fusion = 27,
   softening = 19;
 export const ambient = 20;
 export const k = new Float64Array([
-  0.0007, 0, 0.0007, 210, 4.5, 0.28, 0.19, 0.51, 1.5, 62, 81, 0.12, 0.36, 0.36, 0.065, 0.51, 480, 355, 3.2, 200,
+  0.017, 0, 0.0007, 210, 4.5, 0.28, 0.19, 0.51, 1.5, 62, 81, 0.12, 0.36, 0.36, 0.065, 0.51, 480, 355, 3.2, 200,
 ]);
 export const capacity = new Float64Array([
   0.026, 0, 0.026, 1, 0.85, 0.94, 1, 0.95, 1.6, 1, 1, 1, 1, 1, 0.7, 0.95, 1, 1, 1, 1,
 ]);
 
-// Room is the open, unmetered atmosphere. Vacuum is space in a closed
-// vessel. Only explicitly trapped air counts towards the mass of a vessel.
+// Open atmosphere is held at room temperature. Its small conductance
+// includes exchange with circulating air. A sealed sample of Air instead
+// keeps its own energy and mass. Vacuum transfers no heat.
 export interface Box {
   x: number;
   y: number;
@@ -84,6 +85,7 @@ export class Field {
     for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) this.put(this.at(x, y), m, t, n);
   }
   put(i: number, m: Material, t = ambient, n = 1) {
+    if (m === M.Room) t = ambient;
     if (m === M.Vacuum) n = 0;
     if (i < 0 || i >= this.size || !Number.isFinite(t + n) || (m !== M.Vacuum && n <= 0) || (!gas(m) && n > 1))
       throw RangeError('Invalid cell');
@@ -128,6 +130,10 @@ export class Field {
     if (!this.inverse[i]) return;
     this.energy[i] += add;
     this.read(i);
+  }
+  // A lumped body (e.g. a ring) can touch a bath across its whole surface.
+  exchange(i: number, bath: number, rate: number) {
+    if (this.inverse[i]) this.heat(i, ((bath - this.temperature[i]) * (1 - Math.exp(-rate * dt))) / this.inverse[i]);
   }
   solid(i: number) {
     const m = this.material[i],

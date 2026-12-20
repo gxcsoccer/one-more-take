@@ -6,8 +6,7 @@ export interface Point {
 }
 export interface Level {
   id: number;
-  par: number;
-  objectives: string[];
+  observationIcon?: string;
   goalIcon: string;
   bonusIcon: string;
   resultY?: number;
@@ -38,7 +37,7 @@ export const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 // optional comparisons and the three decisions live here.
 export abstract class Lab<L extends Level = Level> {
   boost = 0;
-  readonly field: Elements;
+  readonly observedSites = new Set<number>();
   readonly tried = new Set<number>();
   readonly runs: number[][] = [[], []];
   readonly counts = [0, 0];
@@ -60,25 +59,45 @@ export abstract class Lab<L extends Level = Level> {
     this.refusal = { where: { ...(this.grip?.touch ?? where) }, icon };
   }
   introduction = -Infinity;
-  constructor(
-    readonly level: L,
-    field = new Elements()
-  ) {
-    this.field = field;
+  constructor(readonly level: L) {
     this.probe = { ...(level.probe ?? { x: 512, y: 386 }) };
   }
   get dial() {
     return { x: this.probe.x + 139 * Math.sin(0.31), y: this.probe.y - 139 * Math.cos(0.31) };
   }
   reading() {
-    const { x, y } = this.probe,
-      f = this.field,
-      i = Math.floor(x / cell),
-      j = Math.floor(y / cell);
-    return f.inside(i, j) ? f.temperature[f.at(i, j)] : ambient;
+    return ambient;
+  }
+  get probeSites(): Point[] {
+    return [];
+  }
+  get comparison(): [number, number] {
+    return [Number(this.bonus), 1];
+  }
+  get observation(): [number, number] {
+    return [this.observedSites.size, 2];
+  }
+  get progressForStars(): [number, number][] {
+    return [[Number(!!this.won), 1], this.comparison, this.observation];
+  }
+  protected follow(part: Grip['part'], rest: Point) {
+    return this.grip?.part === part && this.grip.lifted ? this.grip.point : rest;
+  }
+  protected get startOnDrag() {
+    return true;
+  }
+  protected cancel(_g: Grip) {}
+  get burnerOn() {
+    return true;
+  }
+  protected onBurner(p: Point, fire: Point) {
+    return rect(p, { x: fire.x, y: fire.y - 80 }, 138, 189);
+  }
+  get flameFactor() {
+    return 1 + this.boost * 0.24;
   }
   get channel(): number {
-    return this.level.probe ? 0 : -1;
+    return -1;
   }
   record(index: number, t: number) {
     const list = this.runs[index];
@@ -89,7 +108,6 @@ export abstract class Lab<L extends Level = Level> {
     }
   }
   protected demonstrate() {
-    this.grip = undefined;
     this.idle = 0;
     this.introduction = this.age;
   }
@@ -110,7 +128,7 @@ export abstract class Lab<L extends Level = Level> {
         near(p, this.probe, 22) ||
         near(p, { x: (dial.x + this.probe.x) / 2, y: (dial.y + this.probe.y) / 2 }, 34));
     const fire = this.level.burner;
-    const heat = fire && rect(p, { x: fire.x, y: fire.y - 80 }, 138, 189);
+    const heat = fire && this.onBurner(p, fire);
     this.refusal = undefined;
     const hit: Handle | undefined = onProbe ? ['probe', this.probe] : heat ? ['flame', fire!] : this.pick(p);
     if (!hit) {
@@ -121,7 +139,7 @@ export abstract class Lab<L extends Level = Level> {
     this.refusal = undefined;
     const [part, from] = hit;
     this.grip = { part, start: p, touch: p, from: { ...from }, point: { ...from }, lifted: false };
-    if (part === 'flame') this.started = true;
+    if (part === 'flame' && this.startOnDrag) this.started = true;
     else if (part !== 'probe') this.press(this.grip);
     return true;
   }
@@ -132,13 +150,18 @@ export abstract class Lab<L extends Level = Level> {
     g.touch = p;
     if (!g.lifted && near(p, g.start, 5)) return;
     g.lifted = true;
-    this.started = true;
+    if (g.part !== 'probe' && this.startOnDrag) this.started = true;
     const x = g.from.x + p.x - g.start.x,
       y = g.from.y + p.y - g.start.y;
     if (g.part === 'probe') {
       this.probeMoved = true;
       this.probe.x = clamp(x, 18, 929);
       this.probe.y = clamp(y, 190, 739);
+      this.probeSites.forEach((q, i) => {
+        if (!near(this.probe, q, 28)) return;
+        Object.assign(this.probe, q);
+        this.observedSites.add(i);
+      });
     } else {
       g.point = { x, y };
       if (g.part !== 'flame') this.drag(g);
@@ -147,27 +170,59 @@ export abstract class Lab<L extends Level = Level> {
   up(cancel = false) {
     const g = this.grip;
     if (!g) return;
-    if (!cancel && g.part !== 'probe' && g.part !== 'flame') this.drop(g);
+    if (cancel) this.cancel(g);
+    else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
     this.grip = undefined;
   }
   stars(): Stars {
-    return [!!this.won, this.bonus, this.elapsed <= this.level.par];
+    if (this.won) return this.won.stars;
+    const [n, max] = this.observation;
+    return [false, this.bonus, n >= max];
   }
   get settled() {
     return !!this.won && this.age - this.won.at > 2.2;
   }
+  protected idleStep() {}
   step() {
     this.age += dt;
     if (this.settled) return;
     if (!this.grip) this.idle += dt;
-    if (!this.started) return;
+    if (!this.started) {
+      this.idleStep();
+      return;
+    }
     if (!this.won) this.elapsed += dt;
     this.boost = clamp(this.boost + ((this.grip?.part === 'flame' ? 1 : -1) * dt) / 0.18);
     const complete = this.advance();
     if (this.channel >= 0) this.record(this.channel, this.reading());
-    if (complete && !this.won) {
-      this.won = { stars: [true, this.bonus, this.elapsed <= this.level.par], at: this.age };
-      this.grip = undefined;
+    if (complete && !this.grip && !this.won) {
+      this.won = { stars: [true, this.bonus, this.stars()[2]], at: this.age };
     }
   }
 }
+
+export abstract class GridLab<L extends Level> extends Lab<L> {
+  constructor(
+    level: L,
+    readonly field = new Elements()
+  ) {
+    super(level);
+  }
+  reading() {
+    const { x, y } = this.probe,
+      f = this.field,
+      i = Math.floor(x / cell),
+      j = Math.floor(y / cell);
+    return f.inside(i, j) ? f.temperature[f.at(i, j)] : ambient;
+  }
+  protected swapBoxes(a: Box, b: Box) {
+    const f = this.field;
+    if (a.w !== b.w || a.h !== b.h) throw Error('Incompatible boxes');
+    for (let y = 0; y < a.h; y++)
+      for (let x = 0; x < a.w; x++) f.swap(f.at(a.x + x, a.y + y), f.at(b.x + x, b.y + y));
+  }
+}
+export const smooth = (u: number) => {
+  const k = clamp(u);
+  return k * k * (3 - 2 * k);
+};

@@ -10,7 +10,6 @@ export const first: BridgeLevel = {
   goalIcon: 'key',
   bonusIcon: 'both',
   id: 1,
-  objectives: ['T07', 'T03', 'T04', 'I03'],
   burner: { x: 196, y: 392 },
   cliffs: [
     { x: 286, y: 438 },
@@ -27,7 +26,6 @@ export const first: BridgeLevel = {
   cold: -5,
   key: { x: 781, y: 338 },
   probe: { x: 505, y: 398 },
-  par: 85,
 };
 
 const hearth = {
@@ -44,28 +42,24 @@ export const path: ForgeLevel = {
   ...hearth,
   id: 2,
   kind: 'forge',
-  par: 105,
-  objectives: ['T07', 'T04'],
-  bonusIcon: 'probe',
+  bonusIcon: 'copper-cell',
   cliffs: [
     { x: 188, y: 386 },
     { x: 753, y: 386 },
   ],
-  probe: { x: 702, y: 364 },
+  probe: { x: 668, y: 526 },
   obstacle: { x: 64, y: 43, w: 22, h: 23 },
-  stock: 755,
+  stock: 880,
   mats: [],
 };
 export const guard: ForgeLevel = {
   ...hearth,
   id: 3,
   kind: 'forge',
-  par: 96,
-  objectives: ['T07'],
   bonusIcon: 'wax-figure',
   probe: { x: 650, y: 364 },
   stock: 0,
-  statue: { x: 63, y: 36, w: 18, h: 18 },
+  statue: { x: 50, y: 36, w: 18, h: 18 },
   mats: [
     { x: 325, y: 642 },
     { x: 656, y: 642 },
@@ -75,27 +69,21 @@ export const guard: ForgeLevel = {
 export const sources: SourceLevel = {
   id: 4,
   kind: 'sources',
-  par: 112,
-  objectives: ['T01', 'T07'],
   goalIcon: 'droplet',
   bonusIcon: 'blanket',
-  home: { x: 312, y: 244 },
-  probe: { x: 355, y: 263 },
-  blanket: { x: 891, y: 494 },
-  burner: { x: 118, y: 624 },
-  stations: [
-    { x: 118, material: M.Flame, temp: 186 },
-    { x: 309, material: M.Plate, temp: 106 },
-    { x: 508, material: M.Sun, temp: 51 },
-    { x: 701, material: M.Mirror, temp: 20 },
+  blocks: [
+    { x: 268, y: 386 },
+    { x: 756, y: 386 },
   ],
+  temp: 84,
+  resultY: 132,
+  probe: { x: 477, y: 337 },
+  blanket: { x: 512, y: 634 },
 };
 export const cups: CupLevel = {
   id: 5,
   kind: 'cups',
   resultY: 145,
-  par: 96,
-  objectives: ['T02', 'T04'],
   goalIcon: 'target-band',
   bonusIcon: 'cup',
   cups: [
@@ -112,8 +100,6 @@ export const cups: CupLevel = {
 export const mixLevel: MixLevel = {
   id: 6,
   kind: 'mix',
-  par: 108,
-  objectives: ['T03', 'T04', 'I02'],
   goalIcon: 'mix-cylinder',
   bonusIcon: 'gate-open',
   cold: 10,
@@ -128,8 +114,6 @@ export const mixLevel: MixLevel = {
 export const expansion: ExpandLevel = {
   id: 7,
   kind: 'expand',
-  par: 144,
-  objectives: ['T05', 'T04'],
   goalIcon: 'tube',
   bonusIcon: 'ball',
   deck: { x: 201, y: 402 },
@@ -143,8 +127,6 @@ export const expansion: ExpandLevel = {
 export const states: StatesLevel = {
   id: 8,
   kind: 'states',
-  par: 170,
-  objectives: ['T06', 'T05', 'T07', 'I03'],
   goalIcon: 'ice-bridge',
   bonusIcon: 'rubber-mat',
   burner: { x: 146, y: 519 },

@@ -46,6 +46,23 @@ describe('Heat only crosses contact surfaces', () => {
     expect(delta(M.Air)).toBeGreaterThan(0);
     expect(delta(M.Vacuum)).toBe(0);
   });
+  it('returns exposed objects to room temperature from either direction, including through fusion', () => {
+    const f = new Elements(1, 2);
+    f.put(1, M.Ice, -4);
+    advance(f, 15);
+    expect(f.temperature[0]).toBe(20);
+    expect(f.temperature[1]).toBe(0);
+    expect(f.solid(1)).toBeGreaterThan(0);
+    expect(f.solid(1)).toBeLessThan(1);
+    advance(f, 285);
+    expect(f.material[1]).toBe(M.Water);
+    expect(f.temperature[1]).toBeCloseTo(20, 2);
+    expect(quantity(f, h2o)).toBe(1);
+    f.put(1, M.Metal, 90);
+    advance(f, 300);
+    expect(f.temperature[1]).toBeCloseTo(20, 2);
+    expect(f.temperature[0]).toBe(20);
+  });
   it('reaches the same temperature without losing energy, weighted by both heat capacities', () => {
     const f = new Elements(2, 1);
     f.put(0, M.Metal, 95);

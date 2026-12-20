@@ -24,7 +24,7 @@
     "6": {"full": 12936,"compact": 7613},
     "7": {"full": 12079,"compact": 6755}
   },
-  "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
+  "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
     "shore": {"file": "shore.webp","w": 1360,"h": 180,"ax": 680,"ay": 161,"edge": "lrb"},
     "mist": {"file": "mist.webp","w": 1360,"h": 154,"ax": 680,"ay": 231,"edge": "lr"},

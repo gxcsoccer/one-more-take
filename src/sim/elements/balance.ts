@@ -1,6 +1,6 @@
 import { Elements, M, ambient, dt } from '../elements';
 import { rotate } from './geometry';
-import { Lab, near, rect, clamp, type Level, type Handle, type Grip, type Point } from './lab';
+import { GridLab, near, rect, clamp, type Level, type Handle, type Grip, type Point } from './lab';
 
 export interface BalanceLevel extends Level {
   kind: 'balance';
@@ -13,7 +13,7 @@ const capacity = 4;
 
 // One cell per flexible ball. Both start with a gram of air and the
 // same shell. The pump adds air to the left ball, never to the beam.
-export class Balance extends Lab<BalanceLevel> {
+export class Balance extends GridLab<BalanceLevel> {
   angle = 0;
   omega = 0;
   stroke = 0;

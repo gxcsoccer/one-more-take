@@ -13,69 +13,69 @@ function use(p: Lab, from: Point, to = from) {
   p.up();
 }
 
-describe('Heat sources and insulators', () => {
-  function contact(index: number, wrapped = false) {
+describe('Two identical ice blocks', () => {
+  it('sits at room temperature, drips slowly and heats neither plate until a blanket is placed', () => {
     const p = new Sources(sources);
-    if (wrapped) use(p, sources.blanket);
-    use(p, sources.home, { x: sources.stations[index].x, y: 399 });
-    return p;
-  }
-  it('melts fastest on flame, then plate, then sun, and cannot use the finite mirror as a heater', () => {
-    const labs = sources.stations.map((_, i) => contact(i));
-    for (const p of labs) play(p, 25);
-    const [flame, plate, sun, mirror] = labs;
-    expect(flame.elapsed).toBeLessThan(plate.elapsed);
-    expect(plate.elapsed).toBeLessThan(sun.elapsed);
-    expect(sun.won?.stars).toEqual([true, false, true]);
-    expect(mirror.melted).toBeLessThan(0.1);
-    expect(mirror.field.temperature[mirror.field.at(0, 17)]).toBeLessThan(20);
-    for (const p of labs) {
-      const f = p.field;
+    play(p, 15);
+    expect(p.started).toBe(false);
+    expect(p.melted[0]).toBeGreaterThan(0.01);
+    expect(p.melted[0]).toBeCloseTo(p.melted[1], 8);
+    expect(p.melted[0]).toBeLessThan(0.06);
+    expect(p.won).toBeUndefined();
+    p.down(sources.blanket);
+    p.move(sources.blocks[0]);
+    play(p, 6);
+    p.up(true);
+    expect(p.wrapped).toBe(-1);
+    expect(p.melted[0]).toBeCloseTo(p.melted[1], 8);
+  });
+  it.each([0, 1])('heats both plates together and preserves the ice in sleeve %i', (j) => {
+    const p = new Sources(sources);
+    use(p, sources.blanket, sources.blocks[j]);
+    expect(p.wrapped).toBe(j);
+    for (let i = 0; i < 2; i++) {
+      const f = p.sleeves[i],
+        x = 0;
+      expect(f.material[f.at(x, 16)]).toBe(M.Glass);
+      if (i === j) expect(f.material[f.at(x, 17)]).toBe(M.Blanket);
+      const k = f.at(x, 17 + Number(i === j));
+      expect(f.material[k]).toBe(M.Plate);
+      expect(f.temperature[k]).toBe(sources.temp);
+    }
+    play(p, 4);
+    for (const q of p.probeSites) use(p, p.dial, { x: p.dial.x + q.x - p.probe.x, y: p.dial.y + q.y - p.probe.y });
+    expect(p.melted[j]).toBeLessThan(p.melted[1 - j]);
+    play(p, 15);
+    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.elapsed).toBeGreaterThan(10);
+    expect(p.elapsed).toBeLessThan(14);
+    expect(p.melted[j]).toBeLessThan(0.25);
+    expect(p.melted[1 - j]).toBe(1);
+    for (const f of p.sleeves) {
       let amount = 0;
-      for (let j = 0; j < 256; j++) if (f.material[j] === M.Ice || f.material[j] === M.Water) amount += f.amount[j];
+      for (let i = 0; i < f.size; i++)
+        if (f.material[i] === M.Ice || f.material[i] === M.Water) amount += f.amount[i];
       expect(amount).toBe(256);
     }
   });
-  it('reduces the rate while wrapped, keeps the sample across moves and disengages on tap', () => {
-    const p = contact(0, true);
-    play(p, 11);
-    expect(p.melted).toBeGreaterThan(0);
-    expect(p.melted).toBeLessThan(0.25);
-    const before = p.melted;
-    use(p, p.ice, { x: 309, y: 399 });
-    expect(p.melted).toBe(before);
-    use(p, p.ice);
-    expect(p.wrapped).toBe(false);
-    play(p, 14);
-    expect(p.won?.stars).toEqual([true, true, true]);
-    expect(p.probe.y).toBeGreaterThan(460);
-    expect(p.runs.every((a) => a.length > 1)).toBe(true);
-  });
-  it('keeps positive readings below the visible ice edge as the sample melts', () => {
-    for (const wrapped of [false, true]) {
-      const p = contact(0, wrapped);
-      let warmWithIce = false;
-      for (let k = 0; k < 1400 && !p.won; k++) {
-        if (k === 135 && wrapped) use(p, sources.blanket);
-        p.step();
-        const col = Math.floor(8 + (p.probe.x - p.ice.x) / p.pitch);
-        const line = p.interfaceAt(col);
-        if (p.reading() > 0 && p.melted < 1) {
-          expect(p.probe.y).toBeGreaterThanOrEqual(line);
-          warmWithIce = true;
-        }
-        if (p.probe.y < line) expect(p.reading()).toBeLessThanOrEqual(0);
-      }
-      expect(warmWithIce).toBe(true);
-    }
-  });
-  it('leaves a deliberately placed probe where the player put it', () => {
+  it('reads the phase exactly at the visible tip and never relocates a hand-placed probe', () => {
     const p = new Sources(sources);
-    use(p, p.dial, { x: p.dial.x + 201, y: p.dial.y + 270 });
-    const q = { ...p.probe };
-    use(p, p.ice, { x: 118, y: 399 });
-    play(p, 2);
+    use(p, sources.blanket, sources.blocks[1]);
+    const q = p.probeSites[0];
+    use(p, p.dial, { x: p.dial.x + q.x - p.probe.x, y: p.dial.y + q.y - p.probe.y });
+    let warm = false;
+    while (!p.won && p.age < 20) {
+      p.step();
+      const line = p.interfaceAt(0, 8);
+      if (p.reading() > 0 && p.melted[0] < 1) {
+        expect(q.y).toBeGreaterThanOrEqual(line);
+        warm = true;
+      }
+      if (q.y < line) expect(p.reading()).toBeLessThanOrEqual(0);
+    }
     expect(p.probe).toEqual(q);
+    expect(warm).toBe(true);
+    expect(p.won?.stars).toEqual([true, true, false]);
   });
 });
 

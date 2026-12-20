@@ -1,5 +1,5 @@
-import { Elements, M, ambient, dt, type Field } from '../elements';
-import { Lab, clamp, near, rect, type Level, type Handle, type Point, type Grip } from './lab';
+import { Elements, M, ambient, dt } from '../elements';
+import { GridLab, clamp, near, rect, type Level, type Handle, type Point, type Grip } from './lab';
 
 export interface ExpandLevel extends Level {
   kind: 'expand';
@@ -13,13 +13,7 @@ export interface ExpandLevel extends Level {
 export const expanded = (t: number) => 1 + 0.08 * clamp((t - ambient) / 150);
 export const ringZoom = 2.96,
   tubeZoom = 1.53;
-export const columnHeight = (t: number) => 3 + 200 * clamp((t - 15) / 80);
-
-// A well-mixed body, exchanging heat with a bath through a finite conductance.
-function exchange(f: Field, i: number, bath: number, rate: number) {
-  f.heat(i, ((bath - f.temperature[i]) * (1 - Math.exp(-rate * dt))) / f.inverse[i]);
-}
-export class Expand extends Lab<ExpandLevel> {
+export class Expand extends GridLab<ExpandLevel> {
   readonly bodies = new Elements(3, 1, M.Metal);
   stage = 0;
   attached = false;
@@ -30,7 +24,7 @@ export class Expand extends Lab<ExpandLevel> {
   constructor(l: ExpandLevel) {
     super(l, new Elements(55, 7, M.Metal));
     this.bodies.put(2, M.Water, ambient);
-    this.field.fill({ x: 0, y: 6, w: 55, h: 1 }, M.Vacuum);
+    this.field.fill({ x: 0, y: 6, w: 55, h: 1 }, M.Room);
   }
   get channel() {
     return this.stage === 1 ? -1 : 0;
@@ -57,7 +51,7 @@ export class Expand extends Lab<ExpandLevel> {
     return this.ringSize * 36 > this.ballSize * 39;
   }
   get column() {
-    return columnHeight(this.bodies.temperature[2]);
+    return 3 + 200 * clamp((this.bodies.temperature[2] - 15) / 80);
   }
   get pressure() {
     if (!this.grip || !near(this.grip.start, this.grip.point, 154)) return -1;
@@ -143,10 +137,9 @@ export class Expand extends Lab<ExpandLevel> {
     if (this.stage === 0) {
       const f = this.field;
       const hot = on === 0 && !this.crossed;
-      const target = hot ? M.Plate : M.Vacuum;
+      const target = hot ? M.Plate : M.Room;
       if (f.material[f.at(12, 6)] !== target) f.fill({ x: 7, y: 6, w: 9, h: 1 }, target, 149);
       f.step();
-      if (!hot && !this.crossed) for (let i = 0; i < 330; i++) exchange(f, i, ambient, 0.085);
       if (this.contact || this.crossed) {
         this.tried.add(0);
         this.crossed += dt;
@@ -154,7 +147,7 @@ export class Expand extends Lab<ExpandLevel> {
       }
     } else if (this.stage === 1) {
       const f = this.bodies;
-      for (let i = 0; i < 2; i++) exchange(f, i, i === on ? 175 : ambient, i === on ? 0.31 : 0.24);
+      for (let i = 0; i < 2; i++) f.exchange(i, i === on ? 175 : ambient, i === on ? 0.31 : 0.24);
       this.record(0, f.temperature[0]);
       this.record(1, f.temperature[1]);
       if (on === 1 && f.temperature[1] > 45) this.tried.add(2);
@@ -165,7 +158,7 @@ export class Expand extends Lab<ExpandLevel> {
       }
     } else if (this.attached) {
       const hot = on === 0;
-      exchange(this.bodies, 2, hot ? 92 : ambient, hot ? 0.34 : 0.22);
+      this.bodies.exchange(2, hot ? 92 : ambient, hot ? 0.34 : 0.22);
       if (this.column >= 162) this.pastMark = true;
       if (this.column >= 103 && !hot && !this.pastMark) this.cooled = true;
       if (this.pastMark && this.column <= 78) return true;

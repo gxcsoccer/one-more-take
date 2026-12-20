@@ -1,6 +1,5 @@
 import type { Air } from '../../sim/elements/air';
-import { clamp, mix } from '../../sim/elements/lab';
-import { smooth } from '../../sim/elements/pour';
+import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, glow, layer, type Art, type Brush } from './art';
 import { jet, pourGlass } from './pour';
 

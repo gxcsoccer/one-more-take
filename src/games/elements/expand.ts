@@ -1,9 +1,8 @@
 import { type Field, type Box } from '../../sim/elements';
 import { type Expand, ringZoom, tubeZoom } from '../../sim/elements/expand';
-import { clamp, mix } from '../../sim/elements/lab';
+import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, glow, dot, type Brush, type Art } from './art';
 import { halo, logger, probe, sequence } from './instruments';
-import { ease } from './bench';
 
 export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field, b: Box) => void) {
   const { draw } = art;
@@ -18,7 +17,7 @@ export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field,
   }
   if (p.stage === 0) {
     const pin = deck.x + 424 + gap;
-    const u = ease((p.crossed - 0.1) / 1.63);
+    const u = smooth((p.crossed - 0.1) / 1.63);
     const x = mix(deck.x + 32, 849, u),
       y = deck.y - 60;
     draw(c, 'crag-warm', deck.x + 26, deck.y + 22, 1.7, 0.78);
@@ -53,12 +52,12 @@ export function expand(c: Brush, art: Art, p: Expand, beam: (c: Brush, f: Field,
     const size = ringZoom * p.ringSize;
     const hot = clamp((p.bodies.temperature[0] - 20) / 120);
     const ballHot = clamp((p.bodies.temperature[1] - 20) / 120);
-    const slip = ease(p.through / 0.88);
+    const slip = smooth(p.through / 0.88);
     glow(c, x, y, 283, '255,101,32', 0.38 * hot);
     draw(c, 'ring-back', x, y, size);
     if (hot) arc(c, x, y, 46 * size, 'rgba(255,165,68,' + hot * 0.5 + ')', 18 * size);
     // As it clears the ring, the ball falls away behind the rim.
-    const bx = x + 263 * ease((p.through - 0.24) / 1.22);
+    const bx = x + 263 * smooth((p.through - 0.24) / 1.22);
     const by = y + 199 * Math.min(1, slip * slip * 1.8) - 34 * Math.sin(Math.PI * clamp((p.through - 0.66) / 0.81));
     c.save();
     c.translate(bx, by);

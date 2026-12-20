@@ -1,4 +1,4 @@
-import { Elements, dt } from '../elements';
+import { dt } from '../elements';
 import { Lab, clamp, near, type Handle, type Point, type Grip, type Level } from './lab';
 import { area, fits, profile, type Geometry, type Profile } from './geometry';
 
@@ -17,7 +17,7 @@ export class Solids extends Lab<SolidsLevel> {
   readonly masses: number[];
   compared = 0;
   constructor(l: SolidsLevel, g: Geometry) {
-    super(l, new Elements(1, 1));
+    super(l);
     this.pieces = l.blocks.map((b) => profile(g, b.id));
     this.holes = l.slots.map((b) => profile(g, b.id));
     this.masses = this.pieces.map(area);

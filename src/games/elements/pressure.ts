@@ -1,6 +1,5 @@
 import type { Pressure } from '../../sim/elements/pressure';
-import { clamp, mix } from '../../sim/elements/lab';
-import { smooth } from '../../sim/elements/pour';
+import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, dot, glow, type Art, type Brush } from './art';
 
 function cable(c: Brush, p: Pressure) {

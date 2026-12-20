@@ -1,7 +1,6 @@
 import { type States } from '../../sim/elements/states';
-import { clamp, mix } from '../../sim/elements/lab';
+import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { dot, glow, type Brush, type Art } from './art';
-import { ease } from './bench';
 import { halo, liquidGlass, logger, probe, sequence } from './instruments';
 import { thermalColor } from './paint';
 
@@ -59,11 +58,11 @@ export function changes(art: Art) {
           by,
           0.27 + 0.45 * phase,
           0.27 + 0.45 * phase,
-          bubbles * (1 - ease((phase - 0.82) / 0.18))
+          bubbles * (1 - smooth((phase - 0.82) / 0.18))
         );
       }
     });
-    const fall = ease((p.age - p.movedAt) / 0.63);
+    const fall = smooth((p.age - p.movedAt) / 0.63);
     if (p.stage === 0) {
       draw(c, 'target-band', x, y - 147, 1.63, 0.78);
       const left = x - 174;
@@ -95,7 +94,7 @@ export function changes(art: Art) {
         if (p.ice > 0 || p.progress < 0.55) {
           for (let j = 0; j < 5; j++) {
             const t = (p.age * 1.9 + j * 0.736) % 1;
-            const size = 0.43 * ease(t * 6) * (1 - ease((t - 0.88) / 0.12)) * clamp(p.water * 7);
+            const size = 0.43 * smooth(t * 6) * (1 - smooth((t - 0.88) / 0.12)) * clamp(p.water * 7);
             draw(c, 'droplet', x - 97 + j * 47, mix(base, surface, t * t), size);
           }
         }
@@ -142,7 +141,7 @@ export function changes(art: Art) {
       if (!reduced.matches && bubbles > 0) {
         for (let i = 0; i < 4; i++) {
           const u = (p.age / 0.9 + i * 0.25) % 1;
-          const opacity = ease(u / 0.18) * (1 - ease((u - 0.34) / 0.66)) * 0.83 * bubbles;
+          const opacity = smooth(u / 0.18) * (1 - smooth((u - 0.34) / 0.66)) * 0.83 * bubbles;
           draw(c, 'steam', wheel.x - 26 + Math.sin(5 * u + i) * 25, surface - 60 * u, 1.04, 1.4, opacity);
         }
       }
@@ -162,7 +161,7 @@ export function changes(art: Art) {
     if (p.vapour > 0.001) {
       for (let i = 0; i < 6; i++) {
         const u = (p.age * 1.26 + i * 0.35) % 1;
-        draw(c, 'droplet', x - 116 + i * 45, y - 163 + 94 * u * u, 0.47, 0.47, ease(u * 4) * clamp(p.vapour * 18));
+        draw(c, 'droplet', x - 116 + i * 45, y - 163 + 94 * u * u, 0.47, 0.47, smooth(u * 4) * clamp(p.vapour * 18));
       }
     }
     const front = x + 154 - 308 * p.ice;

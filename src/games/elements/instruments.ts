@@ -2,13 +2,13 @@ import { Bridge } from '../../sim/elements/bridge';
 import { clamp, type Lab, type Point } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
-export function number(c: Brush, x: number, y: number, t: number, size = 26, color = '#ffe490') {
+export function number(c: Brush, x: number, y: number, t: number, size = 26, color = '#ffe490', unit = '') {
   c.save();
   c.font = '650 ' + size + 'px ui-rounded, system-ui, sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillStyle = color;
-  c.fillText(String(Math.round(t)), x, y);
+  c.fillText(String(Math.round(t)) + unit, x, y);
   c.restore();
 }
 export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, size = 1) {
@@ -18,12 +18,42 @@ export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, 
   art.draw(c, 'probe', 0, 0, size);
   c.restore();
   const r = 139 * size;
-  number(c, here.x + r * Math.sin(angle), here.y - r * Math.cos(angle) - 2 * size, t, 26 * size);
+  number(
+    c,
+    here.x + r * Math.sin(angle),
+    here.y - r * Math.cos(angle) - 2 * size,
+    t,
+    (String(Math.round(t)).length > 2 ? 19 : 22) * size,
+    '#ffe490',
+    '°C'
+  );
 }
 export function instrument(c: Brush, art: Art, p: Lab) {
+  if (!p.won) {
+    const held = p.grip?.part === 'probe';
+    for (const [i, q] of p.probeSites.entries()) {
+      const done = p.observedSites.has(i);
+      c.save();
+      if (!done) c.setLineDash([5, 4]);
+      arc(c, q.x, q.y, held ? 17 : 12, done ? '#b7ffc9' : held ? '#fff6b0' : '#e9ffffaa', held ? 3 : 2);
+      c.restore();
+      if (!done && held) glow(c, q.x, q.y, 26, '250,218,89', 0.5);
+      if (done) {
+        c.save();
+        c.strokeStyle = '#b7ffc9';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(q.x - 6, q.y);
+        c.lineTo(q.x - 1, q.y + 4);
+        c.lineTo(q.x + 6, q.y - 5);
+        c.stroke();
+        c.restore();
+      }
+    }
+  }
   probe(c, art, p.probe, p.reading());
   if (p.grip?.part === 'probe') arc(c, p.dial.x, p.dial.y, 44, '#fff7c9c9', 2);
-  logger(c, art, p);
+  if (p instanceof Bridge) logger(c, art, p);
 }
 export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?: [number, number]) {
   // Draw both trials on the same time and temperature axes, even after
@@ -33,6 +63,17 @@ export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?:
   art.draw(c, 'logger', 512, 47, 1.23, 1.18);
   const span = Math.max(75, ...p.runs.map((r) => r.length - 1));
   const heatY = (t: number) => 65 - 36 * clamp((t - low) / (high - low));
+  c.font = '600 12px ui-rounded,system-ui';
+  c.textAlign = 'right';
+  c.textBaseline = 'middle';
+  for (const temp of [0, 100]) {
+    if (temp < low || temp > high) continue;
+    const y = heatY(temp);
+    c.fillStyle = '#e0f3f5';
+    c.fillText(String(temp), 416, y);
+    c.fillStyle = '#d3f1fb40';
+    c.fillRect(420, y, 190, 1);
+  }
   if (band) {
     c.fillStyle = '#a9ffb13d';
     const y = heatY(band[1]);
@@ -44,18 +85,18 @@ export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200, band?:
     const row = index === 0 ? 36 : 57;
     if (p instanceof Bridge)
       art.draw(c, index === 0 ? 'metal' : 'wood', 362, row, 0.088, 0.26, values.length ? 1 : 0.42);
-    if (p instanceof Bridge || values.length) dot(c, values.length ? color : '#638290', 387, row, 3.7);
+    if (p instanceof Bridge || values.length) dot(c, values.length ? color : '#638290', 383, row, 3.7);
     if (!values.length) continue;
     c.beginPath();
-    let x = 415,
+    let x = 421,
       y = heatY(values[0]);
     for (let i = 0; i < values.length; i++) {
-      x = 415 + (194 * i) / span;
+      x = 421 + (188 * i) / span;
       y = heatY(values[i]);
       c.lineTo(x, y);
     }
     if (index === p.channel) {
-      x = Math.min(609, x + (194 * ((p.counts[index] % 8) / 8)) / span);
+      x = Math.min(609, x + (188 * ((p.counts[index] % 8) / 8)) / span);
       y = heatY(p.reading());
       c.lineTo(x, y);
     }

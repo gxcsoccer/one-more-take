@@ -1,7 +1,7 @@
 import { M, ambient, type Box } from '../elements';
 import { IceLab, type IceLevel } from './bridge';
-import { cell, centre, rect, near, type Point, type Grip, type Handle } from './lab';
-
+import { cell, centre, rect, near, clamp, type Point, type Grip, type Handle } from './lab';
+import { Rod } from './rod';
 export interface ForgeLevel extends IceLevel {
   kind: 'forge';
   line: Box;
@@ -12,165 +12,175 @@ export interface ForgeLevel extends IceLevel {
 }
 
 export class Forge extends IceLab<ForgeLevel> {
-  readonly strokes: Point[][] = [];
-  private path?: Point[];
-  private last?: Point;
-  stock: number;
-  damaged = false;
-  waxHeat = ambient;
-  shield = -1; // direct contact, two mats, or lifted into air
   readonly from: Point;
   readonly to: Point;
   readonly matBox: Box;
   readonly racks: Box[];
-  private hot = false;
-  private cool = false;
-  stop?: Point;
+  rod?: Rod;
+  draft?: Rod;
+  shield = -1;
+  waxHeat = 18;
+  failedAt?: number;
+  failures = 0;
   constructor(level: ForgeLevel) {
     super(level);
-    const { line, obstacle, statue, stock } = level,
-      f = this.field;
-    this.stock = stock;
-    const l = line.x,
-      r = l + line.w - 1;
-    this.from = { x: (l + 1.5) * cell, y: centre(line).y };
-    this.to = { x: (r - 0.5) * cell, y: this.from.y };
-    this.matBox = { x: 57, y: line.y - 5, w: 30, h: 5 };
-    this.racks = level.mats.map((p, i) => {
-      const b = { ...this.matBox, x: Math.round(p.x / cell) - 15, y: Math.round(p.y / cell) - 2 };
-      f.fill(b, i ? M.Plastic : M.Rubber);
-      return b;
-    });
+    const { line, obstacle, statue } = level;
+    this.from = { x: (line.x + 1.5) * cell, y: centre(line).y };
+    this.to = { x: (line.x + line.w - 1.5) * cell, y: this.from.y };
+    this.matBox = { x: statue ? statue.x + statue.w / 2 - 15 : 0, y: line.y - 5, w: 30, h: 5 };
+    this.racks = level.mats.map((p) => ({
+      ...this.matBox,
+      x: Math.round(p.x / cell) - 15,
+      y: Math.round(p.y / cell) - 2,
+    }));
     if (obstacle) {
-      f.fill(obstacle, M.Stone);
-      f.fill({ ...line, w: 3 }, M.Metal);
-      f.fill({ ...line, x: r - 2, w: 3 }, M.Metal);
-    } else if (statue) {
-      f.fill(line, M.Metal);
-      f.fill(statue, M.Wax, 18);
-      this.strokes.push([this.from, this.to]);
-    }
+      this.field.fill(obstacle, M.Stone);
+      this.field.fill({ ...line, w: 3 }, M.Metal);
+      this.field.fill({ ...line, x: line.x + line.w - 3, w: 3 }, M.Metal);
+    } else this.setCastle();
+  }
+  private setCastle() {
+    const l = this.level;
+    this.field.fill(l.flame, M.Plate, ambient);
+    this.field.fill(l.line, M.Metal);
+    this.field.fill(l.statue!, M.Wax, 18);
+    this.racks.forEach((b, i) => this.field.fill(b, i ? M.Metal : M.Rubber));
+  }
+  private retry() {
+    const f = this.field;
+    f.fill({ x: 0, y: 0, w: f.width, h: f.height }, M.Room);
+    this.resetIce();
+    this.setCastle();
+    this.waxHeat = 18;
+    this.shield = -1;
+    this.failedAt = undefined;
+    this.started = false;
+    this.boost = this.elapsed = this.idle = 0;
+    this.observedSites.clear();
+    Object.assign(this.probe, this.level.probe);
+    this.probeMoved = false;
+    this.refusal = undefined;
+  }
+  get stock() {
+    return this.level.stock - (this.rod?.cells.size ?? 0);
+  }
+  get spare() {
+    return Math.ceil(this.level.stock / 10);
+  }
+  get damaged() {
+    return this.failedAt !== undefined;
+  }
+  get slump() {
+    return this.failedAt === undefined ? 0 : clamp((this.age - this.failedAt) / 1.35);
   }
   get bonus() {
-    return this.level.statue ? !this.damaged : this.hot && this.cool;
+    return this.level.statue ? !this.failures && !this.damaged : !!this.rod && this.stock >= this.spare;
   }
-  get observed() {
-    return [this.hot, this.cool];
+  get comparison(): [number, number] {
+    return this.level.statue ? super.comparison : [this.rod ? this.stock : 0, this.spare];
+  }
+  get probeSites() {
+    if (this.level.statue)
+      return [
+        { x: this.from.x + 80, y: this.from.y },
+        { x: this.waxBase.x, y: this.waxBase.y - 4 },
+      ];
+    return this.rod ? [this.from, this.to] : [];
   }
   get waxBase() {
-    const a = centre(this.matBox);
-    return { x: a.x, y: this.matBox.y * cell + (this.shield < 0 ? 32 : 0) };
+    return { x: this.target.x, y: this.level.line.y * cell - (this.shield < 0 ? 0 : 32) };
   }
   get target() {
     return centre(this.matBox);
   }
   mat(i: number) {
-    if (this.grip?.part === i && this.grip.lifted) return this.grip.point;
-    return i === this.shield ? this.target : this.level.mats[i];
+    return this.follow(i, this.shield === i ? this.target : this.level.mats[i]);
   }
   get hintIcon() {
-    return this.level.statue ? 'rubber-mat' : this.stock ? 'copper-cell' : 'replay';
+    return this.level.statue ? 'wax-figure' : 'copper-cell';
+  }
+  get channel() {
+    return -1;
+  }
+  protected get startOnDrag() {
+    return false;
+  }
+  get burnerOn() {
+    return !this.level.statue || this.started;
+  }
+  protected onBurner(p: Point, fire: Point) {
+    if (this.level.obstacle && near(p, this.from, 49)) return false;
+    return this.burnerOn ? super.onBurner(p, fire) : rect(p, { x: fire.x, y: fire.y - 21 }, 115, 116);
   }
   guide() {
-    if (this.level.statue) return [this.level.mats[0], this.target];
-    if (!this.stock || (this.strokes.length && this.idle > 10 && this.temperatureAt(this.to) > 29)) {
-      const point = this.hot ? this.to : this.from;
-      return [this.dial, { x: point.x + 42, y: point.y - 132 }];
-    }
-    return [this.from, { x: 301, y: this.from.y }, { x: 364, y: this.from.y + 62 }];
-  }
-  private temperatureAt(p: Point) {
-    const f = this.field;
-    return f.temperature[f.at(Math.floor(p.x / cell), Math.floor(p.y / cell))];
+    if (this.started) return this.observedSites.size < 2 ? [this.dial] : [];
+    if (this.level.statue) return [this.target];
+    return [this.from];
   }
   reading() {
-    const a = this.level.burner,
-      q = this.probe;
-    if (rect(q, { x: a.x, y: a.y - 58 }, 100, 125)) return this.level.hot * (1 + this.boost * 0.24);
+    const { burner: a } = this.level;
+    if (this.burnerOn && rect(this.probe, { x: a.x, y: a.y - 58 }, 85, 112)) return this.level.hot * this.flameFactor;
     return super.reading();
   }
   pick(p: Point): Handle | undefined {
+    if (this.damaged) return;
     if (this.level.statue) {
-      for (let i = 0; i < 2; i++) if (rect(p, this.mat(i), 212, 62)) return [i, this.mat(i)];
-      const base = this.waxBase;
-      if (rect(p, { x: base.x, y: base.y - 64 }, 162, 150)) return ['lift', base];
+      for (let i = 0; i < 2; i++) if (rect(p, this.mat(i), 216, 68)) return [i, this.mat(i)];
       return;
     }
-    if (rect(p, { x: 512, y: 644 }, 400, 85)) return ['pen', p];
-    if (p.y > 116 && p.y < 571 && p.x > 125 && p.x < 818) return ['draw', p];
+    if (this.rod) {
+      if (this.rod.contains(p)) return ['undo', p];
+      return;
+    }
+    if (p.y > 116 && p.y < 571 && p.x > 119 && p.x < 820) return ['draw', p];
   }
   protected press(g: Grip) {
-    this.path = undefined;
-    this.last = undefined;
-    if (g.part === 'draw') {
+    if (g.part === 'draw') this.draft = new Rod(this.field, this.level, g.start, this.from, this.to);
+  }
+  protected cancel() {
+    this.draft = undefined;
+  }
+  drag(g: Grip) {
+    if (g.part === 'draw') this.draft?.add(g.point);
+    else if (typeof g.part === 'number') g.point = { x: clamp(g.point.x, 95, 930), y: clamp(g.point.y, 145, 732) };
+  }
+  drop(g: Grip) {
+    if (g.part === 'undo' && this.rod && !g.lifted) {
+      for (const i of this.rod.cells) this.field.put(i, M.Room);
+      this.rod = undefined;
+      this.started = false;
+      this.observedSites.clear();
+      return;
+    }
+    if (g.part === 'draw' && this.draft) {
+      const plan = this.draft;
+      this.draft = undefined;
+      if (!plan.finish(g.point)) {
+        this.reject(
+          g.touch,
+          plan.cells.size > this.level.stock ? 'copper-cell' : plan.invalid.length ? 'stone-block' : 'key'
+        );
+        return;
+      }
+      this.rod = plan;
+      for (const i of plan.cells) this.field.put(i, M.Metal);
       this.started = true;
-      this.ink(g.point);
-    }
-  }
-  private stamp(p: Point) {
-    const { line, obstacle: b } = this.level;
-    if (!b) return;
-    const x = p.x / cell,
-      y = p.y / cell;
-    const blocked =
-      x < line.x - 1 ||
-      x > line.x + line.w ||
-      y < 21 ||
-      y > 86 ||
-      (x > b.x - 3 && x < b.x + b.w + 3 && y > b.y - 3 && y < b.y + b.h + 3);
-    if (blocked) {
-      this.reject(p, 'stone-block');
-      if (this.path) {
-        this.stop = this.path.at(-1);
-      }
-      this.path = undefined;
-      return;
-    }
-    const f = this.field,
-      paint: number[] = [];
-    for (let cy = Math.floor(y - 3); cy <= y + 3; cy++)
-      for (let cx = Math.floor(x - 3); cx <= x + 3; cx++) {
-        if (cx < line.x || cx >= line.x + line.w || (cx + 0.5 - x) ** 2 + (cy + 0.5 - y) ** 2 > 9.4) continue;
-        const i = f.at(cx, cy);
-        if (f.material[i] === M.Room) paint.push(i);
-      }
-    if (paint.length > this.stock) {
-      this.stock = 0;
-      this.reject(p, 'replay');
-      this.path = undefined;
-      return;
-    }
-    if (!this.path) {
-      this.path = [];
-      this.strokes.push(this.path);
-    }
-    if (this.path.length && !paint.length && near(p, this.path.at(-1)!, 2)) return;
-    this.path.push(p);
-    for (const i of paint) f.put(i, M.Metal);
-    this.stock -= paint.length;
-  }
-  private ink(to: Point) {
-    if (!this.stock) {
-      this.reject(to, 'replay');
-      return;
-    }
-    const from = this.last ?? to;
-    const n = Math.max(1, Math.ceil(Math.hypot(from.x - to.x, from.y - to.y) / 3.1));
-    for (let j = 1; j <= n && this.stock > 0; j++)
-      this.stamp({ x: from.x + ((to.x - from.x) * j) / n, y: from.y + ((to.y - from.y) * j) / n });
-    this.last = to;
-  }
-  private swap(i: number) {
-    const r = this.racks[i],
-      b = this.matBox,
-      f = this.field;
-    for (let y = 0; y < b.h; y++)
-      for (let x = 0; x < b.w; x++) f.swap(f.at(b.x + x, b.y + y), f.at(r.x + x, r.y + y));
+      // The instrument rests on the new copper instead of empty air.
+      // Only the player's own measurements earn the observation star.
+      if (!this.probeMoved) Object.assign(this.probe, plan.nearest(this.probe));
+    } else if (this.level.statue && !this.damaged) {
+      if (g.part === 'flame' && !g.lifted) {
+        this.started = true;
+      } else if (typeof g.part === 'number' && g.lifted && rect(g.point, this.target, 336, 168)) {
+        this.protect(g.part);
+        this.started = true;
+      } else this.reject(g.touch);
+    } else this.reject(g.touch);
   }
   protect(i: number) {
     const b = this.level.statue;
     if (!b || this.damaged || this.shield === i) return;
-    if (this.shield === 0 || this.shield === 1) this.swap(this.shield);
+    if (this.shield === 0 || this.shield === 1) this.swapBoxes(this.matBox, this.racks[this.shield]);
     const f = this.field;
     if (this.shield < 0 || i < 0) {
       // Move the same wax cells as a solid. Traverse an overlapping move
@@ -181,47 +191,31 @@ export class Forge extends IceLab<ForgeLevel> {
       }
     }
     this.shield = i;
-    if (i === 0 || i === 1) this.swap(i);
+    if (i === 0 || i === 1) this.swapBoxes(this.matBox, this.racks[i]);
     if (i >= 0) this.tried.add(i);
   }
-  drag(g: Grip) {
-    if (g.part === 'draw' || g.part === 'pen') this.ink(g.point);
-    else if (g.part === 'lift') {
-      if (g.point.y < this.level.line.y * cell - 20) this.protect(2);
-      else if (g.point.y > this.level.line.y * cell - 10) this.protect(-1);
-    } else if (typeof g.part === 'number' && this.shield === g.part && !rect(g.point, this.target, 314, 103))
-      this.protect(-1);
-  }
-  drop(g: Grip) {
-    if (g.part === 'pen' && !g.lifted) this.reject(g.start, 'copper-cell');
-    if (g.part === 'lift' && !g.lifted) this.reject(g.start, 'wax-figure');
-    if (typeof g.part !== 'number') return;
-    if (this.damaged) {
-      this.reject(g.point, 'replay');
-      return;
-    }
-    if (g.lifted && rect(g.point, this.target, 353, 190)) this.protect(g.part);
-    else this.reject(g.point, 'wax-figure');
-  }
   advance() {
-    const done = super.advance();
-    const statue = this.level.statue,
-      f = this.field;
-    if (statue) {
-      const base = statue.y + statue.h - 1 - (this.shield < 0 ? 0 : 5);
-      let temp = -Infinity;
-      for (let x = statue.x; x < statue.x + statue.w; x++) {
-        const i = f.at(x, base);
-        temp = Math.max(f.temperature[i], temp);
-        if (f.material[i] === M.Melt || f.solid(i) < 0.999) this.damaged = true;
-      }
-      this.waxHeat = temp;
-    } else {
-      const p = this.probe;
-      const v = this.reading();
-      if (near(this.from, p, 56) && v > 60) this.hot = true;
-      if (near(this.to, p, 56) && v < 51) this.cool = true;
+    if (this.failedAt !== undefined) {
+      if (!this.grip && this.age - this.failedAt > 2.25) this.retry();
+      return false;
     }
-    return done;
+    const done = super.advance();
+    const b = this.level.statue;
+    if (!b) return !!this.rod && done;
+    const f = this.field,
+      y = b.y + b.h - 1 - (this.shield < 0 ? 0 : 5);
+    let low = 1;
+    this.waxHeat = -Infinity;
+    for (let x = b.x; x < b.x + b.w; x++) {
+      const i = f.at(x, y);
+      this.waxHeat = Math.max(this.waxHeat, f.temperature[i]);
+      low = Math.min(low, f.solid(i));
+    }
+    if (low < 0.95) {
+      this.failedAt = this.age;
+      this.failures++;
+      return false;
+    }
+    return done && this.shield >= 0;
   }
 }

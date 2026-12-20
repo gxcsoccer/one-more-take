@@ -25,7 +25,7 @@
     "7": {"full": 44001,"compact": 21832},
     "8": {"full": 44784,"compact": 22615}
   },
-  "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
+  "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
     "high-clouds": {"file": "high-clouds.webp","w": 1360,"h": 332,"ax": 680,"ay": 0,"edge": "lr"},
     "alpine": {"file": "alpine.webp","w": 1360,"h": 326,"ax": 680,"ay": -144,"edge": "lrb"},

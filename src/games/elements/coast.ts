@@ -1,6 +1,6 @@
 import type { Lab } from '../../sim/elements/lab';
 import { layer, type Brush, type Art } from './art';
-import type { View } from './bench';
+import type { View } from '../../kit/world-scene';
 
 export function coast(art: Art) {
   const b = layer(1, 1);

@@ -1,5 +1,5 @@
-import { Elements, dt } from '../elements';
-import { Lab, clamp, near, mix, rect, type Level, type Point, type Grip, type Handle } from './lab';
+import { dt } from '../elements';
+import { smooth, Lab, clamp, near, mix, rect, type Level, type Point, type Grip, type Handle } from './lab';
 import { area, below, surface, profile, rotate, type Geometry, type Profile } from './geometry';
 
 export interface PourLevel extends Level {
@@ -75,10 +75,6 @@ export function transform(pos: Pose, vessel: Vessel, p: Point) {
   const q = rotate(p, pos.angle);
   return { x: pos.x + q.x * vessel.scale, y: pos.y + q.y * vessel.scale };
 }
-export const smooth = (u: number) => {
-  const k = clamp(u);
-  return k * k * (3 - 2 * k);
-};
 export interface Drop {
   amount: number;
   from: Point;
@@ -94,7 +90,6 @@ export class Pour extends Lab<PourLevel> {
   readonly drain: Drop[] = [];
   splashed = -1;
   index = 0;
-  stage = 0;
   tilt = 0;
   amount: number;
   received = 0;
@@ -110,7 +105,7 @@ export class Pour extends Lab<PourLevel> {
   lastTilt = 0;
   movedAt = -1;
   constructor(l: PourLevel, g: Geometry) {
-    super(l, new Elements(1, 1));
+    super(l);
     this.dishes = l.shapes.map((id, i) => new Vessel(g, id, this.relay ? undefined : l.supply[i] * 1.06));
     this.cylinder = new Vessel(g, 'cylinder');
     if (!this.relay) this.basin = new Vessel(g, 'basin');
@@ -323,7 +318,6 @@ export class Pour extends Lab<PourLevel> {
     }
     if (this.index === this.dishes.length - 1) return Math.abs(this.received - this.level.target) < 0.01;
     this.index++;
-    this.stage++;
     this.amount = this.received;
     this.received = 0;
     this.movingAt = this.age;

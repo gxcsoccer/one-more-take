@@ -1,7 +1,7 @@
-import { Elements, dt } from '../elements';
+import { dt } from '../elements';
 import { area, below, rotate, surface, type Geometry, type Profile } from './geometry';
-import { Lab, clamp, mix, near, rect, type Level, type Grip, type Handle, type Point } from './lab';
-import { Vessel, smooth, dropY, type Drop } from './pour';
+import { smooth, Lab, clamp, mix, near, rect, type Level, type Grip, type Handle, type Point } from './lab';
+import { Vessel, dropY, type Drop } from './pour';
 
 export interface AirLevel extends Level {
   kind: 'air';
@@ -12,7 +12,7 @@ export interface AirLevel extends Level {
   sample: number;
 }
 
-export interface Bubble {
+interface Bubble {
   origin: Point;
   start: number;
   radius: number;
@@ -61,7 +61,7 @@ export class Air extends Lab<AirLevel> {
   volume = 0;
 
   constructor(l: AirLevel, g: Geometry) {
-    super(l, new Elements(1, 1));
+    super(l);
     const { inside, lip } = g['bell-mask'];
     if (!inside || typeof lip !== 'number') throw RangeError('Missing bell interior');
     const [x, y, w, h] = inside;

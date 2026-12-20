@@ -1,7 +1,7 @@
 import { dt } from '../../sim/elements';
-import { type Pour, type Pose, type Vessel, type Drop, dropY, smooth } from '../../sim/elements/pour';
+import { type Pour, type Pose, type Vessel, type Drop, dropY } from '../../sim/elements/pour';
 import { below } from '../../sim/elements/geometry';
-import { clamp } from '../../sim/elements/lab';
+import { smooth, clamp } from '../../sim/elements/lab';
 import { glow, layer, type Brush, type Art } from './art';
 import { number, sequence } from './instruments';
 

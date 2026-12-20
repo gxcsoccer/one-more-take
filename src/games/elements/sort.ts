@@ -1,7 +1,7 @@
 import { type Delivery, GAS, STONE, WATER } from '../../sim/elements/sort';
-import { type Pose, gravity, smooth } from '../../sim/elements/pour';
+import { type Pose, gravity } from '../../sim/elements/pour';
 import { below } from '../../sim/elements/geometry';
-import { clamp, mix, type Point } from '../../sim/elements/lab';
+import { smooth, clamp, mix, type Point } from '../../sim/elements/lab';
 import { arc, glow, dot, type Art, type Brush } from './art';
 import type { pourGlass } from './pour';
 

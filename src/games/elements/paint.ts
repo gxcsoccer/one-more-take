@@ -1,8 +1,7 @@
 import { M, type Box, type Field } from '../../sim/elements';
 import { turn, type Bridge, type IceLab } from '../../sim/elements/bridge';
-import { clamp } from '../../sim/elements/lab';
+import { smooth, clamp } from '../../sim/elements/lab';
 import { glow, layer, dot, tau, type Art, type Brush } from './art';
-import { ease } from './bench';
 
 // One lookup per lattice sample. Colours interpolate along the same
 // temperature ramp for wood and metal. Opacity lets the grain show.
@@ -108,7 +107,7 @@ export function painting(art: Art) {
       if (delta > 0) {
         const heating = clamp((t - previous[k]) / delta / 30);
         const rate = heating > signal[k] ? 0.08 : 0.18;
-        signal[k] += (heating - signal[k]) * ease(Math.sqrt(delta / rate));
+        signal[k] += (heating - signal[k]) * smooth(Math.sqrt(delta / rate));
       }
       previous[k] = t;
       if (signal[k] > 0.01 && !reduced.matches) {
@@ -192,7 +191,7 @@ export function painting(art: Art) {
         440,
         0.65 + 0.41 * Math.sqrt(fluid),
         0.62 + 0.47 * Math.sqrt(fluid),
-        ease(fluid * 38) * (0.46 + 0.54 * ease(fluid * 4))
+        smooth(fluid * 38) * (0.46 + 0.54 * smooth(fluid * 4))
       );
     // Join the interpolated, fractional melt heights with a tangent
     // continuous edge. Both ice layers share this clip and the wet rim.
@@ -253,8 +252,8 @@ export function painting(art: Art) {
         beads.splice(i, 1);
         continue;
       }
-      const size = 0.14 + 0.29 * ease(t / 0.18);
-      if (!reduced.matches) art.draw(c, 'droplet', drop.x, Math.min(pool, d), size, size, 1 - ease(phase));
+      const size = 0.14 + 0.29 * smooth(t / 0.18);
+      if (!reduced.matches) art.draw(c, 'droplet', drop.x, Math.min(pool, d), size, size, 1 - smooth(phase));
     }
     // The key is supported by the remaining ice until its last contact
     // melts. It falls from rest and makes a short, damped bounce.
@@ -269,7 +268,7 @@ export function painting(art: Art) {
     c.restore();
     part('ice-face');
     if (p.won && !reduced.matches) {
-      const burst = ease((finish - 0.36) / 1.18);
+      const burst = smooth((finish - 0.36) / 1.18);
       for (let i = 0; i < 18; i++) {
         const a = tau * (i / 18) + 0.18;
         dot(

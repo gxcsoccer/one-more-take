@@ -1,73 +1,50 @@
 import { type Sources, type Cups, type Mixing } from '../../sim/elements/compare';
-import { clamp } from '../../sim/elements/lab';
+import { smooth, clamp } from '../../sim/elements/lab';
 import { arc, dot, glow, type Brush, type Art } from './art';
 import { halo, liquidGlass, logger, number, probe, temperature } from './instruments';
-import { ease } from './bench';
 
 export function comparisons(art: Art) {
   const { draw } = art;
   const glass = liquidGlass(art);
-  function sources(c: Brush, p: Sources) {
-    const { blanket, stations } = p.level;
-    const ice = p.ice;
-    for (const [i, s] of stations.entries()) {
-      const { x } = s;
-      if (i !== 0) {
-        c.save();
-        const frame = c.createLinearGradient(0, 474, 0, 611);
-        frame.addColorStop(0, '#466777');
-        frame.addColorStop(1, '#112433');
-        c.fillStyle = frame;
-        for (const z of [-68, 57]) {
-          c.fillRect(x + z, 476, 11, 139);
-          c.fillStyle = '#6e879a';
-          c.fillRect(x + z, 488, 2, 126);
-          c.fillStyle = frame;
-        }
-        c.fillRect(x - 74, 479, 148, 11);
-        c.fillStyle = '#163548';
-        c.fillRect(x - 76, 611, 152, 5);
-        c.restore();
-      }
-      if (i === 0 || i === 2) {
-        c.save();
-        c.fillStyle = '#bbe3dd8c';
-        c.strokeStyle = '#f7ffff96';
-        c.beginPath();
-        c.roundRect(x - 76, 467, 152, 10, 4);
-        c.fill();
-        c.stroke();
-        c.restore();
-      }
-      if (i === 1) {
-        glow(c, x, 480, 120, '255,136,45', 0.53);
-        draw(c, 'hot-plate', x, 482, 0.85);
-      }
-      if (i === 2) {
-        draw(c, 'sun-patch', x, 481, 0.84, 1.11);
-        glow(c, x, 498, 105, '253,227,137', 0.18);
-      }
-      if (i === 3) draw(c, 'mirror', x, 506, 0.92);
-      if (p.station !== i || p.grip?.part === 'ice') halo(c, x, 399, 145, 143, p.contactIndex === i);
-      if (p.tried.has(i)) dot(c, '#ffda82', x, 641, 5);
+  function sample(c: Brush, p: Sources, j: number) {
+    const ice = p.level.blocks[j],
+      melted = p.melted[j];
+    const on = p.started;
+    const y = ice.y + 71;
+    c.save();
+    const shade = c.createLinearGradient(ice.x - 80, y, ice.x + 80, y);
+    shade.addColorStop(0, '#163145');
+    shade.addColorStop(0.36, '#56778a');
+    shade.addColorStop(1, '#142939');
+    for (const dx of [-58, 58]) {
+      c.fillStyle = shade;
+      c.fillRect(ice.x + dx - 7, y + 28, 14, 583 - y);
+      c.fillStyle = '#91b9c755';
+      c.fillRect(ice.x + dx - 5, y + 29, 3, 577 - y);
     }
-    const held = p.grip?.part === 'cloth' && p.grip.lifted;
-    const wrap = held ? p.grip!.point : blanket;
-    if (p.wrapped || held) halo(c, blanket.x, blanket.y, 171, 91, p.wrapped);
-    if (!held) draw(c, 'blanket', wrap.x, wrap.y, 0.83, 0.83, p.wrapped ? 0.29 : 1);
-
+    c.fillStyle = '#162e40';
+    c.fillRect(ice.x - 82, 605, 164, 10);
+    if (on) glow(c, ice.x, y, 140, '255,127,33', 0.48);
+    draw(c, 'hot-plate', ice.x, y);
+    if (!on) {
+      c.beginPath();
+      c.roundRect(ice.x - 100, y - 7, 200, 37, 10);
+      c.fillStyle = '#183346d9';
+      c.fill();
+    }
+    c.restore();
     const x = ice.x,
       base = ice.y + 68,
       left = x - 68,
       top = ice.y - 68;
-    const edge = Array.from({ length: 16 }, (_, i) => p.interfaceAt(i));
+    const edge = Array.from({ length: 16 }, (_, i) => p.interfaceAt(j, i));
     const line = () => {
       for (let i = 0; i < edge.length; i++) {
         c.lineTo(left + i * p.pitch, edge[i]);
         c.lineTo(left + (i + 1) * p.pitch, edge[i]);
       }
     };
-    if (p.melted > 0) {
+    if (melted > 0) {
       c.save();
       c.beginPath();
       line();
@@ -83,10 +60,10 @@ export function comparisons(art: Art) {
       c.strokeStyle = '#ccfbfc97';
       c.lineWidth = 2;
       c.stroke();
-      draw(c, 'melt', x, base - 4, 0.54, 0.45 * Math.sqrt(p.melted));
+      draw(c, 'melt', x, base - 4, 0.54, 0.45 * Math.sqrt(melted));
       c.restore();
     }
-    if (p.melted < 1) {
+    if (melted < 1) {
       c.save();
       c.beginPath();
       line();
@@ -98,7 +75,7 @@ export function comparisons(art: Art) {
       draw(c, 'ice-face', x, ice.y, 0.674);
       c.restore();
     }
-    if (p.melted > 0 && p.melted < 1) {
+    if (melted > 0 && melted < 1) {
       c.beginPath();
       line();
       c.strokeStyle = '#e4fffe';
@@ -108,7 +85,8 @@ export function comparisons(art: Art) {
         const y = edge[col],
           depth = base - y;
         const k = (p.age + col * 0.13) % 0.7;
-        const size = Math.min(0.31, depth * 0.065, (y - top) * 0.05) * ease(k / 0.18) * (1 - ease((k - 0.42) / 0.12));
+        const size =
+          Math.min(0.31, depth * 0.065, (y - top) * 0.05) * smooth(k / 0.18) * (1 - smooth((k - 0.42) / 0.12));
         const dy = Math.min(depth * 0.85, 20) * clamp((k - 0.18) / 0.24) ** 2;
         draw(c, 'droplet', left + (col + 0.5) * p.pitch, y + dy, size);
       }
@@ -124,9 +102,37 @@ export function comparisons(art: Art) {
     c.lineTo(x + 71, top + 5);
     c.stroke();
     c.restore();
-    if (p.wrapped) draw(c, 'blanket-wrap', x, ice.y, 0.704);
-    if (held) draw(c, 'blanket', wrap.x, wrap.y, 0.83, 0.83, 0.84);
-    if (p.station === -1 && !p.grip) draw(c, 'droplet', x - 104, ice.y + 11, 0.84);
+    if (j === p.wrapped) draw(c, 'blanket-wrap', x, ice.y, 0.74);
+    if (!on) {
+      const target = p.grip?.part === 'cloth' && Math.abs(p.mat.x - x) < 128 && Math.abs(p.mat.y - ice.y) < 124;
+      halo(c, x, ice.y, 174, 174, !!target);
+    } else {
+      // A pair of equal scales starts full and shows what is left in each sleeve.
+      c.save();
+      c.translate(x, 560);
+      c.beginPath();
+      c.roundRect(-73, -9, 146, 18, 8);
+      c.fillStyle = '#112936dc';
+      c.fill();
+      c.beginPath();
+      c.roundRect(-70, -6, 140 * (1 - melted), 12, 6);
+      c.fillStyle = '#83e5ff';
+      c.fill();
+      c.fillStyle = '#fff4b9';
+      c.fillRect(34, -10, 2, 20);
+      draw(c, 'star-empty', 35, -19, 0.34);
+      draw(c, 'ice', -92, 0, 0.14);
+      c.restore();
+    }
+  }
+  function sources(c: Brush, p: Sources) {
+    sample(c, p, 0);
+    sample(c, p, 1);
+    if (!p.started) {
+      const q = p.mat;
+      if (p.grip?.part === 'cloth') glow(c, q.x, q.y, 134, '255,228,150', 0.32, 0.57);
+      draw(c, 'blanket', q.x, q.y, 1);
+    }
   }
   function cups(c: Brush, p: Cups) {
     logger(c, art, p, 8, 32, p.level.mark);
@@ -164,11 +170,11 @@ export function comparisons(art: Art) {
       const fall = i === -1 ? 0 : clamp((p.age - p.dropped[j]) / 0.4);
       const mass = i === -1 ? 0 : p.level.items[i].w * p.level.items[i].h;
       if (i !== -1) metal(i, x, 356 + 176 * fall * fall, 0.91);
-      const depth = 14 + (121 * (120 + mass * ease(fall))) / 220;
+      const depth = 14 + (121 * (120 + mass * smooth(fall))) / 220;
       glass(c, 'cup', x, 602, 1.72, depth, t, p.age, (b) => {
         if (i < 0) return;
         b.save();
-        b.globalAlpha = 0.61 * ease((fall - 0.34) / 0.66);
+        b.globalAlpha = 0.61 * smooth((fall - 0.34) / 0.66);
         draw(b, p.level.items[i].id, 0, (356 + 176 * fall * fall - 602) / 1.72, 0.91 / 1.72);
         b.restore();
       });
@@ -268,7 +274,7 @@ export function comparisons(art: Art) {
     const cx = 887,
       by = 588;
     const depth = (t: number) => 23 + 242 * clamp(t / 60);
-    const settled = open ? 1 - ease((p.gap - 0.1) / 12) : 0;
+    const settled = open ? 1 - smooth((p.gap - 0.1) / 12) : 0;
     glass(c, 'mix-cylinder', cx, by, 1, open ? depth(cold) : 0, cold, p.age);
     draw(c, 'target-band', cx, by - depth((mark[0] + mark[1]) / 2), 1.11, 0.66);
     number(c, cx, by - depth(mark[1]) - 28, mark[1], 22);

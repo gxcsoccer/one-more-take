@@ -1,18 +1,8 @@
 import type { Demonstration } from './demonstrate';
 import { Bridge } from '../../sim/elements/bridge';
-import { centre, clamp, type Lab } from '../../sim/elements/lab';
+import { smooth, centre, clamp, type Lab } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Art, type Brush } from './art';
-export interface View {
-  width: number;
-  height: number;
-  scale: number;
-  left: number;
-  top: number;
-}
-export const ease = (t: number) => {
-  const u = clamp(t);
-  return u * u * (3 - 2 * u);
-};
+import type { View } from '../../kit/world-scene';
 function peak(c: Brush, x: number, y: number, span: number, color: string) {
   const g = c.createRadialGradient(x, y, 0, x, y, span);
   g.addColorStop(0, color);
@@ -73,8 +63,8 @@ export function bench(art: Art) {
     const cycle = [0, 1, 2, 1],
       frame = t * 10;
     const index = Math.floor(frame) % 4,
-      blend = ease(((frame % 1) - 0.65) / 0.35);
-    const size = 1 + 0.012 * beat + 0.22 * ease(boost);
+      blend = smooth(((frame % 1) - 0.65) / 0.35);
+    const size = 1 + 0.012 * beat + 0.22 * smooth(boost);
     draw(c, 'flame-' + cycle[index], 196, 392, 1, size, 1 - blend * 0.63);
     if (blend) draw(c, 'flame-' + cycle[(index + 1) % 4], 196, 392, 1, size, blend);
     c.save();
@@ -127,7 +117,13 @@ export function bench(art: Art) {
       const ratio = p instanceof Bridge ? 1 : 0.78;
       c.scale(ratio, ratio);
       c.translate(-196, -392);
-      fire(c, p.age, p.boost);
+      if (p.burnerOn) fire(c, p.age, p.boost);
+      else {
+        draw(c, 'burner', 198, 394, 1, 0.68);
+        dot(c, '#1b3042', 196, 348, 33);
+        arc(c, 196, 348, 29, '#ffdd93', 3);
+        draw(c, 'flame-0', 196, 370, 0.3, 0.3, 0.86);
+      }
       c.restore();
     }
   };
@@ -146,7 +142,7 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     const { where, icon } = p.refusal;
     const k = clamp(1 - (p.hint - p.age) / 0.72);
     c.save();
-    c.globalAlpha *= 1 - ease(k);
+    c.globalAlpha *= 1 - smooth(k);
     arc(c, where.x, where.y, 18 + 15 * k, '#ffb07a', 3);
     if (icon && art.assets[icon]) {
       const a = art.assets[icon],
@@ -163,20 +159,20 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
   if (!points.length) return;
   const t = p.age - p.introduction;
   if (t < 3.25) {
-    const progress = ease((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
+    const progress = smooth((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
     const n = Math.floor(progress);
     const a = points[n],
       b = points[n + 1] ?? a;
-    const visible = ease((t - 0.08) / 0.26) * (1 - ease((t - 2.56) / 0.5));
+    const visible = smooth((t - 0.08) / 0.26) * (1 - smooth((t - 2.56) / 0.5));
     const x = a.x + (b.x - a.x) * (progress - n),
       y = a.y + (b.y - a.y) * (progress - n);
-    if (t > 0.2 && t < 0.93) arc(c, x, y, 5 + 20 * ease((t - 0.2) / 0.73), '#fff1ae', 2);
+    if (t > 0.2 && t < 0.93) arc(c, x, y, 5 + 20 * smooth((t - 0.2) / 0.73), '#fff1ae', 2);
     art.draw(c, 'hand', x, y, 1, 1, 0.88 * visible);
   } else if (p.hint > p.age || p.idle > 10) {
     const phase = p.hint > p.age ? clamp(1 - (p.hint - p.age) / 0.72) : ((p.idle - 10) / 1.65) % 1;
     const pulse = (q: { x: number; y: number }) =>
       art.draw(c, 'pulse', q.x, q.y, 0.58 + phase, 0.58 + phase, 1 - phase);
-    if (p instanceof Bridge) {
+    if (p instanceof Bridge && p.bar !== 0) {
       for (let i = 0; i < p.racks.length; i++) if (p.bar !== i) pulse(p.position(i));
     } else pulse(points[0]);
   }

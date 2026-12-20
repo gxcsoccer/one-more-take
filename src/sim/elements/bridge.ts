@@ -1,5 +1,5 @@
-import { M, ambient, type Box } from '../elements';
-import { Lab, clamp, centre, cell, rect, type Level, type Point, type Grip, type Handle } from './lab';
+import { M, Elements, dt, ambient, type Box } from '../elements';
+import { GridLab, clamp, centre, cell, rect, type Level, type Point, type Grip, type Handle } from './lab';
 export interface IceLevel extends Level {
   flame: Box;
   hot: number;
@@ -9,7 +9,7 @@ export interface IceLevel extends Level {
   key: Point;
   probe: Point;
 }
-export type Bar = { material: typeof M.Metal | typeof M.Wood; rack: Point };
+type Bar = { material: typeof M.Metal | typeof M.Wood; rack: Point };
 export interface BridgeLevel extends IceLevel {
   kind: 'bridge';
   bars: Bar[];
@@ -30,30 +30,37 @@ function onKey(p: Point, key: Point) {
   );
 }
 
-export abstract class IceLab<L extends IceLevel = IceLevel> extends Lab<L> {
+export abstract class IceLab<L extends IceLevel = IceLevel> extends GridLab<L> {
   readonly held: number[] = [];
   readonly surface: Float64Array;
   // Position of the lowest remaining solid in the foreshortened tray.
   sink = 0;
   liquid = 0;
-  wetAt = -1;
   solid = 1;
   locked = 1;
   constructor(level: L) {
     super(level);
-    const { flame, hot, ice, cold } = level;
+    const { ice } = level;
+    const f = this.field;
+    for (let y = ice.y; y < ice.y + ice.h; y++)
+      for (let x = ice.x; x < ice.x + ice.w; x++) {
+        if (onKey({ x: (x + 0.5) * cell, y: (y + 0.5) * cell }, level.key)) this.held.push(f.at(x, y));
+      }
+
+    this.surface = new Float64Array(ice.w);
+    this.resetIce();
+  }
+  protected resetIce() {
+    const { flame, hot, ice, cold } = this.level;
     const f = this.field;
     f.fill(flame, M.Flame, hot);
     // A glass rim retains the melt. The bridge replaces its left contact
     // only while a beam is seated. Lifting it closes the rim again.
     f.fill({ x: ice.x - 1, y: ice.y, w: ice.w + 2, h: ice.h + 1 }, M.Glass);
     f.fill(ice, M.Ice, cold);
-    for (let y = ice.y; y < ice.y + ice.h; y++)
-      for (let x = ice.x; x < ice.x + ice.w; x++) {
-        if (onKey({ x: (x + 0.5) * cell, y: (y + 0.5) * cell }, level.key)) this.held.push(f.at(x, y));
-      }
-
-    this.surface = new Float64Array(ice.w).fill(ice.y + ice.h);
+    this.surface.fill(ice.y + ice.h);
+    this.sink = this.liquid = 0;
+    this.solid = this.locked = 1;
   }
   get settled() {
     if (!this.won) return false;
@@ -63,7 +70,7 @@ export abstract class IceLab<L extends IceLevel = IceLevel> extends Lab<L> {
 
   advance() {
     const l = this.level;
-    this.field.fill(l.flame, M.Flame, l.hot * (1 + this.boost * 0.24));
+    this.field.fill(l.flame, M.Flame, l.hot * this.flameFactor);
     this.field.step();
     const b = this.level.ice,
       f = this.field;
@@ -91,7 +98,6 @@ export abstract class IceLab<L extends IceLevel = IceLevel> extends Lab<L> {
     // As the foot melts the ice rides the water instead of hanging
     // where it first froze. Its rigid silhouette translates as a whole.
     this.sink = Math.max(0, lip + 6 - foot);
-    if (liquid > 0 && this.wetAt < 0) this.wetAt = this.age;
     if (this.won) return true;
     let locks = 0;
     for (let i = 0; i < this.held.length; i++) if (f.material[this.held[i]] === M.Ice) locks++;
@@ -112,6 +118,30 @@ export class Bridge extends IceLab<BridgeLevel> {
       f.fill(r, b.material);
       return r;
     });
+    // Show the first trial already in progress. Use the same heat solver
+    // on one uniform cross section with its two end temperatures fixed.
+    const wood = bars.findIndex((b) => b.material === M.Wood);
+    this.seat(wood);
+    const strip = new Elements(slot.w + 2, 1, M.Wood);
+    strip.put(0, M.Flame, level.hot);
+    strip.put(slot.w + 1, M.Freezer, level.cold);
+    this.runs[wood].length = 0;
+    const tip = 1 + Math.floor(this.probe.x / cell) - slot.x;
+    for (let i = 0; i < 6 / dt; i++) {
+      strip.step();
+      this.record(wood, strip.temperature[tip]);
+    }
+    for (let y = 0; y < slot.h; y++)
+      for (let x = 0; x < slot.w; x++) f.put(f.at(x + slot.x, y + slot.y), M.Wood, strip.temperature[x + 1]);
+    this.started = false;
+  }
+  get probeSites() {
+    if (this.bar < 0) return [];
+    const b = this.level.slot;
+    return [b.x + 4, b.x + b.w - 4].map((x) => ({ x: x * cell, y: centre(b).y }));
+  }
+  get comparison(): [number, number] {
+    return [this.tried.size, this.racks.length];
   }
   get channel() {
     return this.bar;
@@ -123,22 +153,17 @@ export class Bridge extends IceLab<BridgeLevel> {
     return this.bar === -1 ? 'wood' : 'probe';
   }
   guide() {
-    return [this.level.bars[1].rack, centre(this.level.slot)];
-  }
-  private swap(rack: Box) {
-    const a = this.level.slot,
-      f = this.field;
-    for (let y = 0; y < a.h; y++)
-      for (let x = 0; x < a.w; x++) f.swap(f.at(a.x + x, a.y + y), f.at(rack.x + x, rack.y + y));
+    if (this.bar === 0) return [this.dial];
+    return [this.position(0), centre(this.level.slot)];
   }
   // Use the very same cells on the bench and in the gap. Swapping two
   // beams cannot delete heat, create a second beam or reset the ice.
   seat(index: number) {
     if (this.won || index === this.bar || index < -1 || index >= this.racks.length) return;
-    if (this.bar >= 0) this.swap(this.racks[this.bar]);
+    if (this.bar >= 0) this.swapBoxes(this.level.slot, this.racks[this.bar]);
     this.bar = index;
     if (index >= 0) {
-      this.swap(this.racks[index]);
+      this.swapBoxes(this.level.slot, this.racks[index]);
       this.tried.add(index);
       if (!this.runs[index].length) this.runs[index].push(this.reading());
       this.started = true;
@@ -149,9 +174,7 @@ export class Bridge extends IceLab<BridgeLevel> {
   }
   position(i: number): Point {
     if (i === this.bar) return centre(this.level.slot);
-    if (this.grip?.part === i && this.grip.lifted) return this.grip.point;
-    if (this.bar !== -1) return { x: 512, y: 593 };
-    return this.level.bars[i].rack;
+    return this.follow(i, this.bar !== -1 ? { x: 512, y: 593 } : this.level.bars[i].rack);
   }
 
   reading() {
@@ -171,7 +194,7 @@ export class Bridge extends IceLab<BridgeLevel> {
     if (!f.inside(col, row)) return ambient;
     for (const b of this.racks) if (col >= b.x && col < b.x + b.w && row >= b.y && row < b.y + b.h) return ambient;
     // The flame graphic extends above the source's contact face.
-    if (Math.hypot((x - 196) / 67, (y - 312) / 104) < 1) return this.level.hot * (1 + this.boost * 0.24);
+    if (Math.hypot((x - 196) / 67, (y - 312) / 104) < 1) return this.level.hot * this.flameFactor;
     return f.temperature[f.at(col, row)];
   }
 
@@ -180,6 +203,13 @@ export class Bridge extends IceLab<BridgeLevel> {
       const from = this.position(i);
       if (rect(p, from, 448, 78)) return [i, from];
     }
+  }
+  private prior = -1;
+  protected press(g: Grip) {
+    if (typeof g.part === 'number') this.prior = this.bar;
+  }
+  protected cancel(g: Grip) {
+    if (typeof g.part === 'number') this.seat(this.prior);
   }
   drag(g: Grip) {
     if (typeof g.part !== 'number') return;
@@ -199,6 +229,6 @@ export class Bridge extends IceLab<BridgeLevel> {
     }
     const c = centre(this.level.slot);
     if (Math.abs(g.point.x - c.x) < 192 && Math.abs(g.point.y - c.y) < 88) this.seat(g.part);
-    else this.reject(g.point, 'rests');
+    else if (this.prior !== g.part) this.reject(g.point, 'rests');
   }
 }

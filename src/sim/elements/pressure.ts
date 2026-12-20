@@ -1,6 +1,6 @@
 import { Elements, M, compress, dt, ambient } from '../elements';
 import { flow } from './fluids';
-import { Lab, near, rect, clamp, type Level, type Grip, type Point, type Handle } from './lab';
+import { GridLab, near, rect, clamp, type Level, type Grip, type Point, type Handle } from './lab';
 
 export interface PressureLevel extends Level {
   kind: 'pressure';
@@ -17,7 +17,7 @@ const full = w * h;
 const charge = full * 2 + port.w * port.h;
 // A single cord runs from one handle, around a travelling pulley on
 // the weight, to the other handle. The load moves half the stroke.
-export class Pressure extends Lab<PressureLevel> {
+export class Pressure extends GridLab<PressureLevel> {
   readonly unit = 290 / h;
   readonly dots = 96;
   readonly tracers = new Float32Array(this.dots);

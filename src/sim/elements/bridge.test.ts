@@ -32,19 +32,21 @@ describe('Heat 1', () => {
     p.down(p.position(0));
     p.up();
     pass(p, 25);
-    expect(p.tried.size).toBe(0);
+    expect([...p.tried]).toEqual([1]);
+    expect(p.stars()).toEqual([false, false, false]);
     expect(p.field.ticks).toBe(0);
-    expect(p.bar).toBe(-1);
+    expect(p.bar).toBe(1);
+    expect(p.runs[1].length).toBeGreaterThan(30);
+    expect(Math.max(...p.runs[1])).toBeCloseTo(20, 0);
+    expect(Math.min(...p.runs[1])).toBeCloseTo(20, 0);
     expect(p.solid).toBe(1);
     expect(p.elapsed).toBe(0);
   });
   it('makes the front travel down the beam and rewards trying both materials', () => {
     const p = new Bridge(first);
     const mass = quantity(p);
-    move(p, 1);
-    pass(p, 6);
-    expect(probe(p, 306, 415)).toBeGreaterThan(55);
-    expect(probe(p, 643, 415)).toBeLessThan(20);
+    expect(probe(p, 295, 415)).toBeGreaterThan(55);
+    expect(probe(p, 641, 415)).toBeLessThan(20);
     expect(probe(p, 505, 398)).toBeCloseTo(20, 0);
     expect(p.solid).toBeGreaterThan(0.99);
     expect(p.stars()).toEqual([false, false, true]);
@@ -71,14 +73,14 @@ describe('Heat 1', () => {
     expect(p.locked).toBe(0);
     expect(quantity(p)).toBeCloseTo(mass, 8);
   }, 15_000);
-  it('releases at the last actual key contact, with no experiment star for copper alone', () => {
+  it('releases at the last actual key contact and never awards an untouched probe', () => {
     const p = new Bridge(first);
     move(p, 0);
     pass(p, 9);
     expect(p.won).toBeUndefined();
     expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(true);
     pass(p, 2);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(p.won?.stars).toEqual([true, true, false]);
     expect(p.elapsed).toBeCloseTo(10, 0);
     expect(p.held.some((i) => p.field.material[i] === M.Ice)).toBe(false);
     const seconds = p.elapsed;

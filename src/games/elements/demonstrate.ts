@@ -20,30 +20,15 @@ const press = (a: Point, hold = 0.26, watch = 0.52): Move => ({ path: [a], durat
 function moves(l: Heat | Matter, p: Lab): Move[] {
   switch (l.kind) {
     case 'bridge':
+      // Lift the existing plank and put it back. Which replacement to
+      // choose, and what either one does to the ice, is up to the player.
       return [
-        drag(l.bars[1].rack, at(468, 416)),
-        press(at(192, 320), 0.7, 0.14),
-        drag(p.dial, at(330, 282), 0.51, 0.29, 0.89),
-        drag(at(548, 593), at(499, 415), 0.12, 1.12),
+        { path: [at(404, 415), at(404, 316), at(404, 316), at(404, 415)], duration: 1.85, hold: 0.15, watch: 0.32 },
       ];
     case 'forge':
-      return l.statue
-        ? [drag(l.mats[0], at(462, 325), 0.11, 0.54), drag(p.dial, at(246, 235), 0.23, 0.72, 0.85)]
-        : [
-            {
-              path: [at(162, 365), at(330, 365), at(379, 451), at(529, 451)],
-              duration: 1.85,
-              hold: 0.14,
-              watch: 0.3,
-            },
-            drag(p.dial, at(215, 231), 0.4, 0.8),
-          ];
+      return l.statue ? [press(at(116, 310), 0.32, 4.44)] : [drag(at(163, 365), at(770, 365), 0.48, 0.36, 1.76)];
     case 'sources':
-      return [
-        drag(l.home, at(l.stations[0].x, 399)),
-        drag(l.blanket, at(l.stations[0].x, 399), 0.2, 0.72),
-        press(l.blanket, 0.21, 0.7),
-      ];
+      return [{ path: [l.blanket, at(512, 480), l.blanket], duration: 1.45, hold: 0.1, watch: 0.18 }];
     case 'cups':
       return [drag(l.items[0].at, l.cups[0], 0.1, 1.63)];
     case 'mix':
@@ -51,7 +36,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'expand':
       return [press(l.plate, 2.3, 1)];
     case 'states':
-      return [drag(l.rack, l.dock), press(at(146, 465), 1.44, 0.62)];
+      return [];
     case 'solids':
       return [drag(l.blocks[0].at, l.slots[0].at, 0.18, 0.43, 0.81), drag(l.blocks[0].at, l.slots[1].at, 0.15, 1.05)];
     case 'pour':

@@ -1,10 +1,10 @@
-import { Elements, M, ambient, dt } from '../elements';
-import { Lab, clamp, rect, near, type Point, type Level, type Handle, type Grip } from './lab';
+import { Elements, M, ambient } from '../elements';
+import { Lab, GridLab, clamp, rect, near, type Point, type Level, type Handle, type Grip } from './lab';
 
 export interface SourceLevel extends Level {
   kind: 'sources';
-  home: Point;
-  stations: { x: number; material: typeof M.Flame | typeof M.Plate | typeof M.Sun | typeof M.Mirror; temp: number }[];
+  blocks: [Point, Point];
+  temp: number;
   blanket: Point;
 }
 export interface CupLevel extends Level {
@@ -21,120 +21,103 @@ export interface MixLevel extends Level {
   mark: [number, number];
 }
 
-// A moving 16 × 16 sample. Only the contact below the glass changes.
-// The wrapper stores a little heat and cannot create any.
+// Identical sealed columns share the same plate temperature. The glass
+// stays in contact with both samples. The blanket adds thermal resistance
+// between one sleeve and the plate, never a source of heat or cold.
 export class Sources extends Lab<SourceLevel> {
-  station = -1;
-  wrapped = false;
-  melted = 0;
-  contact = -2;
-  tested = 0;
-  constructor(l: SourceLevel) {
-    super(l, new Elements(16, 20, M.Vacuum));
-    const f = this.field;
-    f.fill({ x: 0, y: 0, w: 16, h: 16 }, M.Ice, -4);
-    f.fill({ x: 0, y: 16, w: 16, h: 1 }, M.Glass, 0);
-    f.fill({ x: 0, y: 19, w: 16, h: 1 }, M.Blanket);
+  readonly sleeves = [new Elements(16, 19, M.Vacuum), new Elements(16, 19, M.Vacuum)];
+  wrapped = -1;
+  readonly melted = [0, 0];
+  readonly pitch = 136 / 16;
+  private initialIce = 1;
+  constructor(level: SourceLevel) {
+    super(level);
+    this.reset();
+  }
+  private reset() {
+    this.wrapped = -1;
+    this.started = false;
+    this.observedSites.clear();
+    for (const f of this.sleeves) {
+      f.fill({ x: 0, y: 0, w: 16, h: 16 }, M.Ice, 0);
+      f.fill({ x: 0, y: 16, w: 16, h: 1 }, M.Glass, 0);
+      f.fill({ x: 0, y: 17, w: 16, h: 1 }, M.Room);
+      f.fill({ x: 0, y: 18, w: 16, h: 1 }, M.Vacuum);
+    }
+    this.melted.fill(0);
+  }
+  protected get startOnDrag() {
+    return false;
   }
   get bonus() {
-    return this.tested >= 0.55;
+    return this.comparison[0] >= this.comparison[1];
   }
-  get channel() {
-    return this.wrapped ? 1 : 0;
-  }
-  get ice() {
-    if (this.grip?.part === 'ice' && this.grip.lifted) return this.grip.point;
-    return this.station < 0 ? this.level.home : { x: this.level.stations[this.station].x, y: 399 };
-  }
-  get contactIndex() {
-    if (this.grip?.part === 'ice' && this.grip.lifted) {
-      const p = this.grip.point;
-      return this.level.stations.findIndex((s) => rect(p, { x: s.x, y: 404 }, 155, 108));
-    }
-    return this.station;
-  }
-  get hintIcon() {
-    return this.wrapped ? 'blanket' : 'ice';
+  get comparison(): [number, number] {
+    const remaining = this.wrapped < 0 ? 0 : (1 - this.melted[this.wrapped]) / this.initialIce;
+    return [Math.round(100 * remaining), 75];
   }
   guide() {
-    if (this.wrapped) return [this.ice];
-    return [this.ice, { x: this.level.stations[2].x, y: 399 }];
+    return this.wrapped < 0 ? [this.level.blanket] : this.observedSites.size < 2 ? [this.dial] : [];
+  }
+  get probeSites() {
+    return this.wrapped < 0 ? [] : this.level.blocks.map(({ x, y }) => ({ x, y: y + 35 }));
+  }
+  get mat() {
+    return this.follow('cloth', this.level.blanket);
   }
   pick(p: Point): Handle | undefined {
-    if (rect(p, this.ice, 164, 158)) return ['ice', this.ice];
-    if (rect(p, this.level.blanket, 182, 192)) return ['cloth', this.level.blanket];
+    if (this.wrapped < 0 && rect(p, this.level.blanket, 217, 131)) return ['cloth', this.level.blanket];
   }
   drag(g: Grip) {
-    g.point = { x: clamp(g.point.x, 76, 948), y: clamp(g.point.y, 172, 642) };
-  }
-  wrap(on: boolean) {
-    if (this.wrapped === on) return;
-    const f = this.field;
-    for (let x = 0; x < f.width; x++) f.swap(f.at(x, 16), f.at(x, 19));
-    this.wrapped = on;
-    this.started = true;
+    g.point = { x: clamp(g.point.x, 93, 931), y: clamp(g.point.y, 108, 702) };
   }
   drop(g: Grip) {
-    if (g.part === 'cloth') {
-      if (!g.lifted || near(g.point, this.ice, 160)) this.wrap(!this.wrapped);
-      else this.reject(g.point, 'ice');
+    const i = this.level.blocks.findIndex((q) => rect(g.point, q, 255, 247));
+    if (!g.lifted || i < 0) {
+      this.reject(g.touch, 'ice');
       return;
     }
-    if (!g.lifted) {
-      if (this.wrapped) this.wrap(false);
-      else this.reject(g.start, 'hot-plate');
-      return;
-    }
-    if (rect(g.point, this.level.blanket, 186, 261)) this.wrap(!this.wrapped);
-    else {
-      const index = this.level.stations.findIndex((s) => rect(g.point, { x: s.x, y: 467 }, 187, 355));
-      if (index < 0) {
-        this.reject(g.point, 'hot-plate');
-        return;
-      }
-      this.station = index;
-      this.tried.add(index);
+    this.wrapped = i;
+    this.initialIce = 1 - this.melted[i];
+    this.started = true;
+    for (let j = 0; j < 2; j++) {
+      const f = this.sleeves[j];
+      if (j === i) f.fill({ x: 0, y: 17, w: 16, h: 1 }, M.Blanket);
+      f.fill({ x: 0, y: j === i ? 18 : 17, w: 16, h: 1 }, M.Plate, this.level.temp);
     }
   }
-  // Only the floor is heated. Each column has a solid upper part and
-  // a liquid lower part. Use the same cell boundaries for art and probe.
-  readonly pitch = 136 / 16;
-  interfaceAt(col: number) {
+  interfaceAt(j: number, col: number) {
+    const f = this.sleeves[j];
     let depth = 0;
-    for (let i = 0; i < 16; i++) depth += this.field.solid(this.field.at(col, i));
-    return this.ice.y - 68 + depth * this.pitch;
+    for (let row = 0; row < 16; row++) depth += f.solid(f.at(col, row));
+    return this.level.blocks[j].y - 68 + depth * this.pitch;
   }
   reading() {
-    const p = this.probe;
-    if (rect(p, this.ice, 136, 136)) {
-      const col = clamp(Math.floor(8 + (p.x - this.ice.x) / this.pitch), 0, 15);
-      const row = clamp(Math.floor(8 + (p.y - this.ice.y) / this.pitch), 0, 15);
-      return this.field.temperature[this.field.at(col, row)];
-    }
-    for (const s of this.level.stations) {
-      if (rect(p, { x: s.x, y: 548 }, 173, 128)) return s.temp * (s.material === M.Flame ? 1 + 0.24 * this.boost : 1);
+    for (const [j, q] of this.level.blocks.entries()) {
+      if (rect(this.probe, q, 136, 136)) {
+        const col = clamp(Math.floor(8 + (this.probe.x - q.x) / this.pitch), 0, 15);
+        const row = clamp(Math.floor(8 + (this.probe.y - q.y) / this.pitch), 0, 15);
+        const f = this.sleeves[j];
+        return f.temperature[f.at(col, row)];
+      }
+      if (rect(this.probe, { x: q.x, y: q.y + 89 }, 197, 41)) return this.started ? this.level.temp : ambient;
     }
     return ambient;
   }
+  protected idleStep() {
+    this.advance();
+  }
   advance() {
-    if (!this.probeMoved) {
-      this.probe.x = Math.min(929, this.ice.x + 43);
-      this.probe.y = this.ice.y + 19 + 47 * this.melted;
+    if (this.won) return true;
+    for (let j = 0; j < 2; j++) {
+      const f = this.sleeves[j];
+      f.step();
+      let solid = 0;
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) solid += f.solid(f.at(x, y));
+      this.melted[j] = 1 - solid / 256;
     }
-    const index = this.contactIndex,
-      s = this.level.stations[index];
-    const f = this.field;
-    if (this.contact !== index) {
-      f.fill({ x: 0, y: 17, w: 16, h: 1 }, s?.material ?? M.Room, s?.temp ?? ambient);
-      this.contact = index;
-    }
-    if (s?.material === M.Flame) f.fill({ x: 0, y: 17, w: 16, h: 1 }, M.Flame, s.temp * (1 + 0.24 * this.boost));
-    if (this.wrapped && s && s.material !== M.Mirror) this.tested += dt;
-    f.step();
-    let solid = 0;
-    for (let i = 0; i < 256; i++) if (f.material[i] === M.Ice) solid += f.solid(i);
-    this.melted = 1 - solid / 256;
-    return !solid;
+    if (this.melted.every((f) => f >= 1) && !this.grip) this.reset();
+    return this.wrapped >= 0 && this.melted[1 - this.wrapped] === 1 && this.melted[this.wrapped] < 1;
   }
 }
 
@@ -153,7 +136,7 @@ export class Cups extends Lab<CupLevel> {
   readonly dropped = [-1, -1];
   readonly initial: number[];
   constructor(l: CupLevel) {
-    super(l, new Elements(1, 1));
+    super(l);
     this.initial = l.items.map((a) => a.temp);
     for (const f of this.vessels) f.fill({ x: 0, y: 12, w: 12, h: 10 }, M.Water, l.cold);
   }
@@ -225,7 +208,7 @@ export class Cups extends Lab<CupLevel> {
   }
 }
 
-export class Mixing extends Lab<MixLevel> {
+export class Mixing extends GridLab<MixLevel> {
   active = -1;
   since = 0;
   paused = false;
