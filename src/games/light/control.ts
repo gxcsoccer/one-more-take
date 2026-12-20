@@ -1,12 +1,12 @@
-import { arc, dot, glow, type Brush } from '../../kit/sprites';
+import { arc, dot, type Brush } from '../../kit/sprites';
 import { distance, type Point } from '../../sim/beam';
 import { clamp, ease } from '../../sim/light/optics';
 import { selection, materialOf, materials } from '../../sim/light/cards';
 import { dt, value, type Trial } from '../../sim/light/trial';
 import { at, path, stroke, type Art } from './art';
 import { source } from './projector';
+import { refusal, type Warning } from './feedback';
 
-type Feedback = { point: Point; time: number; edge: boolean };
 type Drag = { start: Point; from: number; stage: number; index: number; moved: boolean };
 export type Cue = (name: string, pitch?: number) => void;
 const mix = (a: Point, b: Point, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -16,7 +16,7 @@ export class Control {
   drag?: Drag;
   grip = 0;
   demo = true;
-  warning?: Feedback;
+  warning?: Warning;
   private seen = 0;
   private demoHand?: Point;
   private shown = new Set<string>();
@@ -26,14 +26,8 @@ export class Control {
     readonly cue: Cue
   ) {}
   get rays() {
-    return this.drag || this.demo ? 1 : 1 - ease(this.game.age - this.lastTouch);
-  }
-  get demoHold() {
-    const p = this.game;
-    if (!this.demo || !p.matched) return 0;
-    return clamp(
-      p.stageTime - (p.stage.axis === 'pair' ? 3.55 : p.stage.axis === 'turn' ? 2.7 : p.material ? 2.2 : 2.1)
-    );
+    const fade = this.game.level.id === 1 ? 2.65 : 1;
+    return this.drag || this.demo ? 1 : 1 - ease((this.game.age - this.lastTouch) / fade);
   }
   handle(index = 0, k = value(this.game.frame, this.game.stage.axis, index)): Point {
     const p = this.game,
@@ -44,8 +38,8 @@ export class Control {
       case 'turn':
         return { x: at(q.d).x + turnSpan * ((k / Math.PI) * 2 - 0.5), y: at(q.d).y + 49 };
       case 'pair': {
-        const a = at(q.d, k);
-        return { x: a.x, y: a.y + 38 + index * 66 };
+        const a = at(k, q.z);
+        return { x: a.x, y: a.y + 91 };
       }
       case 'material': {
         const a = at(q.d, q.z);
@@ -73,13 +67,13 @@ export class Control {
         const h = this.handle(i),
           f = at(m.d, m.z),
           near = distance(h, q);
-        if (near <= 49) return near / 100;
+        if (near <= (axis === 'pair' ? 43 : 49)) return near / 100;
         if (
           Math.abs(f.x - q.x) < (axis === 'pair' ? 70 : i ? 98 : 63) &&
           q.y < f.y + 18 &&
-          q.y > f.y - 250 * m.scale - 25
+          q.y > f.y - 250 * m.scale - 25 - (m.lift ?? 0)
         )
-          return 1 + distance(q, { x: f.x, y: f.y - 126 * m.scale });
+          return 1 + distance(q, { x: f.x, y: f.y - 126 * m.scale - (m.lift ?? 0) });
         return Infinity;
       });
       const n = Math.min(...distances);
@@ -150,7 +144,7 @@ export class Control {
     }
     const scale = p.stage.axis === 'turn' ? Math.PI / 2 / turnSpan : 1;
     const k = d.from + scale * dx,
-      actual = p.set(k, d.index);
+      actual = p.set(k, d.index, true);
     if (Math.abs(actual - k) > 3 * scale) this.refuse(point, true);
     else if (Math.abs(dy) > 36 && Math.abs(dx) < 6) this.refuse(point);
     else this.warning = undefined;
@@ -173,34 +167,37 @@ export class Control {
     this.lastTouch = p.age;
     this.drag = undefined;
   }
-  // A ghost uses the same frame and projection as a real drag. Simulation
-  // time, moves and rewards are gated until the child has taken control.
+  // Show each verb, but leave the final alignment to the player. No demo
+  // contributes to the one-second hold or to the live star meters.
   private guide() {
     const p = this.game,
       t = p.stageTime,
       axis = p.stage.axis;
-    const from = (i: number) => value(p.stage.start, axis, i),
-      to = (i: number) => value(p.stage.goal, axis, i);
-    const action = (i: number, u: number) => p.set(from(i) + (to(i) - from(i)) * ease(u), i);
-    let end = 4.04;
+    const action = (i: number, u: number) => {
+      const a = value(p.stage.start, axis, i),
+        b = value(p.stage.goal, axis, i);
+      p.set(a + (b - a) * 0.48 * ease(u), i);
+    };
+    let end = 3.52;
     if (axis === 'turn') {
-      const i = selection.findIndex((s) => s.sprite === p.stage.goal.pieces[0].sprite);
-      if (t > 0.66 && p.cardIndex !== i) p.select(i);
-      action(0, (t - 1.56) / 1.14);
-      this.demoHand = mix(option(i), this.handle(), ease((t - 0.84) / 0.72));
-      end = 4.51;
+      // Use the spire as the practice card. The new cut-out starts face on.
+      if (t > 0.66 && p.cardIndex !== 1) p.select(1);
+      if (t > 1.55) p.set(1.1 * ease((t - 1.55) / 1.12));
+      this.demoHand = mix(option(1), this.handle(), ease((t - 0.84) / 0.71));
     } else if (axis === 'pair') {
       action(0, (t - 0.65) / 1.04);
       action(1, (t - 2.44) / 1.11);
       this.demoHand = mix(this.handle(0), this.handle(1), ease((t - 1.75) / 0.69));
-      end = 5.32;
+      end = 4.36;
     } else if (axis === 'material') {
-      for (const i of [0, 1]) if (t > 0.68 + 1.27 * i && materialOf(p.frame.pieces[i]) !== to(i)) p.cycle(i);
-      this.demoHand = mix(this.handle(0), this.handle(1), ease((t - 1.03) / 0.72));
-      end = 3.88;
+      // Two taps turn clear into opaque, then frost. Let the two samples
+      // show the same opacity here; the goal asks for different ones.
+      for (const [i, time] of [0.63, 1.42, 2.7].entries()) if (t >= time && t < time + dt) p.cycle(i === 2 ? 1 : 0);
+      this.demoHand = mix(this.handle(0), this.handle(1), ease((t - 1.72) / 0.77));
+      end = 3.8;
     } else {
-      action(0, (t - 0.75) / 1.35);
-      if (t > 3.18) action(0, 1 - (t - 3.18) / 0.78);
+      action(0, (t - 0.62) / 1.24);
+      if (t > 2.27) action(0, 1 - (t - 2.27) / 0.9);
       this.demoHand = this.handle();
     }
     if (t > end - 0.47) this.demoHand = undefined;
@@ -221,7 +218,7 @@ export class Control {
     if (this.drag) p.idle = 0;
     if (this.demo) this.guide();
     p.showing = this.demo;
-    const grip = !!this.drag || (this.demo && p.stageTime > 0.6);
+    const grip = (!!this.drag && !p.next && !p.result) || (this.demo && p.stageTime > 0.6);
     this.grip = clamp(this.grip + (grip ? 1 / 0.09 : -1 / 0.18) * dt);
     if (this.warning && p.age - this.warning.time > 0.85) this.warning = undefined;
   }
@@ -232,7 +229,7 @@ export class Control {
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    if (axis === 'turn') {
+    if (axis === 'turn' && !p.result) {
       selection.forEach((q, i) => {
         const { x, y } = option(i);
         dot(c, '#0d2134e6', x, y, 39);
@@ -241,27 +238,32 @@ export class Control {
       });
     }
     const both = axis === 'pair' || p.material;
-    for (let i = 0; i < (both ? 2 : 1); i++) {
+    for (let i = 0; !p.result && i < (both ? 2 : 1); i++) {
       const d = this.handle(i),
-        a = this.handle(i, p.stage.range[0]),
-        b = this.handle(i, p.stage.range[1]);
+        a = this.handle(i, p.range(i)[0]),
+        b = this.handle(i, p.range(i)[1]);
       if (p.material) {
         art.draw(c, 'material-' + materials[materialOf(p.frame.pieces[i])], d.x, d.y, 0.85);
       } else if (axis === 'pair' || axis === 'turn') {
         const color = i ? '#96ecde' : '#ffda79';
         stroke(c, path([a, b], false), '#092035', 10);
         stroke(c, path([a, b], false), color, 2);
+        if (axis === 'pair') for (const end of [a, b]) dot(c, color, end.x, end.y, 4);
         dot(c, '#102940', d.x, d.y, 25);
         arc(c, d.x, d.y, 25, color, 2);
         if (axis === 'turn') art.draw(c, 'turn', d.x, d.y, 0.48);
         else {
-          art.draw(c, p.frame.pieces[i].sprite, d.x, d.y + 38, 0.22);
+          c.save();
+          c.translate(d.x, d.y);
+          if (!i) dot(c, color, 0, 0, 12);
+          else stroke(c, new Path2D('M-11 12V-1A11 11 0 0 1 11 -1V12'), color, 6);
+          c.restore();
           const f = at(p.frame.pieces[i].d, p.frame.pieces[i].z);
           stroke(c, path([f, { x: d.x, y: d.y - 25 }], false), color, 1.6);
         }
       } else if (!p.result && !p.next) {
         const raise = axis === 'rise',
-          offset = axis === 'object' ? 116 : axis === 'wall' ? 197 : 43;
+          offset = axis === 'object' ? 116 : axis === 'wall' ? 238 : 43;
         for (const [q, s] of [
           [a, -1],
           [b, 1],
@@ -293,31 +295,9 @@ export class Control {
     }
     if (this.demo && this.demoHand) art.draw(c, 'hand', this.demoHand.x, this.demoHand.y, 1, 1, 0.83 * ease(t / 0.4));
     if (this.warning) {
-      const { point: q, edge, time } = this.warning;
-      const age = p.age - time,
-        d = this.handle(this.drag?.index);
-      c.globalAlpha = 1 - ease((age - 0.4) / 0.45);
-      if (!edge) {
-        c.setLineDash([4, 9]);
-        stroke(c, path([q, d], false), '#ffedb8bb', 2);
-        c.setLineDash([]);
-      }
-      glow(c, q.x, q.y, 52, '255,154,78', 0.4);
-      const x = q.x + 3 * Math.sin(age * 39) * (1 - ease(age / 0.26)),
-        y = Math.max(25, q.y - 32);
-      arc(c, x, y, 16, '#ffbf84', 3);
-      stroke(
-        c,
-        path(
-          [
-            { x: x - 8, y },
-            { x: x + 8, y },
-          ],
-          false
-        ),
-        '#ffd6a4',
-        3
-      );
+      const index = this.drag?.index ?? 0;
+      const d = this.handle(index);
+      refusal(c, this.warning, p.age, d, axis === 'rise');
     }
     c.restore();
   }

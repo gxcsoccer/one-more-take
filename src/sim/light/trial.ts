@@ -9,6 +9,7 @@ export interface Task {
   goal: Frame;
   axis: Axis;
   range: [number, number];
+  second?: [number, number];
 }
 export type Level = Plan<Task>;
 
@@ -27,7 +28,7 @@ export function value(f: Frame, axis: Axis, index = 0) {
     case 'turn':
       return f.pieces[0].yaw ?? 0;
     case 'pair':
-      return f.pieces[index].z;
+      return f.pieces[index].d;
     case 'material':
       return materialOf(f.pieces[index]);
   }
@@ -53,7 +54,7 @@ export function adjust(f: Frame, axis: Axis, k: number, index = 0) {
       f.pieces[0].yaw = k;
       break;
     case 'pair':
-      f.pieces[index].z = k;
+      f.pieces[index].d = k;
       break;
     case 'material':
       setMaterial(f.pieces[index], k);
@@ -77,7 +78,7 @@ export class Trial extends Run<Task> {
   }
   select(i: number) {
     if (this.stage.axis !== 'turn' || !selection[i]) return;
-    this.frame.pieces[0] = { ...selection[i], yaw: this.frame.pieces[0].yaw };
+    this.frame.pieces[0] = { ...selection[i], yaw: 0 };
     this.refresh();
   }
   cycle(i: number) {
@@ -92,6 +93,7 @@ export class Trial extends Run<Task> {
   }
   resetDemo() {
     this.fades.clear();
+    this.aim = undefined;
     this.frame = structuredClone(this.stage.start);
     this.refresh();
     this.lit = 0;
@@ -106,10 +108,12 @@ export class Trial extends Run<Task> {
   }
   get matched() {
     if (this.material) return this.fades.size === 0 && this.score > 0.99;
-    return (
-      this.score >= (this.stage.axis === 'turn' ? 0.91 : this.stage.axis === 'pair' ? 0.89 : 0.83) &&
-      (!this.measuring || Math.abs(this.height - this.wanted) <= Math.max(6, 0.035 * this.wanted))
-    );
+    if (this.measuring) return this.error <= 0.05;
+    return this.score >= 0.83;
+  }
+  private aim?: number;
+  get error() {
+    return Math.abs(shadowHeight(this.shadows[0]) / shadowHeight(this.target[0]) - 1);
   }
   get height() {
     return Math.round(shadowHeight(this.shadows[0]));
@@ -130,20 +134,32 @@ export class Trial extends Run<Task> {
     this.score = match(expose(this.shadows, this.sample), this.goal, this.material);
     this.check();
   }
-  set(k: number, index = 0) {
-    const {
-      axis,
-      range: [lo, hi],
-    } = this.stage;
+  range(index: number) {
+    return (index && this.stage.second) || this.stage.range;
+  }
+  set(k: number, index = 0, magnet = false) {
+    const { axis } = this.stage;
+    const [lo, hi] = this.range(index);
     const x = clamp(k, lo, hi);
-    if (value(this.frame, axis, index) !== x) {
-      adjust(this.frame, axis, x, index);
+    if (value(this.frame, axis, index) !== x || this.aim !== undefined || (this.measuring && magnet)) {
+      this.aim = undefined;
+      const edge = axis === 'turn' && magnet && x > hi * 0.95;
+      adjust(this.frame, axis, edge ? hi : x, index);
+      // A physical detent centres the actual shadow as well as both labels.
+      // Retain the player's unaided precision for the target badge.
+      if (this.measuring && magnet) {
+        this.shadows = project(this.frame);
+        if (this.matched) {
+          this.aim = this.accuracy;
+          adjust(this.frame, axis, value(this.stage.goal, axis));
+        }
+      }
       this.refresh();
     }
     return x;
   }
-  get accuracy() {
-    return this.measuring ? 1 - Math.abs(this.height - this.wanted) / (0.3 * this.wanted) : this.score;
+  get accuracy(): number {
+    return this.aim ?? (this.measuring ? clamp(1 - this.error * 2.4) : this.score);
   }
   protected changeStage() {
     this.target = project(this.stage.goal);

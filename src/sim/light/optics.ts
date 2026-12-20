@@ -26,6 +26,7 @@ export interface Piece extends Position {
   opacity: number;
   sprite: string;
   scale: number;
+  lift?: number;
   yaw?: number;
 }
 export interface Frame {
@@ -54,14 +55,20 @@ export function cast({ lamp, screen }: Frame, piece: Piece): Cast {
   const a = piece.d - lamp.d,
     b = screen - piece.d;
   if (a <= 0 || b <= 0) throw new RangeError('The card must stand between lamp and screen');
-  const shape = piece.outline.map(([x, y]) => ({ x: piece.z + x * piece.scale, y: y * piece.scale }));
+  const shape = piece.outline.map(([x, y]) => ({
+    x: piece.z + x * piece.scale,
+    y: y * piece.scale + (piece.lift ?? 0),
+  }));
   if (piece.yaw !== undefined) {
     const sine = Math.sin(piece.yaw),
       cosine = Math.cos(piece.yaw);
     const rays = [-4, 4].flatMap((side) =>
       piece.outline.map(([u, v]) => {
         const d = piece.d + piece.scale * (sine * u + cosine * side);
-        const through = { x: piece.z + piece.scale * (cosine * u - sine * side), y: piece.scale * v };
+        const through = {
+          x: piece.z + piece.scale * (cosine * u - sine * side),
+          y: piece.scale * v + (piece.lift ?? 0),
+        };
         const k = (screen - lamp.d) / (d - lamp.d);
         return { d, through, end: { x: lamp.z + (through.x - lamp.z) * k, y: lamp.h + (through.y - lamp.h) * k } };
       })

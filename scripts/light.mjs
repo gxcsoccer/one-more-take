@@ -68,7 +68,7 @@ try {
   };
   const touch = (type, xy) =>
     input.send('Input.dispatchTouchEvent', { type, touchPoints: xy ? [{ x: xy[0], y: xy[1] }] : [] });
-  const drag = async (a, b, tag, mouse = false) => {
+  const drag = async (a, b, tag, mouse = false, hold = 0) => {
     if (mouse) {
       await page.mouse.move(...a);
       await page.mouse.down();
@@ -79,6 +79,11 @@ try {
       else await touch('touchMove', q);
       await wait(55);
       if (i === 7 && tag) await shot(tag);
+    }
+    if (hold) {
+      await wait(hold);
+      await shot(tag + '-held');
+      assert.equal(await page.locator('.finish').isVisible(), false);
     }
     if (mouse) await page.mouse.up();
     else await touch('touchEnd');
@@ -167,13 +172,13 @@ try {
   await settle();
   await finish(1);
   await start(2);
-  const lamp = (d) => [188 + d, 595 - 0.104 * d];
-  await drag(lamp(0), lamp(294.4), '2-closer');
+  const lamp = (d) => [192.45 + d, 595 - 0.104 * d];
+  await drag(lamp(0), lamp(286), '2-closer');
   await settle('2-double');
   await wait(4600);
-  await drag([503, 488], [503, 451], '2-raise');
+  await drag([495, 505], [495, 464], '2-raise');
   await settle();
-  await drag([503, 451], [331, 469]);
+  await drag([495, 464], [331, 481]);
   await settle();
   await finish(2);
   await start(3);
@@ -182,6 +187,9 @@ try {
     await drag(at(from, h), at(to, h), tag);
     await settle();
   };
+  await page.touchscreen.tap(209, 498);
+  await wait(100);
+  await shot('3-fixed-lamp');
   await shift(360, 174, 81, '3-post');
   await wait(4600);
   await shift(594, 451, 146, '3-wall');
@@ -190,30 +198,29 @@ try {
   await finish(3);
   await start(4);
   await page.touchscreen.tap(203, 660);
-  await wait(220);
-  await drag([562, 403], [436, 403]);
+
   await settle('4-disc');
   await drag([484, 607], [644, 607], '4-turn');
   await settle('4-edge');
+  await page.touchscreen.tap(306, 660);
+  await settle('4-spire');
   await page.touchscreen.tap(409, 660);
-  await wait(140);
-  await drag([644, 607], [484, 607]);
-  await settle();
+  await settle('4-fork');
   await finish(4);
   await start(5);
   async function slide(i, a, b) {
-    const d = i ? 321 : 222,
-      y = 595 - 0.104 * d + 38 + i * 66;
-    await drag([209 + d + a, y + 0.285 * a], [209 + d + b, y + 0.285 * b]);
+    const z = i ? 25 : -8.5;
+    const handle = (d) => [209 + d + z, 686 - 0.104 * d + 0.285 * z];
+    await drag(handle(a), handle(b));
   }
-  await slide(0, -56, -16);
-  await slide(1, 58, 33);
+  await slide(0, 191, 78);
+  await slide(1, 266, 360);
   await settle('5-join');
-  await slide(1, 33, -29);
-  await slide(0, -16, 15);
+  await slide(1, 360, 328);
+  await slide(0, 78, 130);
   await settle();
-  await slide(0, 15, -7);
-  await slide(1, -29, 13);
+  await slide(0, 130, 88);
+  await slide(1, 328, 270);
   await settle();
   await finish(5);
   await start(6);
@@ -233,23 +240,26 @@ try {
   await settle('6-glass');
   await finish(6);
   await start(7);
-  await drag([170, 480], [488, 580]);
+  await drag([265, 254], [488, 580], '7-lamp', false, 2200);
   await settle('7-two-legs');
   await wait(4300);
   await shot('7-blocked-reflection');
-  await drag([591, 178], [625, 178]);
+  await drag([597, 196], [640, 196]);
   await settle();
   await finish(7);
   await start(8);
-  await drag([746, 412], [746, 543]);
-  await settle('8-asleep');
+  await drag([746, 412], [746, 305], '8-stop');
+  await shot('8-at-stop');
+  await drag([746, 384], [746, 555], '8-photo', false, 1940);
+  await settle('8-shade');
   await wait(4300);
   await drag([514, 414], [475, 571]);
   await settle();
   await wait(5700);
   await drag([155, 455], [463, 588]);
-  await shot('8-awake');
-  await drag([746, 402], [746, 541]);
+  await shot('8-exposed');
+  await drag([746, 402], [746, 541], '8-last', false, 1950);
+  assert.equal((await book())[7], null, 'No record until the last touch ends and the beat finishes');
   await settle();
   await finish(8);
   const dialog = page.locator('dialog.challenge');
@@ -278,13 +288,19 @@ try {
   assert.equal(saved.note, note);
   assert.equal(saved.first['light-L1'], 1);
   assert.equal(saved.solved.length, 5);
-  await dialog.locator('.go').tap();
+  await dialog.locator('.close').tap();
   await press('button[aria-label="Challenge"]');
   assert.equal(await dialog.locator('textarea').inputValue(), note);
   await dialog.locator('.review').tap();
   await answer('点亮的手电筒');
   assert.equal((await answers()).first['light-L1'], 1);
   await dialog.locator('.close').tap();
+  await press('button[aria-label="Challenge"]');
+  await dialog.locator('.go').tap();
+  await ready();
+  assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
+  assert.equal(await page.locator('nav img').count(), 24);
+  await shot('after-cards');
   await page.reload();
   await ready();
   assert.equal((await book()).filter(Boolean).length, 8);
@@ -303,6 +319,26 @@ try {
   assert.equal(replay.best, 3);
   assert.deepEqual(replay.last.stars, [true, false, true]);
   assert.deepEqual(replay.bestRun.stars, [true, true, true]);
+  await shot('1-missed-accuracy');
+  // A single undecodable asset should leave the old level usable. Retrying
+  // must decode the missing art and retire the old one.
+  await page.route(
+    '**/assets/light/cut-disc.webp',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'image/webp',
+        body: 'truncated',
+      }),
+    { times: 1 }
+  );
+  await press('nav button:nth-child(4)');
+  const retry = page.getByRole('button', { name: 'Retry level 4' });
+  await retry.waitFor();
+  assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
+  await retry.tap();
+  await ready();
+  assert.equal(await page.locator('nav button[aria-current]').textContent(), '4');
   assert.deepEqual(errors, []);
   console.log('Light: eight three-star records, bilingual challenge, note, replay and first answers verified');
 } finally {

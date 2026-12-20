@@ -12,7 +12,7 @@
     "5": ["paneling","window","floor","pilaster","screen","rail","post-opaque","lamp","aureole","hold","cut-disc","cut-arch","cut-edge","stand","turn","join"],
     "6": ["paneling","window","floor","pilaster","screen","rail","post-opaque","post-frost","post-glass","lamp","aureole","hold","material-opaque","material-frost","material-glass","join","panel-opaque","panel-frost","panel-glass"],
     "7": ["paneling","window","floor","pilaster","rail","lamp","aureole","hold","eye","eye-sees","bulb","display","vessel","sphere","partition","spot","point","doorway"],
-    "8": ["paneling","window","floor","pilaster","rail","post-opaque","lamp","aureole","hold","eye","eye-sees","rest","bulb","display","vessel","sphere","partition","spot","point","panel-opaque","doorway"]
+    "8": ["paneling","window","floor","pilaster","rail","post-opaque","lamp","aureole","hold","eye","eye-sees","bulb","display","vessel","sphere","partition","spot","point","panel-opaque","doorway"]
   },
   "compact": {"paneling":"paneling-1x.webp","floor":"floor-1x.webp"},
   "decodedKiB": {
@@ -23,7 +23,7 @@
     "5": {"full": 34467,"compact": 19932},
     "6": {"full": 34369,"compact": 19834},
     "7": {"full": 32269,"compact": 17734},
-    "8": {"full": 33576,"compact": 19041}
+    "8": {"full": 33387,"compact": 18852}
   },
   "sharedUI": {"manifest":"../grow/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {

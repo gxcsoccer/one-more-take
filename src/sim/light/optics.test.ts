@@ -87,3 +87,37 @@ describe('measurement on the distance rails', () => {
     expect(p.frame.pieces).toEqual(p.stage.start.pieces);
   });
 });
+
+describe('ruler detents', () => {
+  it('uses the same five percent band for every height and centres both the picture and the labels', () => {
+    for (const level of levels.slice(1, 3))
+      for (const s of level.stages) {
+        const trial = new Trial({ ...level, stages: [s] });
+        let inside = false,
+          outside = false;
+        for (let k = s.range[0]; k <= s.range[1]; k += 0.5) {
+          trial.set(k);
+          const error = trial.error;
+          if (error < 0.042 || error > 0.061) continue;
+          trial.set(k, 0, true);
+          if (error <= 0.05) {
+            expect(trial.height).toBe(trial.wanted);
+            expect(trial.score).toBe(1);
+            expect(trial.accuracy).toBeLessThan(0.94);
+            inside = true;
+          } else {
+            expect(trial.matched).toBe(false);
+            outside = true;
+          }
+        }
+        expect(inside && outside, s.axis).toBe(true);
+      }
+  });
+  it('ends the lamp rail at double height, without overrunning the screen', () => {
+    const p = new Trial(levels[1]);
+    p.set(1e3);
+    expect(p.height).toBe(350);
+    expect(p.frame.pieces[0].d - p.frame.lamp.d).toBeGreaterThan(72);
+    expect(Math.max(...p.shadows[0].shadow.map((point) => point.y))).toBeCloseTo(350);
+  });
+});

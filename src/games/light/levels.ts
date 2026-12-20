@@ -14,14 +14,15 @@ const slide = (from: number, to: number): Task => ({
   axis: 'slide',
 });
 
-// At the start the shadow is 76 + 60 × 594/360 = 175 high.
-// Solve for the lamp position that gives exactly twice that height.
-const twice = 360 - (234 * 60) / (350 - 136);
+// H = post + (post - lamp) · (screen - post distance) / (post distance - lamp distance).
+// The stop at 350 doubles the 175 cm start and keeps the lamp clear of the card.
+const postHeight = 60 + (115 * 360) / 594;
+const twice = 360 - (234 * (postHeight - 60)) / (350 - postHeight);
 function experiment(axis: 'lamp' | 'rise' | 'object' | 'wall', from: number, to: number, fixed: number): Task {
   const frame = (k: number): Frame => {
     const beam = axis === 'lamp' || axis === 'rise';
     const lamp = beam
-      ? { d: axis === 'rise' ? fixed : k, z: 0, h: axis === 'rise' ? k : fixed, size: 76 / 145 }
+      ? { d: axis === 'rise' ? fixed : k, z: 0, h: axis === 'rise' ? k : fixed, size: 60 / 145 }
       : { d: 0, z: 0, h: 97 };
     const screen = beam ? 594 : axis === 'wall' ? k : fixed;
     return {
@@ -31,7 +32,7 @@ function experiment(axis: 'lamp' | 'rise' | 'object' | 'wall', from: number, to:
         {
           d: beam ? 360 : axis === 'wall' ? fixed : k,
           z: 0,
-          scale: (beam ? 136 : 166) / 215,
+          scale: (beam ? postHeight : 166) / 215,
           outline: post,
           sprite: 'post-opaque',
           opacity: 0.99,
@@ -41,9 +42,9 @@ function experiment(axis: 'lamp' | 'rise' | 'object' | 'wall', from: number, to:
   };
   const range: [number, number] =
     axis === 'lamp'
-      ? [0, 304]
+      ? [0, twice]
       : axis === 'rise'
-        ? [76, 163]
+        ? [60, 128]
         : axis === 'object'
           ? [155, Math.min(fixed - 204, 380)]
           : [Math.max(fixed + 207, 418), 600];
@@ -60,11 +61,13 @@ function turn(a: number, angle: number, b: number, goal: number): Task {
 }
 function pair(a: number, b: number, x: number, y: number): Task {
   const frame = (u: number, v: number): Frame => ({
-    lamp: { d: 0, z: 0, h: 76 },
-    screen: 594,
-    pieces: [card('disc', 222, u, 0.54), card('arch', 321, v, 0.714)],
+    // The high stand leaves daylight between the starting silhouettes.
+    // Bring the disc towards the lamp and the arch towards the screen to join them.
+    lamp: { d: -101, z: 0, h: 40 },
+    screen: 611,
+    pieces: [card('disc', u, -8.5, 0.35), { ...card('arch', v, 25, 0.68), lift: 44 }],
   });
-  return { start: frame(a, b), goal: frame(x, y), axis: 'pair', range: [-60, 60] };
+  return { start: frame(a, b), goal: frame(x, y), axis: 'pair', range: [73, 191], second: [266, 372] };
 }
 function material(a: number, b: number, x: number, y: number): Task {
   const frame = (u: number, v: number): Frame => {
@@ -97,13 +100,13 @@ export const levels: Level[] = [
   { id: 1, objectives: ['L02'], par: 75, stages: [slide(54, -18.5), slide(-18.5, 69), slide(69, -74)] },
   {
     id: 2,
-    objectives: ['L04', 'L05'],
+    objectives: ['L04', 'L05', 'I03'],
     par: 95,
-    stages: [experiment('lamp', 0, twice, 76), experiment('rise', 76, 113, twice), experiment('lamp', twice, 122, 113)],
+    stages: [experiment('lamp', 0, twice, 60), experiment('rise', 60, 101, twice), experiment('lamp', twice, 122, 101)],
   },
   {
     id: 3,
-    objectives: ['L04', 'L05'],
+    objectives: ['L04', 'L05', 'I03'],
     par: 100,
     stages: [
       experiment('object', 360, 174, 594),
@@ -112,12 +115,17 @@ export const levels: Level[] = [
       experiment('wall', 451, 579, 235),
     ],
   },
-  { id: 4, objectives: ['L03'], par: 95, stages: [turn(1, 0.6, 0, 0), turn(0, 0, 0, edge), turn(0, edge, 2, 0)] },
+  {
+    id: 4,
+    objectives: ['L03'],
+    par: 95,
+    stages: [turn(2, 0.6, 0, 0), turn(0, 0, 0, edge), turn(0, edge, 1, 0), turn(1, 0, 2, 0)],
+  },
   {
     id: 5,
     objectives: ['L03'],
     par: 105,
-    stages: [pair(-56, 58, -16, 33), pair(-16, 33, 15, -29), pair(15, -29, -7, 13)],
+    stages: [pair(191, 266, 78, 360), pair(78, 360, 130, 328), pair(130, 328, 88, 270)],
   },
   { id: 6, objectives: ['L02'], par: 100, stages: [material(2, 0, 0, 1), material(0, 1, 1, 0), material(1, 0, 2, 1)] },
 ];

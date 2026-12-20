@@ -2,7 +2,7 @@ import './style.css';
 import { audioBus } from '../../kit/audio';
 import { settings } from '../../kit/save';
 import { worldBook } from '../../kit/world';
-import { dot } from '../../kit/sprites';
+import { badges as drawBadges } from './badges';
 import { dt, Trial, type Outcome } from '../../sim/light/trial';
 import { levels as shadowLevels } from './levels';
 import { sightLevels } from './sight-levels';
@@ -40,7 +40,6 @@ function readResult(value: unknown): Outcome | null {
     : null;
 }
 const book = worldBook('light', levels.length, readResult);
-const ask = challenge('light', questions, () => undefined);
 const bus = audioBus();
 bus.mute(!settings().sound);
 const cue = (name: string, rate = 1) => void bus.play(name, rate);
@@ -109,7 +108,20 @@ async function run() {
     drop();
     document.body.setAttribute('aria-busy', 'true');
     finish.hidden = again.hidden = true;
-    if (!(await art.select(id)) || r !== request) return;
+    try {
+      if (!(await art.select(id)) || r !== request) return;
+    } catch {
+      // A failed decode keeps the previous atlas. Only the last request
+      // may restore the canvas and offer to retry the missing level.
+      if (r !== request) return;
+      document.body.removeAttribute('aria-busy');
+      finish.hidden = !game?.result;
+      retry(id, () => void start(id));
+      cue('miss');
+      last = 0;
+      queue();
+      return;
+    }
     const level = levels[id - 1];
     if ('sight' in level) {
       game = new Sight(level);
@@ -119,6 +131,8 @@ async function run() {
       control = new Control(game, cue);
     }
     badges();
+    again.classList.remove('retry');
+    again.setAttribute('aria-label', 'Replay');
     again.replaceChildren(art.images.replay.cloneNode());
     again.hidden = false;
     again.onclick = () => void start(id);
@@ -129,8 +143,14 @@ async function run() {
     document.body.removeAttribute('aria-busy');
     queue();
   }
+  const ask = challenge(
+    'light',
+    questions,
+    () => undefined,
+    () => void start(1)
+  );
   // Keep one hit target across levels, even when its icon changes.
-  const row = document.createElement('div');
+  const row = document.createElement('img');
   const replay = document.createElement('button');
   const next = document.createElement('button');
   replay.setAttribute('aria-label', 'Play again');
@@ -159,7 +179,21 @@ async function run() {
     drop();
     book.save(game.level.id, result.stars.filter(Boolean).length, result);
     badges();
-    row.replaceChildren(...result.stars.map((yes) => art.images[yes ? 'star-full' : 'star-empty'].cloneNode()));
+    const slip = document.createElement('canvas');
+    slip.width = 480;
+    slip.height = 136;
+    const ctx = slip.getContext('2d')!;
+    ctx.scale(2, 2);
+    drawBadges(ctx, art, game);
+    row.src = slip.toDataURL();
+    row.alt =
+      'Completed ' +
+      game.level.stages.length +
+      ' stages, accuracy ' +
+      Math.floor(result.accuracy * 100) +
+      '%, fastest stage ' +
+      game.fastest.toFixed(1) +
+      ' s';
     replay.replaceChildren(art.images.replay.cloneNode());
     const lastLevel = game.level.id === levels.length;
     next.setAttribute('aria-label', lastLevel ? 'Challenge' : 'Next');
@@ -179,44 +213,37 @@ async function run() {
       const held = game.held,
         done = game.result;
       control.tick();
-      game.tick();
+      game.tick(finger !== undefined);
       carry -= dt;
       if (!held && game.held) cue('wake', 1.32);
-      if (game.held >= 1 && held < 1) {
-        drop();
-        cue('hop', 1.25);
-      }
+      if (game.held >= 1 && held < 1) cue('hop', 1.25);
       if (!done && game.result) completed(game.result);
     }
     backdrop(c, view);
     if (control instanceof Control) projector(c, art, control.game, control);
     control.draw(c, art);
-    game.level.stages.forEach((_, i) =>
-      dot(
-        c,
-        i < game.index || game.next || game.result ? '#ffde7b' : i === game.index ? '#fffae2' : '#7a929f',
-        512 + (i - (game.level.stages.length - 1) / 2) * 21,
-        709,
-        i === game.index ? 5 : 3
-      )
-    );
-    c.save();
-    c.resetTransform();
-    const s = Math.min(view.width / 670, view.height / 376, 2);
-    c.scale(s, s);
-    for (let i = 0; i < 3; i++) art.draw(c, game.result?.stars[i] ? 'star-full' : 'star-empty', 26 + i * 34, 30, 0.73);
-    c.restore();
+    if (!game.result) {
+      c.save();
+      c.resetTransform();
+      const w = canvas.clientWidth;
+      const dpr = view.width / w;
+      const s = w < 620 ? Math.min(1, (w - 66) / 240) : Math.min(1, w / 864);
+      c.translate(10 * dpr, (w <= 720 ? 3 : 8) * dpr);
+      c.scale(s * dpr, s * dpr);
+      drawBadges(c, art, game);
+      c.restore();
+    }
     if (!game.result) queue();
   }
   canvas.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0 || finger !== undefined || !game || document.body.hasAttribute('aria-busy'))
       return;
     control.down(pos(e));
-    if (control.drag) {
-      finger = e.pointerId;
-      canvas.setPointerCapture(finger);
-      canvas.style.cursor = 'grabbing';
-    }
+    // Even a tray tap can solve the current stage. Keep the gesture alive
+    // until the actual release rather than synthesising one on success.
+    finger = e.pointerId;
+    canvas.setPointerCapture(finger);
+    if (control.drag) canvas.style.cursor = 'grabbing';
   };
   canvas.onpointermove = (e) => {
     if (finger === e.pointerId) control.move(pos(e));
@@ -246,9 +273,14 @@ async function run() {
   resize();
   await start(levels.some((x) => x.id === level) ? level : 1);
 }
+function retry(id: number | null, againClick: () => void) {
+  again.hidden = false;
+  again.classList.add('retry');
+  again.setAttribute('aria-label', id ? 'Retry level ' + id : 'Retry loading');
+  again.textContent = '↻' + (id ?? '');
+  again.onclick = againClick;
+}
 void run().catch((e) => {
   console.error(e);
-  again.hidden = false;
-  again.textContent = '↻';
-  again.onclick = () => location.reload();
+  retry(null, () => location.reload());
 });

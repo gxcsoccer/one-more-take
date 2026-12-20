@@ -7,24 +7,24 @@ const targets: Subject[] = [
 ];
 const seeing: Route[] = [
   {
-    targets,
+    targets: targets.slice(0, 2),
     tools: ['lamp'],
     start: {
-      lamp: { x: 170, y: 480 },
-      eye: { x: 713, y: 610 },
+      lamp: { x: 265, y: 254 },
+      eye: { x: 713, y: 475 },
       gate: { x: 610, y: 364, scale: 0.9 },
     },
-    demo: [{ x: 488, y: 580 }],
+    demo: [{ x: 410, y: 431 }],
   },
   {
     targets,
     tools: ['gate'],
     start: {
-      lamp: { x: 503, y: 598 },
+      lamp: { x: 550, y: 598 },
       eye: { x: 790, y: 518 },
-      gate: { x: 591, y: 364, scale: 0.9 },
+      gate: { x: 597, y: 382, scale: 0.9 },
     },
-    demo: [{ x: 625, y: 177.7 }],
+    demo: [{ x: 614, y: 195.7 }],
   },
 ];
 
@@ -41,7 +41,7 @@ function night(tools: Route['tools'], x: number, y: number, top: number, h: numb
       eye: { x: 616, y: 544 },
       gate: { x: 568, y: 350, scale: 0.8 },
       shield: { x: 733, y: top, w: 26, h },
-      rest: { x: 889, y: 537 },
+      photo: { x: 889, y: 537 },
     },
   };
 }
@@ -53,11 +53,11 @@ export const sightLevels: SightLevel[] = [
     objectives: ['L01', 'L02', 'I04'],
     par: 110,
     stages: [
-      night(['shield'], 470, 576, 341, 143, [{ x: 746, y: 543 }]),
-      night(['lamp'], 514, 414, 493, 108, [{ x: 475, y: 571 }]),
+      night(['shield'], 470, 576, 341, 143, [{ x: 746, y: 555 }]),
+      night(['lamp'], 514, 414, 493, 108, [{ x: 495, y: 454 }]),
       night(['lamp', 'shield'], 155, 455, 343, 119, [
-        { x: 463, y: 588 },
-        { x: 746, y: 541 },
+        { x: 366, y: 531 },
+        { x: 746, y: 465 },
       ]),
     ],
   },

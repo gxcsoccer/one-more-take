@@ -12,7 +12,8 @@ export interface Room {
   eye: Point;
   gate: Point & { scale: number };
   shield?: Rect;
-  rest?: Point;
+  photo?: Point;
+  sweep?: number;
 }
 export interface Subject extends Point {
   kind: 'vessel' | 'sphere' | 'bulb' | 'display';
@@ -27,9 +28,9 @@ export interface SightLevel extends Plan<Route> {
   sight: true;
 }
 export const isEmitter = (q: Subject) => q.kind === 'bulb' || q.kind === 'display';
-export const angle = (r: Room) => (r.rest ? (-30 * Math.PI) / 180 : (-46 * Math.PI) / 180);
-export const half = (r: Room) => (r.rest ? (57 * Math.PI) / 180 : (36 * Math.PI) / 180);
-export const restRadius = 28;
+export const angle = (r: Room) => ((r.photo ? -30 : -46) * Math.PI) / 180 + (r.sweep ?? 0);
+export const half = (r: Room) => (r.photo ? (57 * Math.PI) / 180 : (36 * Math.PI) / 180);
+export const photoRadius = 36;
 const reach = 1420;
 const polar = (a: Point, theta: number, length = 1) => ({
   x: a.x + Math.cos(theta) * length,
@@ -112,7 +113,7 @@ export function lightPolygon(r: Room, blocks = walls(r)) {
   ];
 }
 
-// Test the entire sleeping spot, including a sliver lit at either rim.
+// The whole print needs protection, even a narrow sliver at the rim.
 export function touches(p: Point, radius: number, poly: Point[]) {
   let inside = false;
   for (let i = 0; i < poly.length; i++) {
@@ -130,25 +131,30 @@ export function inspect(r: Room, targets: Subject[]) {
   const blocks = walls(r),
     beam = lightPolygon(r, blocks);
   const paths = targets.map((q) => lineOfSight(r, q, blocks));
-  const safe = !r.rest || !touches(r.rest, restRadius, beam);
+  const safe = !r.photo || !touches(r.photo, photoRadius, beam);
   const all = paths.every((q) => q.seen);
   const clear =
     all &&
     safe &&
     targets.every((q) => lineOfSight(r, q, blocks, 5).seen) &&
-    (!r.rest || !touches(r.rest, restRadius + 5, beam));
-  return { beam, paths, safe, all, clear };
+    (!r.photo || !touches(r.photo, photoRadius + 5, beam));
+  // The visible face of the floor lamp is itself luminous. Its line is
+  // independent of which of the subjects are required for this stage.
+  const lampStop = stop(r.lamp, r.eye, blocks);
+  return { beam, paths, safe, all, clear, lampStop };
 }
 
 export class Sight extends Run<Route> {
   room: Room;
   state: ReturnType<typeof inspect>;
   fade: number[] = [];
+  bleached = 0;
   constructor(level: SightLevel) {
     super(level);
     this.room = structuredClone(this.stage.start);
     this.state = inspect(this.room, this.stage.targets);
     this.fade = this.state.paths.map((q) => (q.seen ? 1 : 0));
+    this.bleached = this.state.safe ? 0 : 1;
   }
   get matched() {
     return this.state.safe && this.state.all;
@@ -170,8 +176,13 @@ export class Sight extends Run<Route> {
   move(tool: Tool, p: Point) {
     if (!this.stage.tools.includes(tool)) return;
     if (tool === 'lamp')
-      this.room.lamp = bounded(p, { left: 120, right: this.room.rest ? 539 : 588, bottom: 412, top: 617 });
-    else if (tool === 'gate') this.room.gate.x = clamp(p.x, 586, 636);
+      this.room.lamp = bounded(p, {
+        left: 120,
+        right: this.room.photo ? 539 : 588,
+        bottom: this.room.photo ? 412 : 245 + 145 * clamp((p.x - 300) / 115),
+        top: 617,
+      });
+    else if (tool === 'gate') this.room.gate.x = clamp(p.x, 566, 652);
     else if (tool === 'shield' && this.room.shield) {
       this.room.shield.y = clamp(p.y - this.room.shield.h / 2, 312, 547);
     }
@@ -185,6 +196,7 @@ export class Sight extends Run<Route> {
     this.room = structuredClone(this.stage.start);
     this.state = inspect(this.room, this.stage.targets);
     this.fade = this.state.paths.map((q) => (q.seen ? 1 : 0));
+    this.bleached = this.state.safe ? 0 : 1;
     this.lit = 0;
     this.check();
   }
@@ -192,6 +204,7 @@ export class Sight extends Run<Route> {
     this.resetDemo();
   }
   protected step() {
+    this.bleached = clamp(this.bleached + dt * (this.state.safe ? -1 / 0.32 : 1 / 0.21));
     this.state.paths.forEach((v, i) => {
       this.fade[i] = v.seen ? clamp(this.fade[i] + dt / 0.09) : 0;
     });
