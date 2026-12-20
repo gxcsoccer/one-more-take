@@ -1,4 +1,4 @@
-import {clamp, expose, mask, match, project, type Frame} from './optics';
+import {clamp, expose, mask, match, project, shadowHeight, type Frame} from './optics';
 
 export const dt=1/60;
 export type Axis='slide'|'lamp'|'object'|'wall';
@@ -37,6 +37,7 @@ export class Trial {
   stageTime=0;
   next=0;
   started=false;
+  showing=false;
   frame:Frame;
   target;
   shadows;
@@ -44,7 +45,12 @@ export class Trial {
   private sample=mask();
   private goal=mask();
   get stage(){return this.level.stages[this.index]}
-  get matched(){return this.score>=.83}
+  get measuring(){return this.stage.axis==='object'||this.stage.axis==='wall'||this.stage.axis==='lamp'}
+  get matched(){
+    return this.score>=.83&&(!this.measuring||Math.abs(this.height-this.wanted)<=Math.max(6,.035*this.wanted));
+  }
+  get height(){return Math.round(shadowHeight(this.shadows[0]))}
+  get wanted(){return Math.round(shadowHeight(this.target[0]))}
   constructor(readonly level:Level){
     this.frame=structuredClone(this.stage.start);
     this.target=project(this.stage.goal);
@@ -81,11 +87,12 @@ export class Trial {
       this.refresh();
       return;
     }
-    if(this.started)this.elapsed+=dt;
+    if(this.started&&!this.showing)this.elapsed+=dt;
     this.lit=clamp(this.lit+dt*(this.matched?1/.16:-1/.10));
-    if(!this.matched||!this.started)return;
+    if(!this.matched||!this.started||this.showing)return;
     this.held+=dt;
-    this.best=Math.max(this.best,this.score);
+    const precision=this.measuring?1-Math.abs(this.height-this.wanted)/(.30*this.wanted):this.score;
+    this.best=Math.max(this.best,precision);
     if(this.held+1e-8<1)return;
     this.precision=Math.min(this.precision,this.best);
     if(this.index+1<this.level.stages.length)this.next=this.age+.55;

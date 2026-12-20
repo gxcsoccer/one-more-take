@@ -38,3 +38,32 @@ describe('the receiving screen',()=>{
    expect(p.held).toBe(0);expect(p.result).toBeUndefined();expect(p.elapsed).toBe(0);
  });
 })
+
+describe('measurement on the distance rails',()=>{
+ it('doubles the real height by moving only the light source',()=>{
+  const p=new Trial(levels[1]);
+  expect(p.height).toBe(175);
+  expect(p.wanted).toBe(350);
+  const piece=structuredClone(p.frame.pieces);
+  let h=p.height;
+  for(let k=0;k<=304;k+=4){
+    p.set(k);expect(p.height).toBeGreaterThanOrEqual(h);h=p.height;
+  }
+  expect(p.frame.pieces).toEqual(piece);
+  expect(p.frame.screen).toBe(594);
+ });
+ it('makes a smaller, sharper shadow as the card approaches the screen',()=>{
+  const p=new Trial(levels[2]);p.set(158);
+  const before=p.shadows[0],h=p.height;
+  p.set(355);
+  expect(p.height).toBeLessThan(h);expect(p.shadows[0].blur).toBeLessThan(before.blur);
+  expect(p.frame.screen).toBe(594);
+  expect(p.frame.lamp).toEqual(p.stage.start.lamp);
+ });
+ it('keeps the comparison fixed when moving the screen itself',()=>{
+  const p=new Trial({...levels[2],stages:levels[2].stages.filter(s=>s.axis==='wall')});
+  const wanted=p.wanted,h=p.height;
+  p.set(445);expect(p.wanted).toBe(wanted);expect(p.height).toBeLessThan(h);expect(p.score).toBe(1);
+  expect(p.frame.pieces).toEqual(p.stage.start.pieces);
+ });
+})

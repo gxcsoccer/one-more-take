@@ -17,11 +17,11 @@ function shade(c:Brush,a:Point,w:number,h:number){
   c.fillStyle=g;c.fillRect(-w,-w,2*w,2*w);c.restore();
 }
 
-export function lamp(c:Brush,art:Art,l:Point,held:number){
-  art.draw(c,'lamp',l.x,l.y);
-  c.save();c.globalCompositeOperation='screen';art.draw(c,'aureole',l.x+5,l.y,1,.89);c.restore();
+export function lamp(c:Brush,art:Art,l:Point,held:number,s=1){
+  art.draw(c,'lamp',l.x,l.y,s);
+  c.save();c.globalCompositeOperation='screen';art.draw(c,'aureole',l.x+5*s,l.y,s,.89*s);c.restore();
   glow(c,l.x+14,l.y,201,'255,245,164',.49,76/201);
-  if(held&&!reduced.matches)glow(c,l.x-40,l.y+145,91,'255,220,129',.36*held);
+  if(held&&!reduced.matches)glow(c,l.x-40*s,l.y+145*s,91,'255,220,129',.36*held);
 }
 
 function cone(c:Brush,f:Frame,shadows:Cast[],t:number){
@@ -110,18 +110,27 @@ function screen(c:Brush,art:Art,p:Trial){
   c.restore();
   const pts=shadowPoints(f,p.target[0]);
   const center=pts.reduce((s,q)=>s+q.x,0)/pts.length;
-  const cy=Math.min(...pts.map(q=>q.y))-33;
+  const cy=Math.max(104,Math.min(...pts.map(q=>q.y))-33);
   dot(c,'#142838b8',center,cy,17);
   arc(c,center,cy,13,'#ffffff6a',2);arc(c,center,cy,13,'#ffe688',3,Math.min(1,p.score));
-  if(p.held>0)arc(c,center,cy,19,'#72ffdb',4,clamp(p.held));
-  if(p.held>=1)stroke(c,path([{x:center-7,y:cy},{x:center-2,y:cy+5},{x:center+7,y:cy-6}],false),'#caffed',3);
+  const shown=p.showing&&p.matched?clamp(p.stageTime-2.1):p.held;
+  if(shown>0)arc(c,center,cy,19,'#72ffdb',4,clamp(shown));
+  if(shown>=1)stroke(c,path([{x:center-7,y:cy},{x:center-2,y:cy+5},{x:center+7,y:cy-6}],false),'#caffed',3);
 }
 export function projector(c:Brush,art:Art,p:Trial,grip:number){
   const f=p.frame,l=source(f.lamp);
   shade(c,at(f.screen),211,52);
   for(const q of f.pieces)shade(c,at(q.d,q.z),105,21);
-  shade(c,{x:l.x-42,y:l.y+155},176,42);
-  art.draw(c,'rail',169,595,.86,.91);
+  const scale=f.lamp.h/145;
+  shade(c,{x:l.x-42*scale,y:l.y+155*scale},176*scale,42*scale);
+  if(p.stage.axis==='slide')art.draw(c,'rail',169,595,.86,.91);
+  else {
+    const [lo,hi]=p.stage.range;
+    const q=at((lo+hi)/2),dx=p.stage.axis==='lamp'?-40*scale:0;
+    c.save();c.translate(q.x+dx,q.y);c.rotate(-Math.atan(.104)-Math.atan(.285));
+    art.draw(c,'rail',0,0,(hi-lo+41)/368,(hi-lo+41)/368);
+    c.restore();
+  }
   cone(c,f,p.shadows,p.age);
   screen(c,art,p);
   for(const q of f.pieces){
@@ -129,5 +138,35 @@ export function projector(c:Brush,art:Art,p:Trial,grip:number){
     art.draw(c,q.sprite,foot.x,foot.y,q.scale);
     glow(c,foot.x-35*q.scale,foot.y-111*q.scale,16*q.scale,'255,193,78',.23,9);
   }
-  lamp(c,art,l,grip);
+  if(p.measuring)measure(c,art,p);
+  const axis=p.stage.axis;
+  if(grip&&!reduced.matches&&(axis==='wall'||axis==='object')){
+    const q=axis==='wall'?at(f.screen,0,16):at(f.pieces[0].d,0,8);
+    glow(c,q.x,q.y,79,'255,220,129',.36*grip);
+  }
+  lamp(c,art,l,axis==='lamp'||axis==='slide'?grip:0,scale);
+}
+
+function measure(c:Brush,art:Art,p:Trial){
+  const wall=p.frame.screen,q=at(wall,-142,0);
+  c.save();
+  art.draw(c,'ruler',q.x,q.y,.72,1.14);
+  c.textAlign='center';c.textBaseline='middle';c.font='600 23px ui-rounded,system-ui,sans-serif';
+  for(const [n,side] of [[p.height,-1],[p.wanted,1]]){
+    const a=at(wall,side*128,n),b=at(wall,side*23,n);
+    const x=a.x+side*14,y=a.y;
+    c.save();
+    if(side===1)c.setLineDash([6,5]);
+    const line=path([b,{x,y}],false);
+    stroke(c,line,'#122639ab',4);stroke(c,line,side===1?'#fff6ca':'#a0efde',1.8);
+    c.restore();
+    art.draw(c,'measure-tag',x,y,.77,.82);
+    c.fillStyle=side===1?'#fff1ae':'#affeea';
+    c.fillText(String(n),x,y-1);
+    if(side===1){
+      c.save();c.setLineDash([4,4]);const tag=new Path2D();tag.roundRect(x-34,y-20,68,40,8);
+      stroke(c,tag,'#fff6d8',1.7);c.restore();
+    }
+  }
+  c.restore();
 }

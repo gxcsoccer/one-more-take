@@ -32,6 +32,9 @@ export function cast({lamp, screen}: Frame, piece: Piece): Cast {
   const shadow = faces[0].map(q=>({x:lamp.z + q.x, y:lamp.h + q.y}));
   return { shape, shadow, opacity:piece.opacity, blur:Math.min(5,1.6*(magnification-1)) };
 }
+export function shadowHeight(c:Cast){
+  return Math.min(height,Math.max(...c.shadow.map(q=>q.y)))-Math.max(0,Math.min(...c.shadow.map(q=>q.y)));
+}
 export function project(frame: Frame) {
   return frame.pieces.map(piece=>cast(frame,piece));
 }

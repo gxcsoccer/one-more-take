@@ -15,9 +15,23 @@ export class Control {
   demo=true;
   warning?:Feedback;
   constructor(readonly game:Trial,readonly cue:Cue){}
-  handle(){
-    const p=this.game,l=source(p.frame.lamp);
-    return {x:l.x-40,y:l.y+145};
+  private seen=0;
+  handle(k=value(this.game.frame,this.game.stage.axis)){
+    const p=this.game,l=p.frame.lamp;
+    switch(p.stage.axis){
+      case 'wall':return at(k,0,146);
+      case 'object':return at(k,0,81);
+      case 'lamp':return at(k,-40*l.h/145,-.285*40*l.h/145);
+      case 'slide':return at(0,k-40,-.285*40);
+    }
+  }
+  hit(q:Point){
+    const p=this.game,l=source(p.frame.lamp),d=this.handle();
+    if(p.stage.axis==='wall')return Math.abs(q.x-d.x)<=198&&Math.abs(q.y-d.y-.285*(q.x-d.x)+54)<252;
+    if(p.stage.axis==='object')return Math.abs(q.x-d.x)<74&&Math.abs(q.y-d.y)<134;
+    const s=p.frame.lamp.h/145;
+    return distance(q,d)<=48+45*s||distance(q,l)<=48+56*s||
+        (q.x>l.x-103*s-34&&q.x<l.x+22*s+36&&q.y>l.y-60*s-37&&q.y<l.y+153*s+19);
   }
   refuse(point:Point,edge=false){
     const now=this.game.age;
@@ -28,12 +42,11 @@ export class Control {
     const p=this.game;
     if(p.result||p.next||this.drag)return;
     p.idle=0;
-    const l=source(p.frame.lamp),d=this.handle();
-    if(distance(point,d)>93&&distance(point,l)>104&&
-        !(point.x>l.x-134&&point.x<l.x+60&&point.y>l.y-88&&point.y<l.y+169)){
+    if(!this.hit(point)){
       this.refuse(point);return;
     }
     this.demo=false;
+    p.showing=false;
     this.warning=undefined;
     this.drag={start:point,from:value(p.frame,p.stage.axis),stage:p.index,moved:false};
     this.cue('grip');
@@ -51,6 +64,10 @@ export class Control {
   up(){this.drag=undefined}
   tick(){
     const p=this.game;
+    if(this.seen!==p.index){
+      this.demo=p.stage.axis!==p.level.stages[this.seen].axis;
+      this.seen=p.index;
+    }
     if(this.drag)p.idle=0;
     if(this.demo){
       const t=p.stageTime;
@@ -58,6 +75,7 @@ export class Control {
       p.set(from+(to-from)*ease((t-.75)/1.35)*(1-ease((t-3.18)/.78)));
       if(t>4.04){this.demo=false;p.lit=0}
     }
+    p.showing=this.demo;
     const grip=!!this.drag||this.demo&&p.stageTime>.6&&p.stageTime<3.31;
     this.grip=clamp(this.grip+(grip?1/.09:-1/.18)/60);
     if(this.warning&&p.age-this.warning.time>.85)this.warning=undefined;
@@ -65,14 +83,14 @@ export class Control {
   draw(c:Brush,art:Art){
     const p=this.game,d=this.handle(),t=p.stageTime;
     if(p.result||p.next)return;
-    const left=at(0,p.stage.range[0]),right=at(0,p.stage.range[1]);
-    const a={x:left.x-40,y:left.y+7},b={x:right.x-40,y:right.y+7};
+    const a=this.handle(p.stage.range[0]),b=this.handle(p.stage.range[1]);
+    const offset=p.stage.axis==='object'?116:p.stage.axis==='wall'?197:43;
     c.save();c.lineCap='round';c.lineJoin='round';
     for(const [q,s] of [[a,-1],[b,1]] as const){
-      const y=q.y+46;
+      const y=q.y+offset;
       stroke(c,path([{x:q.x-s*10,y:y-10},{x:q.x,y},{x:q.x-s*10,y:y+9}],false),'#ffd77aae',3);
     }
-    if(this.demo||this.warning||p.idle>=10){
+    if(this.demo||this.warning||p.idle>=10||(!this.drag&&t<1.3)){
       const u=(p.age/1.4)%1;
       art.draw(c,'pulse',d.x,d.y,.64+.62*ease(u),.64+.62*ease(u),1-u);
       art.draw(c,'hold',d.x,d.y,.79,.79,.66);
