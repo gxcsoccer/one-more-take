@@ -93,8 +93,6 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
         result: p.won && {
           time: p.age - p.won.at,
           stars: p.won.stars,
-          x: p.level.resultX,
-          y: p.level.resultY,
           shortfall: (i) => p.progressForStars[i].join(' / '),
         },
       });

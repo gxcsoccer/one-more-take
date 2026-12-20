@@ -405,8 +405,8 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
       [
         /Air occupies space/,
         /Its shape changes/,
-        /air in a balloon/,
-        /air can be pushed in a little/,
+        /air in a room/,
+        /air can be pushed in and/,
         /measuring cylinder with water/,
         /Air has mass/,
       ],

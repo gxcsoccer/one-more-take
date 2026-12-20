@@ -8,7 +8,6 @@ import type { SolidsLevel } from '../../../sim/elements/solids';
 export const solids: SolidsLevel = {
   id: 1,
   kind: 'solids',
-  resultY: 143,
   goalIcon: 'plate-down',
   bonusIcon: 'gap-hex',
   observationIcon: 'tile',
@@ -36,7 +35,6 @@ export const relay: PourLevel = {
   goalIcon: 'cylinder',
   bonusIcon: 'jug-grip',
   observationIcon: 'volume-mark',
-  resultY: 145,
 };
 export const measure: PourLevel = {
   id: 3,
@@ -49,12 +47,10 @@ export const measure: PourLevel = {
   goalIcon: 'stone',
   bonusIcon: 'cylinder',
   observationIcon: 'volume-mark',
-  resultY: 149,
 };
 export const diving: AirLevel = {
   id: 4,
   kind: 'air',
-  resultY: 534,
   goalIcon: 'paper-boat',
   bonusIcon: 'bubble',
   observationIcon: 'bottle',
@@ -70,8 +66,6 @@ export const squeeze: PressureLevel = {
   goalIcon: 'weight',
   bonusIcon: 'piston',
   observationIcon: 'volume-mark',
-  resultX: 413,
-  resultY: 158,
   chambers: [158, 467, 856],
   base: 663,
   stroke: 11,
@@ -82,7 +76,6 @@ export const mass: BalanceLevel = {
   goalIcon: 'fulcrum',
   bonusIcon: 'weight',
   observationIcon: 'balance-readout',
-  resultY: 131,
   axle: { x: 512, y: 325 },
   pump: { x: 87, y: 640 },
   shell: 149,
@@ -95,7 +88,6 @@ export const mass: BalanceLevel = {
 export const delivery: DeliveryLevel = {
   id: 7,
   kind: 'delivery',
-  resultY: 125,
   goalIcon: 'belt',
   bonusIcon: 'sealed-tank',
   observationIcon: 'stone',

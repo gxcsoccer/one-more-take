@@ -30,6 +30,7 @@ import { painting } from './paint';
 import { instrument } from './instruments';
 import { Demonstration } from './demonstrate';
 import { controls } from './display';
+import './challenge.css';
 
 const world = new URLSearchParams(location.search).get('scene') === 'matter' ? 'matter' : 'heat';
 const levels = world === 'heat' ? heat : matter;

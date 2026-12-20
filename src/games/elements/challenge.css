@@ -1,0 +1,17 @@
+/* Keep the action in the same place as question and answer lengths change.
+   On short displays the dialog still scrolls to the focused control. */
+.world:is(.matter, .heat) dialog.challenge[open]:has(.answers) {
+  display: flex;
+  flex-direction: column;
+  height: min(94dvh, 37em);
+}
+.world:is(.matter, .heat) dialog.challenge:has(.answers) > * {
+  flex-shrink: 0;
+}
+.world:is(.matter, .heat) dialog.challenge .answers + footer {
+  margin-top: auto;
+  justify-content: flex-end;
+}
+.world:is(.matter, .heat) dialog.challenge .answers + footer p {
+  margin-right: auto;
+}

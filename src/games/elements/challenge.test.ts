@@ -27,6 +27,14 @@ describe('Element questions', () => {
     expect(glass.options[2].en).not.toContain('pass through glass');
     expect(glass.options[2].zh).not.toContain('进入玻璃');
   });
+  it('matches the quantities, apparatus and observations available during play', () => {
+    expect(questions.heat[1].ask.en).toMatch(/small cup.*large pail/);
+    const m = questions.matter;
+    expect(m[0].ask.en).toContain('paper boat');
+    expect(m[0].nudge?.en).not.toContain('tipped');
+    expect(m[2].options[0].zh).toContain('房间');
+    expect(m[3].options[0].en).not.toContain('a little');
+  });
   it('draws an increasing temperature either side of the physical melting plateau', () => {
     const samples = curve();
     expect(samples[0]).toBe(-10);

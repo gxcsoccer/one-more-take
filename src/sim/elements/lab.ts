@@ -12,8 +12,6 @@ export interface Level {
   observationIcon?: string;
   goalIcon: string;
   bonusIcon: string;
-  resultX?: number;
-  resultY?: number;
   probe?: Point;
   burner?: Point;
   cliffs?: [Point, Point];

@@ -76,7 +76,6 @@ export const sources: SourceLevel = {
     { x: 756, y: 386 },
   ],
   temp: 84,
-  resultY: 119,
   probe: { x: 477, y: 337 },
   blanket: { x: 367, y: 656 },
   foil: { x: 657, y: 656 },
@@ -84,7 +83,6 @@ export const sources: SourceLevel = {
 export const cups: CupLevel = {
   id: 5,
   kind: 'cups',
-  resultY: 126,
   goalIcon: 'target-band',
   bonusIcon: 'cup',
   cups: [
@@ -104,7 +102,6 @@ export const mixLevel: MixLevel = {
   id: 6,
   kind: 'mix',
   goalIcon: 'target-band',
-  resultY: 128,
   join: { x: 512, y: 515 },
   tanks: [
     { x: 319, y: 577 },
@@ -137,7 +134,6 @@ export const expansion: ExpandLevel = {
 export const states: StatesLevel = {
   id: 8,
   kind: 'states',
-  resultY: 126,
   goalIcon: 'ice',
   bonusIcon: 'rubber-mat',
   burner: { x: 146, y: 519 },

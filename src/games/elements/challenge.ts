@@ -46,8 +46,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       round: 'heat',
       objectives: ['T02'],
       ask: {
-        zh: '一杯 80°C 的热茶和一桶 40°C 的温水都冷却到 20°C，哪一句是对的？',
-        en: 'A cup of tea at 80°C and a pail of water at 40°C both cool to 20°C. Which statement is correct?',
+        zh: '一小杯 80°C 的热茶和一大桶 40°C 的温水都冷却到 20°C，哪一句是对的？',
+        en: 'A small cup of tea at 80°C and a large pail of water at 40°C both cool to 20°C. Which statement is correct?',
       },
       options: [
         {
@@ -240,8 +240,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       round: 'matter',
       objectives: ['M01'],
       ask: {
-        zh: '把一个空杯子口朝下直直地压进水里，杯底的纸巾没有湿。这说明了什么？',
-        en: 'An empty glass with a paper towel stuck at its base is pushed straight down, mouth first, into water. The towel stays dry. What does this show?',
+        zh: '把倒扣的玻璃罩直直压进水里，罩内的纸船还是干的。这说明了什么？',
+        en: 'A glass bell is pushed straight down into water, open end first. A paper boat inside stays dry. What does this show?',
       },
       options: [
         {
@@ -249,25 +249,25 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Air occupies space',
         },
         {
-          zh: '杯子里没有空气',
-          en: 'There is no air inside the glass',
+          zh: '玻璃罩里没有空气',
+          en: 'There is no air inside the glass bell',
         },
         {
-          zh: '倒扣的杯子一入水就会装满水',
-          en: 'An upside-down glass always fills with water straight away',
+          zh: '倒扣的玻璃罩一入水就会装满水',
+          en: 'An upside-down glass bell always fills with water straight away',
         },
         {
-          zh: '纸巾不吸水',
-          en: 'The towel cannot absorb water',
+          zh: '纸船上的纸不会吸水',
+          en: 'Paper cannot absorb water',
         },
       ],
       nudge: {
-        zh: '回想杯子倾斜时，气泡和水面发生了什么变化。',
-        en: 'Think about the bubbles and the water level when you tipped the glass.',
+        zh: '比一比玻璃罩内外的水面，哪边更高？',
+        en: 'Compare the water levels inside and outside the bell.',
       },
       why: {
-        zh: '杯里的空气占着空间，水没有升到纸巾那么高。',
-        en: 'The trapped air takes up space, so the water stays below the towel.',
+        zh: '玻璃罩里的空气占着空间，水没有升到纸船那么高。',
+        en: 'The trapped air takes up space, so the water stays below the paper boat.',
       },
       caption: {
         zh: '物质',
@@ -323,8 +323,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       },
       options: [
         {
-          zh: '气球里的空气',
-          en: 'The air in a balloon',
+          zh: '房间里的空气',
+          en: 'The air in a room',
         },
         {
           zh: '一块石头',
@@ -362,8 +362,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       },
       options: [
         {
-          zh: '装空气的能推进去一些，装水的推不动',
-          en: 'The one with air can be pushed in a little and the one with water cannot',
+          zh: '装空气的能推进去，装水的推不动',
+          en: 'The one with air can be pushed in and the one with water cannot be pushed in',
         },
         {
           zh: '两支都能推进去',
@@ -374,8 +374,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Neither can be pushed in',
         },
         {
-          zh: '装水的能推进去一些，装空气的推不动',
-          en: 'The one with water can be pushed in a little and the one with air cannot',
+          zh: '装水的能推进去，装空气的推不动',
+          en: 'The one with water can be pushed in and the one with air cannot be pushed in',
         },
       ],
       nudge: {
@@ -383,8 +383,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
         en: 'Compare how far the two handles moved before you opened the valve.',
       },
       why: {
-        zh: '气体容易被压缩。同样用力，液体几乎不会被压缩。',
-        en: 'A gas is easy to compress. The same push barely compresses a liquid.',
+        zh: '活塞压下去时，空气占的空间变小了。用同样的力推，水的体积几乎不变。',
+        en: 'The piston squeezed the air into a smaller space. The same push left the volume of water almost unchanged.',
       },
       caption: {
         zh: '物质',
