@@ -63,8 +63,7 @@ try {
     const item = page.locator(selector),
       r = await item.boundingBox();
     assert(r && r.width >= 44 && r.height >= 44, selector);
-    // Check the actual hit target after layout and paint. The canvas may
-    // have just been replaced by the result controls at these coordinates.
+    // Wait for a stable hit target on top of the canvas.
     await item.tap();
   };
   const touch = (type, xy) =>
@@ -118,8 +117,24 @@ try {
     await shot(n + '-finish');
     console.log('Light', n, record.last.moves, 'moves, accuracy', record.last.accuracy);
     if (n < 8) {
-      await press('button[aria-label="Next"]');
-      await page.locator('.finish').waitFor({ state: 'hidden' });
+      const events = await page.evaluateHandle(() => {
+        const seen = [];
+        const next = document.querySelector('.finish button[aria-label="Next"]');
+        for (const type of ['pointerdown', 'pointercancel', 'pointerup', 'click']) {
+          next.addEventListener(type, (e) => seen.push(type + ' on ' + e.target.nodeName), { once: true });
+        }
+        return seen;
+      });
+      try {
+        await press('button[aria-label="Next"]');
+        await page.locator('.finish').waitFor({ state: 'hidden' });
+      } catch (error) {
+        await shot(n + '-transition');
+        console.error('After Next', page.url(), await events.jsonValue(), errors);
+        throw error;
+      } finally {
+        await events.dispose();
+      }
     }
   };
   const url = server.resolvedUrls.local[0] + '?scene=light';
@@ -130,7 +145,8 @@ try {
   await page.touchscreen.tap(504, 443);
   await wait(190);
   await shot('1-locked');
-  const moveLamp = (a, b) => drag([169 + a, 595 + 0.285 * a], [169 + b, 595 + 0.285 * b], '1-rays');
+  const moveLamp = (a, b, mouse = false) =>
+    drag([169 + a, 595 + 0.285 * a], [169 + b, 595 + 0.285 * b], mouse ? undefined : '1-rays', mouse);
   await moveLamp(54, -18.5);
   await wait(420);
   await shot('1-hold');
@@ -146,7 +162,7 @@ try {
   await drag(lamp(0), lamp(294.4), '2-closer');
   await settle('2-double');
   await wait(4600);
-  await drag([503, 488], [503, 451], '2-raise', true);
+  await drag([503, 488], [503, 451], '2-raise');
   await settle();
   await drag([503, 451], [331, 469]);
   await settle();
@@ -267,11 +283,12 @@ try {
   await press('nav button:first-child');
   await ready();
   await wait(4600);
-  await moveLamp(54, -10.5);
+  // Keep the whole first pass on touch. Use a mouse throughout the replay.
+  await moveLamp(54, -10.5, true);
   await settle();
-  await moveLamp(-18.5, 69);
+  await moveLamp(-18.5, 69, true);
   await settle();
-  await moveLamp(69, -74);
+  await moveLamp(69, -74, true);
   await settle();
   const replay = (await book())[0];
   assert.equal(replay.best, 3);
