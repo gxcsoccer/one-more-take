@@ -10,6 +10,7 @@ import {
   mark,
   bloomCost,
   capacity,
+  darkness,
   dist,
   dt,
   height,
@@ -19,6 +20,7 @@ import {
   night,
   release,
   scores,
+  secure,
   shadow,
   sprout,
   starMark,
@@ -240,7 +242,7 @@ describe('pressure, light and recovery', () => {
     expect(p.leaves[0]).toMatchObject({ wet: true, droop: 0 });
     expect(scores(p)[1]).toBe(false);
   });
-  it('warns, strains, loses only the highest leaf and stands again', () => {
+  it('warns for two and a half seconds and rehearses before the first costly gust', () => {
     const p = grow(4);
     drink(p);
     leaf(p);
@@ -248,13 +250,28 @@ describe('pressure, light and recovery', () => {
     up(p, -177);
     leaf(p, 1);
     const low = p.leaves[0];
+    wait(p, 17.5 - p.time);
+    expect(warning(p)).toBe(0);
+    wait(p, 0.2);
+    expect(warning(p)).toBeGreaterThan(0);
     wait(p, 19.8 - p.time);
     expect(warning(p)).toBeGreaterThan(0.5);
     expect(p.wind).toBe(0);
     wait(p, 1);
+    expect(p.wind).toBeGreaterThan(0.14);
+    expect(p.flattened).toBe(false);
+    expect(p.fallen).toBeUndefined();
+    expect(p.leaves).toHaveLength(2);
+    wait(p, 39.8 - p.time);
+    expect(p.wind).toBe(0);
+    expect(warning(p)).toBeGreaterThan(0.5);
+    wait(p, 1);
     expect(p.flattened).toBe(true);
     expect(bud(p).y).toBeGreaterThan(-70);
     expect(p.leaves).toEqual([low]);
+    const finger = bud(p);
+    expect(begin(p, finger)).toBe(false);
+    expect(p.need).toMatchObject({ ...finger, kind: 'flat' });
     wait(p, 3);
     expect(p.flattened).toBe(false);
     expect(bud(p).y).toBeLessThan(-170);
@@ -421,6 +438,55 @@ describe('Cold starts and recoveries', () => {
     expect(p.refusal).toBeGreaterThan(0);
     expect(p.shortAt).toBeDefined();
   });
+  it('keeps the finger distinct from a snapped handle and the rock that blocked a long drag', () => {
+    const p = grow(5),
+      root = end(p),
+      finger = { x: root.x - 22, y: root.y + 2 };
+    expect(begin(p, finger)).toBe(true);
+    expect(p.drag?.from).toMatchObject({ x: root.x, y: root.y });
+    expect(p.need).toMatchObject({ ...finger, kind: 'handle' });
+    const rock = p.level.rocks[0],
+      held = { x: rock.x - 22, y: rock.y + 2 };
+    for (let i = 0; i < 35; i++) {
+      move(p, { x: rock.x + i * 0.44, y: rock.y + i * 0.6 }, held);
+      step(p);
+    }
+    expect(p.flash?.rock).toBe(rock);
+    expect(p.need).toMatchObject({ ...held, kind: 'rock' });
+    expect(inside(end(p), rock)).toBe(false);
+  });
+  it('keeps the ridge dangerous on the very first gust and stills a firmly anchored base', () => {
+    const p = grow(6);
+    p.started = true;
+    const trunk = { x: 0, y: -55 };
+    wait(p, 0.46);
+    expect(world(p, trunk).x).toBeGreaterThan(5);
+    p.support = 0.85;
+    expect(secure(p)).toBe(true);
+    expect(Math.abs(world(p, trunk).x)).toBeLessThan(1);
+    p.support = 0.32;
+    p.shoots[0].path.push({ x: 0, y: -176, s: 176 });
+    wait(p, 20.7 - p.time);
+    expect(p.flattened).toBe(true);
+  });
+  it('fades both twilight boundaries without changing sunrise or the sugar threshold', () => {
+    for (const l of levels) {
+      const p = sprout(l);
+      let prev = 0;
+      for (let i = -120; i <= l.night * 60; i++) {
+        p.time = l.day + i / 60;
+        expect(Math.abs(darkness(p) - prev)).toBeLessThan(0.014);
+        prev = darkness(p);
+      }
+      expect(prev).toBeCloseTo(0);
+      p.time = l.day + 1;
+      expect(darkness(p)).toBe(1);
+      p.store = mark(p) - 0.01;
+      expect(scores(p)[2]).toBe(false);
+      p.store = mark(p);
+      expect(scores(p)[2]).toBe(true);
+    }
+  });
   it('holds at a flower without sugar and opens on the first qualifying arrival', () => {
     const p = grow(1);
     drink(p);
@@ -445,7 +511,7 @@ describe('Cold starts and recoveries', () => {
     drag(p, end(p), { x: -119, y: 178 });
     expect(p.flash).toBeDefined();
     expect(p.support).toBeLessThan(0.81);
-    wait(p, 19.8 - p.time);
+    wait(p, 39.8 - p.time);
     expect(warning(p)).toBeGreaterThan(0.5);
     wait(p, 1);
     expect(p.fallen).toBeDefined();

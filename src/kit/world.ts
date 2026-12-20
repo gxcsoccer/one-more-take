@@ -2,31 +2,39 @@ import type { Question } from './quiz';
 
 // Each world's best stars and its last observations survive independently
 // of the numbered film scenes. A blocked or full device keeps a session copy.
-export type Result<T> = { best: number; last: T; bestRun?: T };
-export function worldBook<T>(
+export type Result<T> = { best: number; last?: T; bestRun?: T };
+export function worldBook<T = never>(
   id: string,
   count: number,
-  decode: (value: unknown) => T | null,
+  decode?: (value: unknown) => T | null,
   store?: Pick<Storage, 'getItem' | 'setItem'>
 ) {
   const key = 'omt.world.' + id + '.v1';
   const records = new Map<number, Result<T>>();
+  // A stale or unreadable observation must not erase earned stars
+  // or prevent the remaining levels from loading.
+  const read = (raw: unknown) => {
+    try {
+      return decode?.(raw) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  };
   try {
     store ??= window.localStorage;
     const rows = JSON.parse(store.getItem(key) ?? 'null');
     if (Array.isArray(rows))
       for (let i = 0; i < count; i++) {
-        const row = rows[i],
-          last = decode(row?.last);
-        if (last && Number.isInteger(row?.best) && row.best >= 1 && row.best <= 3)
-          records.set(i + 1, { best: row.best, last, bestRun: decode(row.bestRun) ?? undefined });
+        const row = rows[i];
+        if (!Number.isInteger(row?.best) || row.best < 1 || row.best > 3) continue;
+        records.set(i + 1, { best: row.best, last: read(row.last), bestRun: read(row.bestRun) });
       }
   } catch {
     /* no local data */
   }
   return {
     get: (n: number) => records.get(n),
-    save(n: number, stars: number, last: T) {
+    save(n: number, stars: number, last?: T) {
       const prior = records.get(n);
       const best = Math.max(stars, prior?.best ?? 0);
       const bestRun = stars === best ? last : prior?.bestRun;

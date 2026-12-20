@@ -60,6 +60,7 @@ export interface Level {
   depth?: number;
   mark?: number;
   gust: number;
+  rehearsal?: boolean;
   store: number;
   stemCost: number;
   leaf: 'oval' | 'heart' | 'lance';
@@ -84,6 +85,7 @@ type Drag = {
   from: Point;
   to: Point;
   moved: number;
+  finger?: Point;
   anchor: Node;
   root?: Axis;
   shoot?: Shoot;
@@ -124,7 +126,7 @@ export interface Plant {
   reminded: boolean;
   remind?: Bud & { at: number };
   flash?: { at: number; rock: Oval };
-  need?: Point & { at: number; kind: 'water' | 'occupied' };
+  need?: Point & { at: number; kind: 'water' | 'occupied' | 'rock' | 'flat' | 'handle' };
   dim?: Shoot | Axis;
   shortAt?: Point;
   ripple?: Point & { at: number };
@@ -192,6 +194,11 @@ export function sprout(level: Level): Plant {
 }
 export const phase = (p: Plant) => p.time % (p.level.day + p.level.night);
 export const night = (p: Plant) => phase(p) >= p.level.day;
+// Twilight affects the picture, never the light or water tests.
+export function darkness(p: Plant) {
+  const t = phase(p) - p.level.day;
+  return smooth((t + 1.95) / 2.8) * (1 - smooth((t - p.level.night + 2) / 2));
+}
 export function sun(p: Plant) {
   const time = phase(p);
   const k = clamp(time / p.level.day);
@@ -218,13 +225,16 @@ export function lit(p: Plant, q: Point) {
   return !night(p) && light.y < -106 * p.level.scale && q.y < shadow(p, q.x, light);
 }
 export const height = (p: Plant) => Math.max(...p.shoots.map((s) => -tip(s.path).y));
+export const secure = (p: Plant) => p.support >= 0.81;
+export const warningLead = (p: Plant) => (p.level.rehearsal ? 2.5 : 1);
 export function warning(p: Plant) {
   if (!p.level.gust || p.won) return 0;
-  return smooth((p.time % p.level.gust) - p.level.gust + 1);
+  return smooth((p.time % p.level.gust) - p.level.gust + warningLead(p));
 }
 export function world(p: Plant, q: Point): Point {
   const k = clamp(-q.y / 360);
-  const sway = 5.7 * Math.sin(1.91 * p.age + 1.6 * k) * k;
+  const loose = p.level.gust && !secure(p) ? 8 * smooth(-q.y / 52) * (1 - k) * Math.sin(p.age * 3.6) : 0;
+  const sway = loose + 5.7 * Math.sin(1.91 * p.age + 1.6 * k) * k;
   const stop = q.x > 0 ? Math.max(0, Math.atan2(-q.y, q.x) - 0.12) : 1.42;
   const angle = Math.min(stop, p.wind * (0.92 + 0.57 * k)),
     c = Math.cos(angle),
@@ -292,7 +302,7 @@ function suggestLeaf(p: Plant, shoot: Shoot) {
 
 // Hit testing projects every joint with the same wind transform used to draw it.
 // Direction, not which side of a tiny bud the finger landed on, chooses the move.
-export function begin(p: Plant, pos: Point, radius = 48) {
+export function begin(p: Plant, pos: Point, radius = 48, finger = pos) {
   if (p.won || p.drag) return false;
   let best = Infinity,
     closest = pos;
@@ -319,7 +329,11 @@ export function begin(p: Plant, pos: Point, radius = 48) {
     closest = display;
     hit = { from: pos, to: pos, kind: 'ready', moved: p.age, anchor: b.joint, shoot: b.shoot };
   }
-  if (!hit || best > radius || (p.flattened && pos.y < 0)) {
+  p.need = undefined;
+  const flat = p.flattened && pos.y < 0;
+  if (flat || !hit || best > 19 || dist(pos, finger) > 19)
+    p.need = { ...finger, at: p.age, kind: flat ? 'flat' : 'handle' };
+  if (!hit || best > radius || flat) {
     p.ripple = { ...closest, at: p.age };
     return false;
   }
@@ -330,13 +344,16 @@ export function begin(p: Plant, pos: Point, radius = 48) {
     hit.from = closest;
     hit.to = closest;
   }
+  hit.finger = finger;
   p.drag = hit;
   p.ripple = { ...closest, at: p.age };
   return true;
 }
-export function move(p: Plant, pos: Point) {
+export function move(p: Plant, pos: Point, finger = pos) {
   const d = p.drag;
-  if (!d || dist(pos, d.to) < 0.35) return;
+  if (!d) return;
+  d.finger = finger;
+  if (dist(pos, d.to) < 0.35) return;
   d.to = pos;
   d.moved = p.age;
   p.idle = 0;
@@ -359,6 +376,7 @@ export function release(p: Plant) {
   if (d?.kind === 'ready') {
     const at = d.shoot ? world(p, tip(d.shoot.path)) : tip(d.root!.path);
     p.ripple = { ...at, at: p.age };
+    if (dist(d.from, d.to) > 7) p.need = { ...(d.finger ?? d.to), kind: 'handle', at: p.age };
   }
   if (d?.kind === 'stem' && d.refused) {
     if (++p.hungry >= 2) suggestLeaf(p, d.shoot!);
@@ -374,7 +392,7 @@ function spend(p: Plant, d: Drag, units: number) {
     if (d.blocked !== 'sugar') {
       p.refusal = p.age;
       p.dim = d.shoot ?? d.root;
-      p.shortAt = d.to;
+      p.shortAt = d.finger ?? d.to;
     }
     d.blocked = 'sugar';
     return false;
@@ -401,6 +419,7 @@ function rootStep(p: Plant, d: Drag) {
   if (reverses || rock) {
     if (rock && d.blocked !== 'stone') p.flash = { at: p.age, rock };
     if (d.blocked !== 'stone') p.ripple = { ...a, at: p.age };
+    p.need = { ...(d.finger ?? d.to), kind: rock ? 'rock' : 'handle', at: p.age };
     d.blocked = 'stone';
     return;
   }
@@ -447,11 +466,14 @@ function stemStep(p: Plant, d: Drag) {
     g = shoot.goal;
   const split = p.shoots.length < p.level.goals.length;
   const endY = split ? -p.level.fork! : g.y;
-  if (shoot.opened !== undefined || a.y <= endY || d.to.y >= a.y) return;
+  if (shoot.opened !== undefined || a.y <= endY || d.to.y >= a.y) {
+    p.need = { ...(d.finger ?? d.to), kind: 'handle', at: p.age };
+    return;
+  }
   if (wetHeight(p) < 0) {
     if (d.blocked !== 'water') {
       p.ripple = { ...tip(p.roots[0].path), at: p.age };
-      p.need = { ...d.to, at: p.age, kind: 'water' };
+      p.need = { ...(d.finger ?? d.to), at: p.age, kind: 'water' };
     }
     d.blocked = 'water';
     return;
@@ -477,7 +499,7 @@ function leafStep(p: Plant, d: Drag) {
     if (!side) return;
     if (!free(p, joint, side)) {
       if (d.blocked !== 'occupied') {
-        p.need = { ...d.to, at: p.age, kind: 'occupied' };
+        p.need = { ...(d.finger ?? d.to), at: p.age, kind: 'occupied' };
         p.ripple = { ...world(p, joint), at: p.age };
       }
       d.blocked = 'occupied';
@@ -507,7 +529,9 @@ function gust(p: Plant) {
   const t = (p.ticks % period) * dt;
   if (t === 0) {
     const exposed = p.level.span ? height(p) > 112 || p.leaves.length >= 2 : height(p) > 164;
-    p.flattened = exposed && p.support < 0.81;
+    // On the first windy slope the first gust teaches the cost before
+    // a subsequent gust can actually take a leaf. The ridge has no grace.
+    p.flattened = exposed && !secure(p) && !(p.level.rehearsal && p.ticks === period);
     if (p.flattened) {
       release(p);
       const top = p.leaves.reduce<Leaf | undefined>((a, b) => (!a || a.joint.y > b.joint.y ? b : a), undefined);
@@ -524,7 +548,12 @@ function gust(p: Plant) {
     p.fallen = undefined;
     return;
   }
-  const tilt = p.flattened ? 1.1 : 0.06 + ((1 - p.support) * height(p)) / 490;
+  const bend = 0.06 + ((1 - p.support) * height(p)) / 490;
+  const tilt = p.flattened
+    ? 1.1
+    : p.level.rehearsal && p.ticks < 2 * period
+      ? clamp(bend, 0.08 + 0.28 * (1 - p.support), 0.42)
+      : bend;
   p.wind = tilt * smooth(t / 0.63) * (1 - smooth((t - (p.flattened ? 2.1 : 1.02)) / 1.21));
 }
 function supply(p: Plant) {

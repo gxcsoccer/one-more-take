@@ -61,6 +61,7 @@ export const levels: readonly Level[] = [
     ...meadow,
     id: 4,
     gust: 20,
+    rehearsal: true,
     scale: 1.14,
     store: 36,
     stemCost: 0.29,
