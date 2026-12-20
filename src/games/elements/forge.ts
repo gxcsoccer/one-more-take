@@ -46,7 +46,7 @@ export function copper(c: Brush, f: Field, paths: Point[][], width = 37) {
   c.restore();
 }
 
-function pad(c: Brush, p: Forge, q: Point, observed: boolean) {
+function pad(c: Brush, p: Forge, q: Point) {
   const f = p.field,
     i = f.at(Math.floor(q.x / cell), Math.floor(q.y / cell)),
     temp = f.temperature[i];
@@ -56,130 +56,26 @@ function pad(c: Brush, p: Forge, q: Point, observed: boolean) {
   dot(c, '#321d28', q.x, q.y, 21);
   dot(c, color, q.x, q.y, 18);
   arc(c, q.x, q.y, 17, '#ffe7aa', 2);
-  arc(c, q.x, q.y, 10, observed ? '#b4ea68' : '#fff3b5', observed ? 4 : 2);
-  if (!observed && p.level.obstacle) arc(c, q.x, q.y, 24 + pulse * 3, '#ffecb2a6', 2);
+  arc(c, q.x, q.y, 10, '#fff3b5', 2);
+  if (p.level.obstacle) arc(c, q.x, q.y, 24 + pulse * 3, '#ffecb2a6', 2);
 }
 
-function material(c: Brush, p: Forge, i: number) {
+function material(c: Brush, art: Art, p: Forge, i: number) {
   const q = p.mat(i);
   c.save();
   c.translate(q.x, q.y);
   if (p.grip?.part === i) glow(c, 0, 0, 150, '255,228,153', 0.45, 0.38);
-  const metal = i === 1;
-  c.beginPath();
-  c.roundRect(-97, -16, 194, 32, 7);
-  c.fillStyle = metal ? '#536579' : '#91552b';
-  c.fill();
-  c.strokeStyle = metal ? '#243c51' : '#4a2a21';
-  c.lineWidth = 3;
-  c.stroke();
-  c.beginPath();
-  c.roundRect(-96, -15, 192, 24, 6);
-  const g = c.createLinearGradient(-52, -12, 39, 12);
-  const colors = metal ? ['#9fb3bf', '#e9f1f4', '#889daf', '#c1ccd3', '#647c90'] : ['#ffc888', '#efa95d'];
-  colors.forEach((v, j) => g.addColorStop(j / (colors.length - 1), v));
-  c.fillStyle = g;
-  c.fill();
-  c.strokeStyle = metal ? '#f2fcff' : '#ffde9a';
-  c.lineWidth = 1.65;
-  c.stroke();
-  if (metal) {
-    for (const dx of [-81, 81]) {
-      dot(c, '#2b465a', dx, -3, 5.9);
-      dot(c, '#abc5d2', dx, -4, 4.6);
-      line(
-        c,
-        [
-          { x: dx - 2, y: -2 },
-          { x: dx + 2, y: -6 },
-        ],
-        2,
-        '#3e5665'
-      );
-    }
-    line(
-      c,
-      [
-        { x: -73, y: 10 },
-        { x: 73, y: 10 },
-      ],
-      2,
-      '#b3cbd5'
-    );
-  } else {
-    // Pores on the face and edge of the foam.
-    for (let j = 0; j < 66; j++) {
-      const x = ((j * 53) % 181) - 91,
-        y = ((j * 19) % 18) - 12,
-        r = 1 + (j % 3) * 0.68;
-      dot(c, '#ffedacaa', x, y + 0.9, r);
-      dot(c, '#98512ba6', x, y, r);
-    }
-    for (let j = 0; j < 29; j++) dot(c, '#613821', -91 + j * 6.5, 12, 1.3);
-  }
-  if (p.shield === i && metal && p.waxHeat > 25) glow(c, 0, 0, 126, '255,110,23', clamp((p.waxHeat - 25) / 42), 0.32);
+  art.draw(c, i === 1 ? 'metal-mat' : 'cork-mat');
+  if (p.shield === i && i === 1 && p.waxHeat > 25)
+    glow(c, 0, 0, 126, '255,110,23', clamp((p.waxHeat - 25) / 42), 0.32);
   c.restore();
 }
 
-// Rigid, square battlements at room temperature. The base loses its
-// strength first. The soft wax spreads sideways as the tower settles.
 function castle(c: Brush, art: Art, p: Forge) {
   const base = p.waxBase,
     u = p.slump;
-  c.save();
-  c.translate(base.x, base.y);
-  if (u > 0.34) {
-    const t = clamp((u - 0.34) / 0.53);
-    art.draw(c, 'wax-soft', 0, 1, 0.72 + 0.55 * t, 0.48 + 0.22 * t, t);
-  }
-  if (u < 0.84) {
-    const step = u < 0.14 ? 0 : u < 0.4 ? 1 : u < 0.61 ? 2 : 3;
-    c.save();
-    c.globalAlpha *= 1 - clamp((u - 0.61) / 0.23);
-    c.transform(1 + 0.05 * step, 0, -0.05 * step, 1 - 0.19 * step, 0, 0);
-    const g = c.createLinearGradient(-51, 0, 51, 0);
-    g.addColorStop(0, '#d18538');
-    g.addColorStop(0.22, '#ffe29a');
-    g.addColorStop(0.53, '#fff0a9');
-    g.addColorStop(1, '#c87329');
-    const body = new Path2D('M-42 -14L-35 -90L-46 -97V-125H-26V-110H-10V-125H10V-110H26V-125H46V-97L35 -90L42 -14Z');
-    c.fillStyle = g;
-    c.fill(body);
-    c.strokeStyle = '#743827';
-    c.lineWidth = 3;
-    c.lineJoin = 'round';
-    c.stroke(body);
-    const trim = (x: number, y: number, w: number, h: number) => {
-      c.beginPath();
-      c.roundRect(x, y, w, h, 3);
-      c.fillStyle = g;
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = '#80432c';
-      c.stroke();
-      c.fillStyle = '#fff5b8';
-      c.fillRect(x + 2, y + 1, w - 4, 2);
-    };
-    trim(-39, -94, 78, 8);
-    trim(-47, -25, 94, 13);
-    trim(-54, -13, 108, 13);
-    for (const dx of [-14, 14]) {
-      c.beginPath();
-      c.roundRect(dx - 5, -74, 10, 24, [6, 6, 1, 1]);
-      c.fillStyle = '#995320';
-      c.fill();
-    }
-    if (step > 0)
-      for (const dx of [-32, 13, 23]) {
-        c.beginPath();
-        c.roundRect(dx, -89, 9, 16 + step * 11 + dx / 4, 5);
-        c.fillStyle = '#ffde80';
-        c.fill();
-        c.stroke();
-      }
-    c.restore();
-  }
-  c.restore();
+  const id = u < 0.14 ? 'wax-figure' : u < 0.4 ? 'wax-warm' : u < 0.61 ? 'wax-slump' : 'wax-soft';
+  art.draw(c, id, base.x, base.y);
   const danger = clamp((p.waxHeat - 20) / 40);
   const y = base.y - 159;
   dot(c, '#172b40ec', base.x, y, 22);
@@ -270,11 +166,11 @@ export function forge(c: Brush, art: Art, p: Forge) {
       c.stroke();
       c.restore();
     }
-    for (let i = 0; i < 2; i++) if (p.grip?.part !== i) material(c, p, i);
-    if (typeof p.grip?.part === 'number') material(c, p, p.grip.part);
+    for (let i = 0; i < 2; i++) if (p.grip?.part !== i) material(c, art, p, i);
+    if (typeof p.grip?.part === 'number') material(c, art, p, p.grip.part);
   }
   if (!p.rod) {
-    pad(c, p, p.from, false);
-    pad(c, p, p.to, false);
+    pad(c, p, p.from);
+    pad(c, p, p.to);
   }
 }

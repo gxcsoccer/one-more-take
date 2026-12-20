@@ -7,8 +7,8 @@
   "levels": {
     "1": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","rests","flame-0","flame-1","flame-2","heat-halo","burner","metal","metal-mask","wood","key","ice","ice-face","melt","droplet","probe","logger"],
     "2": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","flame-0","flame-1","flame-2","heat-halo","burner","key","ice","ice-face","melt","droplet","probe","logger","stone-block","copper-cell"],
-    "3": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","key","ice","ice-face","melt","droplet","probe","logger","stone-block","rubber-block","plastic-block","wax-block","copper-cell","rubber-mat","seedling","cloche","wax-flower","target-band","wax-figure","wax-soft","plastic-mat"],
-    "4": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","ice","ice-face","melt","droplet","probe","logger","blanket","mirror","hot-plate","sun-patch","blanket-wrap"],
+    "3": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","key","ice","ice-face","melt","droplet","probe","logger","stone-block","cork-mat","metal-mat","wax-figure","wax-warm","wax-slump","wax-soft"],
+    "4": ["high-clouds","alpine","pines","bench","ice","ice-face","melt","droplet","probe","logger","blanket","hot-plate","blanket-wrap"],
     "5": ["high-clouds","alpine","pines","bench","droplet","probe","logger","copper-block","nail","cup","cup-mask","target-band"],
     "6": ["high-clouds","alpine","pines","bench","droplet","probe","logger","tank","tank-mask","gate","gate-open","target-band","sluice","mix-cylinder","mix-cylinder-mask"],
     "7": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","flame-0","flame-1","flame-2","heat-halo","burner","metal","metal-mask","probe","logger","hot-plate","ball","ring-back","ring-front","lamp-off","lamp-on","contact","tube","bulb-fluid","tube-stem","tube-bulb"],
@@ -18,8 +18,8 @@
   "decodedKiB": {
     "1": {"full": 43646,"compact": 21477},
     "2": {"full": 42186,"compact": 20017},
-    "3": {"full": 41738,"compact": 19569},
-    "4": {"full": 41535,"compact": 19366},
+    "3": {"full": 40522,"compact": 18353},
+    "4": {"full": 33727,"compact": 11558},
     "5": {"full": 31440,"compact": 9271},
     "6": {"full": 34145,"compact": 11976},
     "7": {"full": 44001,"compact": 21832},
@@ -95,6 +95,10 @@
     "tube-stem": {"file": "tube-stem.webp","w": 92,"h": 249,"ax": 46,"ay": 240,"joint": [0,0],"min": -3,"max": -203},
     "tube-bulb": {"file": "tube-bulb.webp","w": 84,"h": 96,"ax": 42,"ay": 48,"joint": [0,-32]},
     "mould-mask": {"file": "mould-mask.webp","w": 348,"h": 90,"ax": 174,"ay": 80},
-    "ice-bridge": {"file": "ice-bridge.webp","w": 348,"h": 90,"ax": 174,"ay": 80,"size": [308,60]}
+    "ice-bridge": {"file": "ice-bridge.webp","w": 348,"h": 90,"ax": 174,"ay": 80,"size": [308,60]},
+    "wax-warm": {"file": "wax-warm.webp","w": 156,"h": 148,"ax": 78,"ay": 136,"base": [0,0]},
+    "wax-slump": {"file": "wax-slump.webp","w": 156,"h": 148,"ax": 78,"ay": 136,"base": [0,0]},
+    "cork-mat": {"file": "cork-mat.webp","w": 208,"h": 48,"ax": 104,"ay": 24,"size": [194,32]},
+    "metal-mat": {"file": "metal-mat.webp","w": 208,"h": 48,"ax": 104,"ay": 24,"size": [194,32]}
   }
 }

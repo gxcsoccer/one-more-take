@@ -44,7 +44,7 @@ export class Forge extends IceLab<ForgeLevel> {
     this.field.fill(l.flame, M.Plate, ambient);
     this.field.fill(l.line, M.Metal);
     this.field.fill(l.statue!, M.Wax, 18);
-    this.racks.forEach((b, i) => this.field.fill(b, i ? M.Metal : M.Rubber));
+    this.racks.forEach((b, i) => this.field.fill(b, i ? M.Metal : M.Cork));
   }
   private retry() {
     const f = this.field;

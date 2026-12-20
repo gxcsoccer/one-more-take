@@ -17,10 +17,11 @@ export const M = {
   Melt: 13,
   Blanket: 14,
   Mirror: 15,
-  Flame: 16,
-  Plate: 17,
-  Sun: 18,
-  Freezer: 19,
+  Cork: 16,
+  Flame: 17,
+  Plate: 18,
+  Sun: 19,
+  Freezer: 20,
 } as const;
 export type Material = (typeof M)[keyof typeof M];
 export const dt = 1 / 60;
@@ -35,10 +36,10 @@ export const fusion = 27,
   softening = 19;
 export const ambient = 20;
 export const k = new Float64Array([
-  0.017, 0, 0.0007, 210, 4.5, 0.28, 0.19, 0.51, 1.5, 62, 81, 0.12, 0.36, 0.36, 0.065, 0.51, 480, 355, 3.2, 200,
+  0.017, 0, 0.0007, 210, 4.5, 0.28, 0.19, 0.51, 1.5, 62, 81, 0.12, 0.36, 0.36, 0.065, 0.51, 0.12, 480, 355, 3.2, 200,
 ]);
 export const capacity = new Float64Array([
-  0.026, 0, 0.026, 1, 0.85, 0.94, 1, 0.95, 1.6, 1, 1, 1, 1, 1, 0.7, 0.95, 1, 1, 1, 1,
+  0.026, 0, 0.026, 1, 0.85, 0.94, 1, 0.95, 1.6, 1, 1, 1, 1, 1, 0.7, 0.95, 0.82, 1, 1, 1, 1,
 ]);
 
 // Open atmosphere is held at room temperature. Its small conductance

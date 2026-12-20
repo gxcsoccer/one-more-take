@@ -39,7 +39,7 @@ describe('Heat only crosses contact surfaces', () => {
     [20, 100],
   ])('orders conductors in both directions from %i to %i', (hot, room) => {
     const delta = (m: Material) => through(m, hot, room);
-    const mid = [M.Wood, M.Plastic, M.Rubber, M.Glass].map(delta);
+    const mid = [M.Wood, M.Plastic, M.Rubber, M.Glass, M.Cork].map(delta);
     expect(delta(M.Metal)).toBeGreaterThan(3 * Math.max(...mid));
     expect(delta(M.Air)).toBeLessThan(Math.min(...mid));
     expect(delta(M.Blanket)).toBeLessThan(Math.min(...mid));

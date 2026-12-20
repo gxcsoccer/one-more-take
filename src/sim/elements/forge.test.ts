@@ -154,7 +154,7 @@ describe('Protect a real wax castle', () => {
     play(p, 12);
     expect(p.started).toBe(false);
     p.up();
-    expect(p.field.material[p.field.at(p.matBox.x, p.matBox.y)]).toBe(M.Rubber);
+    expect(p.field.material[p.field.at(p.matBox.x, p.matBox.y)]).toBe(M.Cork);
     play(p, 5);
     for (const q of p.probeSites) measure(p, q);
     play(p, 24);
