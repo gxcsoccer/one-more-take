@@ -93,6 +93,7 @@ export const sources: SourceLevel = {
 export const cups: CupLevel = {
   id: 5,
   kind: 'cups',
+  resultY: 145,
   par: 96,
   objectives: ['T02', 'T04'],
   goalIcon: 'target-band',

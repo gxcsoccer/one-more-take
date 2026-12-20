@@ -133,6 +133,22 @@ export function bench(art: Art) {
 }
 
 export function tutorial(c: Brush, art: Art, p: Lab, show: boolean) {
+  if (p.refusal && p.hint > p.age) {
+    const { where, icon } = p.refusal;
+    const k = clamp(1 - (p.hint - p.age) / 0.72);
+    c.save();
+    c.globalAlpha *= 1 - ease(k);
+    arc(c, where.x, where.y, 18 + 15 * k, '#ffb07a', 3);
+    if (icon && art.assets[icon]) {
+      const a = art.assets[icon],
+        s = 47 / Math.max(a.w, a.h);
+      const x = clamp(where.x + 42, 30, 990),
+        y = clamp(where.y - 43, 81, 708);
+      dot(c, '#11374ddf', x, y, 29);
+      art.draw(c, icon, x + (a.ax - a.w / 2) * s, y + (a.ay - a.h / 2) * s, s);
+    }
+    c.restore();
+  }
   if (!(p instanceof Bridge)) {
     if (p.won || p.grip) return;
     const points = p.guide();

@@ -3,6 +3,7 @@ export { dot, arc, tau, glow, type Brush } from '../../kit/sprites';
 
 interface Kit extends Sheet {
   sky: Stops;
+  depth?: Stops;
   levels: Record<number, string[]>;
   sharedUI: { manifest: string; ids: string[] };
 }

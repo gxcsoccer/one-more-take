@@ -9,7 +9,12 @@ import { expand } from './expand';
 import { States } from '../../sim/elements/states';
 import { changes } from './states';
 import { forge } from './forge';
-import { heat, createHeat } from './world';
+import { heat, matter, create } from './world';
+import { coast } from './coast';
+import { Solids } from '../../sim/elements/solids';
+import { Pour } from '../../sim/elements/pour';
+import { liquidBench } from './pour';
+import { shapes } from './solids';
 import { artFor } from './art';
 import { bench, tutorial, type View } from './bench';
 import { painting } from './paint';
@@ -17,7 +22,9 @@ import { instrument } from './instruments';
 import { input } from './input';
 import { controls } from './display';
 
-document.title = 'Heat';
+const world = new URLSearchParams(location.search).get('scene') === 'matter' ? 'matter' : 'heat';
+const levels = world === 'heat' ? heat : matter;
+document.title = world === 'heat' ? 'Heat' : 'Matter';
 document.body.className = 'elements';
 const canvas = document.createElement('canvas');
 const c = canvas.getContext('2d', { alpha: false })!;
@@ -26,9 +33,9 @@ document.body.replaceChildren(canvas);
 async function run() {
   const url = new URL(location.href);
   const requested = Number(url.searchParams.get('level'));
-  const first = heat.find((l) => l.id === requested) ?? heat[0];
-  const art = await artFor('heat', first.id);
-  let game = createHeat(first),
+  const first = levels.find((l) => l.id === requested) ?? levels[0];
+  const art = await artFor(world, first.id);
+  let game = create(first, art.kit.assets),
     v: View,
     guide = true;
   const cancel = input(
@@ -39,16 +46,17 @@ async function run() {
       guide = false;
     }
   );
-  const ground = bench(art),
+  const ground = world === 'heat' ? bench(art) : coast(art),
     objects = painting(art),
     tests = comparisons(art),
-    phases = changes(art);
+    phases = changes(art),
+    pours = liquidBench(art);
   let change = 0;
   const visited = new Set([first.id]);
-  const hud = controls(art, 'heat', heat.length, select);
+  const hud = controls(art, world, levels.length, select);
   hud.select(first.id);
   function select(id: number) {
-    const level = heat[id - 1];
+    const level = levels[id - 1];
     if (!level) return;
     cancel();
     const token = ++change;
@@ -60,7 +68,7 @@ async function run() {
         if (!active || token !== change) return;
         guide = !visited.has(id);
         visited.add(id);
-        game = createHeat(level);
+        game = create(level, art.kit.assets);
         url.searchParams.set('level', String(id));
         history.replaceState(null, '', url);
         hud.select(id);
@@ -120,6 +128,8 @@ async function run() {
     else if (game instanceof Mixing) tests.mixing(c, game);
     else if (game instanceof Expand) expand(c, art, game, objects.beam);
     else if (game instanceof States) phases(c, game);
+    else if (game instanceof Solids) shapes(c, art, game);
+    else if (game instanceof Pour) pours(c, game);
     if (game.level.probe) instrument(c, art, game);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);

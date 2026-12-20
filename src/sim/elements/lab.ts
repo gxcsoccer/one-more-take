@@ -10,6 +10,7 @@ export interface Level {
   objectives: string[];
   goalIcon: string;
   bonusIcon: string;
+  resultY?: number;
   probe?: Point;
   burner?: Point;
   cliffs?: [Point, Point];
@@ -49,6 +50,11 @@ export abstract class Lab<L extends Level = Level> {
   started = false;
   idle = 0;
   hint = 0;
+  refusal?: { where: Point; icon?: string };
+  reject(where: Point, icon?: string) {
+    this.hint = this.age + 0.72;
+    this.refusal = { where: { ...where }, icon };
+  }
   introduction = -Infinity;
   constructor(
     readonly level: L,
@@ -101,12 +107,14 @@ export abstract class Lab<L extends Level = Level> {
         near(p, { x: (dial.x + this.probe.x) / 2, y: (dial.y + this.probe.y) / 2 }, 34));
     const fire = this.level.burner;
     const heat = fire && rect(p, { x: fire.x, y: fire.y - 80 }, 138, 189);
+    this.refusal = undefined;
     const hit: Handle | undefined = onProbe ? ['probe', this.probe] : heat ? ['flame', fire!] : this.pick(p);
     if (!hit) {
-      this.hint = this.age + 0.58;
+      if (!this.refusal) this.reject(p);
       return false;
     }
     this.introduction = -Infinity;
+    this.refusal = undefined;
     const [part, from] = hit;
     this.grip = { part, start: p, from: { ...from }, point: { ...from }, lifted: false };
     if (part === 'flame') this.started = true;

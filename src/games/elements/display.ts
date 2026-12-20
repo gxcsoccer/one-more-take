@@ -120,7 +120,8 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
     const stars = p.won?.stars ?? p.stars();
     c.save();
     const x = 1024 + v.left / v.scale - 144;
-    c.translate(end ? x : 139 - v.left / v.scale, end ? 557 : 43);
+    const resultY = p.level.resultY ?? 557;
+    c.translate(end ? x : 139 - v.left / v.scale, end ? resultY : 43);
     const size = end ? 1.035 : 1;
     c.scale(size, size);
     if (end) {
@@ -140,7 +141,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
       symbols(c, art, i, p);
       c.globalAlpha = 1;
       const time = end ? ease((t - 0.76 - 0.22 * i) / 0.25) : 1;
-      const on = (end || (i === 1 && !!p.tried.size)) && stars[i];
+      const on = end && stars[i];
       art.draw(c, 'star-empty', 33, 0, 0.75);
       if (on) art.draw(c, 'star-full', 33, 0, 0.86 * (time + 0.31 * Math.sin((tau * time) / 2)));
       c.restore();
@@ -153,7 +154,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
       const offset = 42;
       replay.style.left = ((v.left + (x - offset) * v.scale) / v.width) * 100 + '%';
       next.style.left = ((v.left + (x + offset) * v.scale) / v.width) * 100 + '%';
-      next.style.top = replay.style.top = ((v.top + 628 * v.scale) / v.height) * 100 + '%';
+      next.style.top = replay.style.top = ((v.top + (resultY + 71) * v.scale) / v.height) * 100 + '%';
     } else if (replay.style.top) {
       replay.style.top = '';
       replay.style.left = '';
