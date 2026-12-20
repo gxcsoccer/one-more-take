@@ -129,34 +129,29 @@ async function run() {
     document.body.removeAttribute('aria-busy');
     queue();
   }
+  // Keep one hit target across levels, even when its icon changes.
+  const row = document.createElement('div');
+  const replay = document.createElement('button');
+  const next = document.createElement('button');
+  replay.setAttribute('aria-label', 'Play again');
+  replay.onclick = () => void start(game.level.id);
+  next.onclick = () => {
+    if (game.level.id === levels.length) ask();
+    else void start(game.level.id + 1);
+  };
+  finish.append(row, replay, next);
   function completed(result: Outcome) {
     drop();
     book.save(game.level.id, result.stars.filter(Boolean).length, result);
     badges();
-    const row = document.createElement('div'),
-      replay = document.createElement('button');
-    for (const yes of result.stars) row.append(art.images[yes ? 'star-full' : 'star-empty'].cloneNode());
-    replay.setAttribute('aria-label', 'Play again');
-    replay.append(art.images.replay.cloneNode());
-    replay.onclick = () => void start(game.level.id);
-    finish.replaceChildren(row, replay);
+    row.replaceChildren(...result.stars.map((yes) => art.images[yes ? 'star-full' : 'star-empty'].cloneNode()));
+    replay.replaceChildren(art.images.replay.cloneNode());
+    const lastLevel = game.level.id === levels.length;
+    next.setAttribute('aria-label', lastLevel ? 'Challenge' : 'Next');
+    next.innerHTML = lastLevel
+      ? '<svg aria-hidden="true" viewBox="0 0 40 40" width="38" height="38" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="9" y="4" width="25" height="31" rx="4"/><path d="M4 10v22Q4 39 12 39M16 14a5 5 0 1 1 8 4c-2 1-3 2-3 4M21 27v.7"/></svg>'
+      : '<svg aria-hidden="true" viewBox="0 0 40 40" width="36" height="36"><path d="M7 20H33M21 8L33 20L21 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     again.hidden = true;
-    if (game.level.id < levels.length) {
-      const next = document.createElement('button');
-      next.setAttribute('aria-label', 'Next');
-      next.innerHTML =
-        '<svg viewBox="0 0 40 40" width="36" height="36"><path d="M7 20H33M21 8L33 20L21 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      const id = game.level.id + 1;
-      next.onclick = () => void start(id);
-      finish.append(next);
-    } else {
-      const cards = document.createElement('button');
-      cards.setAttribute('aria-label', 'Challenge');
-      cards.innerHTML =
-        '<svg viewBox="0 0 40 40" width="38" height="38" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="9" y="4" width="25" height="31" rx="4"/><path d="M4 10v22Q4 39 12 39M16 14a5 5 0 1 1 8 4c-2 1-3 2-3 4M21 27v.7"/></svg>';
-      cards.onclick = ask;
-      finish.append(cards);
-    }
     finish.hidden = false;
     cue('wrap');
   }

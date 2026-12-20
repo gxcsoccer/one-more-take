@@ -19,6 +19,9 @@ body.light {
   line-height: 1;
   color: #fffae9;
 }
+.light button:not(.challenge *) > * {
+  pointer-events: none;
+}
 .light button:focus-visible {
   outline: 3px solid #ffee91;
   outline-offset: -2px;
