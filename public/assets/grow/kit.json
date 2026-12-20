@@ -3,6 +3,23 @@
   "viewport": [960,720],
   "origin": [480,480],
   "sky": {"day":[[0,"#2c6269"],[0.3,"#79a999"],[0.7,"#d3d6a2"],[1,"#fff0ad"]],"dusk":[[0,"#263755"],[0.18,"#5d6a91"],[0.43,"#b78997"],[0.7,"#f9b076"],[1,"#ffda87"]],"from":-480,"to":-34},
+  "levels": {
+    "1": ["mountains","mountains-dusk","hills","hills-dusk","clouds","sun","sun-glow","wall","wall-rim","foliage-left","foliage-right","grass","grass-shade","soil","minerals","rock-1","rock-2","rock-3","rock-4","rock-5","water-rim","water-mask","water-fill","water-surface","leaf-oval-lit","leaf-oval-shaded","leaf-oval-drooping","flower-0","flower-1","flower-2","flower-3","flower-4","seed","shoot-tip","root-tip","star-empty","star-full","pulse","hand","replay"],
+    "2": ["mountains","mountains-dusk","hills","hills-dusk","clouds","sun","sun-glow","wall","wall-rim","foliage-left","foliage-right","grass","grass-shade","soil","minerals","rock-1","rock-2","rock-3","rock-4","rock-5","water-rim","water-mask","water-fill","water-surface","leaf-oval-lit","leaf-oval-drooping","leaf-lance-lit","leaf-lance-shaded","leaf-lance-drooping","flower-0","flower-1","flower-2","flower-3","flower-4","seed","shoot-tip","root-tip","star-empty","star-full","pulse","hand","replay"],
+    "3": ["mountains","mountains-dusk","hills","hills-dusk","clouds","sun","sun-glow","wall","wall-rim","foliage-left","foliage-right","grass","grass-shade","soil","minerals","rock-1","rock-2","rock-3","rock-4","rock-5","water-rim","water-mask","water-fill","water-surface","leaf-oval-lit","leaf-oval-drooping","leaf-heart-lit","leaf-heart-shaded","leaf-heart-drooping","flower-0","flower-1","flower-2","flower-3","flower-4","seed","shoot-tip","root-tip","star-empty","star-full","pulse","hand","replay"],
+    "4": ["mountains","mountains-dusk","hills","hills-dusk","clouds","sun","sun-glow","wall","wall-rim","foliage-left","foliage-right","grass","grass-shade","soil","minerals","rock-1","rock-2","rock-3","rock-4","rock-5","water-rim","water-mask","water-fill","water-surface","leaf-oval-lit","leaf-oval-shaded","leaf-oval-drooping","flower-0","flower-1","flower-2","flower-3","flower-4","seed","shoot-tip","root-tip","star-empty","star-full","pulse","hand","replay"],
+    "5": ["mountains","mountains-dusk","hills","hills-dusk","clouds","sun","sun-glow","wall","wall-rim","foliage-left","foliage-right","grass","grass-shade","soil","minerals","rock-1","rock-2","rock-3","rock-4","rock-5","rock-6","water-rim","water-mask","water-fill","water-surface","leaf-oval-lit","leaf-oval-drooping","leaf-lance-lit","leaf-lance-shaded","leaf-lance-drooping","flower-0","flower-1","flower-2","flower-3","flower-4","seed","shoot-tip","root-tip","star-empty","star-full","pulse","hand","replay"],
+    "6": ["mountains","mountains-dusk","hills","hills-dusk","clouds","sun","sun-glow","wall","wall-rim","foliage-left","foliage-right","grass","grass-shade","soil","minerals","rock-1","rock-2","rock-3","rock-4","rock-5","rock-6","water-rim","water-mask","water-fill","water-surface","leaf-oval-lit","leaf-oval-drooping","leaf-heart-lit","leaf-heart-shaded","leaf-heart-drooping","flower-0","flower-1","flower-2","flower-3","flower-4","seed","shoot-tip","root-tip","star-empty","star-full","pulse","hand","replay"]
+  },
+  "compact": {"mountains":"mountains-1x.webp","mountains-dusk":"mountains-dusk-1x.webp","hills":"hills-1x.webp","hills-dusk":"hills-dusk-1x.webp","clouds":"clouds-1x.webp","soil":"soil-1x.webp"},
+  "decodedKiB": {
+    "1": {"full": 59992,"compact": 27613},
+    "2": {"full": 60324,"compact": 27945},
+    "3": {"full": 60324,"compact": 27945},
+    "4": {"full": 59992,"compact": 27613},
+    "5": {"full": 60522,"compact": 28143},
+    "6": {"full": 60522,"compact": 28143}
+  },
   "assets": {
     "mountains": {"file": "mountains.webp","w": 1600,"h": 378,"ax": 800,"ay": 374,"edge": "lrb"},
     "mountains-dusk": {"file": "mountains-dusk.webp","w": 1600,"h": 378,"ax": 800,"ay": 374,"edge": "lrb"},
