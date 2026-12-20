@@ -77,15 +77,27 @@ export async function worldPlay(world, play) {
       const x = b.x + b.width / 2,
         y = b.y + b.height / 2;
       if (pointer === page.mouse) await page.mouse.click(x, y);
-      else await page.touchscreen.tap(x, y);
+      else if (thumb) {
+        await finger('Start', [x, y]);
+        await finger('End');
+      } else await page.touchscreen.tap(x, y);
       await page.locator('body:not([aria-busy])').waitFor({ state: 'attached' });
       await wait(110);
     }
-    async function finger(type, point) {
+    // Keep one real contact on the border. Ending just the moving
+    // fingertip leaves that contact down across taps and drags.
+    let thumb, tip;
+    async function grip(held) {
+      thumb = held ? { x: 8, y: height - 12, id: 1 } : undefined;
       await input.send('Input.dispatchTouchEvent', {
-        type: 'touch' + type,
-        touchPoints: point ? [{ x: point[0], y: point[1] }] : [],
+        type: held ? 'touchStart' : 'touchEnd',
+        touchPoints: thumb ? [thumb] : [],
       });
+    }
+    async function finger(type, point) {
+      if (point) tip = { x: point[0], y: point[1], id: 2 };
+      const points = thumb ? (point ? [thumb, tip] : [tip]) : point ? [tip] : [];
+      await input.send('Input.dispatchTouchEvent', { type: 'touch' + type, touchPoints: points });
     }
     async function sw(a, b, ms = 660, touch = true) {
       const frames = Math.max(1, Math.ceil(ms / 40));
@@ -110,7 +122,7 @@ export async function worldPlay(world, play) {
       await finger('End');
       await wait(60);
     }
-    await play({ page, width, height, base, url, load, record, wait, capture, tap, finger, sw, hold });
+    await play({ page, width, height, base, url, load, record, wait, capture, tap, finger, sw, hold, grip });
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

@@ -26,7 +26,9 @@ export function worldInput(canvas: HTMLCanvasElement, view: () => View | undefin
   }
   canvas.onpointerdown = (e) => {
     const v = view();
-    if (!v || canvas.inert || !e.isPrimary || e.button !== 0 || finger !== undefined) return;
+    // A thumb resting on empty space can be the primary pointer.
+    // Claim only the first gesture the world accepts.
+    if (!v || canvas.inert || e.button !== 0 || finger !== undefined) return;
     if (!input.down(point(e, v), v)) return;
     finger = e.pointerId;
     canvas.setPointerCapture(finger);
