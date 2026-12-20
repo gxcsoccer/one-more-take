@@ -38,7 +38,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'states':
       return [];
     case 'solids':
-      return [drag(l.blocks[0].at, l.slots[0].at, 0.18, 0.43, 0.81), drag(l.blocks[0].at, l.slots[1].at, 0.15, 1.05)];
+      return [press(l.blocks[0].at, 0.44, 1.08)];
     case 'pour':
       return l.task === 'relay'
         ? [drag(at(139, 402), at(494, 202), 0.18, 0.95, 0.83), drag(at(139, 402), at(536, 180), 1.37, 1.31)]

@@ -13,9 +13,9 @@ export const solids: SolidsLevel = {
   bonusIcon: 'gap-hex',
   observationIcon: 'tile',
   blocks: [
-    { id: 'tile', at: { x: 231, y: 166 } },
-    { id: 'wedge', at: { x: 512, y: 166 } },
-    { id: 'hex', at: { x: 793, y: 166 } },
+    { id: 'tile', at: { x: 231, y: 151 } },
+    { id: 'wedge', at: { x: 512, y: 151 } },
+    { id: 'hex', at: { x: 793, y: 151 } },
   ],
   slots: [
     { id: 'hex', at: { x: 307, y: 364 } },

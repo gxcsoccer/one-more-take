@@ -49,8 +49,8 @@ describe('First gestures', () => {
         expect(highest).toBeLessThan(24);
       }
       if (p instanceof Solids) {
-        expect(p.bonus).toBe(true);
-        expect(p.load).toBeGreaterThan(0);
+        expect(p.observation).toEqual([1, 3]);
+        expect(p.load).toBe(0);
       }
       if (p instanceof Air) expect(p.bonus && p.docked).toBe(true);
       if (p instanceof Pressure) expect(p.ready && p.bonus).toBe(true);

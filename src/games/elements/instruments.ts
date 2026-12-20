@@ -204,6 +204,28 @@ export function liquidGlass(art: Art) {
   };
 }
 
+// Both the solid test and the first pour use the same flask opening.
+export function pipeRim(c: Brush, x: number, y: number, r: number, lit: boolean) {
+  c.save();
+  c.translate(x, y);
+  const g = c.createLinearGradient(-r, 0, r, 0);
+  g.addColorStop(0, '#eafffb');
+  g.addColorStop(0.12, '#80c2dc');
+  g.addColorStop(0.84, '#4789ab');
+  g.addColorStop(1, '#c8faff');
+  c.beginPath();
+  c.ellipse(0, 0, r + 6, 10, 0, 0, Math.PI * 2);
+  c.fillStyle = g;
+  c.fill();
+  c.beginPath();
+  c.ellipse(0, -1, r, 7, 0, 0, Math.PI * 2);
+  c.fillStyle = '#123749';
+  c.fill();
+  c.strokeStyle = lit ? '#ffdda1' : '#d2fcff';
+  c.lineWidth = 2.2;
+  c.stroke();
+  c.restore();
+}
 export function sequence(c: Brush, art: Art, icons: string[], active: number, y = 689) {
   const w = 95;
   const left = 512 - (w * (icons.length - 1)) / 2;

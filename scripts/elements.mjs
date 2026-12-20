@@ -248,16 +248,17 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
       await wait(80);
     };
 
-    await wait(3540);
+    await wait(3030);
     await capture('m1start');
-    await sw([231, 166], [306, 363]);
-    await capture('m1wrong');
-    await sw([231, 166], [512, 364], 750, false);
+    for (const x of [231, 512, 793]) await hold(x, 151, 313, 'm1press' + x);
+    await wait(760);
+    await capture('m1compared');
+    await sw([231, 151], [512, 364], 750, false);
     await wait(920);
     await capture('m1first');
-    await sw([512, 166], [717, 364]);
-    await sw([793, 166], [307, 364]);
-    await wait(3490);
+    await sw([512, 151], [717, 364]);
+    await sw([793, 151], [307, 364]);
+    await wait(2540);
     await state(1);
     await level(2);
     await capture('m2a');
