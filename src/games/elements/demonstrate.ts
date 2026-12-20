@@ -32,7 +32,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'cups':
       return [drag(l.items[0].at, l.cups[0], 0.1, 1.63)];
     case 'mix':
-      return [press(l.feeds[0].valve, 0.23, 1.2), press(at(426, 516), 0.28, 0.54), press(at(426, 516), 0.28, 0.65)];
+      return [press(l.feeds[0].valve, 0.25, 1.48)];
     case 'expand':
       return [press(l.plate, 2.3, 1)];
     case 'states':

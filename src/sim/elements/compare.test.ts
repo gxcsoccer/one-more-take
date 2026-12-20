@@ -80,53 +80,102 @@ describe('Two identical ice blocks', () => {
 });
 
 describe('A hotter object can transfer less energy', () => {
-  it.each([0, 1])('has the same equilibrium even with swapped cups, nail in %i', (j) => {
+  it.each([
+    [0, 1, 2],
+    [1, 0, 2],
+    [2, 1, 0],
+    [1, 2, 0],
+    [2, 0, 1],
+    [0, 2, 1],
+  ])('asks the child to choose, in order %i %i %i', (...order) => {
     const p = new Cups(cups);
-    use(p, cups.items[0].at, cups.cups[j]);
-    play(p, 4);
-    expect(p.won).toBeUndefined();
-    use(p, cups.items[1].at, cups.cups[j]);
-    expect(p.tried.size).toBe(1);
-    use(p, cups.items[1].at, cups.cups[1 - j]);
+    for (const [i, item] of cups.items.entries()) {
+      if (i) {
+        use(p, item.at, cups.cups[order[0]]);
+        expect(p.tried.size).toBe(i);
+      }
+      use(p, item.at, cups.cups[order[i]]);
+    }
+    use(p, cups.cups[order[1]]);
+    expect(p.chosen).toBe(-1);
     play(p, 5);
+    expect(p.ready).toBe(true);
     for (const [i, item] of cups.items.entries()) {
       const mass = item.w * item.h;
       const final = (120 * cups.cold + mass * item.temp) / (120 + mass);
-      expect(p.water(p.slots.indexOf(i))).toBeCloseTo(final, 2);
+      expect(p.water(order[i])).toBeCloseTo(final, 2);
       expect(p.objectHeat(i)).toBeCloseTo(final, 1);
     }
-    expect(p.water(j)).toBeLessThan(p.water(1 - j));
+    expect(p.water(order[0])).toBeLessThan(p.water(order[1]));
+    expect(p.water(order[2])).toBeGreaterThan(cups.mark[1]);
+    expect(p.won).toBeUndefined();
+    for (const q of p.gauges) use(p, q);
+    use(p, cups.cups[order[1]]);
+    play(p, 0.1);
     expect(p.won?.stars).toEqual([true, true, true]);
+  });
+  it('keeps the evidence after a wrong choice and distinguishes looking at the dials from guessing', () => {
+    const p = new Cups(cups);
+    cups.items.forEach((a, i) => use(p, a.at, cups.cups[i]));
+    play(p, 5);
+    use(p, cups.cups[0]);
+    play(p, 3);
+    expect(p.chosen).toBe(0);
+    expect(p.won).toBeUndefined();
+    expect(p.water(1)).toBeCloseTo(26.82, 1);
+    use(p, cups.cups[1]);
+    play(p, 0.1);
+    expect(p.won?.stars).toEqual([true, false, false]);
   });
 });
 
 describe('Two equal tanks', () => {
-  it.each([0, 1, 2])('conserves heat with feed %i and only awards the marked temperature', (i) => {
+  it.each([0, 1, 2])('keeps the gate closed after pouring feed %i, then conserves energy through the join', (i) => {
     const p = new Mixing(mixLevel);
-    const feed = mixLevel.feeds[i];
-    use(p, feed.valve);
-    play(p, 15);
-    expect(p.water(0) + p.water(1)).toBeCloseTo(feed.temp + mixLevel.cold, 9);
-    expect(p.gap).toBeLessThan(0.5);
+    const initial = mixLevel.feeds[i].temp;
+    use(p, mixLevel.feeds[i].valve);
+    play(p, 0.4);
+    use(p, mixLevel.join);
+    play(p, 12);
+    expect(p.joined).toBe(false);
+    expect(p.water(0)).toBe(initial);
+    expect(p.water(1)).toBe(mixLevel.cold);
+    for (const dial of p.gauges) use(p, dial);
+    use(p, mixLevel.join);
+    let gap = p.gap;
+    for (let j = 0; j < 401 && !p.finished; j++) {
+      if (j === 65) use(p, mixLevel.join);
+      p.step();
+      expect(p.water(0) + p.water(1)).toBeCloseTo(initial + mixLevel.cold, 9);
+      expect(p.gap).toBeLessThanOrEqual(gap + 1e-9);
+      gap = p.gap;
+    }
+    expect(p.gap).toBeLessThan(0.45);
     expect(!!p.won).toBe(i === 1);
-    expect(p.bonus).toBe(false);
+    if (i === 1) expect(p.won?.stars).toEqual([true, true, true]);
   });
-  it('can stop the exchange and compare another source without resetting', () => {
-    const p = new Mixing(mixLevel),
-      gate = { x: 426.5, y: 516 };
+  it('lets an incorrect batch settle and drains it before a fresh pair', () => {
+    const p = new Mixing(mixLevel);
     use(p, mixLevel.feeds[2].valve);
     play(p, 1.6);
-    use(p, gate);
-    const gap = p.gap;
-    play(p, 3);
-    expect(p.gap).toEqual(gap);
-    use(p, gate);
+    use(p, mixLevel.join);
     play(p, 2);
-    expect(p.gap).toBeLessThan(gap);
     use(p, mixLevel.feeds[1].valve);
-    play(p, 11);
-    expect(p.won?.stars).toEqual([true, true, true]);
-    expect(p.runs[0][0]).toBe(58);
-    expect(p.runs[1][0]).toBe(10);
+    expect(p.active).toBe(2);
+    play(p, 4);
+    expect(p.won).toBeUndefined();
+    const before = p.water(0);
+    use(p, mixLevel.feeds[1].valve);
+    expect(p.water(0)).toBe(before);
+    play(p, 0.23);
+    expect(p.draining).toBeGreaterThan(0.5);
+    play(p, 2);
+    expect(p.water(0)).toBe(58);
+    expect(p.water(1)).toBe(10);
+    expect(p.joined).toBe(false);
+    for (const dial of p.gauges) use(p, dial);
+    use(p, mixLevel.join);
+    play(p, 7);
+    expect(p.won?.stars).toEqual([true, false, true]);
   });
 });

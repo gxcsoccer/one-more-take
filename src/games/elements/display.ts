@@ -25,6 +25,10 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
       }
       c.stroke();
     }
+  } else if (id === 'target-band') {
+    arc(c, 0, 0, 10, '#ffe994', 2);
+    arc(c, 0, 0, 6, '#ffe994', 1.6);
+    dot(c, '#ffe994', 0, 0, 3);
   } else if (id === 'probe') {
     c.rotate(0.38);
     c.lineWidth = 5;

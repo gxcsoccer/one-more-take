@@ -28,6 +28,33 @@ export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, 
     '°C'
   );
 }
+// A dashed ring marks a fixed dial the child can inspect. Keep the
+// reading in place after it is inspected, including while it changes.
+export function meter(c: Brush, art: Art, lab: Lab, center: Point, t: number, angle = 0, size = 1) {
+  const { x, y } = center;
+  const gauge = lab.gauges.find((q) => q.x === x && q.y === y);
+  const done = gauge && lab.observedSites.has(gauge.id);
+  const held = lab.grip?.part === 'gauge' && lab.grip.from.x === x && lab.grip.from.y === y;
+  c.save();
+  if (held) glow(c, x, y, 66, '255,229,111', 0.7);
+  if (gauge && !lab.won) {
+    if (!done) c.setLineDash([6, 5]);
+    arc(c, x, y, 45 * size + (held ? 5 : 0), done ? '#a4f7cd' : '#ffedaf', held ? 4 : 2.6);
+    c.setLineDash([]);
+  }
+  if (done) {
+    dot(c, '#183e42', x + 34 * size, y - 31 * size, 12);
+    c.beginPath();
+    c.moveTo(x + 34 * size - 6, y - 31 * size);
+    c.lineTo(x + 34 * size - 1, y - 31 * size + 5);
+    c.lineTo(x + 34 * size + 7, y - 31 * size - 5);
+    c.strokeStyle = '#9bffbd';
+    c.lineWidth = 3;
+    c.stroke();
+  }
+  probe(c, art, { x: x - 139 * size * Math.sin(angle), y: y + 139 * size * Math.cos(angle) }, t, angle, size);
+  c.restore();
+}
 export function instrument(c: Brush, art: Art, p: Lab) {
   if (!p.won) {
     const held = p.grip?.part === 'probe';

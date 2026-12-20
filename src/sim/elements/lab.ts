@@ -4,6 +4,9 @@ export interface Point {
   x: number;
   y: number;
 }
+export interface Gauge extends Point {
+  id: number;
+}
 export interface Level {
   id: number;
   observationIcon?: string;
@@ -71,6 +74,9 @@ export abstract class Lab<L extends Level = Level> {
   get probeSites(): Point[] {
     return [];
   }
+  get gauges(): Gauge[] {
+    return [];
+  }
   get comparison(): [number, number] {
     return [Number(this.bonus), 1];
   }
@@ -127,10 +133,17 @@ export abstract class Lab<L extends Level = Level> {
       (near(p, dial, 52) ||
         near(p, this.probe, 22) ||
         near(p, { x: (dial.x + this.probe.x) / 2, y: (dial.y + this.probe.y) / 2 }, 34));
+    const gauge = this.gauges.find((g) => near(p, g, 51));
     const fire = this.level.burner;
     const heat = fire && this.onBurner(p, fire);
     this.refusal = undefined;
-    const hit: Handle | undefined = onProbe ? ['probe', this.probe] : heat ? ['flame', fire!] : this.pick(p);
+    const hit: Handle | undefined = onProbe
+      ? ['probe', this.probe]
+      : gauge
+        ? ['gauge', gauge]
+        : heat
+          ? ['flame', fire!]
+          : this.pick(p);
     if (!hit) {
       if (!this.refusal) this.reject(p);
       return false;
@@ -140,7 +153,7 @@ export abstract class Lab<L extends Level = Level> {
     const [part, from] = hit;
     this.grip = { part, start: p, touch: p, from: { ...from }, point: { ...from }, lifted: false };
     if (part === 'flame' && this.startOnDrag) this.started = true;
-    else if (part !== 'probe') this.press(this.grip);
+    else if (part !== 'probe' && part !== 'gauge') this.press(this.grip);
     return true;
   }
   move(p: Point) {
@@ -150,6 +163,7 @@ export abstract class Lab<L extends Level = Level> {
     g.touch = p;
     if (!g.lifted && near(p, g.start, 5)) return;
     g.lifted = true;
+    if (g.part === 'gauge') return;
     if (g.part !== 'probe' && this.startOnDrag) this.started = true;
     const x = g.from.x + p.x - g.start.x,
       y = g.from.y + p.y - g.start.y;
@@ -171,7 +185,10 @@ export abstract class Lab<L extends Level = Level> {
     const g = this.grip;
     if (!g) return;
     if (cancel) this.cancel(g);
-    else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
+    else if (g.part === 'gauge') {
+      const reading = this.gauges.find((q) => near(q, g.start, 51) && near(q, g.touch, 68));
+      if (reading) this.observedSites.add(reading.id);
+    } else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
     this.grip = undefined;
   }
   stars(): Stars {

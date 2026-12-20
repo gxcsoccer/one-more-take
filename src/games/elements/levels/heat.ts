@@ -76,23 +76,25 @@ export const sources: SourceLevel = {
     { x: 756, y: 386 },
   ],
   temp: 84,
-  resultY: 132,
+  resultY: 119,
   probe: { x: 477, y: 337 },
   blanket: { x: 512, y: 634 },
 };
 export const cups: CupLevel = {
   id: 5,
   kind: 'cups',
-  resultY: 145,
+  resultY: 126,
   goalIcon: 'target-band',
   bonusIcon: 'cup',
   cups: [
-    { x: 271, y: 500 },
-    { x: 754, y: 500 },
+    { x: 183, y: 500 },
+    { x: 512, y: 500 },
+    { x: 841, y: 500 },
   ],
   items: [
-    { id: 'nail', w: 1, h: 12, temp: 94, at: { x: 270, y: 218 } },
-    { id: 'copper-block', w: 12, h: 7, temp: 48, at: { x: 745, y: 218 } },
+    { id: 'nail', w: 1, h: 12, temp: 94, at: { x: 183, y: 218 } },
+    { id: 'copper-block', w: 12, h: 7, temp: 48, at: { x: 512, y: 218 } },
+    { id: 'copper-block', w: 8, h: 6, temp: 87, at: { x: 841, y: 218 } },
   ],
   cold: 12,
   mark: [25, 29],
@@ -100,14 +102,20 @@ export const cups: CupLevel = {
 export const mixLevel: MixLevel = {
   id: 6,
   kind: 'mix',
-  goalIcon: 'mix-cylinder',
+  goalIcon: 'target-band',
+  resultY: 128,
+  join: { x: 512, y: 515 },
+  tanks: [
+    { x: 319, y: 577 },
+    { x: 705, y: 577 },
+  ],
   bonusIcon: 'gate-open',
   cold: 10,
   mark: [32, 36],
   feeds: [
-    { temp: 38, valve: { x: 238, y: 224 } },
-    { temp: 58, valve: { x: 471, y: 224 } },
-    { temp: 86, valve: { x: 704, y: 224 } },
+    { temp: 38, valve: { x: 136, y: 224 } },
+    { temp: 58, valve: { x: 363, y: 224 } },
+    { temp: 86, valve: { x: 590, y: 224 } },
   ],
 };
 
