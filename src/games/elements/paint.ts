@@ -54,6 +54,23 @@ export function painting(art: Art) {
       }
     map.putImageData(texture, 0, 0, b.x, b.y, b.w, b.h);
   }
+  function tintBeam(b: Box) {
+    beam.clearRect(0, 0, 876, 116);
+    beam.drawImage(map.canvas, b.x, b.y, b.w, b.h, 14, 16, 848, 84);
+    beam.globalCompositeOperation = 'destination-in';
+    beam.drawImage(art.images['metal-mask'], 0, 0, 876, 116);
+    beam.globalCompositeOperation = 'source-over';
+  }
+  function expansion(c: Brush, f: Field, b: Box) {
+    update(f, b);
+    tintBeam(b);
+    art.draw(c, 'metal');
+    c.drawImage(beam.canvas, -219, -29, 438, 58);
+    c.save();
+    c.globalCompositeOperation = 'soft-light';
+    art.draw(c, 'metal', 0, 0, 1, 1, 0.29);
+    c.restore();
+  }
   function bar(c: Brush, p: Bridge, index: number) {
     const b = p.box(index),
       f = p.field,
@@ -64,11 +81,7 @@ export function painting(art: Art) {
     update(f, b);
     c.save();
     c.translate(q.x, q.y);
-    beam.clearRect(0, 0, 876, 116);
-    beam.drawImage(map.canvas, b.x, b.y, b.w, b.h, 14, 16, 848, 84);
-    beam.globalCompositeOperation = 'destination-in';
-    beam.drawImage(art.images['metal-mask'], 0, 0, 876, 116);
-    beam.globalCompositeOperation = 'source-over';
+    tintBeam(b);
     if (index === p.bar && !reduced.matches) {
       c.save();
       c.globalCompositeOperation = 'screen';
@@ -284,7 +297,7 @@ export function painting(art: Art) {
     frozen(c, p);
     if (typeof n === 'number') bar(c, p, n);
   }
-  return { bridge, frozen };
+  return { bridge, frozen, beam: expansion };
 }
 export function thermalColor(t: number) {
   const i = 4 * clamp(Math.round(t) + 24, 0, 255);

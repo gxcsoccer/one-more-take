@@ -1,3 +1,4 @@
+import type { ExpandLevel } from '../../../sim/elements/expand';
 import type { SourceLevel, CupLevel, MixLevel } from '../../../sim/elements/compare';
 import type { ForgeLevel } from '../../../sim/elements/forge';
 import { M } from '../../../sim/elements';
@@ -120,4 +121,19 @@ export const mixLevel: MixLevel = {
     { temp: 58, valve: { x: 471, y: 224 } },
     { temp: 86, valve: { x: 704, y: 224 } },
   ],
+};
+
+export const expansion: ExpandLevel = {
+  id: 7,
+  kind: 'expand',
+  par: 144,
+  objectives: ['T05', 'T04'],
+  goalIcon: 'tube',
+  bonusIcon: 'ball',
+  deck: { x: 201, y: 402 },
+  gap: 25,
+  plate: { x: 290, y: 438 },
+  ring: { x: 513, y: 356 },
+  bulb: { x: 443, y: 521 },
+  stem: { x: 762, y: 316 },
 };

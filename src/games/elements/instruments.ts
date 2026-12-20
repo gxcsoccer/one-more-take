@@ -140,3 +140,37 @@ export function liquidGlass(art: Art) {
     art.draw(c, id, x, y, scale);
   };
 }
+
+export function sequence(c: Brush, art: Art, icons: string[], active: number, y = 689) {
+  const w = 95;
+  const left = 512 - (w * (icons.length - 1)) / 2;
+  c.save();
+  c.lineWidth = 2.4;
+  c.lineCap = 'round';
+  for (const [i, id] of icons.entries()) {
+    const x = left + i * w,
+      done = i < active,
+      current = i === active;
+    if (i) {
+      c.strokeStyle = done || current ? '#f8ca71' : '#688292';
+      c.beginPath();
+      c.moveTo(x - w + 28, y);
+      c.lineTo(x - 28, y);
+      c.stroke();
+    }
+    const a = art.assets[id],
+      scale = 45 / Math.max(a.w, a.h);
+    if (current) glow(c, x, y, 42, '255,175,71', 0.28);
+    arc(c, x, y, 27, current ? '#ffdd89' : done ? '#f5aa51' : '#708a9b', current ? 3 : 1.6);
+    art.draw(
+      c,
+      id,
+      x + (a.ax - a.w / 2) * scale,
+      y + (a.ay - a.h / 2) * scale,
+      scale,
+      scale,
+      current || done ? 1 : 0.48
+    );
+  }
+  c.restore();
+}

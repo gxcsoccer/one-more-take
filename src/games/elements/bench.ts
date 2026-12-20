@@ -137,8 +137,9 @@ export function tutorial(c: Brush, art: Art, p: Lab, show: boolean) {
     if (p.won || p.grip) return;
     const points = p.guide();
     if (!points.length) return;
-    const t = p.age;
-    if (show && !p.started && t < 3.25) {
+    const demo = p.age - p.introduction;
+    const t = demo < 3.25 ? demo : p.age;
+    if (demo < 3.25 || (show && !p.started && t < 3.25)) {
       const progress = ease((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
       const n = Math.floor(progress);
       const a = points[n],

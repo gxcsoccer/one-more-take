@@ -49,6 +49,7 @@ export abstract class Lab<L extends Level = Level> {
   started = false;
   idle = 0;
   hint = 0;
+  introduction = -Infinity;
   constructor(
     readonly level: L,
     field = new Elements()
@@ -77,6 +78,11 @@ export abstract class Lab<L extends Level = Level> {
       if (list.length > 180) list.shift();
     }
   }
+  protected demonstrate() {
+    this.grip = undefined;
+    this.idle = 0;
+    this.introduction = this.age;
+  }
   abstract guide(): Point[];
   abstract pick(p: Point): Handle | undefined;
   abstract drag(g: Grip): void;
@@ -100,6 +106,7 @@ export abstract class Lab<L extends Level = Level> {
       this.hint = this.age + 0.58;
       return false;
     }
+    this.introduction = -Infinity;
     const [part, from] = hit;
     this.grip = { part, start: p, from: { ...from }, point: { ...from }, lifted: false };
     if (part === 'flame') this.started = true;

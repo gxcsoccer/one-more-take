@@ -4,6 +4,8 @@ import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Sources, Cups, Mixing } from '../../sim/elements/compare';
 import { comparisons } from './compare';
+import { Expand } from '../../sim/elements/expand';
+import { expand } from './expand';
 import { forge } from './forge';
 import { heat, createHeat } from './world';
 import { artFor } from './art';
@@ -113,6 +115,7 @@ async function run() {
     } else if (game instanceof Sources) tests.sources(c, game);
     else if (game instanceof Cups) tests.cups(c, game);
     else if (game instanceof Mixing) tests.mixing(c, game);
+    else if (game instanceof Expand) expand(c, art, game, objects.beam);
     if (game.level.probe) instrument(c, art, game);
     hud.draw(c, game, v);
     tutorial(c, art, game, guide);
