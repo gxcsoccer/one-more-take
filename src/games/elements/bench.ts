@@ -154,7 +154,7 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     }
     c.restore();
   }
-  if (p.won || p.grip) return;
+  if (p.won || p.holding) return;
   const points = p.guide();
   if (!points.length) return;
   const t = p.age - p.introduction;

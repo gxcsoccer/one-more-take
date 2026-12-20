@@ -378,7 +378,7 @@ export class Pour extends Lab<PourLevel> {
           this.stream.push({ amount, from: lip, start: this.age });
         }
       }
-      if (this.amount < 1e-6 && !this.grip && this.aiming) this.putBack();
+      if (this.amount < 1e-6 && !this.holding && this.aiming) this.putBack();
     }
     if (this.stream.length) {
       const y = this.destinationY;
@@ -402,7 +402,7 @@ export class Pour extends Lab<PourLevel> {
       else this.tank += amount;
       this.splashed = this.age;
     }
-    if (this.received > 1e-6 || this.drain.length || this.age - this.splashed < 0.6 || this.grip) return;
+    if (this.received > 1e-6 || this.drain.length || this.age - this.splashed < 0.6 || this.holding) return;
     this.drainAt = -1;
     this.change(this.phase === 'return' ? 'home' : 'stone');
   }
@@ -411,14 +411,14 @@ export class Pour extends Lab<PourLevel> {
     if (this.phase === 'stone')
       return this.rockAt >= 0 && this.age - this.rockAt > 2.5 && Math.abs(this.indicated - 200) < 0.01;
     if (this.phase === 'short') {
-      if (this.elapsedPhase >= 2.4 && !this.grip) {
+      if (this.elapsedPhase >= 2.4 && !this.holding) {
         this.change('return');
         this.drainAt = this.age;
       }
       return false;
     }
     if (this.phase === 'home') {
-      if (this.assembled === 0 && !this.grip) this.change('pour');
+      if (this.assembled === 0 && !this.holding) this.change('pour');
       return false;
     }
     if (this.phase === 'return' || this.phase === 'fill') {
@@ -436,7 +436,7 @@ export class Pour extends Lab<PourLevel> {
       this.stream.length ||
       this.received < this.volume - 1e-6 ||
       this.beforeReturn ||
-      this.grip
+      this.holding
     )
       return false;
     this.tried.add(this.index);

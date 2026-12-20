@@ -122,7 +122,7 @@ export class Sources extends Lab<SourceLevel> {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) solid += f.solid(f.at(x, y));
       this.melted[j] = 1 - solid / 256;
     }
-    if (this.melted.every((f) => f >= 1) && !this.grip) this.reset();
+    if (this.melted.every((f) => f >= 1) && !this.holding) this.reset();
     return this.wrapped >= 0 && this.melted[1 - this.wrapped] === 1 && this.melted[this.wrapped] < 1;
   }
 }

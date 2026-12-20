@@ -193,7 +193,7 @@ export class Forge extends IceLab<ForgeLevel> {
   }
   advance() {
     if (this.failedAt !== undefined) {
-      if (!this.grip && this.age - this.failedAt > 2.25) this.retry();
+      if (!this.holding && this.age - this.failedAt > 2.25) this.retry();
       return false;
     }
     const done = super.advance();

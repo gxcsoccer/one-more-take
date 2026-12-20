@@ -117,7 +117,7 @@ export class States extends GridLab<StatesLevel> {
     }
   }
   private next() {
-    if (this.grip) return;
+    if (this.holding) return;
     this.stage++;
     this.movedAt = this.age;
     this.progress = 0;

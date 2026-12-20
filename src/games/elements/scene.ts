@@ -49,6 +49,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     sorting = sortBench(art, glass);
   return {
     select: art.select,
+    frame: () => ({ width: 1024, height: 768, inset: hud.height() }),
     start(id, intro) {
       const level = levels[id - 1];
       game = create(level, art.kit.assets);
@@ -56,8 +57,11 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       hud.reset(id);
     },
     input: {
+      pressed(held) {
+        if (held) guide = undefined;
+        game.pressed = held;
+      },
       down(p) {
-        guide = undefined;
         return game.down(p);
       },
       move(p) {

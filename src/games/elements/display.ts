@@ -82,6 +82,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
   });
   return {
     reset: hud.reset,
+    height: hud.height,
     remember(p: Lab) {
       book.save(p.level.id, p.won!.stars.filter(Boolean).length);
       hud.refresh();

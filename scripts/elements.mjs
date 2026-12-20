@@ -4,7 +4,7 @@ import { worldPlay } from '../src/kit/world-play.mjs';
 const world = process.argv[2] || 'heat';
 assert(['heat', 'matter'].includes(world));
 
-async function play({ page, base, load, record, wait, capture, tap, sw, finger, hold }) {
+async function play({ page, base, load, record, wait, capture, tap, board, grip }) {
   // The new storage keys coexist with earlier scene books on the same device.
   const earlier = ['bath', 'ice', 'mail'].map((id) => 'omt.scene.' + id + '.v1');
   await page.goto(base);
@@ -12,6 +12,7 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
     for (const id of ids) localStorage.setItem(id, JSON.stringify({ v: 1, entries: [], marker: id }));
   }, earlier);
   await load();
+  const { sw, finger, hold } = await board();
   const level = async (n, skip = 3400, pointer = page.touchscreen) => {
     const tab = 'nav button:nth-child(' + n + ')';
     await tap(tab, pointer);
@@ -211,7 +212,11 @@ async function play({ page, base, load, record, wait, capture, tap, sw, finger, 
     await level(7, 4250);
     await capture('7-a');
     await hold(396, 223, 122);
+    await grip(true);
     await hold(290, 438, 2450, '7-b', 4700, '7-crossing-held');
+    await wait(650);
+    await capture('7-thumb-held');
+    await grip(false);
     await wait(750);
     await hold(243, 244, 128);
     await hold(513, 545, 3960, '7-widen', 3200, '7-through-held');

@@ -245,7 +245,7 @@ export class Delivery extends GridLab<DeliveryLevel> {
     this.escape();
     while (this.leaks.length && this.age - this.leaks[0].start > 0.84) this.leaks.shift();
     const duration = this.escaping ? 1.62 : stages[0] + stages[1] + stages[2];
-    if (this.ride < duration || this.grip) return false;
+    if (this.ride < duration || this.holding) return false;
     if (this.successful) this.docks[this.bay] = this.current;
     else {
       this.tried.add(this.current);

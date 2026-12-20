@@ -189,7 +189,7 @@ export class Balance extends GridLab<BalanceLevel> {
     if (this.extra > 0 && (this.angle < -0.048 || (delta === 0 && this.pans.includes(1)))) this.seen = true;
     if (
       !this.seen ||
-      this.grip ||
+      this.holding ||
       this.open ||
       delta !== 0 ||
       Math.abs(this.angle) > 0.012 ||

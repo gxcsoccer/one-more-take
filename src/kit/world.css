@@ -110,16 +110,10 @@
   width: clamp(44px, 4vw, 54px);
 }
 @media (max-width: 975px) {
-  /* Keep both the bitmap and its pointer coordinates above the tabs. */
-  body.world:has(> nav.edge) {
-    position: relative;
-    height: calc(100% - 59px - env(safe-area-inset-bottom, 0px));
-    overflow: visible;
-  }
   .world nav.edge {
     right: 50%;
-    top: calc(100% + 2px);
-    bottom: auto;
+    top: auto;
+    bottom: 2px;
     transform: translateX(50%);
   }
 }

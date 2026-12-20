@@ -50,6 +50,11 @@ export abstract class Lab<L extends Level = Level> {
   readonly probe: Point;
   probeMoved = false;
   grip?: Grip;
+  // A declined thumb can stay down while another finger owns the drag.
+  pressed = false;
+  get holding() {
+    return this.pressed || !!this.grip;
+  }
   won?: { stars: Stars; at: number };
   elapsed = 0;
   age = 0;
@@ -218,7 +223,7 @@ export abstract class Lab<L extends Level = Level> {
   step() {
     this.age += dt;
     if (this.settled) return;
-    if (!this.grip) this.idle += dt;
+    if (!this.holding) this.idle += dt;
     if (!this.started) {
       this.idleStep();
       return;
@@ -227,7 +232,7 @@ export abstract class Lab<L extends Level = Level> {
     this.boost = clamp(this.boost + ((this.grip?.part === 'flame' ? 1 : -1) * dt) / 0.18);
     const complete = this.advance();
     if (this.channel >= 0) this.record(this.channel, this.reading());
-    if (complete && !this.grip && !this.won) {
+    if (complete && !this.holding && !this.won) {
       this.won = { stars: [true, this.bonus, this.stars()[2]], at: this.age };
     }
   }

@@ -177,7 +177,7 @@ export class Pressure extends GridLab<PressureLevel> {
   }
   advance() {
     if (this.won) return true;
-    if (!this.grip && !this.latched && this.rows && this.age >= this.returnAt) {
+    if (!this.holding && !this.latched && this.rows && this.age >= this.returnAt) {
       this.rise();
       this.returnAt = this.age + 3 * dt;
     }

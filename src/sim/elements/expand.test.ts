@@ -46,6 +46,18 @@ describe('Thermal expansion', () => {
     run(p, 3);
     expect(p.stage).toBe(1);
   });
+  it('waits for a second contact on empty glass after the moving finger lifts', () => {
+    const p = new Expand(expansion);
+    p.pressed = true;
+    expect(p.down({ x: 8, y: 756 })).toBe(false);
+    heat(p, 7);
+    expect(p.grip).toBeUndefined();
+    run(p, 3);
+    expect(p.stage).toBe(0);
+    p.pressed = false;
+    run(p, 0.2);
+    expect(p.stage).toBe(1);
+  });
   it('cannot cross a gap larger than the fully expanded bar', () => {
     const p = new Expand({ ...expansion, gap: 38 });
     heat(p, 14);

@@ -158,7 +158,7 @@ export class Expand extends GridLab<ExpandLevel> {
     } else this.reject(g.point, 'tube');
   }
   private next() {
-    if (this.grip) return;
+    if (this.holding) return;
     this.stage++;
     this.crossed = this.through = 0;
     this.pastMark = false;

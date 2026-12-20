@@ -268,7 +268,7 @@ export class Air extends Lab<AirLevel> {
       if (this.age - b.start > (b.origin.y - sea) / b.speed + 0.14) this.bubbles.splice(i, 1);
     }
     if (this.docked) {
-      if (this.grip) {
+      if (this.holding) {
         this.dockedAt += dt;
         return false;
       }
@@ -279,8 +279,8 @@ export class Air extends Lab<AirLevel> {
       return false;
     }
     if (this.wet) {
-      if (this.grip) {
-        this.wetAt = this.age;
+      if (this.holding) {
+        this.wetAt += dt;
         return false;
       }
       const t = this.age - this.wetAt;
@@ -309,7 +309,7 @@ export class Air extends Lab<AirLevel> {
       this.wetAt = this.age;
       this.reject(this.boat, 'paper-boat');
       this.soaked = true;
-    } else if (this.settling && !this.grip && near(this.centre, this.level.landing, 24)) {
+    } else if (this.settling && !this.holding && near(this.centre, this.level.landing, 24)) {
       this.centre = { ...this.level.landing };
       this.tilt = 0;
       this.equilibrium(false);
