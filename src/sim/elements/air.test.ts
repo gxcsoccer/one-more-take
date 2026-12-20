@@ -14,6 +14,15 @@ function dive(p: Air, dx = 0, dy = 241) {
   expect(p.down(start)).toBe(true);
   p.move({ x: start.x + dx, y: start.y + dy });
 }
+function right(p: Air) {
+  const [start, end] = p.guide();
+  expect(p.down(start)).toBe(true);
+  p.move(end);
+  hold(p, 0.24);
+  expect(p.docked).toBe(false);
+  p.up();
+  hold(p, 0.2);
+}
 describe('An upside down glass', () => {
   it('compresses a sealed pocket without losing air on a vertical dive', () => {
     const p = lab(),
@@ -30,7 +39,8 @@ describe('An upside down glass', () => {
     expect(((p.capacity - area(below(poly, p.line))) * p.pressure) / p.air).toBeCloseTo(1, 4);
     p.up();
     hold(p, 1.5);
-    expect(p.funnel).toBe(true);
+    expect(p.funnel || p.docked).toBe(false);
+    expect(p.centre.y).toBeLessThan(diving.landing.y - 40);
     expect(p.bonus).toBe(false);
   });
   it.each([1, -1])('releases air from the higher lip only after sufficient tilt (%s)', (sign) => {
@@ -40,13 +50,17 @@ describe('An upside down glass', () => {
     expect(p.bubbles).toHaveLength(0);
     expect(p.air).toBe(p.capacity);
     p.move({ x: diving.start.x + sign * 128, y: diving.landing.y - 178 });
-    hold(p, 0.46);
+    for (let t = 0; t < 0.46; t += dt) {
+      const count = p.bubbles.length;
+      p.step();
+      for (const b of p.bubbles.slice(count)) expect(b.origin).toEqual(p.high);
+      expect(Math.max(...p.sides.map((q) => q.y))).toBeLessThanOrEqual(diving.landing.y);
+    }
     expect(p.bubbles.length).toBeGreaterThan(1);
     expect(p.air).toBeLessThan(p.capacity);
     expect(p.high.y).toBeCloseTo(p.line, 2);
     expect(Math.max(...p.sides.map((q) => q.y))).toBeCloseTo(diving.landing.y, 4);
     for (const b of p.bubbles) {
-      expect(b.origin).toEqual(p.high);
       expect(b.origin.y).toBeGreaterThan(diving.outside);
     }
     expect(p.wet).toBe(false);
@@ -54,34 +68,67 @@ describe('An upside down glass', () => {
     p.up();
     hold(p, 0.6);
     expect(p.air).toBeCloseTo(left, 4);
+    expect(p.docked).toBe(false);
+    expect(Math.abs(p.tilt)).toBeGreaterThan(0.3);
+    right(p);
     expect(p.docked).toBe(true);
+    expect(p.air).toBeCloseTo(left, 4);
+    expect(p.bonus).toBe(true);
+    hold(p, 1.03);
+    expect(p.blend).toBeGreaterThan(0.1);
+    expect(p.blend).toBeLessThan(1);
+    hold(p, 0.7);
+    expect(p.funnel).toBe(true);
   });
-  it('does not pass a soaked boat and keeps the trial on recovery', () => {
+  it('does not reset a soaked boat while held, and can recover after release', () => {
     const p = lab();
     dive(p, 240, 198);
     hold(p, 0.54);
     expect(p.wet).toBe(true);
     expect(p.docked).toBe(false);
+    const angle = p.tilt,
+      at = { ...p.centre };
+    hold(p, 4.5);
+    p.move(diving.start);
+    expect(p.grip?.part).toBe('cup');
+    expect(p.wet).toBe(true);
+    expect(p.tilt).toBe(angle);
+    expect(p.centre).toEqual(at);
     p.up();
     hold(p, 3);
     expect(p.wet).toBe(false);
     expect(p.funnel).toBe(false);
     expect(p.air).toBeCloseTo(p.capacity, 4);
     expect(p.centre).toEqual(diving.start);
-    expect(p.bonus).toBe(true);
+    expect(p.bonus).toBe(false);
+    dive(p, -127);
+    hold(p, 0.5);
+    p.up();
+    right(p);
+    expect(p.docked).toBe(true);
+    expect(p.bonus).toBe(false);
   });
   it('keeps a blocked funnel full until vented and tracks both water and displaced air', () => {
     const p = lab();
     dive(p, 127);
     hold(p, 0.4);
     p.up();
+    right(p);
     hold(p, 6);
     expect(p.funnel).toBe(true);
     expect(p.sample).toBe(diving.sample);
     expect(p.volume + p.transit).toBe(0);
     expect(p.escaped).toHaveLength(0);
-    expect(p.down(p.inlet)).toBe(false);
-    expect(p.refusal?.icon).toBe('hatch');
+    expect(p.down(p.inlet)).toBe(true);
+    p.up(true);
+    expect(p.observation).toEqual([0, 2]);
+    for (const point of [p.inlet, { x: 500, y: 646 }]) {
+      expect(p.down(point)).toBe(true);
+      hold(p, 0.24);
+      p.up();
+    }
+    expect(p.observation).toEqual([2, 2]);
+    expect(p.volume).toBe(0);
     expect(p.down(p.vent)).toBe(true);
     p.up();
     for (let k = 0; k < 260; k++) {

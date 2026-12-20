@@ -52,7 +52,11 @@ describe('First gestures', () => {
         expect(p.observation).toEqual([1, 3]);
         expect(p.load).toBe(0);
       }
-      if (p instanceof Air) expect(p.bonus && p.docked).toBe(true);
+      if (p instanceof Air) {
+        expect(p.lightEnough).toBe(true);
+        expect(p.docked || p.wet).toBe(false);
+        expect(p.tilt).toBeGreaterThan(0.25);
+      }
       if (p instanceof Pressure) expect(p.ready && p.bonus).toBe(true);
       if (p instanceof Balance) expect(p.bonus && p.open).toBe(true);
       if (p instanceof Pour) {

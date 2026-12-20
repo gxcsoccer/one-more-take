@@ -57,7 +57,7 @@ export const diving: AirLevel = {
   resultY: 534,
   goalIcon: 'paper-boat',
   bonusIcon: 'bubble',
-  observationIcon: 'vent',
+  observationIcon: 'bottle',
   outside: 270,
   start: { x: 512, y: 422 },
   landing: { x: 512, y: 663 },

@@ -2,6 +2,7 @@ import type { Air } from '../../sim/elements/air';
 import { smooth, clamp, mix } from '../../sim/elements/lab';
 import { arc, glow, layer, type Art, type Brush } from './art';
 import { jet, pourGlass } from './pour';
+import { readingCue } from './instruments';
 
 export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
   const { draw } = art;
@@ -12,8 +13,27 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     const { x, y } = p.centre;
     const { landing, outside } = p.level;
     draw(c, 'landing', landing.x, landing.y);
-    if (!p.docked) {
-      for (const dx of [-p.lip, p.lip]) glow(c, landing.x + dx, landing.y, 43, '255,215,107', 0.27);
+    if (!p.docked && !p.wet) {
+      const ready = p.lightEnough;
+      c.save();
+      c.translate(landing.x, landing.y);
+      c.setLineDash([9, 9]);
+      c.strokeStyle = ready ? '#fff4ad' : '#cbebf6a8';
+      c.lineWidth = ready ? 3 : 2.2;
+      c.beginPath();
+      c.moveTo(-p.lip, 0);
+      c.lineTo(-108, -325);
+      c.quadraticCurveTo(-106, -364, -76, -364);
+      c.lineTo(76, -364);
+      c.quadraticCurveTo(106, -364, 108, -325);
+      c.lineTo(p.lip, 0);
+      c.stroke();
+      c.setLineDash([]);
+      for (const dx of [-p.lip, p.lip]) {
+        glow(c, dx, 0, 43, '255,215,107', ready ? 0.43 : 0.18);
+        arc(c, dx, 0, 16, ready ? '#ffdf7c' : '#ffe6a6b5', 2.4);
+      }
+      c.restore();
     }
     const a = p.tilt,
       line = p.line - y;
@@ -66,6 +86,35 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
       arc(c, 0, -376, 4.5, '#fff5ab', 5);
     }
     c.restore();
+    if (!p.docked && !p.wet) {
+      // A sideways sweep releases air. Once the base is lit the arrow
+      // leads the crown back to level, leaving the waterline unobscured.
+      const [from, to] = p.guide();
+      const d = Math.hypot(to.x - from.x, to.y - from.y);
+      if (d > 27) {
+        c.save();
+        c.translate(from.x, from.y);
+        c.rotate(Math.atan2(to.y - from.y, to.x - from.x));
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.shadowColor = '#12334f';
+        c.shadowBlur = 5;
+        const dest = Math.min(d, 94);
+        c.beginPath();
+        c.moveTo(12, 0);
+        c.lineTo(dest, 0);
+        c.moveTo(dest - 12, -10);
+        c.lineTo(dest, 0);
+        c.lineTo(dest - 12, 10);
+        c.lineWidth = 8;
+        c.strokeStyle = '#16405faa';
+        c.stroke();
+        c.lineWidth = 4;
+        c.strokeStyle = '#fff6b4';
+        c.stroke();
+        c.restore();
+      }
+    }
     if (!reduced.matches)
       for (const [i, q] of p.sides.entries()) {
         const top = p.local({ x: (i ? 1 : -1) * 109, y: -358 });
@@ -137,6 +186,11 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     draw(c, 'stopper', stopper.x, stopper.y, 1.3);
     if (!p.open) glow(c, vent.x, vent.y, 71, '255,205,87', 0.38);
     draw(c, p.open ? 'open' : 'hatch', vent.x, vent.y, 1.1);
+    for (const g of p.gauges) {
+      if (p.grip?.gaugeId === g.id || p.observedSites.has(g.id))
+        glow(c, g.x, g.y, 95, g.id ? '255,211,115' : '149,249,255', p.grip?.gaugeId === g.id ? 0.54 : 0.18);
+      readingCue(c, p, g);
+    }
     if (p.open) {
       for (const time of p.escaped) {
         const k = (p.age - time) * 309;
@@ -147,5 +201,18 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
       }
     }
   }
-  return (c: Brush, p: Air) => (p.funnel ? funnel(c, p) : diving(c, p));
+  return (c: Brush, p: Air) => {
+    const t = p.blend;
+    c.save();
+    const alpha = c.globalAlpha;
+    if (t < 1) {
+      c.globalAlpha = alpha * (1 - t);
+      diving(c, p);
+    }
+    if (t > 0) {
+      c.globalAlpha = alpha * t;
+      funnel(c, p);
+    }
+    c.restore();
+  };
 }

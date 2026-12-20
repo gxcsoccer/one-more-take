@@ -79,6 +79,9 @@ export abstract class Lab<L extends Level = Level> {
   get gauges(): Gauge[] {
     return [];
   }
+  protected gaugeAt(p: Point) {
+    return this.gauges.find((g) => near(p, g, 51));
+  }
   get comparison(): [number, number] {
     return [Number(this.bonus), 1];
   }
@@ -135,7 +138,7 @@ export abstract class Lab<L extends Level = Level> {
       (near(p, dial, 52) ||
         near(p, this.probe, 22) ||
         near(p, { x: (dial.x + this.probe.x) / 2, y: (dial.y + this.probe.y) / 2 }, 34));
-    const gauge = this.gauges.find((g) => near(p, g, 51));
+    const gauge = this.gaugeAt(p);
     const fire = this.level.burner;
     const heat = fire && this.onBurner(p, fire);
     this.refusal = undefined;
