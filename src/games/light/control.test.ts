@@ -31,6 +31,7 @@ describe('light gestures', () => {
         expect(solved, 'example of ' + stage.axis).toBe(false);
         expect([p.moves, p.elapsed, p.held, p.result]).toEqual([0, 0, 0, undefined]);
         expect(p.frame).toEqual(stage.start);
+        expect(p.observed).toEqual([false, false]);
       }
   });
   it('separates the two grips, keeps both silhouettes on the screen and starts with a gap', () => {
@@ -98,16 +99,25 @@ describe('light gestures', () => {
     }
     expect(p.result?.stars).toEqual([true, true, true]);
   });
-  it('keeps the precision and clock stars through extra drags and a long exploration', () => {
+  it('a fast, accurate match in only one direction does not earn a comparison', () => {
+    const p = new Trial({ ...levels[0], stages: levels[0].stages.slice(0, 1) });
+    p.started = true;
+    p.set(p.stage.goal.lamp.z);
+    for (let i = 0; i < 61; i++) p.tick();
+    expect(p.observed).toEqual([false, true]);
+    expect(p.result?.stars).toEqual([true, true, false]);
+  });
+  it('awards all three stars on the first correct attempt even after exploring every stage at length', () => {
     const p = new Trial(levels[0]);
     p.moves = 100;
     for (const [i, s] of p.level.stages.entries()) {
       p.started = true;
-      if (i !== 1) for (let k = 0; k < 2640; k++) p.tick();
+      for (let k = 0; k < 3600; k++) p.tick();
       p.set(s.goal.lamp.z);
       for (let k = 0; k < 95; k++) p.tick();
+      expect(p.observed).toEqual([i >= 1, true]);
     }
-    expect(p.elapsed).toBeGreaterThan(p.level.par);
+    expect(p.elapsed).toBeGreaterThan(180);
     expect(p.result?.stars).toEqual([true, true, true]);
   });
 });

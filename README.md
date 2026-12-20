@@ -8,7 +8,7 @@ A collection of Singapore Primary 4 science games for landscape touch screens.
 
 **Light · Shadows and sight** opens at `?scene=light`. Drag the lamp, slide the post or screen, turn a cut-out, join two shadows and compare clear, frosted and opaque materials. Match the outline for a second. In the last two levels, follow the rays to the eye and protect a colour print from bright light. Use `?scene=light&level=5` to start at the two rails.
 
-The check star rewards finishing. Aim for the centre of the target in each stage to earn the precision star. Beat the stopwatch in any one stage for the third star. A new stage starts its own clock on your first move. Extra drags never subtract stars. The result shows your least precise match and fastest stage beside their goals. Five optional questions in English and Chinese follow level eight.
+The check star rewards finishing. Aim for the centre of the target in each stage to earn the precision star. The eye star lights up as you compare two effects. Look for the shadow moving left and right, growing and shrinking, or changing from a disc to a line. The two symbols under the eye light up separately. Take your time and try as many moves as you like. The results show your least precise match and how many observations you made. Five optional questions in English and Chinese follow level eight.
 
 [Light room](docs/art/light.webp) · [Light art guide](public/assets/light/style.md)
 

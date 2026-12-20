@@ -57,6 +57,34 @@ describe('the shape of the shadow', () => {
     for (let i = 0; i < 10; i++) p.tick();
     expect(p.frame.pieces[0].opacity).toBeCloseTo(0.46);
   });
+  it('counts both rails independently and keeps observations through retries', () => {
+    const p = new Trial(levels[4]);
+    p.started = true;
+    p.set(135, 0);
+    p.tick();
+    expect(p.observed).toEqual([true, false]);
+    p.set(p.stage.start.pieces[0].d, 0);
+    p.tick();
+    p.set(328, 1);
+    p.tick();
+    expect(p.compared).toBe(true);
+    expect(p.matched).toBe(false);
+  });
+  it('compares the post only after its shadow has settled on the new material', () => {
+    const p = new Trial(levels[5]);
+    p.started = true;
+    p.cycle(0);
+    p.tick();
+    expect(p.observed).toEqual([false, false]);
+    for (let i = 0; i < 10; i++) p.tick();
+    expect(p.observed).toEqual([true, false]);
+    p.cycle(0);
+    for (let i = 0; i < 10; i++) p.tick();
+    expect(p.observed).toEqual([true, false]);
+    p.cycle(0);
+    for (let i = 0; i < 10; i++) p.tick();
+    expect(p.compared).toBe(true);
+  });
   it('can solve every stage by the given controls, never at rest', () => {
     for (const level of levels) {
       const p = new Trial(level);

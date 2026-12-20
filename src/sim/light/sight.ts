@@ -203,6 +203,21 @@ export class Sight extends Run<Route> {
   protected changeStage() {
     this.resetDemo();
   }
+  get comparison(): 'shade' | 'sight' {
+    return this.room.photo ? 'shade' : 'sight';
+  }
+  protected observe() {
+    const { paths, safe } = this.state;
+    if (this.room.photo) {
+      const ball = this.stage.targets.findIndex((t) => t.kind === 'sphere');
+      this.notice(!!paths[ball]?.seen, safe && this.bleached === 0);
+    } else {
+      this.notice(
+        paths.some((q) => q.self && q.seen),
+        paths.some((q) => !q.self && q.seen)
+      );
+    }
+  }
   protected step() {
     this.bleached = clamp(this.bleached + dt * (this.state.safe ? -1 / 0.32 : 1 / 0.21));
     this.state.paths.forEach((v, i) => {

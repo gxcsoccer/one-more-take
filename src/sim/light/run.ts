@@ -6,7 +6,6 @@ export type Outcome = { stars: boolean[]; seconds: number; moves: number; accura
 export interface Plan<T> {
   id: number;
   stages: T[];
-  par: number;
   objectives: string[];
 }
 
@@ -25,8 +24,7 @@ export abstract class Run<T> {
   lit = 0;
   result?: Outcome;
   stageTime = 0;
-  playing = 0;
-  fastest = Infinity;
+  readonly observed = [false, false];
   next = 0;
   started = false;
   showing = false;
@@ -34,9 +32,15 @@ export abstract class Run<T> {
   get stage() {
     return this.level.stages[this.index];
   }
-  get budget() {
-    return Math.ceil(this.level.par / this.level.stages.length);
+  get compared() {
+    return this.observed.every(Boolean);
   }
+  protected notice(first: boolean, second: boolean) {
+    this.observed[0] ||= first;
+    this.observed[1] ||= second;
+  }
+  abstract get comparison(): 'slide' | 'height' | 'turn' | 'pair' | 'material' | 'sight' | 'shade';
+  protected abstract observe(): void;
   abstract get matched(): boolean;
   abstract get accuracy(): number;
   protected abstract changeStage(): void;
@@ -48,7 +52,7 @@ export abstract class Run<T> {
     this.next = 0;
     if (this.index + 1 === this.level.stages.length) {
       this.result = {
-        stars: [true, this.precision >= bullseye, this.fastest <= this.budget],
+        stars: [true, this.precision >= bullseye, this.compared],
         seconds: Math.round(this.elapsed * 10) / 10,
         moves: this.moves,
         accuracy: this.precision,
@@ -56,7 +60,7 @@ export abstract class Run<T> {
       return;
     }
     this.index++;
-    this.lit = this.held = this.best = this.idle = this.stageTime = this.playing = 0;
+    this.lit = this.held = this.best = this.idle = this.stageTime = 0;
     this.started = false;
     this.changeStage();
   }
@@ -75,18 +79,18 @@ export abstract class Run<T> {
     if (this.showing) return;
     if (this.started) {
       this.elapsed += dt;
-      this.playing += dt;
+      // Count the visible effects of the player's own actions. The guide
+      // cannot collect an observation, and neither time nor retries cost one.
+      if (!this.compared) this.observe();
     }
     this.lit = clamp(this.lit + dt * (this.matched ? 1 / 0.16 : -1 / 0.1));
     if (!this.matched || !this.started) return;
     this.held += dt;
     this.best = Math.max(this.best, this.accuracy);
     if (this.held + 1e-8 < 1) return;
-    // Precision uses the best aim in each completed hold. A single quick
-    // stage earns the clock. Extra drags cannot take it away.
+    // Precision uses the best aim in each completed hold.
     this.aims.push(this.best);
     this.precision = Math.min(this.precision, this.best);
-    this.fastest = Math.min(this.fastest, this.playing);
     if (pressed || this.index + 1 < this.level.stages.length) this.next = this.age + 0.45;
     else this.advance();
   }

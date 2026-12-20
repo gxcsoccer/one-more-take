@@ -119,6 +119,7 @@ try {
     assert.equal(record.best, 3);
     assert.deepEqual(record.last.stars, [true, true, true]);
     assert.equal(await page.locator('.finish').isVisible(), true);
+    assert.match(await page.locator('.finish > img').getAttribute('alt'), /observations 2 of 2/);
     await shot(n + '-finish');
     console.log('Light', n, record.last.moves, 'moves, accuracy', record.last.accuracy);
     if (n < 8) {

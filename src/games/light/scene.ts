@@ -198,9 +198,9 @@ async function run() {
       game.level.stages.length +
       ' stages, accuracy ' +
       Math.floor(result.accuracy * 100) +
-      '%, fastest stage ' +
-      game.fastest.toFixed(1) +
-      ' s';
+      '%, observations ' +
+      game.observed.filter(Boolean).length +
+      ' of 2';
     replay.replaceChildren(art.images.replay.cloneNode());
     const lastLevel = game.level.id === levels.length;
     next.setAttribute('aria-label', lastLevel ? 'Challenge' : 'Next');

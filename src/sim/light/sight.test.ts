@@ -85,6 +85,25 @@ describe('straight light paths to the eye', () => {
     expect(p.state.clear).toBe(true);
     expect(p.held).toBe(0);
     expect(p.result).toBeUndefined();
+    expect(p.observed).toEqual([false, false]);
+  });
+  it('the eye badge distinguishes direct light from reflection, and a visible ball from a recovered print', () => {
+    const room = new Sight(sightLevels[0]);
+    room.started = true;
+    room.move('lamp', room.stage.demo[0]);
+    room.tick();
+    expect(room.observed).toEqual([true, false]);
+    room.move('lamp', routes[0][0][0]);
+    room.tick();
+    expect(room.compared).toBe(true);
+
+    const photo = new Sight(sightLevels[1]);
+    photo.started = true;
+    photo.move('shield', routes[1][0][0]);
+    photo.tick();
+    expect(photo.observed).toEqual([true, false]);
+    for (let i = 0; i < 22; i++) photo.tick();
+    expect(photo.compared).toBe(true);
   });
   it('previews the other sight gestures without giving away the answer', () => {
     for (const l of sightLevels)

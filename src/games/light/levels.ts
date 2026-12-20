@@ -97,17 +97,15 @@ function material(a: number, b: number, x: number, y: number): Task {
 }
 const edge = Math.PI / 2;
 export const levels: Level[] = [
-  { id: 1, objectives: ['L02'], par: 75, stages: [slide(54, -18.5), slide(-18.5, 69), slide(69, -74)] },
+  { id: 1, objectives: ['L02'], stages: [slide(54, -18.5), slide(-18.5, 69), slide(69, -74)] },
   {
     id: 2,
     objectives: ['L04', 'L05', 'I03'],
-    par: 95,
     stages: [experiment('lamp', 0, twice, 60), experiment('rise', 60, 101, twice), experiment('lamp', twice, 122, 101)],
   },
   {
     id: 3,
     objectives: ['L04', 'L05', 'I03'],
-    par: 100,
     stages: [
       experiment('object', 360, 174, 594),
       experiment('wall', 594, 451, 174),
@@ -118,14 +116,12 @@ export const levels: Level[] = [
   {
     id: 4,
     objectives: ['L03'],
-    par: 95,
     stages: [turn(2, 0.6, 0, 0), turn(0, 0, 0, edge), turn(0, edge, 1, 0), turn(1, 0, 2, 0)],
   },
   {
     id: 5,
     objectives: ['L03'],
-    par: 105,
     stages: [pair(191, 266, 78, 360), pair(78, 360, 130, 328), pair(130, 328, 88, 270)],
   },
-  { id: 6, objectives: ['L02'], par: 100, stages: [material(2, 0, 0, 1), material(0, 1, 1, 0), material(1, 0, 2, 1)] },
+  { id: 6, objectives: ['L02'], stages: [material(2, 0, 0, 1), material(0, 1, 1, 0), material(1, 0, 2, 1)] },
 ];

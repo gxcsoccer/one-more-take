@@ -67,6 +67,7 @@ export class Trial extends Run<Task> {
   target;
   shadows;
   score = 0;
+  private startHeight: number;
   private sample = mask();
   private goal = mask();
   private fades = new Map<number, { from: number; to: number; at: number }>();
@@ -99,12 +100,7 @@ export class Trial extends Run<Task> {
     this.lit = 0;
   }
   get measuring() {
-    return (
-      this.stage.axis === 'object' ||
-      this.stage.axis === 'wall' ||
-      this.stage.axis === 'lamp' ||
-      this.stage.axis === 'rise'
-    );
+    return this.comparison === 'height';
   }
   get matched() {
     if (this.material) return this.fades.size === 0 && this.score > 0.99;
@@ -126,6 +122,7 @@ export class Trial extends Run<Task> {
     this.frame = structuredClone(this.stage.start);
     this.target = project(this.stage.goal);
     this.shadows = project(this.frame);
+    this.startHeight = this.height;
     expose(this.target, this.goal);
     this.refresh();
   }
@@ -165,6 +162,37 @@ export class Trial extends Run<Task> {
     this.target = project(this.stage.goal);
     expose(this.target, this.goal);
     this.resetDemo();
+    this.startHeight = this.height;
+  }
+  get comparison() {
+    const { axis } = this.stage;
+    return axis === 'lamp' || axis === 'rise' || axis === 'object' || axis === 'wall' ? 'height' : axis;
+  }
+  protected observe() {
+    const { start } = this.stage;
+    const [a, b] = this.frame.pieces;
+    switch (this.comparison) {
+      case 'slide':
+        // A stationary post casts its shadow opposite to the lamp's travel.
+        this.notice(this.frame.lamp.z > start.lamp.z, this.frame.lamp.z < start.lamp.z);
+        break;
+      case 'height':
+        this.notice(this.height > this.startHeight, this.height < this.startHeight);
+        break;
+      case 'turn':
+        if (a.sprite === 'cut-disc') {
+          const xs = this.shadows[0].shadow.map((point) => point.x);
+          const aspect = (Math.max(...xs) - Math.min(...xs)) / this.height;
+          this.notice(aspect >= 0.9, aspect <= 0.15);
+        }
+        break;
+      case 'pair':
+        this.notice(a.d !== start.pieces[0].d, b.d !== start.pieces[1].d);
+        break;
+      case 'material':
+        if (!this.fades.has(0)) this.notice(materialOf(a) === 0, materialOf(a) === 2);
+        break;
+    }
   }
   protected step() {
     if (this.fades.size) {

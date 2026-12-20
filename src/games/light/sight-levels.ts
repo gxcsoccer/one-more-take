@@ -46,12 +46,11 @@ function night(tools: Route['tools'], x: number, y: number, top: number, h: numb
   };
 }
 export const sightLevels: SightLevel[] = [
-  { id: 7, sight: true, objectives: ['L01'], par: 92, stages: seeing },
+  { id: 7, sight: true, objectives: ['L01'], stages: seeing },
   {
     id: 8,
     sight: true,
     objectives: ['L01', 'L02', 'I04'],
-    par: 110,
     stages: [
       night(['shield'], 470, 576, 341, 143, [{ x: 746, y: 555 }]),
       night(['lamp'], 514, 414, 493, 108, [{ x: 495, y: 454 }]),
