@@ -86,6 +86,7 @@ describe('World frame insets', () => {
     );
     const unit = Math.min(w / board.width, (h - top - bottom) / board.height);
     expect(v.unit).toBeCloseTo(unit);
+    expect(v.playBottom / 2).toBeCloseTo(h - bottom);
     expect(v.left / 2).toBeCloseTo((w - board.width * unit) / 2);
     expect(v.top / 2).toBeCloseTo(top + (h - top - bottom - board.height * unit) / 2);
   });

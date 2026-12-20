@@ -11,6 +11,8 @@ export interface View {
   unit: number;
   left: number;
   top: number;
+  // Last usable row before the bottom inset, in bitmap pixels.
+  playBottom: number;
 }
 interface Frame {
   width: number;
@@ -30,7 +32,8 @@ export function worldView(frame: Frame, { width, height, clientWidth: w, clientH
   const scale = Math.min(width / frame.width, box / frame.height);
   const left = frame.anchor ? width * frame.anchor.x : (width - frame.width * scale) / 2;
   const top = (edge * height) / h + (frame.anchor ? box * frame.anchor.y : (box - frame.height * scale) / 2);
-  return { width, height, left, top, scale, unit: (scale * w) / width };
+  const playBottom = (edge * height) / h + box;
+  return { width, height, left, top, scale, unit: (scale * w) / width, playBottom };
 }
 
 interface World {

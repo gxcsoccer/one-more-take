@@ -141,7 +141,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     if (!r || t < 0.52) return;
     const x = left + v.width / v.scale - 142 * size;
     // The extra row is reserved only when the world has a visible trace.
-    const y = r.y ?? top + v.height / v.scale - 214 * size;
+    const y = r.y ?? top + v.playBottom / v.scale - 214 * size;
     const rowY = r.detail ? -73 : 0;
     c.save();
     c.translate(x, y);
@@ -167,8 +167,8 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
   // the tabs may have moved from top to bottom or wrapped to two rows.
   function height() {
     const r = row.getBoundingClientRect();
-    const h = document.documentElement.clientHeight;
-    return r.top < h - r.bottom ? { top: r.bottom, bottom: 0 } : { top: 0, bottom: h - r.top };
+    const h = document.body.clientHeight;
+    return r.top < h - r.bottom ? { top: r.bottom, bottom: 0 } : { top: 0, bottom: Math.max(0, h - r.top) };
   }
   return { reset, refresh, draw, height };
 }
