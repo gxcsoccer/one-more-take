@@ -6,15 +6,15 @@ A collection of Singapore Primary 4 science games for landscape touch screens.
 
 [Daylight](docs/art/grow.webp) · [Dusk](docs/art/grow-dusk.webp) · [Art guide](public/assets/grow/style.md)
 
-**Heat** opens at `?scene=heat`. Connect a bar to the flame, move the thermometer and compare the two traces. The eight experiments include a hand-drawn metal path, protecting wax, a blanket, equal cups, mixing, expansion and changing the state of a sample of water.
+**Heat** opens at `?scene=heat`. Watch which end of the wooden bridge heats up, swap in a metal bar and measure both ends. Across eight experiments you can draw a copper path, protect a wax castle, wrap ice in a blanket, compare three cups, mix water, expand a metal ring and inflate a soap film. The last experiment follows one sample of water through melting, boiling and freezing.
 
 [Heat artwork](docs/art/heat.webp) · [Heat guide](public/assets/heat/style.md)
 
-**Matter** opens at `?scene=matter`. Try a solid against an opening. Pour the same water through three shapes and read the measuring cylinder. The seven experiments also include a diving bell, a vented funnel, two pistons, a balance and a delivery belt.
+**Matter** opens at `?scene=matter`. Test rigid solids against a round pipe, carry water through three different vessels and measure a stone by the water it displaces. The remaining experiments take you from a diving bell and a vented funnel to two pistons, a balance and a delivery belt.
 
 [Matter artwork](docs/art/matter.webp) · [Matter guide](public/assets/matter/style.md)
 
-Add `&level=4` to a world link to start on its fourth level. Tap anywhere to interrupt the demonstration. The three stars reward reaching the goal, making a comparison or protecting an object, and time. Each of these two worlds ends with six optional questions in English and Chinese. The device keeps first answers, the best stars, the latest run and the player’s own question.
+Add `&level=4` to a world link to start on its fourth level. Tap to interrupt a demonstration. In Heat and Matter you can earn all three stars on the first try. Complete the experiment, make the comparison or protect the object, and investigate the marked readings or samples. Take as long as you like. Each world ends with six optional questions in English and Chinese. A miss gives a hint. A correct answer reveals the explanation. This device keeps the best stars, first answers, completed questions and your own question.
 
 ## Earlier scenes
 
@@ -61,7 +61,7 @@ npm run smoke
 
 The Grow check opens the built game in Chrome, plays six levels using touch and mouse input, answers the challenge and checks the saved stars. Its screenshots are in `qa-out/grow/`.
 
-The two Elements checks play the production canvas in Chrome with a controlled animation clock, save all 45 stars across the two worlds and verify mistakes, a bilingual retry and a note after reload. The screenshots go to `qa-out/heat/` and `qa-out/matter/`. These routes use simulated touch and mouse events. They cannot measure a child's completion time or verify a physical iPad.
+The two Elements checks play the production canvas in Chrome with a controlled animation clock, earn all 45 stars across both worlds and verify bilingual hints, first answers after a retry, the return to the level strip and a saved note after reload. The screenshots go to `qa-out/heat/` and `qa-out/matter/`. These routes use simulated touch and mouse events. They cannot measure a child's completion time or verify a physical iPad.
 
 The playthrough for the four earlier scenes starts a local Vite server and checks the slate, lighting and shadows, seven stunts, predictions, saved records and replay.
 

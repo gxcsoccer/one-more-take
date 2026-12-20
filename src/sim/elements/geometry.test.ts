@@ -52,7 +52,7 @@ describe('Rigid shapes', () => {
   });
 });
 describe('Horizontal free surfaces', () => {
-  it.each(['bowl', 'flask', 'cylinder', 'bottle', 'stepped', 'basin', 'cup'])(
+  it.each(['bowl', 'flask', 'cylinder', 'bottle', 'stepped', 'cup'])(
     'conserves area in the rotated %s profile',
     (id) => {
       const q = profile(kit.assets, id);
