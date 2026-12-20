@@ -27,7 +27,7 @@ body.light {
   outline-offset: -2px;
 }
 .light button:not(.challenge *):active {
-  transform: scale(0.94);
+  filter: brightness(1.35);
 }
 .light nav {
   position: absolute;
@@ -119,7 +119,7 @@ body.light {
     left: max(6px, env(safe-area-inset-left));
   }
 }
-@media (max-width: 619px) {
+@media (max-width: 559px) {
   .light nav {
     left: 50%;
   }
@@ -164,7 +164,14 @@ body.light {
     height: 45px;
   }
 }
-@media (max-width: 619px) {
+@media (min-width: 560px) and (max-width: 619px) {
+  .light nav {
+    left: auto;
+    right: 56px;
+    transform: none;
+  }
+}
+@media (max-width: 559px) {
   .light nav {
     top: max(59px, env(safe-area-inset-top));
   }

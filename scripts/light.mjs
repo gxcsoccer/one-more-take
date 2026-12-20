@@ -339,6 +339,29 @@ try {
   await retry.tap();
   await ready();
   assert.equal(await page.locator('nav button[aria-current]').textContent(), '4');
+  // Tapping a tab must not shrink its hit area. Include a short landscape
+  // phone and the wrapped navigation on a narrow portrait screen.
+  for (const [width, height] of [
+    [568, 320],
+    [320, 700],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await wait(180);
+    const target = await page.locator('nav button:nth-child(4)').boundingBox();
+    await touch('touchStart', [target.x + 22, target.y + 22]);
+    const sizes = await page.locator('nav button,#again').evaluateAll((items) =>
+      items.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.width, r.height, r.left, r.right];
+      })
+    );
+    assert(
+      sizes.every(([w, h, l, r]) => w >= 44 && h >= 44 && l >= 0 && r <= width),
+      JSON.stringify(sizes)
+    );
+    await touch('touchCancel');
+    await shot('tabs-' + width);
+  }
   assert.deepEqual(errors, []);
   console.log('Light: eight three-star records, bilingual challenge, note, replay and first answers verified');
 } finally {

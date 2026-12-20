@@ -60,6 +60,7 @@ async function run() {
     carry = 0,
     raf = 0,
     request = 0,
+    badgeScale = 1,
     finger: number | undefined;
   function queue() {
     if (!document.hidden && !raf) raf = requestAnimationFrame(loop);
@@ -80,8 +81,14 @@ async function run() {
     const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3300000 / (w * h)));
     const width = (canvas.width = Math.round(w * dpr)),
       height = (canvas.height = Math.round(h * dpr));
-    const scale = Math.min(width / 1024, height / 768);
-    view = { width, height, scale, x: (width - 1024 * scale) / 2, y: (height - 768 * scale) / 2 };
+    // Leave room for the actual tabs on short screens. The playable
+    // subjects occupy y=54..744. Keep input and drawing in the same view.
+    const bar = nav.getBoundingClientRect();
+    const top = (bar.bottom + 5) * dpr;
+    const scale = Math.min(width / 1024, height / 768, Math.max(1, height - top) / (744 - 54));
+    const y = Math.max((height - 768 * scale) / 2, top - 54 * scale);
+    view = { width, height, scale, x: (width - 1024 * scale) / 2, y };
+    badgeScale = Math.min(1, (bar.top >= 55 ? w - 66 : bar.left - 14) / 240);
     c.setTransform(scale, 0, 0, scale, view.x, view.y);
     last = 0;
     queue();
@@ -227,9 +234,8 @@ async function run() {
       c.resetTransform();
       const w = canvas.clientWidth;
       const dpr = view.width / w;
-      const s = w < 620 ? Math.min(1, (w - 66) / 240) : Math.min(1, w / 864);
       c.translate(10 * dpr, (w <= 720 ? 3 : 8) * dpr);
-      c.scale(s * dpr, s * dpr);
+      c.scale(badgeScale * dpr, badgeScale * dpr);
       drawBadges(c, art, game);
       c.restore();
     }
