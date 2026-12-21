@@ -31,16 +31,18 @@ export function balance(c: Brush, art: Art, p: Balance) {
       b = p.ball(i);
     draw(c, 'pan', q.x, q.y);
     if (typeof p.grip?.part === 'number') glow(c, q.x, p.floor(i), 103, '255,211,97', 0.31, 0.32);
-    const inflated = i === 0 && p.extra > 0;
-    draw(c, inflated ? 'inflated' : 'soft-ball', b.x, b.y, 0.85, inflated ? p.ballHeight : 0.85);
-    if (i === 0 && p.full) {
+    // Identical external volume, including when the left ball is soft.
+    // The pressure marks firm up, the outline never grows.
+    draw(c, 'inflated', b.x, b.y, 0.85, 0.85);
+    if (i === 0) {
       c.save();
       if (p.resistance) glow(c, b.x, b.y, 99, '255,118,51', 0.45);
-      arc(c, b.x, b.y, 62, p.resistance ? '#ffae62' : '#fff9aa', p.resistance ? 4 : 2);
+      arc(c, b.x, b.y, 62, '#1640569c', 3);
+      arc(c, b.x, b.y, 62, p.resistance ? '#ffae62' : '#fff9aa', 4, p.firmness);
       for (let j = 0; j < 5; j++) {
         const x = b.x + (j - 2) * 16;
         dot(c, '#163e4d', x, b.y + 7, 6.5);
-        dot(c, '#ffe497', x, b.y + 7, 4.2);
+        if (j < p.extra) dot(c, '#ffe497', x, b.y + 7, 4.2);
       }
       c.restore();
     }
@@ -55,7 +57,39 @@ export function balance(c: Brush, art: Art, p: Balance) {
   c.strokeStyle = '#a4e8df91';
   c.lineWidth = 2;
   c.stroke();
-  const tint = p.balanced ? '#adffb4' : '#e7ffff';
+  const tint = p.balanced ? '#adffb4' : p.comparison[0] > 5 ? '#ffb578' : '#e7ffff';
+  // Keep both parts of the goal beside one another as the pans move.
+  c.save();
+  c.translate(512, 92);
+  c.fillStyle = '#0d394adb';
+  c.beginPath();
+  c.roundRect(-135, -44, 270, 87, 39);
+  c.fill();
+  draw(c, 'inflated', -82, 0, 0.48);
+  for (let i = 0; i < 5; i++) {
+    const x = -82 + 12 * (i - 2);
+    dot(c, '#123947', x, 3, 5.5);
+    if (i < p.extra) dot(c, '#ffe497', x, 3, 3.8);
+  }
+  c.strokeStyle = p.full ? '#ffeb8b' : '#a6c5d1';
+  c.lineWidth = 4;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-25, 0);
+  c.lineTo(13, 0);
+  c.moveTo(1, -10);
+  c.lineTo(13, 0);
+  c.lineTo(1, 10);
+  c.stroke();
+  c.translate(73, 0);
+  draw(c, 'fulcrum', 0, 12, 0.24);
+  c.beginPath();
+  c.moveTo(-36, 0);
+  c.lineTo(36, 0);
+  c.strokeStyle = p.balanced ? '#ffe676' : '#d4f7e6';
+  c.stroke();
+  for (const x of [-31, 31]) draw(c, 'pan', x, 0, 0.21);
+  c.restore();
   for (let i = 0; i < 2; i++) {
     const x = i === 0 ? 357 : 667;
     draw(c, 'balance-readout', x, y, 1);

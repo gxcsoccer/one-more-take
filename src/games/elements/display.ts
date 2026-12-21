@@ -62,7 +62,7 @@ export function resultScale(p: Lab) {
     label: value + ' / ' + goal + unit,
   });
   if (p instanceof Pour) return p.relay ? reading(' ml', p.level.target, target + '±' + p.allowance) : reading(' ml');
-  if (p instanceof Balance) return reading(' g');
+  if (p instanceof Balance) return reading(' g', 9, '≤' + target);
   if (p instanceof Pressure || p instanceof Delivery) return reading(' ml');
   if (p instanceof Cups) return reading(' ml', p.supply);
   if (p instanceof Mixing) return reading(' ml', p.capacity);

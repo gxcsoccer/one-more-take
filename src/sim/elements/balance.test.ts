@@ -39,6 +39,7 @@ describe('Air on a balance', () => {
       wait(p, 34);
       expect(p.load(0)).toBe(150 + k);
       expect(p.firmness).toBeGreaterThan(before);
+      expect(p.ballHeight).toBe(0.85);
       expect(p.floor(0)).toBeGreaterThan(p.floor(1));
     }
     const q = p.pump;
@@ -56,7 +57,6 @@ describe('Air on a balance', () => {
     const p = new Balance(mass);
     inflate(p, 5);
     place(p, 1);
-    place(p, 4);
     expect(p.pans).toEqual([-1, 1, -1, -1, -1]);
     expect(p.load(1)).toBe(152);
     expect(p.won).toBeUndefined();
@@ -72,7 +72,7 @@ describe('Air on a balance', () => {
     place(p, 4);
     expect(p.won?.stars).toEqual([true, true, false]);
   });
-  it.each([1, 2, 3, 4, 5])('balances %i gram(s) using the matching weight after finding both effects', (n) => {
+  it.each([1, 2, 3, 4, 5])('weighs %i gram(s) but only offers the result with a full ball', (n) => {
     const p = new Balance(mass);
     inflate(p);
     p.down(p.valve);
@@ -85,19 +85,74 @@ describe('Air on a balance', () => {
     expect(p.won).toBeUndefined();
     place(p, n - 1);
     expect(p.load(1)).toBe(p.load(0));
-    expect(p.comparison).toEqual([n, 5]);
-    expect(p.won?.stars).toEqual([true, n === 5, true]);
+    if (n < 5) {
+      expect(p.won).toBeUndefined();
+      expect(p.bonus).toBe(false);
+    } else {
+      expect(p.comparison).toEqual([5, 5]);
+      expect(p.won?.stars).toEqual([true, true, true]);
+    }
   });
-  it('requires pumping first and ignores readout taps', () => {
+  it('can load the pan before pumping and still requires the last three strokes', () => {
     const p = new Balance(mass);
-    expect(p.down(p.weight(1))).toBe(false);
-    expect(p.refusal?.icon).toBe('pump');
+    place(p, 1);
+    expect(p.angle).toBeGreaterThan(0.1);
     inflate(p, 2);
-    expect(p.balanced).toBe(false);
+    wait(p, 3200);
+    expect(p.won).toBeUndefined();
     expect(p.down({ x: 268, y: 595 })).toBe(false);
     expect(p.observation).toEqual([0, 2]);
+    inflate(p, 3);
+    place(p, 2);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
+  it('records the heaviest counterweight and never replaces a parked one', () => {
+    const p = new Balance(mass);
+    inflate(p, 5);
     place(p, 1);
+    place(p, 4);
+    expect(p.load(1)).toBe(157);
+    place(p, 2);
+    expect(p.pans).toEqual([-1, 1, -1, -1, 1]);
+    expect(p.won).toBeUndefined();
+    const q = p.weight(1);
+    p.down({ x: q.x, y: q.y - 28 });
+    p.move(mass.weights[1].at);
+    p.up();
+    wait(p, 181);
+    expect(p.comparison).toEqual([7, 5]);
     expect(p.won?.stars).toEqual([true, false, false]);
+  });
+  it('cannot win while air vents through the match, and weighs the fresh fill independently', () => {
+    const p = new Balance(mass);
+    inflate(p, 5);
+    place(p, 1);
+    place(p, 4);
+    expect(p.comparison).toEqual([7, 5]);
+    p.down(p.valve);
+    p.up();
+    wait(p, 290);
+    expect(p.pans[4]).toBe(1);
+    expect(p.won).toBeUndefined();
+    place(p, 1, 0);
+    expect(p.down(p.weight(1))).toBe(true);
+    p.move(mass.weights[1].at);
+    p.up();
+    inflate(p, 5);
+    wait(p, 143);
+    expect(p.won?.stars).toEqual([true, true, false]);
+    const q = new Balance(mass);
+    inflate(q, 5);
+    place(q, 2);
+    q.down(q.valve);
+    q.up();
+    wait(q, 50);
+    expect(q.extra).toBe(3);
+    expect(q.load(0)).toBe(q.load(1));
+    expect(q.won).toBeUndefined();
+    wait(q, 180);
+    expect(q.won).toBeUndefined();
+    expect(q.pans[2]).toBe(1);
   });
   it('returns to the initial observation after venting and needs a weight to finish', () => {
     const p = new Balance(mass);
@@ -121,7 +176,7 @@ describe('Air on a balance', () => {
     expect(p.guide()[0]).toEqual(p.pump);
     inflate(p, 2);
     place(p, 1);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(p.won).toBeUndefined();
   });
   it('does not award an empty balance after a single pump and a release', () => {
     const p = new Balance(mass);

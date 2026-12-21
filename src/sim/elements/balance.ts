@@ -12,7 +12,7 @@ export interface BalanceLevel extends Level {
 const capacity = 5;
 const travel = 48;
 
-// One cell per flexible ball. Both start with a gram of air and the
+// One cell per fixed-volume ball. Both start with a gram of air and the
 // same shell. The pump adds air to the left ball, never to the beam.
 export class Balance extends GridLab<BalanceLevel> {
   angle = 0;
@@ -20,6 +20,7 @@ export class Balance extends GridLab<BalanceLevel> {
   stroke = 0;
   private sent = false;
   private stiff = false;
+  private heaviest = 0;
   blockedAt = -Infinity;
   get resistance() {
     return this.full && (this.grip?.part === 'pump' || this.age - this.blockedAt < 0.75);
@@ -37,13 +38,13 @@ export class Balance extends GridLab<BalanceLevel> {
     return this.field.amount[0] - 1;
   }
   get balanced() {
-    return this.extra > 0 && this.pans.includes(1) && this.load(0) === this.load(1);
+    return this.full && this.pans.includes(1) && this.load(0) === this.load(1);
   }
   get comparison(): [number, number] {
-    return [this.extra, capacity];
+    return [this.heaviest, capacity];
   }
   get bonus() {
-    return this.full;
+    return this.balanced && this.heaviest <= capacity;
   }
   get full() {
     return this.extra >= capacity;
@@ -52,7 +53,7 @@ export class Balance extends GridLab<BalanceLevel> {
     return this.extra / capacity;
   }
   get ballHeight() {
-    return !this.extra ? 0.85 : 0.54 + 0.31 * this.firmness;
+    return 0.85;
   }
   get pump() {
     return { x: this.level.pump.x, y: this.level.pump.y - 196 + this.stroke };
@@ -82,42 +83,36 @@ export class Balance extends GridLab<BalanceLevel> {
   }
   get valve() {
     const b = this.ball(0);
-    return { x: b.x - 10, y: b.y - (this.extra ? 49 : 6) * this.ballHeight };
+    return { x: b.x - 10, y: b.y - 49 * this.ballHeight };
   }
   weight(i: number) {
     const n = this.pans[i];
-    return this.follow(i, n < 0 ? this.level.weights[i].at : { x: this.joint(n).x + 63, y: this.floor(n) });
+    if (n < 0) return this.follow(i, this.level.weights[i].at);
+    // Up to two weights on each tray. Keep both handles exposed and
+    // set the heavier one below, irrespective of the order of placement.
+    const upper = this.pans.some((_, j) => j > i && this.installed(j) === n);
+    return this.follow(i, { x: this.joint(n).x + 63, y: this.floor(n) - (upper ? 77 : 0) });
   }
   guide() {
     if (this.open || this.balanced) return [];
-    const i = this.level.weights.findIndex((w) => w.g === this.extra);
-    const occupied = this.pans.findIndex((pan, j) => pan >= 0 && (pan === 0 || j !== i));
-    if (occupied >= 0) {
-      const q = this.weight(occupied),
-        at = this.level.weights[occupied].at;
-      return [
-        { x: q.x, y: q.y - 28 },
-        { x: at.x, y: at.y - 28 },
-      ];
-    }
-    if (i < 0) return [this.pump, { x: this.pump.x, y: this.pump.y + travel }];
-    const q = this.weight(i);
-    return [
-      { x: q.x, y: q.y - 35 },
-      { x: this.joint(1).x + 63, y: this.floor(1) - 38 },
-    ];
+    if (!this.full) return [this.pump, { x: this.pump.x, y: this.pump.y + travel }];
+    const i = this.pans.findIndex((n) => n < 0);
+    if (i < 0) return [];
+    const p = this.weight(i);
+    return [{ x: p.x, y: p.y - 28 }];
   }
   pick(p: Point): Handle | undefined {
+    let hit = -1,
+      gap = 57;
     for (let i = 0; i < this.pans.length; i++) {
       const q = this.weight(i);
-      if (rect(p, { x: q.x, y: q.y - 32 }, 88, 110)) {
-        if (!this.extra && this.pans[i] === -1) {
-          this.reject(p, 'pump');
-          return;
-        }
-        return [i, q];
+      const d = Math.hypot(p.x - q.x, p.y - q.y + 32);
+      if (d < gap) {
+        hit = i;
+        gap = d;
       }
     }
+    if (hit >= 0) return [hit, this.weight(hit)];
     if (near(p, this.valve, 55) || near(p, this.ball(0), 64)) {
       if (this.extra) return ['vent', p];
       this.reject(p, 'pump');
@@ -172,13 +167,12 @@ export class Balance extends GridLab<BalanceLevel> {
       for (let j = 0; j < 2; j++) {
         const q = { x: this.joint(j).x, y: this.floor(j) };
         if (!rect(g.point, q, 310, 229)) continue;
-        const prev = this.pans.indexOf(j);
-        if (prev >= 0 && prev !== i) {
+        if (this.pans.filter((n, k) => n === j && k !== i).length >= 2) {
           this.reject(g.touch, 'weight');
           return;
         }
         this.pans[i] = j;
-        if (j === 0 && this.extra > 0) this.observedSites.add(0);
+        this.recordWeights();
         return;
       }
       this.pans[i] = -1;
@@ -186,18 +180,27 @@ export class Balance extends GridLab<BalanceLevel> {
       this.demonstrate();
     }
   }
+  private recordWeights() {
+    if (!this.full || this.open) return;
+    const added = this.pans.reduce(
+      (sum, n, i) => sum + (n === 1 ? 1 : n === 0 ? -1 : 0) * this.level.weights[i].g,
+      0
+    );
+    this.heaviest = Math.max(this.heaviest, added);
+  }
   advance() {
     if (this.won) return true;
+    if (!this.holding) this.recordWeights();
     if (this.grip?.part !== 'pump') this.stroke = Math.max(0, this.stroke - dt * 233);
     if (this.open && this.age >= this.nextVent) {
       this.add(-1);
+      // The next fill starts a fresh weighing. Never remove a child's
+      // weights when air leaves the ball.
+      this.heaviest = 0;
       this.observedSites.add(1);
       this.nextVent = this.age + 0.42;
       if (!this.extra) {
         this.open = false;
-        // A fresh pair of balls starts a new weighing. Keep discoveries
-        // but a parked weight cannot silently match the next charge.
-        this.pans.fill(-1);
         this.demonstrate();
       }
     }
@@ -207,6 +210,7 @@ export class Balance extends GridLab<BalanceLevel> {
     this.omega += (6.7 * delta * Math.cos(this.angle) - 79 * this.angle - 13 * this.omega) * dt;
     this.angle = clamp(this.angle + this.omega * dt, -0.35, 0.35);
     if (Math.abs(this.angle) >= 0.35) this.omega = 0;
+    if (!this.holding && this.pans.includes(0) && delta < 0 && this.angle < -0.055) this.observedSites.add(0);
     // Equal empty balls are the starting observation, not the target.
     if (!this.balanced || this.holding || this.open || Math.abs(this.angle) > 0.012 || Math.abs(this.omega) > 0.052) {
       this.settledAt = -1;
