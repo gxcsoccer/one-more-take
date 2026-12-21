@@ -10,7 +10,7 @@ import { Balance } from '../../sim/elements/balance';
 import { Pour } from '../../sim/elements/pour';
 
 describe('First gestures', () => {
-  for (const l of [...matter, ...heat.slice(0, 7)])
+  for (const l of [...matter, ...heat])
     it('can see every find without changing the live lab in ' + l.kind + ' ' + l.id, () => {
       const live = new Demonstration(l, kit.assets).lab;
       for (let i = 0; i < live.observation[1]; i++) {

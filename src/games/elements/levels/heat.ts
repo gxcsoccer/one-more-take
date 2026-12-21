@@ -135,7 +135,7 @@ export const states: StatesLevel = {
   id: 8,
   kind: 'states',
   goalIcon: 'ice',
-  bonusIcon: 'rubber-mat',
+  bonusIcon: 'droplet',
   burner: { x: 146, y: 519 },
   dock: { x: 360, y: 401 },
   rack: { x: 278, y: 606 },
@@ -144,6 +144,6 @@ export const states: StatesLevel = {
   tank: { x: 753, y: 603 },
   mould: { x: 751, y: 465 },
   wheel: { x: 705, y: 233 },
-  initial: -10,
+  initial: -4,
   boilFraction: 0.17,
 };

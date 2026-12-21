@@ -1,3 +1,4 @@
+import { States } from '../../sim/elements/states';
 import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
@@ -24,18 +25,6 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     c.quadraticCurveTo(0, 19, -14, 0);
     c.stroke();
     dot(c, n === max ? '#a4ffe0' : '#ffe398', 0, 0, 5);
-  } else if (id === 'rubber-mat') {
-    c.save();
-    c.fillStyle = '#ff9958';
-    c.fillRect(-12, -5, 9, 10);
-    c.fillStyle = '#92e5ff';
-    c.fillRect(4, -5, 8, 10);
-    c.rotate(Math.PI / 2);
-    art.draw(c, id, 0, 0, 0.13, 0.16);
-    c.strokeStyle = '#e7eff1';
-    c.lineWidth = 1.3;
-    c.strokeRect(-12, -3, 24, 6);
-    c.restore();
   } else if (id === 'target-band') {
     arc(c, 0, 0, 10, '#ffe994', 2);
     arc(c, 0, 0, 6, '#ffe994', 1.6);
@@ -77,7 +66,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
     },
     draw(c: Brush, p: Lab, v: View, finds: WorldFind[]) {
       const [value, target] = p.comparison;
-      const percent = p instanceof Sources || p instanceof Bridge,
+      const percent = p instanceof States || p instanceof Sources || p instanceof Bridge,
         peak = p instanceof Expand || (p instanceof Forge && !!p.level.statue);
       const label = peak
         ? value + ' / ≤' + target + '°C'

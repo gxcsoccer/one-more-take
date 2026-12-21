@@ -4,9 +4,6 @@ export interface Point {
   x: number;
   y: number;
 }
-export interface Gauge extends Point {
-  id: number;
-}
 export interface Level {
   id: number;
   goalIcon: string;
@@ -23,7 +20,6 @@ export const near = (p: Point, q: Point, r: number) => Math.hypot(p.x - q.x, p.y
 
 export interface Grip {
   part: string | number;
-  gaugeId?: number;
   start: Point;
   touch: Point;
   from: Point;
@@ -78,12 +74,6 @@ export abstract class Lab<L extends Level = Level> {
   get probeSites(): Point[] {
     return [];
   }
-  get gauges(): Gauge[] {
-    return [];
-  }
-  protected gaugeAt(p: Point) {
-    return this.gauges.find((g) => near(p, g, 51));
-  }
   get comparison(): [number, number] {
     return [Number(this.bonus), 1];
   }
@@ -134,16 +124,6 @@ export abstract class Lab<L extends Level = Level> {
   abstract advance(): boolean;
   abstract get bonus(): boolean;
   protected press(_g: Grip) {}
-  private firstReading?: { id: number; value: number };
-  // Two different places need a visible thermal contrast. Clearing a
-  // trial also invalidates its earlier sample.
-  protected compareReading(id: number, value: number) {
-    const first = this.firstReading;
-    if (!first || !this.observedSites.size || first.id === id) {
-      this.firstReading = { id, value };
-    } else if (Math.abs(value - first.value) < 3) return;
-    this.observedSites.add(id);
-  }
   protected observe(id: number) {
     this.observedSites.add(id);
   }
@@ -162,17 +142,10 @@ export abstract class Lab<L extends Level = Level> {
     if (this.won || this.grip) return false;
     this.idle = 0;
     const onProbe = this.level.probe && this.catchesProbe(p);
-    const gauge = this.gaugeAt(p);
     const fire = this.level.burner;
     const heat = fire && this.onBurner(p, fire);
     this.refusal = undefined;
-    const hit: Handle | undefined = onProbe
-      ? ['probe', this.probe]
-      : gauge
-        ? ['gauge', gauge]
-        : heat
-          ? ['flame', fire!]
-          : this.pick(p);
+    const hit: Handle | undefined = onProbe ? ['probe', this.probe] : heat ? ['flame', fire!] : this.pick(p);
     if (!hit) {
       if (!this.refusal) this.reject(p);
       return false;
@@ -182,7 +155,6 @@ export abstract class Lab<L extends Level = Level> {
     const [part, from] = hit;
     this.grip = {
       part,
-      gaugeId: gauge?.id,
       start: p,
       touch: p,
       from: { ...from },
@@ -190,7 +162,7 @@ export abstract class Lab<L extends Level = Level> {
       lifted: false,
     };
     if (part === 'flame' && this.startOnDrag) this.started = true;
-    else if (part !== 'probe' && part !== 'gauge') this.press(this.grip);
+    else if (part !== 'probe') this.press(this.grip);
     return true;
   }
   move(p: Point) {
@@ -200,7 +172,6 @@ export abstract class Lab<L extends Level = Level> {
     g.touch = p;
     if (!g.lifted && near(p, g.start, 5)) return;
     g.lifted = true;
-    if (g.part === 'gauge') return;
     if (g.part !== 'probe' && this.startOnDrag) this.started = true;
     const x = g.from.x + p.x - g.start.x,
       y = g.from.y + p.y - g.start.y;
@@ -222,11 +193,7 @@ export abstract class Lab<L extends Level = Level> {
     const g = this.grip;
     if (!g) return;
     if (cancel) this.cancel(g);
-    else if (g.part === 'gauge') {
-      // Ice may melt or a ball may fall while its dial is held.
-      const reading = this.gauges.find((q) => q.id === g.gaugeId);
-      if (reading && (near(g.start, g.touch, 68) || near(reading, g.touch, 68))) this.observe(reading.id);
-    } else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
+    else if (g.part !== 'probe' && (g.part !== 'flame' || !this.startOnDrag)) this.drop(g);
     this.grip = undefined;
   }
   stars(): Stars {

@@ -1,4 +1,5 @@
 import { number } from './instruments';
+import { States } from '../../sim/elements/states';
 import { Expand } from '../../sim/elements/expand';
 import { IceLab } from '../../sim/elements/bridge';
 import { Sources, Cups, Mixing } from '../../sim/elements/compare';
@@ -144,7 +145,7 @@ export function bench(art: Art) {
       surfaces(c, p);
       fuel(c, p);
     }
-    if (p.level.burner) {
+    if (p.level.burner && (!(p instanceof States) || p.showBurner)) {
       c.save();
       const { x, y } = p.level.burner;
       c.translate(x, y);
@@ -154,7 +155,7 @@ export function bench(art: Art) {
       if (p.burnerOn) fire(c, p.age, p.boost);
       else {
         draw(c, 'burner', 198, 394, 1, 0.68);
-        if (p instanceof IceLab && p.unlocked) {
+        if ((p instanceof IceLab && p.unlocked) || (p instanceof States && (p.failed || p.ready))) {
           c.restore();
           return;
         }
@@ -205,7 +206,12 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     return;
   }
   const prompt =
-    p instanceof IceLab || p instanceof Sources || p instanceof Cups || p instanceof Mixing || p instanceof Expand
+    p instanceof IceLab ||
+    p instanceof Sources ||
+    p instanceof Cups ||
+    p instanceof Mixing ||
+    p instanceof Expand ||
+    p instanceof States
       ? 2.2
       : 10;
   const t = p.age - p.introduction;

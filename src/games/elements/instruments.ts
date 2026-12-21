@@ -1,4 +1,4 @@
-import { clamp, type Lab, type Point, type Gauge } from '../../sim/elements/lab';
+import { clamp, type Lab, type Point } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
 export function number(
@@ -55,31 +55,6 @@ export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, 
 }
 // A dashed ring marks a fixed dial the child can inspect. Keep the
 // reading in place after it is inspected, including while it changes.
-export function meter(c: Brush, art: Art, lab: Lab, center: Point, t: number, angle = 0, size = 1) {
-  const { x, y } = center;
-  const gauge = lab.gauges.find((q) => q.x === x && q.y === y);
-  const done = gauge && lab.observedSites.has(gauge.id);
-  const held = gauge && lab.grip?.gaugeId === gauge.id;
-  c.save();
-  if (held) glow(c, x, y, 66, '255,229,111', 0.7);
-  if (gauge && !lab.won) {
-    if (!done) c.setLineDash([6, 5]);
-    arc(c, x, y, 45 * size + (held ? 5 : 0), done ? '#a4f7cd' : '#ffedaf', held ? 4 : 2.6);
-    c.setLineDash([]);
-  }
-  if (done) {
-    dot(c, '#183e42', x + 34 * size, y - 31 * size, 12);
-    c.beginPath();
-    c.moveTo(x + 34 * size - 6, y - 31 * size);
-    c.lineTo(x + 34 * size - 1, y - 31 * size + 5);
-    c.lineTo(x + 34 * size + 7, y - 31 * size - 5);
-    c.strokeStyle = '#9bffbd';
-    c.lineWidth = 3;
-    c.stroke();
-  }
-  probe(c, art, { x: x - 139 * size * Math.sin(angle), y: y + 139 * size * Math.cos(angle) }, t, angle, size);
-  c.restore();
-}
 export function instrument(c: Brush, art: Art, p: Lab) {
   if (!p.won) {
     const held = p.grip?.part === 'probe';
@@ -224,28 +199,6 @@ export function liquidGlass(art: Art) {
   };
 }
 
-export function readingCue(c: Brush, p: Lab, g: Gauge) {
-  const seen = p.observedSites.has(g.id);
-  if (p.won && !seen) return;
-  c.save();
-  c.beginPath();
-  c.roundRect(g.x - 54, g.y - 25, 108, 50, 23);
-  if (!seen) c.setLineDash([6, 6]);
-  c.strokeStyle = seen ? '#a8ffc3' : '#fff3bb';
-  c.lineWidth = p.grip?.gaugeId === g.id ? 4 : 2;
-  c.stroke();
-  if (seen) {
-    c.setLineDash([]);
-    dot(c, '#184338', g.x + 45, g.y - 20, 11);
-    c.beginPath();
-    c.moveTo(g.x + 39, g.y - 20);
-    c.lineTo(g.x + 44, g.y - 15);
-    c.lineTo(g.x + 51, g.y - 24);
-    c.lineWidth = 2.6;
-    c.stroke();
-  }
-  c.restore();
-}
 // Both the solid test and the first pour use the same flask opening.
 export function pipeRim(c: Brush, x: number, y: number, r: number, lit: boolean) {
   c.save();

@@ -1,4 +1,6 @@
 import { Cups, Mixing, Sources } from '../../sim/elements/compare';
+import { States } from '../../sim/elements/states';
+import { M } from '../../sim/elements';
 import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
@@ -73,6 +75,14 @@ function preview(p: Lab, i: number): Move[] {
     if (!p.down(a)) throw Error('Unreachable preview gesture');
     if (b) p.move(b);
     p.up();
+  }
+  if (p instanceof States) {
+    operate(p.link, p.level.dock);
+    if (!i) return [press(p.spark, 1.41, 0.42)];
+    p.stage = 2;
+    p.batch.put(0, M.Water, 79);
+    p.field.fill({ x: 0, y: 0, w: p.field.width, h: p.field.height }, M.Metal, 154);
+    return [drag(p.mat, p.level.seat, 0.09, 0.14, 0.85), drag(p.loose, p.mount, 0.76, 0.52, 0.84)];
   }
   if (p instanceof Expand) {
     p.stage = 1;

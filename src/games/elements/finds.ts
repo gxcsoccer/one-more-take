@@ -1,5 +1,6 @@
 import type { WorldFind } from '../../kit/world-finds';
 import type { Lab, Point } from '../../sim/elements/lab';
+import { States } from '../../sim/elements/states';
 import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
@@ -30,6 +31,11 @@ function choices(p: Lab): Find[] {
           ['above', { x: 477, y: 232 }],
           ['below', { x: 477, y: 450 }],
         ];
+  if (p instanceof States)
+    return [
+      ['copper-cell', p.level.dock],
+      ['rubber-mat', p.level.seat],
+    ];
   if (p instanceof Expand)
     return [
       ['ring', p.hotPlate],
@@ -107,7 +113,7 @@ function drawPicture(c: Brush, a: Art, id: string, earned: boolean) {
     c.lineCap = 'round';
     c.lineWidth = 3.2;
     c.stroke();
-  } else if (['metal', 'wood', 'metal-mat', 'cork-mat'].includes(id)) {
+  } else if (['metal', 'wood', 'metal-mat', 'cork-mat', 'rubber-mat'].includes(id)) {
     c.save();
     c.rotate(-0.49);
     const s = a.assets[id];

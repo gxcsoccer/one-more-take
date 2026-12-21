@@ -230,21 +230,20 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(7);
     await level(8);
     await capture('8-a');
-    await hold(899, 216, 146);
-    await sw([278, 606], [360, 401]);
-    await wait(2600);
-    await capture('8-melting');
-    await wait(4200);
-    await hold(877, 362, 140);
-    await hold(146, 465, 4930, '8-d', 3190, '8-boiled');
-    await wait(1250);
-    await capture('8-separated');
-    await sw([413, 520], [578, 401], 690);
-    await wait(1750);
-    await capture('8-leaving');
-    await wait(4390);
-    await capture('8-h');
-    await wait(3400);
+    await sw([278, 606], [360, 401], 708);
+    await hold(146, 481, 1320, '8-melt', 1260, '8-float');
+    await wait(450);
+    await capture('8-advance');
+    await hold(502, 255, 132);
+    await wait(217);
+    await hold(146, 481, 2260, '8-rising', 1470, '8-boiled');
+    await wait(460);
+    await hold(502, 255, 117);
+    await capture('8-loose');
+    await sw([413, 520], [578, 401], 610);
+    await sw([751, 611], [751, 482], 629);
+    await hold(751, 491, 1870, '8-leaving', 2980, '8-ice', 1110, '8-lift');
+    await wait(1360);
     await state(8);
     await challenge(
       /The Sun/,

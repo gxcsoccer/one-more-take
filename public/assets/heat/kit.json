@@ -12,18 +12,18 @@
     "5": ["high-clouds","alpine","pines","bench","probe","droplet","gate","gate-open","copper-block","nail","cup","cup-mask","target-band"],
     "6": ["high-clouds","alpine","pines","bench","tank","tank-mask","gate","gate-open","target-band","sluice"],
     "7": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","metal","metal-mask","cold-plate","hot-plate","ball","ring-back","ring-front","lamp-off","lamp-on","contact","tube","bulb-fluid","tube-stem","tube-bulb","flask"],
-    "8": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","ice","ice-face","melt","droplet","probe","logger","copper-cell","rubber-mat","cold-plate","tank","tank-mask","float","wheel","steam","bubble","mould","target-band","mould-mask","ice-bridge"]
+    "8": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","ice","ice-face","melt","droplet","logger","copper-cell","rubber-mat","cold-plate","tank","tank-mask","float","wheel","steam","bubble","mould","target-band","mould-mask","ice-bridge"]
   },
   "compact": {"high-clouds":"high-clouds-1x.webp","alpine":"alpine-1x.webp","pines":"pines-1x.webp","bench":"bench-1x.webp"},
   "decodedKiB": {
-    "1": {"full": 43646,"compact": 21477},
-    "2": {"full": 41995,"compact": 19826},
-    "3": {"full": 40330,"compact": 18161},
-    "4": {"full": 33535,"compact": 11366},
-    "5": {"full": 31229,"compact": 9060},
-    "6": {"full": 32481,"compact": 10311},
-    "7": {"full": 38335,"compact": 16166},
-    "8": {"full": 43661,"compact": 21492}
+    "1": {"full": 43095,"compact": 20926},
+    "2": {"full": 41635,"compact": 19466},
+    "3": {"full": 39970,"compact": 17801},
+    "4": {"full": 34063,"compact": 11894},
+    "5": {"full": 31433,"compact": 9264},
+    "6": {"full": 32121,"compact": 9952},
+    "7": {"full": 38255,"compact": 16085},
+    "8": {"full": 43301,"compact": 21132}
   },
   "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {
