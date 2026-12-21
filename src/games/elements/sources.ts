@@ -405,12 +405,12 @@ export function stands(art: Art) {
     }
     sample(c, p, 0);
     sample(c, p, 1);
-    if (p.failed || (p.ready && !p.stage)) {
+    if (!p.won && (p.failed || p.ready)) {
       const pos = p.restart;
       glow(c, pos.x, pos.y, 111, p.failed ? '255,146,69' : '111,225,145', 0.54);
       dot(c, p.failed ? '#492a2c' : '#306651', pos.x, pos.y, 59);
       arc(c, pos.x, pos.y, 55, p.failed ? '#ffa267' : '#bcffad', 4);
-      if (p.failed) draw(c, 'replay', pos.x, pos.y, 88 / art.assets.replay.w);
+      if (p.failed || p.stage === 1) draw(c, 'replay', pos.x, pos.y, 88 / art.assets.replay.w);
       else {
         c.save();
         c.translate(pos.x, pos.y);

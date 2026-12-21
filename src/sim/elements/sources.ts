@@ -93,7 +93,7 @@ export class Sources extends Lab<SourceLevel> {
   }
   pick(p: Point): Handle | undefined {
     if (this.failed || this.ready) {
-      if (near(p, this.restart, 78)) return [this.failed ? 'retry' : 'next', this.restart];
+      if (near(p, this.restart, 78)) return [this.failed || this.stage === 1 ? 'retry' : 'next', this.restart];
       this.reject(p, this.failed ? 'replay' : 'droplet');
       return;
     }
@@ -160,7 +160,7 @@ export class Sources extends Lab<SourceLevel> {
   }
   advance() {
     if (this.pending && !this.holding) {
-      if (this.ready) this.stage++;
+      if (this.ready && this.stage === 0) this.stage = 1;
       this.prepare();
       return false;
     }

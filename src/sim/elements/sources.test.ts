@@ -98,6 +98,20 @@ describe('Two forms of heating', () => {
     p.step();
     expect(finish(p)).toEqual([true, true, false]);
   });
+  it('keeps the second stage available after success and never creates a third stage', () => {
+    const p = stove();
+    cover(p);
+    hold(p, 3.2);
+    play(p, 1);
+    expect(p.canFinish).toBe(true);
+    proceed(p);
+    expect(p.stage).toBe(1);
+    expect(p.ready).toBe(false);
+    expect(p.canFinish).toBe(false);
+    cover(p, true);
+    hold(p, 2.2);
+    expect(p.observedSites.has(1)).toBe(true);
+  });
   it('keeps optional trials on fresh pairs and conserves water in each sleeve', () => {
     const p = new Sources(sources);
     for (let j = 0; j < 2; j++) {
