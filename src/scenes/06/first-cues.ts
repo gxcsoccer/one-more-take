@@ -5,7 +5,7 @@ import type { Crossing } from './crossing';
 import type { Marks } from './focus';
 import type { Point } from './hands';
 import type { effects } from './hud';
-import { clamp, ease, lerp } from './pose';
+import { ease, lerp } from './pose';
 
 type Paint = ReturnType<typeof effects>['paint'];
 const cream = '#fff8d9',
@@ -108,31 +108,27 @@ function arrow({ line }: Paint, at: Point, dir: number, u: number, colour: strin
   }
 }
 
+function trail({ c, line }: Paint, from: Point, to: Point, dir: Direction, k: number) {
+  c.save();
+  c.setLineDash([1, 10 * k]);
+  line(3.6 * k, dir > 0 ? hot : ice, from.x, from.y, to.x, to.y);
+  c.restore();
+}
 function teachingHand(p: Paint, g: Crossing, q: Marks, k: number) {
   const b = g.cue;
-  if (b < 0) return;
-  const travel = ease((b - 0.2) / 0.95);
-  const alpha = ease(b / 0.2) * (1 - ease((b - 5.55) / 0.45));
+  if (b < 0 || b >= 2.72) return;
+  const travel = ease((b - 0.21) / 1.58);
   const from = q.source,
     to = q.target;
-  const x = lerp(from.x, to.x, travel),
-    y = lerp(from.y, to.y, travel);
-  const { c, line, guide, power, arc } = p;
-  const colour = g.need === 1 ? hot : ice;
+  const at = { x: lerp(from.x, to.x, travel), y: lerp(from.y, to.y, travel) };
+  const { c, guide, power } = p;
   c.save();
-  c.globalAlpha = alpha;
-  if (travel < 1) {
-    c.setLineDash([1, 10 * k]);
-    line(3.6 * k, colour, x, y, to.x, to.y);
-  }
-  c.setLineDash([]);
-  power({ x, y }, g.need, g.now, k);
-  if (travel === 1) {
-    arc(x, y, 41 * k, ink, 8 * k);
-    arc(x, y, 41 * k, cream, 5.6 * k, clamp((b - 1.15) / 4.37));
-  }
+  c.globalAlpha = ease(b / 0.18) * (1 - ease((b - 2.29) / 0.43));
+  if (travel < 1) trail(p, at, to, g.need, k);
+  power(at, g.need, g.now, k);
   c.restore();
-  guide.point(from, to, travel, alpha);
+  // Lift the hand away as soon as the pack lands. The token stays.
+  if (travel < 1) guide.point(from, to, travel, ease(b / 0.18) * (1 - ease((b - 1.56) / 0.23)));
 }
 
 function photographs({ c, dot, glow }: Paint, film: HTMLCanvasElement, album: Album) {
@@ -145,7 +141,7 @@ function photographs({ c, dot, glow }: Paint, film: HTMLCanvasElement, album: Al
     negatives[0] = saved;
   }
   return (g: Crossing, q: Marks) => {
-    if (g.phase === 'reset' || g.phase === 'pool') negatives.length = 0;
+    if (g.phase === 'reset' || g.phase === 'pool' || g.phase === 'ice') negatives.length = 0;
     const walk = g.phase === 'walk' && g.age >= 2.87;
     const bow = g.phase === 'bow';
     const elapsed = walk ? g.age - 2.87 : bow ? g.age : -1;
@@ -222,7 +218,7 @@ function photographs({ c, dot, glow }: Paint, film: HTMLCanvasElement, album: Al
 export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
   const { arc, guide, glint, glow, power, coldMotes, heatHaze, fallingStars, sparks, shimmer } = p;
   const snaps = photographs(p, film, album);
-  return (g: Crossing, q: Marks, toe: Point, drag?: { dir: Direction; at: Point }, selected?: Direction) => {
+  return (g: Crossing, q: Marks, toe: Point, drag?: { dir: Direction; at: Point }) => {
     const { phase, age, fault, now: t, failureAge: a } = g;
     const { unit: u, crown, target, source, clap } = q;
     const k = Math.max(0.64, u / 16.3);
@@ -240,11 +236,11 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
     }
     if (g.testing) splash(p, toe, u, ease((g.since - 1.03) / 0.14) * (1 - ease((g.since - 1.41) / 0.51)), t);
     if (fault === 'wet') splash(p, toe, u, ease((a - 0.64) / 0.23) * (1 - ease((a - 4.66) / 0.43)), t);
-    if (fault === 'warm' || g.holding === 1) {
+    if (fault === 'warm' || (g.pack === 1 && g.flight === 1)) {
       heatHaze(target, k, t, 0.94);
       shimmer(target, k * 1.68, t, 1);
     }
-    if (phase === 'piston' && !fault && age >= 1.33 && age < 3.15 && !g.holding) {
+    if (phase === 'piston' && !fault && age >= 1.33 && age < 3.15 && !g.pack) {
       const f = ((age - 1.33) % 0.88) / 0.88;
       glow(lerp(q.lock.x, target.x, f), lerp(q.lock.y, target.y, f), 2.53 * u, gold);
     }
@@ -258,22 +254,35 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
     }
     if (g.available) {
       const color = g.need > 0 ? hot : ice;
-      if (!drag) {
-        const key = selected === 1 ? q.heat : selected === -1 ? q.cold : source;
-        const pulse = 0.5 - 0.5 * Math.cos(t * 4.6);
-        arc(key.x, key.y, u * (4.75 + 0.57 * pulse), selected ? cream : color, (selected ? 5 : 3.32) * k);
-        if (selected) power(key, selected, t, k);
-        teachingHand(p, g, q, k);
+      const pulse = 0.5 - 0.5 * Math.cos(t * 4.6);
+      if (!g.pack) {
+        arc(target.x, target.y, u * (2.88 + 0.34 * pulse), color, 3.64 * k);
+        if (drag) power(drag.at, drag.dir, t, k);
+        else {
+          arc(source.x, source.y, u * (4.75 + 0.57 * pulse), color, 3.32 * k);
+          teachingHand(p, g, q, k);
+        }
       } else {
-        const { at, dir } = drag;
-        if (!g.holding) arc(target.x, target.y, u * (3.67 + 0.41 * Math.cos(5 * t)), color, 5 * k);
-        if (g.holding === -1) coldMotes(at, t, k, 1);
+        const dir = g.pack;
+        const key = dir === 1 ? q.heat : q.cold;
+        const flight = ease(g.flight);
+        const at = { x: lerp(key.x, q.pack.x, flight), y: lerp(key.y, q.pack.y, flight) };
+        if (flight < 1) trail(p, key, q.pack, dir, k);
+        else if (dir < 0) coldMotes(at, t, k, 1);
         power(at, dir, t, k);
-        if (g.holding === g.need) {
+        if (flight === 1 && dir === g.need) {
           arc(at.x, at.y, 41 * k, ink, 8 * k);
           arc(at.x, at.y, 41 * k, cream, 6 * k, g.progress);
         }
       }
+    }
+    if (phase === 'ice') {
+      const b = g.cue;
+      if (b >= 0) {
+        const at = { x: q.duck.x - 4.23 * u, y: q.duck.y + 3.6 * u };
+        guide.point(at, { x: at.x, y: at.y + 1.2 * u }, 0.5 - 0.5 * Math.cos(6 * b), ease(b / 0.18));
+      }
+      sparks(q.pool, age / 0.69, k * 1.67, ice, 18);
     }
     if (phase === 'walk') sparks(q.pool, age / 0.82, k * 2, ice, 29);
     if (phase === 'unlock') sparks(q.lock, (age - 0.31) / 0.71, k * 1.37, gold);

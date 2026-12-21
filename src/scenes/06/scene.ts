@@ -319,7 +319,11 @@ canvas.addEventListener('pointermove', (e) => {
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
   canvas.addEventListener(event, (e) => {
     if (first) {
+      const g = first.g,
+        before = g.phase,
+        misses = g.misses;
       if (first.up(e.pointerId, { x: e.clientX, y: e.clientY }, event !== 'pointerup')) clapFirst();
+      else if (g.phase !== before || g.misses !== misses) checkpoint();
       return;
     }
     hands.up(e.pointerId, event !== 'pointerup');

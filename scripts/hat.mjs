@@ -84,7 +84,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     await snapshot.dispose();
     if (paused) await page.locator('.shoot-resume').tap();
   };
-  async function dragKey(from, to, until) {
+  async function drop(from, to) {
     await wait(() => window.__omt.stage.available);
     const { x, y } = await omt('o.grips.' + from);
     const end = await omt('o.grips.' + to);
@@ -92,15 +92,27 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     await page.mouse.down();
     try {
       await page.mouse.move(end.x, end.y, { steps: 6 });
-      await wait(until);
     } finally {
       await page.mouse.up();
     }
+    assert.equal(await omt('o.stage.held'), 0);
   }
-  const cross = () => dragKey('cold', 'pool', () => window.__omt.stage.mode === 'walk');
+  const cross = async (from) => {
+    await tap(from);
+    await mode('ice');
+    await after(1.1);
+    assert.equal(await omt('o.stage.mode'), 'ice');
+    assert.equal(await omt('o.stage.liquid'), 0);
+    assert.equal(await omt('o.saved.opening.step'), 'ice');
+    await tap('duck');
+    await mode('walk');
+  };
   const lift = async () => {
-    await dragKey('cold', 'piston', () => window.__omt.stage.mode === 'unlock');
-    await dragKey('heat', 'air', () => window.__omt.stage.mode === 'leap');
+    await wait(() => window.__omt.stage.available);
+    await tap('piston');
+    await mode('unlock');
+    await drop('heat', 'air');
+    await mode('leap');
     await wait(() => window.__omt.pose.sink > 0.95);
     await mode('bow');
     await wait(() => window.__omt.pose.prize === 1 && window.__omt.pose.bow > 0.97);
@@ -122,20 +134,26 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   for (const name of ['gauge-ring', 'thermo', 'whiskers', 'lift', 'rostrum', 'clock', 'ice', 'water']) {
     assert((await omt('o.art.loaded')).includes('model:hat-' + name), name);
   }
-  // No covered fixture is live. An early release holds the actual wet
-  // patch, then lets us finish the same sheet. These cues use wall time.
+  // A dropped pack stays. Only the child's tap sends the duck out
+  // over the remaining water. The close-up and rescue run in real time.
   await tap('piston');
   assert.equal(await omt('o.stage.mode'), 'pool');
   assert.equal(await omt('o.pose.s.ball'), 20);
-  await dragKey('cold', 'pool', () => window.__omt.stage.liquid <= 48);
+  await drop('cold', 'pool');
+  await wait(() => window.__omt.stage.liquid <= 72);
+  assert.equal(await omt('o.stage.applied'), -1);
+  assert.equal(await omt('o.stage.fault'), undefined);
+  await tap('duck');
   assert.equal(await omt('o.stage.fault'), 'wet');
   assert.equal(await omt('o.pose.s.water'), 0);
   const left = await omt('o.stage.liquid');
-  assert(left > 0 && left <= 48);
+  assert(left > 0 && left <= 72);
   await page.waitForFunction(() => window.__omt.stage.failureAge >= 1.32);
   assert.equal(await omt('o.stage.liquid'), left);
+  await page.waitForFunction(() => window.__omt.stage.rescueAge >= 0.5);
+  assert.equal(await omt('o.stage.liquid'), left);
   await page.waitForFunction(() => window.__omt.stage.available);
-  await cross();
+  await cross('pool');
   assert.equal(await omt('o.stage.liquid'), 0);
   await lift();
   await wait(() => window.__omt.stage.arrow);
@@ -146,7 +164,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   assert.equal(await omt('o.stage.final'), true);
   assert.equal(await omt('o.pose.s.ice'), 0);
   assert.equal(await omt('o.pose.timer'), 0);
-  await cross();
+  await cross('cold');
   const run = await omt('o.saved.run');
   assert.equal(await omt('o.saved.opening.step'), 'piston');
   await page.reload();

@@ -7,7 +7,7 @@ import { rim, type Direction } from '../../sim/hat';
 import { bellows, thermalTint } from './bellows';
 import { attach, block, brass, cast } from './brass';
 import { coronet } from './costume';
-import type { Crossing } from './crossing';
+import { rescueTime, type Crossing } from './crossing';
 import { magician } from './magician';
 import { ease, lerp } from './pose';
 import { align, glass, node, project, prop, shadow, v, type Load } from './props';
@@ -241,7 +241,15 @@ export async function wings(stage: Stage, load: Load) {
           ease((t - 0.19) / 0.39) * ease((2.86 - t) / 0.38),
           0.16 - 0.3 * retreat
         );
-      else {
+      else if (g.rescueAge >= 0) {
+        const time = g.rescueAge;
+        reach(
+          key,
+          ease(time / 0.41) * ease((rescueTime - time) / 0.48),
+          ease((time - 0.16) / 0.29) * ease((1.86 - time) / 0.24),
+          0.17 - 0.34 * a.rescue
+        );
+      } else {
         const pull = g.phase === 'piston' || g.phase === 'air';
         reach(
           g.phase === 'piston' ? right : front,
@@ -252,8 +260,8 @@ export async function wings(stage: Stage, load: Load) {
       }
       const warm = g.phase === 'air' || g.phase === 'leap';
       const keys = g.phase !== 'bow' && (!back || retreat > 0.72);
-      fire.draw(g.available && warm, keys, g.holding === 1, warm ? 9 : -14);
-      snow.draw(g.available && !warm, keys, g.holding === -1, warm ? -14 : 2);
+      fire.draw(g.available && warm, keys, g.pack === 1, warm ? 9 : -14);
+      snow.draw(g.available && !warm, keys, g.pack === -1, warm ? -14 : 2);
       clap.update(dt, g.time, g.arrow, g.arrow);
       slate = clap.lay(0.27);
       lamp.intensity = g.available ? 55 + 14 * Math.cos(g.time * 4) : 0;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Crossing, firstHold } from './crossing';
+import { Crossing, closeUpEnd, firstHold, rescueTime } from './crossing';
 import { action } from './walk';
 import { decode, fresh, type FirstSave } from './progress';
 
@@ -38,18 +38,61 @@ describe('The first two pictures', () => {
     g.step(0.04);
     expect(g.cue).toBeGreaterThan(3);
   });
+  it('keeps the untouched pool in shot before the stagehand lifts the duck back out', () => {
+    const { g, advance, sounds } = play();
+    g.send();
+    g.send();
+    expect(g.fault).toBe('wet');
+    expect(g.misses).toBe(1);
+    expect(g.showReading).toBe(true);
+    advance(1.29);
+    const wet = action(g);
+    expect(wet.show).toBe(1);
+    expect([g.s.water, g.liquid]).toEqual([20, 130]);
+    advance(3.18);
+    expect(action(g).show).toBe(1);
+    expect(action(g).dip).toBe(1);
+    expect(g.available).toBe(false);
+    advance(closeUpEnd + rescueTime / 2 - 4.47);
+    expect(action(g).y).toBeGreaterThan(wet.y + 3);
+    expect(g.pack).toBeUndefined();
+    advance(rescueTime / 2 + 0.12);
+    expect(g.available).toBe(true);
+    expect(g.misses).toBe(1);
+    expect(sounds.filter((s) => s === 'splash')).toHaveLength(1);
+  });
+  it('waits for a flying pack to land, then keeps working after the finger has gone', () => {
+    const { g, advance } = play();
+    g.place(-1, 0.8, true);
+    advance(0.3);
+    expect(g.flight).toBeLessThan(1);
+    expect(g.s.water).toBe(20);
+    advance(1);
+    expect(g.s.water).toBeLessThan(20);
+    expect(g.pack).toBe(-1);
+    advance(13);
+    expect(g.phase).toBe('ice');
+    const again = play(g.snapshot());
+    again.advance(90);
+    expect(again.g.liquid).toBe(0);
+    expect(again.g.phase).toBe('ice');
+    expect(again.g.s.ice).toBe(1);
+    again.g.send();
+    expect(again.g.phase).toBe('walk');
+    expect(again.g.misses).toBe(0);
+  });
   it.each([0.02, 0.38, 0.92])(
     'grows ice out from %s, keeps the wet patch and cannot round a partial sheet to solid',
     (pos) => {
       const { g, advance, clock } = play();
-      g.hold(-1, pos);
+      g.place(-1, pos);
       expect(g.showReading).toBe(true);
       advance(2.36);
       expect(g.s.water).toBe(0);
       expect(g.left).toBeLessThan(pos);
       expect(g.right).toBeGreaterThan(pos);
       expect(g.s.ice).toBeGreaterThan(0);
-      g.release();
+      g.send();
       const left = g.left,
         right = g.right,
         liquid = g.liquid;
@@ -57,59 +100,72 @@ describe('The first two pictures', () => {
       expect(g.wetAt < left || g.wetAt > right).toBe(true);
       advance(1.28, 6);
       expect(action(g).show).toBe(1);
-      g.hold(1);
-      expect(g.holding).toBeUndefined();
+      g.place(1);
+      expect(g.pack).toBeUndefined();
       advance(3.03, 6);
       expect(action(g).show).toBe(1);
       expect(g.liquid).toEqual(liquid);
       expect(g.left).toBe(left);
       expect(g.right).toBe(right);
       expect(g.available).toBe(false);
-      advance(0.99, 6);
+      advance(1.79, 6);
+      expect(action(g).rescue).toBeGreaterThan(0);
+      expect(action(g).rescue).toBeLessThan(1);
+      expect(g.canSend).toBe(false);
+      advance(1.44, 6);
       expect(g.cue).toBeGreaterThanOrEqual(0);
-      g.hold(-1, g.wetAt);
-      while (g.phase === 'pool' && clock.time < 14) {
+      g.place(-1, g.wetAt);
+      while (g.phase === 'pool' && clock.time < 17) {
         expect(g.liquid).toBeGreaterThan(0);
         advance(1 / 60);
       }
+      expect(g.phase).toBe('ice');
+      expect(g.pack).toBeUndefined();
+      expect(g.canSend).toBe(true);
+      advance(12);
+      expect(g.phase).toBe('ice');
+      expect(action(g).p.look).toBeGreaterThan(0.4);
+      g.send();
       expect(g.phase).toBe('walk');
       expect(g.liquid).toBe(0);
       expect(g.s.ice).toBe(1);
       expect(g.snapshot().step).toBe('piston');
-      g.release();
+      g.send();
       expect(g.fault).toBeUndefined();
       expect(g.misses).toBe(1);
     }
   );
-  it('stops on a cancelled drag, keeps the ice, accepts another touch and never unlocks a covered part', () => {
+  it('stops when dragged off, keeps the ice, accepts another touch and never unlocks a covered part', () => {
     const { g, advance } = play();
-    g.hold(-1);
+    g.place(-1);
     advance(3.5);
-    g.release(true);
+    g.remove();
     const ice = g.s.ice;
     advance(6);
     expect(ice).toBeGreaterThan(0.5);
     expect(g.s.ice).toBe(ice);
     expect(g.misses).toBe(0);
     expect(g.fault).toBeUndefined();
-    g.hold(-1);
+    g.place(-1);
     advance(2);
-    g.hold(1);
-    expect(g.holding).toBeUndefined();
-    advance(1.12);
+    g.place(1);
+    expect(g.pack).toBeUndefined();
+    expect(g.phase).toBe('ice');
+    g.send();
+    advance(2.14);
     expect(g.phase).toBe('walk');
     expect(g.s.ball).toBe(20);
     advance(1.53);
     expect(g.phase).toBe('piston');
     expect(g.available).toBe(false);
-    g.hold(1);
-    expect(g.holding).toBeUndefined();
+    g.place(1);
+    expect(g.pack).toBeUndefined();
   });
-  it('answers even a flick with warmth, cannot empty the pool and lets the same player freeze it', () => {
+  it('answers a misplaced heater with warmth, cannot empty the pool and lets the same player freeze it', () => {
     const { g, advance } = play();
     for (let i = 0; i < 8; i++) {
-      g.hold(1);
-      g.release();
+      g.place(1);
+      advance(0.82);
       expect(g.s.water).toBeGreaterThan(30);
       expect(g.s.steam).toBe(0);
       expect(g.fault).toBe('warm');
@@ -119,7 +175,7 @@ describe('The first two pictures', () => {
       expect(g.fault).toBe('warm');
       advance(0.4);
     }
-    g.hold(-1);
+    g.place(-1);
     advance(8);
     expect(g.s.ice).toBe(1);
     expect(g.liquid).toBe(0);
@@ -127,7 +183,7 @@ describe('The first two pictures', () => {
   it('expands a heated pin, holds the jam, then lets it fall as soon as the collar clears', () => {
     const { g, advance } = play(saved('piston'));
     advance(1.4);
-    g.hold(1);
+    g.place(1);
     advance(0.91);
     expect(g.s.ball).toBeGreaterThan(40);
     expect(g.fault).toBe('jam');
@@ -135,13 +191,15 @@ describe('The first two pictures', () => {
     advance(3.7);
     expect(g.fault).toBe('jam');
     expect(g.s.ice).toBe(1);
-    advance(0.7);
-    g.hold(-1);
+    advance(1.4);
+    g.place(-1);
     advance(0.15);
-    g.release();
-    expect(g.fault).toBe('jam');
+    g.remove();
+    const partial = g.s.ball;
+    expect(g.fault).toBeUndefined();
     advance(5.3);
-    g.hold(-1);
+    expect(g.s.ball).toBe(partial);
+    g.place(-1);
     advance(2.57);
     expect(g.phase).toBe('unlock');
     expect(g.s.fits).toBe(true);
@@ -149,32 +207,34 @@ describe('The first two pictures', () => {
     expect(g.s.gas).toBe(20);
     const fresh = play(saved('piston'));
     fresh.advance(1.44);
-    fresh.g.hold(-1);
+    fresh.g.place(-1);
     fresh.advance(0.55);
     expect(fresh.g.progress).toBeGreaterThan(0);
     expect(fresh.g.progress).toBeLessThan(1);
     expect(fresh.g.s.fits).toBe(false);
     fresh.advance(0.69);
-    fresh.g.release();
+    fresh.g.remove();
     expect(fresh.g.phase).toBe('unlock');
     expect(fresh.g.fault).toBeUndefined();
   });
   it('shows a short bellows, earns the second shot, then the clapper resets the apparatus in view', () => {
     const { g, advance, sounds } = play(saved('air'));
     advance(1.5);
-    g.hold(-1);
+    g.place(-1);
     advance(0.9);
     expect(action(g).rise).toBeLessThan(0);
     expect(g.fault).toBe('low');
     advance(3.55);
     expect(g.fault).toBe('low');
-    advance(1);
-    g.hold(1);
+    advance(1.6);
+    g.place(1);
     advance(0.12);
-    g.release();
-    expect(g.fault).toBe('low');
+    g.remove();
+    const partial = g.s.gas;
+    expect(g.fault).toBeUndefined();
     advance(5.4);
-    g.hold(1);
+    expect(g.s.gas).toBe(partial);
+    g.place(1);
     advance(0.92);
     expect(g.phase).toBe('leap');
     expect(g.snapshot().step).toBe('bow');
@@ -201,23 +261,22 @@ describe('The first two pictures', () => {
     advance(75, fps);
     expect(g.lamps).toBe(0);
     expect(g.available).toBe(true);
-    g.hold(-1);
+    g.place(-1);
     advance(11, fps);
-    g.release();
+    expect(g.phase).toBe('ice');
+    g.send();
     advance(13, fps);
     expect(g.phase).toBe('piston');
-    g.hold(1);
+    g.place(1);
     advance(2, fps);
-    g.release();
     expect(g.fault).toBe('jam');
     advance(6, fps);
-    g.hold(-1);
+    g.place(-1);
     advance(11, fps);
-    g.release();
     advance(9, fps);
     expect(g.phase).toBe('air');
     expect(g.s.ice).toBe(1);
-    g.hold(1);
+    g.place(1);
     advance(11, fps);
     expect(g.misses).toBe(1);
     expect(g.lamps).toBe(0);
@@ -228,7 +287,7 @@ describe('The first two pictures', () => {
     (rate) => {
       const live = play(saved('air', true));
       live.advance(1.3);
-      live.g.hold(1);
+      live.g.place(1);
       live.advance(8, rate);
       expect(live.g.phase).toBe('bow');
       const again = play(live.g.snapshot());

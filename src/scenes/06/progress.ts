@@ -3,7 +3,7 @@ import { isPlan, type Mark, type Subject } from './storyboard';
 import type { Trick } from './rules';
 
 export const id = 'hat';
-const openingSteps = ['pool', 'piston', 'air', 'bow'] as const;
+const openingSteps = ['pool', 'ice', 'piston', 'air', 'bow'] as const;
 export type FirstSave = { step: (typeof openingSteps)[number]; filming: boolean; elapsed: number; misses: number };
 const progress = { toy: 0, rehearsal: 0, take: 0, return: 1, homeTake: 1, plan: 2, press: 3, wrap: 3 };
 export interface Save {

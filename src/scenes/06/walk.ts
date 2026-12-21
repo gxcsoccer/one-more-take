@@ -1,7 +1,7 @@
 import { CylinderGeometry, Mesh } from 'three';
 import { launchMark, travel } from '../../sim/hat';
 import { clamp, ease, footClearance, initial, lerp } from './pose';
-import { firstHold, type Crossing } from './crossing';
+import { closeUpEnd, type Crossing } from './crossing';
 import type { magician } from './magician';
 import { v } from './props';
 
@@ -27,8 +27,9 @@ export function action(g: Crossing) {
   const wet = g.fault === 'wet',
     warm = g.fault === 'warm';
   const fail = g.failureAge;
-  const end = 1.27 + firstHold + 0.43;
-  const show = windowAt(fail, 0.71, end, 0.4);
+  const show = windowAt(fail, 0.71, closeUpEnd, 0.4);
+  const rescue = wet ? ease((g.rescueAge - 0.49) / 1.13) : 0;
+  const waiting = phase === 'ice';
   const ready = air || flying || bow || back;
   const retreat = back ? ease((t - 0.62) / 1.85) : 0;
   const unpin = phase === 'unlock' ? ease((t - 0.08) / 0.54) : ready ? 1 - retreat : 0;
@@ -49,9 +50,9 @@ export function action(g: Crossing) {
   const crown = flying ? ease((t - 1.45) / 0.38) : bow ? 1 : back ? 1 - ease((t - 0.2) / 0.53) : 0;
   const peek = g.testing ? g.since : -1;
   const shiver = wet ? show : windowAt(peek, 1.08, 2.72);
-  const dip = wet ? windowAt(fail, 0.1, end, 0.53) : windowAt(peek, 0.4, 1.94, 0.61);
+  const dip = wet ? ease((fail - 0.1) / 0.53) * (1 - rescue) : windowAt(peek, 0.4, 1.94, 0.61);
   const pad = bank + width * g.wetAt;
-  const probe = g.phase === 'pool' && g.holding === -1 && s.ice > 0 ? 0.5 - 0.5 * Math.cos(g.time * 6) : 0.0;
+  const probe = g.phase === 'pool' && g.pack === -1 && s.ice > 0 ? 0.5 - 0.5 * Math.cos(g.time * 6) : 0.0;
   const tug = phase === 'piston' ? windowAt(t, 1.18, 3.05) : 0;
   const knock = phase === 'walk' ? windowAt(t, 2.04, 2.87, 0.17) : 0;
   const reach = air ? windowAt(t, 1.21, 3.19) : 0;
@@ -59,7 +60,7 @@ export function action(g: Crossing) {
   const launch = arch(hop);
   const fan = warm ? show * (0.64 + 0.36 * Math.sin(g.time * 17)) : 0;
   const groan = g.fault === 'jam' || g.fault === 'low' ? show : 0;
-  const scan = windowAt(peek, 1.6, 3.64, 0.61);
+  const scan = waiting ? ease(t / 0.46) : phase === 'walk' ? 1 - ease(t / 0.34) : windowAt(peek, 1.6, 3.64, 0.61);
   const p = { ...rest, s };
   p.time = g.time;
   p.boardVisible = p.arrow = g.arrow;
@@ -68,7 +69,17 @@ export function action(g: Crossing) {
   p.deck = deck;
   p.shiver = shiver;
   p.peck = 0.7 * dip + 0.64 * probe + 0.17 * tug + 0.25 * groan + 0.12 * Math.sin(4 * g.time);
-  p.point = Math.max(windowAt(peek, 0, 1.13), 0.25 * dip, probe * 0.69, knock, tug, reach, fan, launch * 0.63);
+  p.point = Math.max(
+    windowAt(peek, 0, 1.13),
+    0.25 * dip,
+    waiting ? 0.46 + 0.22 * Math.cos(5 * t) : 0,
+    probe * 0.69,
+    knock,
+    tug,
+    reach,
+    fan,
+    launch * 0.63
+  );
   p.look =
     0.46 *
     Math.max(
@@ -90,7 +101,7 @@ export function action(g: Crossing) {
   p.stride = walk;
   const x0 = edge + (wet ? (pad - 3.63 - edge) * dip : 1.61 * dip) + 0.76 * probe;
   const x =
-    phase === 'pool'
+    phase === 'pool' || waiting
       ? x0
       : phase === 'walk'
         ? lerp(edge, landing, walk)
@@ -100,7 +111,7 @@ export function action(g: Crossing) {
   p.sink = flying ? arch((t - 1.21) / 0.87) : 0;
   const y = back
     ? lerp(lip, deck, retreat) + 4.8 * arch(retreat)
-    : deck + (lip - deck) * rise + 4.33 * launch - 0.3 * dip - 9 * p.sink;
+    : deck + (lip - deck) * rise + 4.33 * launch - 0.3 * dip - 9 * p.sink + 5.16 * arch(rescue);
   p.jump = y - deck;
   const pitch =
     -0.19 * dip -
@@ -128,6 +139,7 @@ export function action(g: Crossing) {
     rise,
     crown,
     retreat,
+    rescue,
     show,
     back,
     step,

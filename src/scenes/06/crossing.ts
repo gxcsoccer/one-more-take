@@ -11,6 +11,8 @@ type Failure = 'wet' | 'warm' | 'jam' | 'low';
 type Clock = Pick<ReturnType<typeof guidanceClock>, 'time'>;
 const station = { pool: 3, piston: 4, air: 2 } as const;
 export const firstHold = 3.4;
+export const closeUpEnd = 1.27 + firstHold + 0.43;
+export const rescueTime = 2.24;
 const wrongPulse = 0.76;
 const entry = (phase: Action): Step => {
   switch (phase) {
@@ -42,11 +44,12 @@ export class Crossing {
   private entered: number;
   private clockAt: number;
   private tried = false;
-  private contact = 0.5;
+  contact = 0.5;
+  private sentAt = -1;
   private applied = 0;
   private initialGap = 1;
   left = 0;
-  holding?: Direction;
+  pack?: Direction;
   fault?: Failure;
   private faultAt = 0;
   private prompt = false;
@@ -122,16 +125,26 @@ export class Crossing {
   get available() {
     return this.part !== undefined && !this.fault && (this.phase === 'pool' || this.age >= 1.24);
   }
+  get canSend() {
+    return !this.fault && (this.phase === 'pool' || this.phase === 'ice');
+  }
+  get flight() {
+    return clamp((this.time - this.sentAt) / 0.49);
+  }
+  get rescueAge() {
+    return this.fault === 'wet' ? this.failureAge - closeUpEnd : -1;
+  }
   get showReading() {
-    return (this.phase === 'pool' && this.tried) || this.phase === 'walk';
+    return (this.phase === 'pool' && this.tried) || this.phase === 'ice' || this.phase === 'walk';
   }
   get testing() {
     return this.phase === 'pool' && !this.tried && !this.filming && this.since < 3.64;
   }
   get cue() {
-    if (!this.available || this.holding) return -1;
+    if (this.phase === 'ice') return this.since - 0.48;
+    if (!this.available || this.pack) return -1;
     const start = this.idle - (this.prompt ? 0.12 : 4.53);
-    return start < 0 ? -1 : start % 6;
+    return start < 0 ? -1 : start % 3.9;
   }
   get arrow() {
     return this.phase === 'bow' && this.age >= 1.46;
@@ -142,36 +155,47 @@ export class Crossing {
   snapshot(): FirstSave {
     return { step: entry(this.phase), filming: this.filming, elapsed: this.elapsed, misses: this.misses };
   }
-  hint() {
-    if (!this.available || this.holding || this.cue >= 0) return;
-    this.marked = this.now;
-    this.prompt = true;
-  }
-  hold(dir: Direction, position = 0.5) {
-    if (!this.available || this.holding) return;
+  // The pack, not the pointer, owns the contact. A tap sends it from
+  // the key. A drag can land it directly, or lift it off again.
+  place(dir: Direction, position = 0.5, fly = false) {
+    if (!this.available || this.pack === dir) return;
+    this.remove();
     this.tried = true;
-    this.holding = dir;
+    this.pack = dir;
+    this.sentAt = fly ? this.time : -1;
     this.contact = clamp(position);
     this.initialGap = this.gap;
     this.applied = 0;
     this.sound(this.phase === 'pool' ? (dir < 0 ? 'freeze' : 'thaw') : this.phase === 'air' ? 'puff' : 'ring', dir);
   }
   move(position: number) {
-    if (this.holding) this.contact = clamp(position);
+    if (this.pack) {
+      this.sentAt = -1;
+      this.contact = clamp(position);
+    }
   }
-  release(cancelled = false) {
-    const dir = this.holding;
-    if (!dir || this.part === undefined) return;
+  remove() {
+    if (!this.pack || this.part === undefined) return;
     this.machine.stop(this.part);
-    this.holding = undefined;
-    if (cancelled) return;
-    // Even a flick between frames gets a visible response.
-    if (dir !== this.need && this.applied < wrongPulse) this.expose(wrongPulse - this.applied, dir);
-    this.fault = this.phase === 'pool' ? (dir > 0 ? 'warm' : 'wet') : this.phase === 'piston' ? 'jam' : 'low';
+    this.pack = undefined;
+    this.marked = this.now;
+    this.prompt = false;
+  }
+  send() {
+    if (!this.canSend) return;
+    if (this.phase === 'ice') this.enter('walk');
+    else {
+      this.tried = true;
+      this.fail('wet');
+    }
+  }
+  private fail(why: Failure) {
+    this.remove();
+    this.fault = why;
     this.faultAt = this.now;
     this.soundIndex = 0;
     this.misses++;
-    if (this.fault !== 'wet') this.sound(this.fault === 'warm' ? 'hiss' : 'bump');
+    if (why !== 'wet') this.sound(why === 'warm' ? 'hiss' : 'bump');
   }
   clap() {
     if (!this.arrow) return false;
@@ -186,7 +210,7 @@ export class Crossing {
     this.phase = action;
     this.age = this.soundIndex = 0;
     this.entered = this.marked = this.now;
-    this.holding = this.fault = undefined;
+    this.pack = this.fault = undefined;
     this.prompt = false;
     this.tried = false;
   }
@@ -222,27 +246,29 @@ export class Crossing {
     this.clockAt = this.now;
     this.time += dt;
     this.age += dt;
-    if (this.filming && this.part !== undefined && !this.fault && this.available) this.elapsed += delta;
+    if (this.filming && (this.available || this.phase === 'ice')) this.elapsed += delta;
     if (this.fault) {
       if (this.fault === 'wet' && this.failureAge >= 0.72 && !this.soundIndex) {
         this.soundIndex++;
         this.sound('splash');
       }
-      if (this.failureAge >= 1.27 + firstHold + 0.43) {
+      if (this.failureAge >= closeUpEnd + (this.fault === 'wet' ? rescueTime : 0)) {
         this.fault = undefined;
         this.marked = this.now;
         this.prompt = true;
       }
       return;
     }
-    if (this.holding && dt > 0) {
-      const dir = this.holding;
+    if (this.pack && dt > 0) {
+      if (this.flight < 1) return;
+      const dir = this.pack;
       this.expose(dt, dir);
       if (dir !== this.need) {
-        if (this.applied >= wrongPulse) this.release();
+        if (this.applied >= wrongPulse)
+          this.fail(this.phase === 'pool' ? 'warm' : this.phase === 'piston' ? 'jam' : 'low');
       } else if (this.phase === 'pool' && this.s.ice === 1) {
         this.sound('trill');
-        this.enter('walk');
+        this.enter('ice');
       } else if (this.phase === 'piston' && this.s.fits) {
         this.sound('catch');
         this.enter('unlock');

@@ -1,9 +1,9 @@
 import type { Stage } from '../../kit/stage';
 import type { Point } from './hands';
-import { firstHold, type Crossing } from './crossing';
+import { closeUpEnd, type Crossing } from './crossing';
 import { view } from './lighting';
 import { clamp, ease, lerp } from './pose';
-import { bank, chest, deck, landing, post, width, z } from './walk';
+import { bank, chest, deck, edge, landing, post, width, z } from './walk';
 import type { wings } from './wings';
 
 // Dolly in on the actual wet patch, jammed collar or folded bellows.
@@ -11,7 +11,7 @@ import type { wings } from './wings';
 export function focus(stage: Stage, g: Crossing) {
   const { phase, age: t, fault, failureAge: a } = g;
   const right =
-    phase === 'pool'
+    phase === 'pool' || phase === 'ice'
       ? 0
       : phase === 'walk'
         ? ease((t - 1.22) / 1.54)
@@ -20,7 +20,7 @@ export function focus(stage: Stage, g: Crossing) {
           : 1;
   const high =
     phase === 'air' ? ease(t / 1.19) : phase === 'leap' || phase === 'bow' || phase === 'reset' ? right : 0;
-  const zoom = ease((a - 0.76) / 0.46) * ease((1.27 + firstHold + 0.43 - a) / 0.43);
+  const zoom = ease((a - 0.76) / 0.46) * ease((closeUpEnd - a) / 0.43);
   const metal = fault === 'jam',
     low = fault === 'low';
   const x = metal ? 27 : low ? landing + 2 : bank + width / 2 - 1.3;
@@ -45,6 +45,7 @@ export function marks(stage: Stage, rig: Awaited<ReturnType<typeof wings>>, g: C
   const pool = point(bank + width / 2, deck, z);
   const piston = point(post, 22.6, z + 3.48);
   const air = point(landing, 6.65, z + 5.12);
+  const duck = point(edge, deck + 8);
   const part = g.part,
     target = part === 4 ? piston : part === 2 ? air : pool;
   const cold = rig.cold,
@@ -62,6 +63,10 @@ export function marks(stage: Stage, rig: Awaited<ReturnType<typeof wings>>, g: C
     piston,
     air,
     target,
+    duck,
+    pack: part === 3 ? { x: pool.x + span * (g.contact - 0.5), y: pool.y } : target,
+    onDuck: (p: Point) =>
+      Math.abs(p.x - duck.x) < Math.max(32, 9.8 * unit) && Math.abs(p.y - duck.y) < Math.max(32, 8.6 * unit),
     clap: rig.clap,
     source: g.need === 1 ? heat : cold,
     parts: [piston, point(-45, 0), air, pool, piston],

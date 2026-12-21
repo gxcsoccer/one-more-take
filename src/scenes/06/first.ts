@@ -10,14 +10,23 @@ import type { Soundtrack } from './sounds';
 import { action } from './walk';
 import type { wings } from './wings';
 
-type Grip = { id: number; at: Point; power?: Direction; started: boolean };
+type Grip = {
+  id: number;
+  at: Point;
+  from: Point;
+  phase: Crossing['phase'];
+  kind: 'clap' | 'duck' | 'key' | 'target' | 'pack';
+  power?: Direction;
+  dragging: boolean;
+  since: number;
+  sent: boolean;
+};
 type Rig = Awaited<ReturnType<typeof wings>>;
 
 // One gesture owns the stage until release. In particular a finger still
 // down as the duck arrives cannot operate the next prop or the clapper.
 export class FirstAct {
   private finger?: Grip;
-  private selected?: Direction;
   private paint: ReturnType<typeof firstCues>;
   private pose;
   constructor(
@@ -40,73 +49,92 @@ export class FirstAct {
   }
   down(id: number, at: Point) {
     if (this.finger) return;
-    const g = this.g;
-    if (g.arrow && this.onClap(at)) {
-      this.finger = { id, at, started: false };
-      return;
-    }
+    const g = this.g,
+      q = this.points();
+    const grip = (kind: Grip['kind'], power?: Direction) => {
+      this.finger = { id, at, from: at, phase: g.phase, kind, power, dragging: false, since: g.now, sent: false };
+    };
+    if (g.arrow && this.onClap(at)) return grip('clap');
+    if (g.canSend && q.onDuck(at) && !q.over(at)) return grip('duck');
     if (!g.available) return;
-    const q = this.points();
     const radius = Math.max(29, 5.43 * q.unit);
     const power = distance(q.cold, at) < radius ? -1 : distance(q.heat, at) < radius ? 1 : undefined;
     if (power) {
       this.music.pluck(power);
-      this.selected = undefined;
-      this.finger = { id, at, power, started: false };
-    } else if (q.over(at)) {
-      if (!this.selected) return g.hint();
-      this.finger = { id, at, power: this.selected, started: true };
-      this.selected = undefined;
-      g.hold(this.finger.power!, q.spot(at));
-    }
+      grip('key', power);
+    } else if (g.pack && distance(q.pack, at) < Math.max(26, 3.1 * q.unit)) {
+      grip('pack', g.pack);
+    } else if (q.over(at)) grip('target', g.need);
+  }
+  private tap(f: Grip) {
+    if (!f.power || f.sent || f.dragging || f.kind === 'pack') return;
+    if (f.kind === 'target' && this.g.pack) return;
+    f.sent = true;
+    this.g.place(f.power, f.kind === 'key' ? 0.5 : this.points().spot(f.at), true);
   }
   move(id: number, at: Point) {
     const f = this.finger;
-    if (!f || f.id !== id || !f.power) return;
-    f.at = at;
-    if (!this.g.available) return;
+    if (!f || f.id !== id || f.phase !== this.g.phase || f.sent) return;
     const q = this.points();
+    f.at = at;
+    if (!f.dragging && distance(at, f.from) <= Math.max(9, q.unit * 0.71)) return;
+    f.dragging = true;
+    if (!f.power || !this.g.available) return;
     if (q.over(at)) {
-      if (f.started) return this.g.move(q.spot(at));
-      this.g.hold(f.power, q.spot(at));
-      f.started = true;
-    } else if (this.g.holding) this.g.release();
+      this.g.place(f.power, q.spot(at));
+      this.g.move(q.spot(at));
+    } else if (this.g.pack === f.power) this.g.remove();
   }
   up(id: number, at: Point, cancelled: boolean) {
     const f = this.finger;
     if (!f || f.id !== id) return false;
     if (!cancelled) this.move(id, at);
     this.finger = undefined;
-    if (!f.power) return !cancelled && this.g.arrow && this.onClap(at);
-    if (f.started) this.g.release(cancelled);
-    else if (!cancelled) {
-      // Tapping a token arms it. A child can now press directly on the
-      // prop, even if the previous drag ended just outside its rim.
-      this.selected = f.power;
-      this.g.hint();
+    if (f.phase !== this.g.phase || f.sent) return false;
+    if (cancelled) {
+      if (f.dragging && this.g.pack === f.power) this.g.remove();
+      return false;
     }
+    if (f.kind === 'clap') return this.g.arrow && this.onClap(at);
+    if (f.kind === 'duck') {
+      if (this.points().onDuck(at)) this.g.send();
+    } else if (this.g.available) this.tap(f);
     return false;
   }
   clear() {
-    this.finger = this.selected = undefined;
-    this.g.release(true);
+    // A released pack belongs to the set even across pause or rotation.
+    const f = this.finger;
+    if (f) this.up(f.id, f.at, true);
   }
   draw(dt: number) {
+    const f = this.finger;
+    // A child keeping a finger on a key sees the very same flight as a tap.
+    if (f && f.phase === this.g.phase && this.g.available && this.g.now - f.since >= 0.24) this.tap(f);
     this.pose = this.rig.draw(this.g, dt).p;
   }
   cues() {
     const f = this.finger;
-    this.paint(
-      this.g,
-      this.points(),
-      this.rig.toe,
-      f?.power && (!f.started || this.g.holding) ? { dir: f.power, at: f.at } : undefined,
-      this.selected
-    );
+    const drag = f?.power && f.dragging && f.phase === this.g.phase ? { dir: f.power, at: f.at } : undefined;
+    this.paint(this.g, this.points(), this.rig.toe, drag);
   }
   get grips() {
-    const { unit, cold, heat, pool, piston, air, plate, lock, clap, parts } = this.points();
-    return { unit, cold, heat, pool, piston, air, plate, lock, clap, parts, slate: this.g.arrow, toe: this.rig.toe };
+    const { unit, cold, heat, pool, piston, air, plate, lock, clap, parts, duck, pack } = this.points();
+    return {
+      unit,
+      cold,
+      heat,
+      pool,
+      piston,
+      air,
+      plate,
+      lock,
+      clap,
+      parts,
+      duck,
+      pack,
+      slate: this.g.arrow,
+      toe: this.rig.toe,
+    };
   }
   get current() {
     return this.pose;
@@ -134,8 +162,10 @@ export class FirstAct {
       left: g.left,
       right: g.right,
       held: Number(!!this.finger),
-      applied: g.holding,
-      selected: this.selected,
+      applied: g.pack,
+      canSend: g.canSend,
+      flight: g.flight,
+      rescueAge: g.rescueAge,
     };
   }
 }
