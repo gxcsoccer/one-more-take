@@ -1,24 +1,21 @@
 import type { Stage } from '../../kit/stage';
 import { t } from '../../i18n';
 import { showScenes } from '../../kit/hud';
-import type { Film, Exposure } from './film';
-import { order, type Part } from './meal';
+import type { Film, Exposure, Brief } from './film';
+import { validPhoto } from './progress';
+import { sample } from './sample';
+import { organs, order, type Part } from './meal';
 import type { SetProps, Places } from './set';
 
-type Check = { part: Part; quote: string; image: string };
-type Print = Exposure & { image: string };
+export type Check = { part: Part; quote?: string; image: string };
+export type Print = Exposure & { image: string };
 const cyan = '#152b2e';
 const paperKey = 'omt.cookie.notes.v1';
 
 function notes(): Check[] {
   try {
     const data: Check[] = JSON.parse(localStorage.getItem(paperKey) ?? '[]');
-    return Array.isArray(data)
-      ? data.filter(
-          (x) =>
-            x && typeof x.quote === 'string' && typeof x.image === 'string' && x.image.startsWith('data:image/jpeg;')
-        )
-      : [];
+    return Array.isArray(data) ? data.filter((x) => x && organs.includes(x.part) && validPhoto(x.image)) : [];
   } catch {
     return [];
   }
@@ -26,17 +23,15 @@ function notes(): Check[] {
 
 // Read the frame with the actual glass, after the GPU draws and before
 // the shutter flash. HUD, hints and fingers are on a different layer.
-function frame(stage: Stage, set: SetProps, wide = false) {
+function frame(stage: Stage, set: SetProps) {
   return stage.nextFrame((canvas) => {
-    const { glass, radius: r, duck, eye } = set.points();
+    const { glass: mid, radius: r } = set.points();
     const box = canvas.getBoundingClientRect();
     const scale = canvas.width / box.width;
-    const half = wide ? Math.abs(eye.x - duck.x) * 0.95 : r * 1.038;
-    const mid = wide ? { x: duck.x + (eye.x - duck.x) * 0.47, y: eye.y + (duck.y - eye.y) * 0.23 } : glass;
-    const h = wide ? half * 0.74 : half;
+    const half = r * 1.038,
+      h = half;
     const paper = document.createElement('canvas');
-    paper.width = wide ? 700 : 512;
-    paper.height = wide ? 518 : 512;
+    paper.width = paper.height = 448;
     const c = paper.getContext('2d')!;
     c.fillStyle = cyan;
     c.fillRect(0, 0, paper.width, paper.height);
@@ -75,7 +70,12 @@ function button(key: string, callback: () => void) {
   return el;
 }
 
-export function darkroom(stage: Stage, set: SetProps, get: () => Film) {
+export function darkroom(
+  stage: Stage,
+  set: SetProps,
+  get: () => Film,
+  on: { change(): void; print(p: Print): void; pin(p: Part): void }
+) {
   const mask = document.createElement('div');
   mask.hidden = true;
   mask.className = 'cookie-room';
@@ -83,8 +83,7 @@ export function darkroom(stage: Stage, set: SetProps, get: () => Film) {
   mask.setAttribute('aria-modal', 'true');
   document.body.appendChild(mask);
   const scraps = notes();
-  // Independent of the rolling film, a note keeps the child's exact
-  // question and a still from its organ. It never spends a frame.
+  // Observation pins have their own paper. They never cost a frame.
   const pins = new Map<Part, HTMLButtonElement>();
   const offsets = [
     [-111, 5],
@@ -101,23 +100,24 @@ export function darkroom(stage: Stage, set: SetProps, get: () => Film) {
       if (!pin) {
         const target = item.part;
         pin = button('cookie.question', () => {
-          if (get().play && mask.hidden) void note(target);
+          if (get().play && mask.hidden) showPin(target);
         });
         pin.className = 'cookie-pin';
         pin.textContent = '?';
         pins.set(item.part, pin);
         document.getElementById('hud')!.appendChild(pin);
       }
-      pin.hidden = !f.play || !!f.grab || !mask.hidden;
-      pin.setAttribute('aria-label', item.quote);
+      pin.hidden = !f.play || f.mode === 'plan' || !!f.grab || !mask.hidden;
+      pin.setAttribute('aria-label', t('cookie.question') + ' ' + t('cookie.' + item.part));
       const p = q.organs[i],
         u = q.radius / 160;
       pin.style.left = p.x + offsets[i][0] * u + 'px';
       pin.style.top = p.y + offsets[i][1] * u + 'px';
     }
   }
-  let outtake = '',
-    developing = false;
+  const samples: Record<Brief, string> = { gold: sample('gold').toDataURL(), water: sample('water').toDataURL() };
+  let batch = 0;
+  let pinOpen = false;
   const roll: Print[] = [];
   const sheet = (cls: string) => {
     const page = document.createElement('section');
@@ -128,105 +128,147 @@ export function darkroom(stage: Stage, set: SetProps, get: () => Film) {
   };
   function close() {
     mask.hidden = true;
+    pinOpen = false;
     mask.replaceChildren();
   }
   function reset() {
     roll.length = 0;
-    outtake = '';
-    developing = false;
+    batch++;
     set.camera.clear();
     close();
+  }
+  function restore(prints: Print[]) {
+    const current = batch;
+    for (const item of prints) {
+      roll.push(item);
+      const image = new Image();
+      image.onload = () => {
+        if (current === batch) set.camera.develop(image, item.number - 1, item.hit);
+      };
+      image.src = item.image;
+    }
   }
   const print = async () => {
     const f = get(),
       exposure = f.expose();
     if (!exposure) return;
+    const current = batch;
     const image = await frame(stage, set);
-    if (f !== get()) return;
-    set.camera.develop(image, exposure.number - 1);
-    roll.push({ ...exposure, image: jpeg(image) });
+    if (f !== get() || current !== batch) return;
+    set.camera.develop(image, exposure.number - 1, exposure.hit);
+    const negative = { ...exposure, image: jpeg(image) };
+    roll.push(negative);
     f.develop();
+    on.print(negative);
   };
   const issue = (peek = false) => {
     if (!roll.length) return;
-    const f = get(),
-      photo = roll.at(-1)!;
+    const f = get();
     const cover = sheet('cookie-cover');
     const line = document.createElement('header');
     line.textContent = t('cookie.title');
     const title = document.createElement('h1');
-    title.textContent = t(photo.hit ? 'cookie.headline' : 'cookie.extra');
+    title.textContent = t(f.won ? 'cookie.headline' : roll.every((n) => n.hit) ? 'cookie.first' : 'cookie.miss');
     const row = document.createElement('div');
     row.className = 'cookie-prints';
-    for (const frame of roll) {
-      row.append(figure(frame.image, '0' + frame.number + '  ·  ' + t('cookie.print')));
+    // A water camera can fire first. Keep each print with its own brief.
+    for (const n of [...roll].sort((a, b) => Number(a.brief === 'water') - Number(b.brief === 'water'))) {
+      const pair = document.createElement('div');
+      pair.className = 'cookie-pair';
+      const actual = figure(n.image, t('cookie.plate', { n: n.number }) + ' · ' + t('cookie.' + n.part));
+      if (!n.hit) {
+        const stamp = document.createElement('strong');
+        stamp.textContent = t('cookie.extra');
+        actual.append(stamp);
+      }
+      pair.append(figure(samples[n.brief], t('cookie.request')), actual);
+      row.append(pair);
     }
-    if (!photo.hit && outtake) row.append(figure(outtake, t('cookie.extra')));
     const actions = document.createElement('footer');
-    const go = button(peek ? 'cookie.back' : photo.hit ? 'cookie.more' : 'cookie.retake', () => {
+    const key = peek
+      ? 'back'
+      : f.firstPhoto
+        ? 'second'
+        : f.won
+          ? f.wave === 2
+            ? 'planNext'
+            : 'ask'
+          : f.wave === 3
+            ? 'adjust'
+            : 'retake';
+    const go = button('cookie.' + key, () => {
       close();
-      if (!peek) f.dismiss();
+      if (!peek) {
+        f.dismiss();
+        if (!f.exposures) reset();
+        on.change();
+      }
     });
-    actions.append(go, button('scenes', showScenes));
+    actions.append(go);
+    if (!peek && f.wave === 1 && roll.length === 1 && !f.firstPhoto) {
+      actions.append(
+        button('cookie.spare', () => {
+          close();
+          f.keepShooting();
+          on.change();
+        })
+      );
+    }
+    actions.append(button('scenes', showScenes));
     cover.append(line, title, row, actions);
     go.focus({ preventScroll: true });
   };
+  function savePins() {
+    try {
+      localStorage.setItem(paperKey, JSON.stringify(scraps));
+    } catch {
+      // The print remains on this puppet when disk space runs out.
+    }
+  }
+  function showPin(part: Part) {
+    const item = scraps.find((s) => s.part === part);
+    if (!item) return;
+    const page = sheet('cookie-note');
+    pinOpen = true;
+    const footer = document.createElement('footer');
+    footer.append(
+      button('cookie.back', close),
+      button('cookie.unpin', () => {
+        scraps.splice(scraps.indexOf(item), 1);
+        pins.get(part)?.remove();
+        pins.delete(part);
+        savePins();
+        close();
+      })
+    );
+    page.append(figure(item.image, item.quote || t('cookie.question') + ' ' + t('cookie.' + part) + '…'), footer);
+  }
+  mask.addEventListener('pointerdown', (e) => {
+    if (e.target === mask && pinOpen) close();
+  });
   async function note(part: Part) {
     const f = get();
     if (f.frozen || !f.play) return;
+    const current = batch;
     f.choose(part);
     f.frozen = true;
-    const current = await frame(stage, set);
-    if (f !== get()) return;
-    const existing = scraps.find((n) => n.part === part);
-    const page = sheet('cookie-note');
-    const item = figure(existing?.image ?? jpeg(current), t('cookie.question'));
-    const input = document.createElement('textarea');
-    input.value = existing?.quote ?? '';
-    input.placeholder = t('cookie.question');
-    input.maxLength = 360;
-    input.setAttribute('aria-label', input.placeholder);
-    const footer = document.createElement('footer');
-    const back = () => {
-      close();
-      f.frozen = false;
-      f.sound('knock');
-    };
-    const save = button('cookie.pin', () => {
-      const val = input.value.trim();
-      if (val) {
-        const index = scraps.findIndex((n) => n.part === part);
-        const next = { part, quote: val, image: existing?.image ?? jpeg(current) };
-        if (index >= 0) scraps[index] = next;
-        else scraps.push(next);
-        try {
-          localStorage.setItem(paperKey, JSON.stringify(scraps));
-        } catch {
-          /* This copy stays on the puppet until the tab closes. */
-        }
-      }
-      back();
-    });
-    save.disabled = !input.value.trim();
-    input.oninput = () => {
-      save.disabled = !input.value.trim();
-    };
-    footer.append(save, button('cookie.back', back));
-    page.append(item, input, footer);
-    input.focus({ preventScroll: true });
+    const image = await frame(stage, set);
+    if (f !== get() || current !== batch) return;
+    f.frozen = false;
+    const i = scraps.findIndex((p) => p.part === part);
+    const item = { part, image: jpeg(image) };
+    if (i < 0) scraps.push(item);
+    else if (!scraps[i].quote) scraps[i] = item;
+    savePins();
+    on.pin(part);
+    f.sound('click');
   }
   function tick(f: Film) {
-    if (f.mode === 'flash' && !f.shot?.hit && f.age > 1.49 && !outtake && !developing) {
-      developing = true;
-      void frame(stage, set, true).then((canvas) => {
-        if (f === get()) outtake = jpeg(canvas);
-        developing = false;
-      });
-    }
     if (f.mode === 'page' && mask.hidden) issue();
   }
   return {
     reset,
+    restore,
     tick,
     locate,
     print,
@@ -235,8 +277,17 @@ export function darkroom(stage: Stage, set: SetProps, get: () => Film) {
     get count() {
       return roll.length;
     },
+    get photos() {
+      return roll.slice();
+    },
+    get notes() {
+      return scraps.slice();
+    },
     get open() {
       return !mask.hidden;
+    },
+    closePin() {
+      if (pinOpen) close();
     },
   };
 }

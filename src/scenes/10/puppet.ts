@@ -5,7 +5,8 @@ import { clamp, ease } from '../../sim/body';
 import { organs, type Part } from './meal';
 import type { Film } from './film';
 import { v, node, prop, joint, pivot, shadow, type Load } from './props';
-import { bite, bit, remnant } from './food';
+import { mechanism } from './parcel';
+import { bite, bit, remnant, cream, liquid } from './food';
 
 export const mounts = ['Bite', 'Push', 'Mix', 'Gain', 'Dry'];
 const setNames = ['teeth', 'throat', 'stomach', 'small-bowel', 'large-bowel'];
@@ -45,6 +46,7 @@ export function puppet(stage: Stage, load: Load) {
   tracks[4][0].copy(tracks[3][32]);
   const curves = tracks.map((path) => new T.CatmullRomCurve3(path));
   const path = (i: number, f: number) => curves[i].getPointAt(clamp(f));
+  const trap = mechanism(actor, path);
   const offer = between(actor, node(parts[0], 'Offer'));
   const bolus = bite(actor, load);
   const debris = Array.from({ length: 7 }, () => bit(actor, load, 'crumb'));
@@ -52,7 +54,9 @@ export function puppet(stage: Stage, load: Load) {
   const drips = Array.from({ length: 5 }, () => bit(actor, load, 'drop'));
   const dry = remnant(actor, load);
   const marker = joint(actor);
-  const juice = Array.from({ length: 4 }, () => bit(actor, load, 'drop'));
+  const juice = Array.from({ length: 4 }, () => liquid(actor, load, 'juice'));
+  const paste = cream(actor);
+  const gustStars = node(gust, 'Stars');
   const from = face.position.clone();
   const glimmer = node(head, 'Ear');
   const aim = (part: Part) => point(aims[organs.indexOf(part)]);
@@ -64,9 +68,12 @@ export function puppet(stage: Stage, load: Load) {
     const m = f.food,
       t = f.time,
       w = f.wind;
+    trap(f);
     const active = m.part;
     const bob = f.wobble('mouth') * 0.48;
     const jaw = Math.max(active === 'mouth' ? m.mouth.contact : 0, bob);
+    // Two tentative nibbles show the hinge without taking the child's bite.
+    const tease = f.invitation;
     const welcome = active === 'mouth' && !m.eaten ? 0.5 + 0.5 * Math.sin(t * 3.2) : 0;
     const motion = f.wobble('arm', 0.84);
     sleeves[0].rotation.z = 0.055 - Math.sin(t * 1.57) * 0.028 - motion * 0.7 - f.wind * 0.35;
@@ -75,12 +82,13 @@ export function puppet(stage: Stage, load: Load) {
     eye.scale.x = 1 + 0.3 * w;
     face.position.copy(from);
     face.position.y += 0.09 * jaw;
-    head.rotation.z = -0.035 * w;
+    head.rotation.z = -0.035 * w - 0.06 * m.back;
     actor.rotation.z = 0.012 * Math.sin(t * 12) * w + 0.0045 * jaw;
     note.rotation.z = -0.166 + 0.052 * Math.sin(t * 2.9) + f.wobble('pin') * 0.43;
-    hinges[0].position.y = stops[0] + 0.82 * jaw - 0.2 * w + 0.07 * welcome;
-    hinges[1].position.y = stops[1] - 0.37 * jaw;
+    hinges[0].position.y = stops[0] + 0.82 * jaw - 0.2 * w + 0.07 * welcome + 0.47 * tease;
+    hinges[1].position.y = stops[1] - 0.37 * jaw - 0.22 * tease;
     hinges[2].position.y = stops[2] + 0.25 * jaw + 0.48 * Math.sin(Math.PI * m.swallowing);
+    gustStars.visible = active === 'mouth' && !m.eaten;
     gust.visible = w > 0.002;
     gust.scale.set(Math.max(0.001, w * 1.09), Math.max(0.001, w * 0.97), 1);
     gust.rotation.set(-0.124, 0.282, 0.242 - 0.24 * w);
@@ -96,12 +104,14 @@ export function puppet(stage: Stage, load: Load) {
     });
     const mix = active === 'stomach',
       rock = mix ? m.lean : 0;
-    const jig = f.wobble('stomach');
+    const jig = f.wobble('stomach', 0.89) * Math.sin(19 * t) + m.juice * 0.71;
     sac.rotation.z = rock * 0.22 + (mix ? m.tilt : 0) + 0.05 * Math.sin(t * 1.7) + 0.13 * jig;
     sac.scale.set(1 + 0.053 * jig - 0.068 * rock, 1 - 0.13 * jig + 0.059 * rock, 1);
     const rumble = active === 'small' ? Math.exp(-m.spent * 2) : 0;
     coils.position.y = -4.628 + 0.12 * f.wobble('small') + 0.102 * rumble;
     rim.position.y = -1.404 + 0.17 * f.wobble('large');
+    coils.scale.x = 1 + 0.071 * f.wobble('small', 0.98) * Math.sin(t * 14);
+    rim.scale.y = 1 + 0.035 * f.wobble('large', 0.98) * Math.sin(t * 12);
     const chew = active === 'mouth',
       thin = active === 'small',
       thick = active === 'large';
@@ -109,6 +119,7 @@ export function puppet(stage: Stage, load: Load) {
     if (chew) {
       const at = offer.clone().lerp(path(0, 0), ease(Math.min(m.eaten, 1) + jaw));
       at.y += welcome * 0.1;
+      at.x += tease * 0.88;
       at.x -= 5 * (1 - f.newBite);
       if (m.swallowing) at.copy(path(0, m.swallowing));
       if (m.hiccup > 1e-4) {
@@ -142,30 +153,49 @@ export function puppet(stage: Stage, load: Load) {
       b.scale.setScalar((0.51 - 0.39 * m.stomach.progress) * Math.min(1, (1 - m.stomach.progress) * 6));
       b.rotation.z = a;
     });
+    paste.visible = (mix && m.stomach.progress > 0) || (thin && m.split < 1);
+    if (paste.visible) {
+      paste.position.copy(marker.position);
+      paste.position.z += 0.39;
+      const size = mix ? m.stomach.progress * (1.47 - 0.31 * m.hold) : 1.16 * (1 - m.split);
+      paste.scale.set(size * 1.41, size * 0.78, size * 0.52);
+      paste.rotation.z = mix ? m.tilt : Math.sin(m.flow * 21) * 0.29;
+    }
     juice.forEach((b, i) => {
-      b.visible = mix;
-      if (!mix) return;
+      b.visible = mix || (thin && m.split > 0 && m.split < 1);
+      if (!b.visible) return;
+      if (thin) {
+        b.position.copy(marker.position);
+        b.position.x += (i % 2 ? 1 : -1) * (3.18 - 3.11 * m.split);
+        b.position.y += 1.37 * (1 - m.split) + 0.36 * (i - 1.5);
+        b.position.z += 0.8;
+        b.scale.setScalar(0.39 * Math.sin(Math.PI * m.split));
+        b.rotation.z = i % 2 ? -0.73 : 0.73;
+        return;
+      }
       const a = i * 2.37 + m.stomach.flow;
       b.position.copy(marker.position);
       b.position.x += Math.cos(a) * 1.08 * (1 - m.hold);
       b.position.y += Math.sin(a) * 0.69 * (1 - m.hold);
       b.position.z += 0.64;
-      b.scale.setScalar((0.2 + 0.08 * m.stomach.strain) * (1 - 0.61 * m.hold));
+      b.scale.setScalar((0.34 + 0.083 * m.stomach.strain + 0.27 * m.juice) * (1 - 0.61 * m.hold));
       b.rotation.z = a;
     });
-    dry.food.visible = thin || thick;
+    dry.food.visible = (thin && m.split > 0.18) || thick;
     if (dry.food.visible) {
       dry.food.position.copy(marker.position);
       dry.food.position.z += 0.29;
       dry.food.position.y -= m.ended ? ease(m.since / 0.51) * 2.21 : 0;
       dry.food.rotation.z = thick && m.flow < 0.21 ? 1.49 : Math.sin(m.flow * 25) * 0.17;
-      dry.draw(thick ? m.fraction : 0, t);
-      dry.food.scale.multiplyScalar((thin ? 0.48 : 0.63) * (m.ended ? 1 - ease(m.since / 0.89) : 1));
+      dry.draw(thick ? m.fraction : 1, t);
+      dry.food.scale.multiplyScalar(
+        (thin ? 0.77 * ease((m.split - 0.18) / 0.72) : 0.79) * (m.ended ? 1 - ease(m.since / 0.26) : 1)
+      );
     }
     specks.forEach((b, i) => {
       const particle = thin ? m.small.particles[i] : undefined;
-      b.visible = !!particle;
-      if (!particle) return;
+      b.visible = !!particle && m.split > 0.23;
+      if (!particle || !b.visible) return;
       const degree = m.transit(particle);
       b.position.copy(path(3, m.flow + 0.029 * (i - 2)));
       b.position.z += 0.83;
@@ -173,7 +203,9 @@ export function puppet(stage: Stage, load: Load) {
         b.position.x += Math.cos(i * 4) * degree * 1.18;
         b.position.y += degree * 1.57;
       }
-      b.scale.setScalar((0.24 + 0.045 * Math.cos(t * 4 + i)) * clamp((1 - degree) * 7));
+      b.scale.setScalar(
+        (0.63 + 0.038 * Math.cos(t * 4 + i)) * ease((m.split - 0.23) / 0.73) * clamp((1 - degree) * 7)
+      );
     });
     drips.forEach((b, i) => {
       const particle = thick ? m.large.particles[i] : undefined;
@@ -184,7 +216,7 @@ export function puppet(stage: Stage, load: Load) {
       b.position.z += 0.62;
       b.position.x += 1.41 * Math.sin(i) * d;
       b.position.y += d * 1.27;
-      b.scale.setScalar(0.31 * (1 - 0.7 * d));
+      b.scale.setScalar(0.47 * (1 - 0.64 * d));
     });
   }
   return { actor, board, marks, aim, walk, marker, note, head, glimmer, sleeves, pose };

@@ -2,7 +2,7 @@
 
 A collection of Singapore Primary 4 science games for landscape touch screens.
 
-The opening slate lists seven film scenes. Pick a scene or use its number or name in a link, such as `?scene=01` or `?scene=monster`.
+The opening slate lists the available film scenes. Pick a scene or use its number or name in a link, such as `?scene=01` or `?scene=monster`.
 
 ## Film scenes
 
@@ -18,9 +18,11 @@ The opening slate lists seven film scenes. Pick a scene or use its number or nam
 
 **Scene 07 · Underwater Post Office** is playable in both languages. Help the duck stamp dry letters before the last boat. Test two claims about air, then plan the final pair behind a blind.
 
+**Scene 10 · The Cookie Scoop** is playable in both languages. Work the puppet’s jaw, gullet, stomach and intestines. Photograph one bite on two frames of film. Then pin both cameras before the bite and see what they catch.
+
 **Scene 11 · Stunt Double Day** is playable in both languages. Make the double catch a flying pie, ring a bell and feed the duck. Seven stunts explore how five body systems work together.
 
-[Underwater Post Office plan and pictures](docs/plan/underwater-post-office.md) · [Ice Duck Rescue plan and pictures](docs/plan/ice-duck-rescue.md) · [Stunt Double Day plan and pictures](docs/plan/stunt-double-day.md) · [The Star’s Bath plan and pictures](docs/plan/stars-bath-water.md) · [Shadow Wardrobe plan and pictures](docs/plan/shadow-wardrobe.md) · [Blackout Hide-and-Seek plan and pictures](docs/plan/blackout-hide-and-seek.md) · [Shadow Monster plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
+[The Cookie Scoop concept and pictures](docs/concept/cookie-paparazzo/README.md) · [Underwater Post Office plan and pictures](docs/plan/underwater-post-office.md) · [Ice Duck Rescue plan and pictures](docs/plan/ice-duck-rescue.md) · [Stunt Double Day plan and pictures](docs/plan/stunt-double-day.md) · [The Star’s Bath plan and pictures](docs/plan/stars-bath-water.md) · [Shadow Wardrobe plan and pictures](docs/plan/shadow-wardrobe.md) · [Blackout Hide-and-Seek plan and pictures](docs/plan/blackout-hide-and-seek.md) · [Shadow Monster plan](docs/plan/shadow-monster.md) · [Pictures and sounds](docs/art-prompts/shadow-monster.md) · [Roadmap](docs/roadmap.md) · [Primary 4 objectives](docs/curriculum/P4-objectives.csv)
 
 ## Direct links to the other games
 
@@ -57,6 +59,7 @@ Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. A 
 - On the keyboard, press two number keys to swap spoons. The first number key shows the available labels. Keys 1–9 and 0 follow the order in the take book, with trays last. Space or Enter lights the stove or continues after a shot. Escape pauses.
 - In Underwater Post Office, red OUT lifts the duck. Blue IN lowers the duck and spends one light on the can. Choose the bell or the can to test first. On the belt match the waterline to the arrow. Under the blind tap the wax to seal each letter, then the clapper. Tap a seal to replan from there.
 - On the keyboard, use Left or I for IN, Right or O for OUT, A and B for the seals, Backspace to undo and Space to clap. Use Tab and Enter for the two disputes.
+- In The Cookie Scoop, try three parts and tap the offered clapper. Tap the jaw, swipe back along the tongue, squeeze behind the lump, rock the stomach and stroke the small intestine. Use the shutter twice on one bite. Clap for the second frame, then work the rollers. Drag a question pin to save a close-up. For the final take, tap or drag both picture cards to their marks before clapping.
 - Pause to mute or return to the lot. Continue from the last target on the same device. At wrap, open the take book to compare predictions and see the results. The reporters have three optional questions.
 
 ## Check the game
@@ -71,13 +74,13 @@ node scripts/light.mjs
 npm run smoke
 ```
 
-The lot check opens all seven numbered links, switches the language and returns from the two direct-link games.
+The lot check opens all numbered links, switches the language and returns from the two direct-link games.
 
 The Grow check opens the built game in Chrome, plays six levels using touch and mouse input, answers the challenge and checks the saved stars. Its screenshots are in `qa-out/grow/`.
 
 The Light check plays all eight levels by touch and earns all 24 stars. It checks a resting thumb, first answers in both languages, a one-star mouse replay, image retry, asset loading and phone layouts. It saves screenshots in `qa-out/light/`.
 
-The film playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
+The film playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, the two-frame assignment, the film scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
@@ -94,8 +97,8 @@ The film playthrough uses local Chrome, runs its own Vite server and saves scree
 | `src/kit/guidance.ts`, `rehearsal.ts` | Spoken goals, need badges, the pointing hand and a reversible opening demonstration |
 | `src/kit/save.ts`, `evidence.ts` | Device preferences and an atomic per-scene checkpoint with its evidence |
 | `src/scenes/index.ts` | Slate order, stable links and dynamic imports |
-| `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/`, `src/scenes/04/`, `src/scenes/05/`, `src/scenes/07/`, `src/scenes/11/` | Scene assembly, data, verdicts, hints and tests |
+| `src/scenes/01/`, `src/scenes/02/`, `src/scenes/03/`, `src/scenes/04/`, `src/scenes/05/`, `src/scenes/07/`, `src/scenes/10/`, `src/scenes/11/` | Scene assembly, data, verdicts, hints and tests |
 | `src/i18n.ts` | Shared copy and science terms in both languages |
 | `public/assets/manifest.json` | Textures, models and sounds. Missing art retains a stand-in and missing sounds are silent. |
 
-The number printed on a slate is independent of the storage key. Numbered links open the same scenes and use the same saves as their named links. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Duck Rescue from `omt.scene.ice.v1` and Underwater Post Office from `omt.scene.mail.v1`. The spoon puzzle starts fresh if the Ice Duck Rescue slot still holds a delivery checkpoint. The hinged double starts fresh if its slot holds a conveyor-belt checkpoint. Earlier take records stay in each book.
+The number printed on a slate is independent of the storage key. Numbered links open the same scenes and use the same saves as their named links. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Duck Rescue from `omt.scene.ice.v1` and Underwater Post Office from `omt.scene.mail.v1`. The Cookie Scoop uses `omt.scene.cookie.v1` for its bite, camera marks and evidence. Question pins and interview photographs stay on the same device. The spoon puzzle starts fresh if the Ice Duck Rescue slot still holds a delivery checkpoint. The hinged double starts fresh if its slot holds a conveyor-belt checkpoint. Earlier take records stay in each book.

@@ -7,15 +7,51 @@ export function bit(parent: T.Object3D, load: Load, which: 'drop' | 'grain' | 'c
   const item = load(which);
   const base = pivot(parent, item, which === 'remnant' ? 'Core' : 'Centre');
   // Little highlights stay readable against both red blood and the dark backing.
+  if (which === 'remnant') {
+    for (const mesh of meshes(item)) {
+      const oat = (mesh.material as T.MeshStandardMaterial).clone();
+      oat.color.lerp(new T.Color(0xf7d098), 0.66);
+      oat.emissive.setHex(0x5c3618);
+      oat.emissiveIntensity = 0.19;
+      mesh.material = oat;
+    }
+  }
   if (which === 'grain' || which === 'drop') {
     for (const mesh of meshes(item)) {
       mesh.castShadow = false;
-      const light = mesh.material as T.MeshStandardMaterial;
+      const light = (mesh.material as T.MeshStandardMaterial).clone();
+      mesh.material = light;
       light.emissive.copy(light.color);
       light.emissiveIntensity = which === 'grain' ? 0.49 : 0.21;
     }
   }
   return base;
+}
+
+export function liquid(parent: T.Object3D, load: Load, kind: 'saliva' | 'juice') {
+  const drop = bit(parent, load, 'drop');
+  for (const mesh of meshes(drop)) {
+    const material = mesh.material as T.MeshStandardMaterial;
+    if (material.name !== 'cyan10') continue;
+    const clear = kind === 'saliva';
+    material.color.setHex(clear ? 0xf3fff9 : 0xccdc41);
+    material.emissive.copy(material.color);
+    material.roughness = 0.17;
+    if (clear) {
+      material.transparent = true;
+      material.opacity = 0.65;
+      material.depthWrite = false;
+    }
+  }
+  return drop;
+}
+export function cream(parent: T.Object3D) {
+  const dollop = new T.Mesh(
+    new T.SphereGeometry(1, 20, 12),
+    new T.MeshStandardMaterial({ color: 0xf6d497, roughness: 0.48 })
+  );
+  parent.add(dollop);
+  return dollop;
 }
 
 const phi = Math.PI * (3 - Math.sqrt(5));
@@ -24,7 +60,7 @@ export function bite(parent: T.Object3D, load: Load) {
   const base = joint(parent);
   const cookie = bit(base, load, 'biscuit');
   const crumbs = Array.from({ length: 13 }, () => bit(base, load, 'crumb'));
-  const drops = Array.from({ length: 5 }, () => bit(base, load, 'drop'));
+  const drops = Array.from({ length: 5 }, () => liquid(base, load, 'saliva'));
   function draw(n: number, wet: number, t: number, amount = 1, pop = 0) {
     cookie.visible = !n;
     cookie.scale.setScalar(1.47);
@@ -46,7 +82,7 @@ export function bite(parent: T.Object3D, load: Load) {
       if (!o.visible) return;
       const a = i * phi + 0.64;
       o.position.set(Math.cos(a) * r, 0.6 * r * Math.sin(a) + 0.15 * Math.sin(i + t * 4) + (1 - w) * 1.22, 0.62);
-      o.scale.setScalar(0.19 * amount * w);
+      o.scale.setScalar(0.29 * amount * w);
       o.rotation.z = Math.sin(i * 2.3) * 0.39;
     });
   }

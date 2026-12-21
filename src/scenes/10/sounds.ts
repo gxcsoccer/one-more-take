@@ -51,6 +51,28 @@ export function soundtrack(enabled: () => boolean) {
   function play(e: Beat, p = 0) {
     if (!enabled()) return;
     switch (e) {
+      case 'juice':
+        grit(0, 0.41, 872, 0.088);
+        for (let i = 0; i < 4; i++) tone(520 - 47 * i, 137 + 51 * i, 0.16, 0.044, 0.063 * i);
+        break;
+      case 'rumble':
+        for (let i = 0; i < 4; i++) tone(80 + i * 10, 48 + 13 * (i % 2), 0.29, 0.082, 0.123 * i, 'triangle');
+        grit(0.05, 0.58, 190, 0.16);
+        break;
+      case 'parcel':
+        tone(217, 85, 0.12, 0.08, 0.16);
+        tone(110, 457, 0.22, 0.12, 0.91);
+        grit(0.92, 0.15, 644, 0.11);
+        void bus.play('quack', 0.87);
+        break;
+      case 'paper':
+        grit(0.01, 0.14, 3620, 0.21);
+        grit(0.09, 0.23, 2232, 0.13);
+        break;
+      case 'press':
+        tone(121 + p * 71, 92, 0.24, 0.092, 0, 'triangle');
+        grit(0.02, 0.082, 1499, 0.14);
+        break;
       case 'chomp':
         for (let i = 0; i < 5; i++) grit(i * 0.024, 0.063, 1950 + i * 600, 0.19 - 0.062 * p);
         tone(344 + p * 131, 102, 0.13, 0.09, 0, 'triangle');

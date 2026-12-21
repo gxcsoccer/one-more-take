@@ -1,0 +1,151 @@
+import { count, counts, inside, openBook } from '../../kit/save';
+import { briefs, type Film, type Pins } from './film';
+import { organs } from './meal';
+import type { Print } from './photo';
+import { closeUp } from './insert';
+
+export const id = 'cookie';
+const reels = ['toy', 'ready', 'page', 'second', 'plan', 'press', 'wrap'] as const;
+export interface Save {
+  run: number;
+  stats: ReturnType<typeof counts>;
+  reel: (typeof reels)[number];
+  wave: Film['wave'];
+  bites: number;
+  takes: number;
+  pins: Pins;
+  first?: Pins;
+  burped: boolean;
+  // The actual first negative and its bite travel together into wave 2.
+  // No full-screen captures or images from earlier attempts go in the log.
+  prints: Print[];
+  pair?: [string, string];
+  chews: number;
+}
+export const fresh = (run: number): Save => ({
+  run,
+  stats: counts(),
+  reel: 'toy',
+  wave: 1,
+  bites: 0,
+  takes: 0,
+  pins: {},
+  burped: false,
+  prints: [],
+  chews: 4,
+});
+const complete = (pins: Pins) => !!pins.gold && !!pins.water;
+export function isPins(value: unknown): value is Pins {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(value).every(([k, v]) => (k === 'gold' || k === 'water') && organs.includes(v));
+}
+export function done(s: Save) {
+  if (s.reel === 'press' || s.reel === 'wrap') return 3;
+  if (s.reel === 'page' && s.prints.every((p) => p.hit)) return s.wave;
+  return s.wave - 1;
+}
+export function validPhoto(src: unknown): src is string {
+  return typeof src === 'string' && src.length <= 500000 && /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(src);
+}
+function validPrint(p: Print, i: number) {
+  if (
+    !p ||
+    p.number !== i + 1 ||
+    !organs.includes(p.part) ||
+    !briefs.includes(p.brief) ||
+    typeof p.hit !== 'boolean' ||
+    !count(p.grains) ||
+    p.grains > 7 ||
+    !validPhoto(p.image)
+  )
+    return false;
+  const gold = p.brief === 'gold';
+  return p.hit === (gold ? p.part === 'small' && p.grains > 0 : p.part === 'large' && p.grains === 5);
+}
+export function decode(raw: unknown): Save | null {
+  const s = raw as Save;
+  if (!s?.stats || !reels.includes(s.reel) || ![1, 2, 3].includes(s.wave) || !count(s.run) || !s.run) return null;
+  const a = s.stats;
+  if (
+    ![a.shots, a.first, a.asked, a.right, s.bites, s.takes, s.chews].every(count) ||
+    !inside(a.time, 0, 1e8) ||
+    a.asked > 3 ||
+    a.right > a.asked ||
+    a.first > 1 ||
+    s.chews < 4 ||
+    s.chews > 6 ||
+    typeof s.burped !== 'boolean'
+  )
+    return null;
+  if (!isPins(s.pins) || (s.first !== undefined && (!isPins(s.first) || !complete(s.first)))) return null;
+  if (!Array.isArray(s.prints) || s.prints.length > 2 || !s.prints.every(validPrint)) return null;
+  if (
+    s.pair !== undefined &&
+    (s.wave !== 3 || !Array.isArray(s.pair) || s.pair.length !== 2 || !s.pair.every(validPhoto))
+  )
+    return null;
+  if (s.wave < 3 && (s.takes || s.first || s.pins.water || s.pins.gold)) return null;
+  if (s.wave > 1 && !s.bites) return null;
+  if (s.wave === 3 && !!s.takes !== !!s.first) return null;
+  const [x, y] = s.prints;
+  if (s.reel === 'page') {
+    if (!x || !s.bites) return null;
+    if (s.wave === 1 && (x.brief !== 'gold' || (y && (x.hit || y.brief !== 'gold')))) return null;
+    if (s.wave === 2 && (!x.hit || x.brief !== 'gold' || y?.brief !== 'water')) return null;
+    if (s.wave === 3 && (!s.takes || !y || x.brief === y.brief || s.prints.some((p) => s.pins[p.brief] !== p.part)))
+      return null;
+  } else if (s.reel === 'second') {
+    if (s.wave !== 2 || !x?.hit || x.brief !== 'gold' || y) return null;
+  } else if (x || s.wave !== (s.reel === 'ready' || s.reel === 'toy' ? 1 : 3)) return null;
+  if (s.reel === 'press' || s.reel === 'wrap') {
+    if (!s.takes || s.pins.gold !== 'small' || s.pins.water !== 'large') return null;
+  } else if (a.asked) return null;
+  return s;
+}
+export const book = openBook(id, decode);
+export const status = () => book.checkpoint && { done: done(book.checkpoint), total: 3 };
+
+// Return to a deliberate clap at an interrupted take. A released shutter
+// instead reopens its page, so a reload never grants a third frame.
+export function save(s: Save, f: Film, prints: Print[]) {
+  // Retain just the successful live pair. Future automatic retakes use
+  // a new strip and can never replace the child's own photographs.
+  if (s.wave === 2 && f.wave === 3 && s.prints.length === 2 && s.prints.every((p) => p.hit)) {
+    s.pair = [s.prints[0].image, s.prints[1].image];
+  }
+  s.wave = f.wave;
+  s.first = f.first && { ...f.first };
+  s.pins = { ...f.pins };
+  s.burped = f.burped;
+  switch (f.mode) {
+    case 'rolling':
+      s.reel = f.wave === 2 ? 'second' : prints.length ? 'page' : 'ready';
+      break;
+    case 'auto':
+      s.reel = 'plan';
+      break;
+    case 'flash':
+      s.reel = 'page';
+      break;
+    default:
+      s.reel = f.mode;
+  }
+  s.prints = s.reel === 'page' || s.reel === 'second' ? prints.slice() : [];
+  if (s.wave === 1 && s.reel === 'page' && f.firstPhoto) s.chews = f.food.chain.wet;
+  book.write(structuredClone(s));
+}
+export function restore(s: Save, f: Film) {
+  f.wave = s.wave;
+  f.first = s.first && { ...s.first };
+  f.pins = { ...s.pins };
+  f.burped = s.burped;
+  f.roll = s.prints.map(({ image: _, ...item }) => item);
+  if (s.reel === 'page') f.shot = f.lastPrint;
+  if (s.reel === 'plan') f.selected = briefs.find((b) => !f.pins[b]);
+  if (s.wave < 3 && f.roll[0]?.hit) {
+    f.food = closeUp('small', f.sound, s.chews, f.roll[0].grains);
+    f.choose('small', false);
+  }
+  if (s.reel !== 'toy') f.touch();
+  f.enter(s.reel);
+}

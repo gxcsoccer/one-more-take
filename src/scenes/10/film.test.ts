@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { Film } from './film';
+import { organs } from './meal';
 
 function advance(f: Film, s: number, held = false, hz = 60) {
   for (let i = 0; i < Math.round(s * hz); i++) f.step(1 / hz, held);
 }
 function roll() {
   const f = new Film();
+  for (const part of organs.slice(0, 3)) f.discover(part);
   advance(f, 11);
   f.action();
   return f;
@@ -15,124 +17,178 @@ function snack(f: Film) {
     f.food.chew();
     advance(f, 0.33);
   }
+  f.food.swallow();
   advance(f, 2.55);
   f.food.squeeze(false, 1);
-  advance(f, 3.25);
+  advance(f, 4.24);
   expect(f.food.part).toBe('stomach');
   for (let i = 0; i < 6; i++) {
     f.food.rock(i % 2 ? -1.63 : 1.63, 0);
     advance(f, 0.37);
   }
+  f.food.pour();
   advance(f, 3.4);
   expect(f.food.part).toBe('small');
 }
-describe('The editor’s first assignment', () => {
-  it.each([14, 30, 60, 120])('gives ten seconds of toys at %i Hz and only exposes film after the clapper', (hz) => {
+describe('Two briefs, two plates and one bite', () => {
+  it.each([14, 30, 60, 120])('only offers Action after three actual discoveries and a lift at %i Hz', (hz) => {
     const f = new Film();
-    f.action();
-    expect(f.mode).toBe('toy');
-    expect(f.expose()).toBeUndefined();
     advance(f, 2.5, false, hz);
-    expect(f.food.eaten).toBe(1);
-    advance(f, 7, false, hz);
-    expect(f.requested).toBe(false);
     expect(f.food.eaten).toBe(0);
-    advance(f, 4, true, hz);
-    expect(f.requested).toBe(false);
-    advance(f, 0.21, false, hz);
-    expect(f.mode).toBe('ready');
-    f.toyFlash();
-    expect(f.exposures).toBe(0);
-    f.action();
-    expect(f.filming).toBe(true);
-    advance(f, 20, false, hz);
+    advance(f, 11, false, hz);
     expect(f.food.eaten).toBe(0);
-    expect(f.food.part).toBe('mouth');
-  });
-  it('lets a hand take over the demo. The pictured request leaves that practice alone until Action', () => {
-    const f = new Film();
-    advance(f, 2.4);
+    expect(f.action()).toBe(false);
     f.touch();
     f.food.chew();
-    advance(f, 14);
-    expect(f.food.eaten).toBe(2);
-    f.action();
-    expect(f.food.eaten).toBe(0);
+    f.discover('mouth');
+    f.discover('mouth');
+    f.discover('large');
+    advance(f, 42, false, hz);
+    expect(f.mode).toBe('toy');
+    f.discover('stomach');
+    advance(f, 4, true, hz);
+    expect(f.mode).toBe('toy');
+    advance(f, 0.13, false, hz);
+    expect(f.mode).toBe('ready');
+    expect(f.requested).toBe(false);
+    expect(f.food.eaten).toBe(1);
+    expect(f.expose()).toBeUndefined();
+    expect(f.action()).toBe(true);
+    advance(f, 25);
+    expect(f.mode).toBe('rolling');
     expect(f.exposures).toBe(0);
+    expect(f.food.eaten).toBe(0);
   });
-  it('keeps a wrong photo, the outtake, the same bite and a real second exposure', () => {
+  it('does not shorten play for a quick explorer or switch while holding', () => {
+    const f = new Film();
+    f.touch();
+    for (const part of organs) f.discover(part);
+    advance(f, 9.8);
+    expect(f.slate).toBe(false);
+    advance(f, 7, true);
+    expect(f.slate).toBe(false);
+    advance(f, 0.14);
+    expect(f.slate).toBe(true);
+  });
+  it('freezes on touch, prints one burp, and re-takes from the mouth with no old frame', () => {
     const f = roll();
-    for (let n = 1; n <= 2; n++) {
-      f.food.chew();
-      advance(f, 0.4);
-      const shot = f.expose();
-      expect(shot).toMatchObject({ hit: false, part: 'mouth', number: n });
+    for (let n = 0; n < 2; n++) {
+      snack(f);
+      f.choose('small');
+      f.food.brush(3);
+      advance(f, 1.5);
+      expect(f.expose()).toMatchObject({ hit: false, part: 'small', number: 1 });
       expect(f.expose()).toBeUndefined();
-      const t = f.time;
-      advance(f, 4);
-      expect(f.time).toBe(t);
+      const clock = f.time;
+      advance(f, 9);
+      expect(f.time).toBe(clock);
       f.develop();
-      advance(f, 1.62);
-      expect(f.hat).toBeGreaterThan(0.7);
+      advance(f, 1.57, true);
+      expect(f.hat > 0.7).toBe(n === 0);
       advance(f, 5, true);
       expect(f.mode).toBe('flash');
-      advance(f, 0.05);
+      advance(f, 0.1);
       expect(f.mode).toBe('page');
-      expect(f.shot).toBe(shot);
       f.dismiss();
-      expect(f.food.eaten).toBe(n);
-      expect(f.mode).toBe(n === 1 ? 'rolling' : 'ready');
+      expect(f.exposures).toBe(0);
+      expect(f.food.part).toBe('mouth');
+      expect(f.mode).toBe('ready');
+      f.action();
     }
-    f.action();
-    expect(f.exposures).toBe(0);
-    expect(f.food.eaten).toBe(2);
   });
-  it('requires a crossing in the chosen lens, not a camera parked over a quiet intestine', () => {
+  it('can use the spare frame after a miss but cannot make two briefs with it', () => {
     const f = roll();
-    f.choose('small');
-    expect(f.expose()?.hit).toBe(false);
+    f.expose();
     f.develop();
     advance(f, 4);
-    f.dismiss();
+    f.keepShooting();
     snack(f);
-    expect(f.food.proof).toBe(false);
-    f.food.brush(1);
-    expect(f.food.proof).toBe(false);
-    advance(f, 1.32);
-    expect(f.food.proof).toBe(true);
-    f.choose('stomach');
-    expect(f.expose()?.hit).toBe(false);
-    expect(f.shot?.part).toBe('stomach');
-  });
-  it('the crossing can be photographed from the wall to the blood without a deadline', () => {
-    const f = roll();
-    snack(f);
-    f.food.brush(5);
-    advance(f, 1.12);
-    expect(f.food.small.count).toBe(0);
-    expect(f.food.proof).toBe(true);
-    advance(f, 160);
-    expect(f.food.small.count).toBe(5);
-    expect(f.mode).toBe('rolling');
-    expect(f.lens).toBe('small');
-    expect(f.expose()).toMatchObject({ hit: true, grains: 5, part: 'small', number: 1 });
+    f.food.brush(6);
+    advance(f, 7);
+    expect(f.expose()?.hit).toBe(true);
     f.develop();
     advance(f, 4);
+    f.keepShooting();
     expect(f.mode).toBe('page');
-    expect(f.shot?.hit).toBe(true);
+    expect(f.firstPhoto).toBe(false);
+    expect(f.won).toBe(false);
+    expect(f.expose()).toBeUndefined();
+    f.dismiss();
+    expect(f.roll).toHaveLength(0);
+    expect(f.wave).toBe(1);
   });
-  it('won’t credit the gold shot once the remnant has left for the colon', () => {
+  it('parks the second slate with the first photo and the original remnant until a new clap', () => {
+    const f = roll();
+    snack(f);
+    f.food.brush(1);
+    advance(f, 2.72);
+    expect(f.food.proof).toBe(false);
+    advance(f, 0.75);
+    expect(f.food.proof).toBe(true);
+    const m = f.food;
+    expect(f.expose()).toMatchObject({ hit: true, brief: 'gold', number: 1 });
+    f.develop();
+    advance(f, 13);
+    expect(f.mode).toBe('page');
+    f.dismiss();
+    expect(f.mode).toBe('second');
+    advance(f, 23);
+    expect(f.food).toBe(m);
+    expect(f.exposures).toBe(1);
+    f.action();
+    advance(f, 12);
+    expect(f.need).toBe('large');
+    expect(f.food).toBe(m);
+    expect(f.food.large.count).toBe(0);
+    f.food.brush(4);
+    advance(f, 10);
+    expect(f.food.waterProof).toBe(false);
+    f.food.brush(1);
+    advance(f, 112);
+    expect(f.need).toBe('large');
+    expect(f.food.ended).toBe(false);
+    expect(f.expose()).toMatchObject({ brief: 'water', hit: true, number: 2 });
+    f.develop();
+    advance(f, 8);
+    expect(f.won).toBe(true);
+    expect(f.food.ended).toBe(true);
+    f.dismiss();
+    expect(f.mode).toBe('plan');
+    expect(f.action()).toBe(false);
+  });
+  it('records what was in the selected glass, including a quiet one', () => {
     const f = roll();
     snack(f);
     f.food.brush(5);
     advance(f, 7);
-    f.food.continue();
-    advance(f, 2.71);
-    expect(f.food.part).toBe('large');
-    f.food.brush(1);
-    advance(f, 2.2);
-    expect(f.food.large.count).toBe(1);
-    f.choose('small');
-    expect(f.expose()?.hit).toBe(false);
+    f.choose('gullet');
+    expect(f.expose()).toMatchObject({ part: 'gullet', hit: false });
+  });
+  it('photographs all 25 pairs at their actual stations and leaves the very first drawing intact', () => {
+    for (const gold of organs)
+      for (const water of organs) {
+        const f = new Film();
+        f.enter('plan');
+        f.wave = 3;
+        f.place('gold', gold);
+        expect(f.action()).toBe(false);
+        f.place('water', water);
+        expect(f.action()).toBe(true);
+        for (let i = 0; i < 70 * 30 && f.mode !== 'page'; i++) {
+          f.step(1 / 30);
+          if (f.pending) {
+            const n = f.expose()!;
+            expect(n.part).toBe(f.pins[n.brief]);
+            f.develop();
+          }
+        }
+        const expected = gold === 'small' && water === 'large';
+        expect([f.mode, f.exposures, f.won], gold + ' / ' + water).toEqual(['page', 2, expected]);
+        expect(f.food.ended).toBe(true);
+        f.dismiss();
+        expect(f.mode).toBe(expected ? 'press' : 'plan');
+        f.place('water', 'large');
+        expect(f.first).toEqual({ gold, water });
+      }
   });
 });

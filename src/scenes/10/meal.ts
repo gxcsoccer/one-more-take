@@ -29,7 +29,12 @@ export type Beat =
   | 'print'
   | 'swish'
   | 'bell'
-  | 'drum';
+  | 'drum'
+  | 'rumble'
+  | 'juice'
+  | 'parcel'
+  | 'paper'
+  | 'press';
 export type Play = (beat: Beat, pitch?: number) => void;
 
 // Project the wall in the close-up glass onto a straight, short stretch of
@@ -65,7 +70,16 @@ export class Meal {
   jam = -10;
   reverse = -10;
   private retreat = 0;
-  private readyAt = -1;
+  private pourAt = -1;
+  private openAt = -1;
+  private carriedAt = -1;
+  get carried() {
+    return this.carriedAt < 0 ? 0 : ease((this.time - this.carriedAt) / 2.15);
+  }
+  private throatAt = -1;
+  private leaveAt = -1;
+  private squeezeAt = -12;
+  private reserve = 0;
   private angle = 0;
   private filterClock = 0;
   private swallowAt = -1;
@@ -102,7 +116,7 @@ export class Meal {
     return (this.gullet.distance - squeezing.start) / (squeezing.exit - squeezing.start);
   }
   get throatPosition() {
-    return 0.171 * ease(this.since / 0.42) + 0.829 * this.down;
+    return 0.12 * ease(this.since / 0.53) + 0.62 * this.down + 0.26 * this.delivery;
   }
   // The brass reference line is partway down the curved neck, but
   // in the middle of the straight close-up. Both must agree at contact.
@@ -114,21 +128,72 @@ export class Meal {
     return Math.sin(this.pedal) * 0.24 * this.stomach.strain;
   }
   get hold() {
-    return this.stomach.smooth ? ease((this.stomach.pouring - 0.27) / 1.37) : 0;
+    return this.pourAt < 0 ? 0 : ease((this.time - this.pourAt) / 2.12);
+  }
+  get delivery() {
+    return this.throatAt < 0 ? 0 : ease((this.time - this.throatAt) / 2.08);
+  }
+  get split() {
+    return this.openAt < 0 ? 0 : ease((this.time - this.openAt) / 1.38);
+  }
+  get pressing() {
+    return this.reserve;
+  }
+  get juice() {
+    return Math.sin(Math.PI * clamp((this.time - this.squeezeAt) / 1.29));
+  }
+  slosh() {
+    if (this.part !== 'stomach' || this.pourAt >= 0) return;
+    this.squeezeAt = this.time;
+    this.sound('juice');
+  }
+  pour() {
+    if (this.part !== 'stomach' || !this.stomach.smooth || this.pourAt >= 0) return false;
+    this.pourAt = this.time;
+    this.sound('gulp');
+    return true;
+  }
+  get inTransit() {
+    return (
+      (this.part === 'mouth' && this.swallowAt >= 0) ||
+      (this.part === 'gullet' && this.throatAt >= 0) ||
+      (this.part === 'stomach' && this.pourAt >= 0) ||
+      this.leaving
+    );
+  }
+  get readyToWrap() {
+    return this.part === 'large' && this.large.count === this.large.total && !this.leaving && !this.ended;
+  }
+  get waterProof() {
+    return (
+      this.part === 'large' &&
+      !this.leaving &&
+      this.reserve === this.large.total &&
+      this.large.count === this.large.total
+    );
+  }
+  get flush() {
+    return this.leaveAt < 0 ? 0 : ease((this.time - this.leaveAt) / 2.03);
+  }
+  get mass() {
+    return this.part === 'small' ? this.split : this.part === 'large' ? 1 : 0;
+  }
+  get left() {
+    return this.part === 'large' ? this.large.total - this.reserve : 0;
   }
   get eaten() {
     return this.mouth.chews;
   }
   get readyToPass() {
-    return this.part === 'small' && this.small.ready && !this.leaving;
+    return this.part === 'small' && this.small.count === this.small.total && !this.leaving;
   }
   get spent() {
     return this.time - this.dripAt;
   }
   get proof() {
-    // A committed finger stroke alone is not a photograph. The first
-    // gold particle must be visible in the wall or on its far side.
-    return this.part === 'small' && !this.leaving && this.small.particles.some((q) => this.transit(q) >= 0.49);
+    // Wait for a bead in the red vessel. The hand may take the shot at
+    // any time after this, including after the final crossing has settled.
+    return this.part === 'small' && !this.leaving && this.small.count > 0;
   }
   get onWayOut() {
     return this.leaving;
@@ -140,24 +205,21 @@ export class Meal {
   get flow() {
     if (this.part === 'small') {
       const at = 0.084 * ease(this.since / 0.59) + 0.54 * this.fraction;
-      return at + (1 - at) * this.small.flush;
+      return at + (1 - at) * this.flush;
     }
-    if (this.part === 'large')
-      return 0.025 * ease(this.since / 0.46) + 0.79 * this.fraction + 0.185 * this.large.flush;
+    if (this.part === 'large') return 0.025 * ease(this.since / 0.46) + 0.79 * this.fraction + 0.185 * this.flush;
     return 0;
   }
   get swallowing() {
-    return this.swallowAt < 0 ? 0 : ease((this.time - this.swallowAt) / 0.89);
+    return this.swallowAt < 0 ? 0 : ease((this.time - this.swallowAt) / 2.04);
   }
-  // Nibble, then wait for the tongue to lift. More nibbles during
-  // that pause really do change the wetness and eventual yield.
+  // The tongue only sends the bite back on a deliberate swallow.
   chew() {
     const p = this.mouth;
     if (this.part !== 'mouth' || p.swallowing >= 0 || this.time - this.jam < 1.45) return false;
     const jaw = toWorld(p.level, { x: -56, y: 115 });
     if (!p.down(jaw)) return false;
     p.up();
-    this.readyAt = -1;
     return true;
   }
   swallow() {
@@ -211,6 +273,10 @@ export class Meal {
       p.up();
     }
     this.squeezeLeft = this.down >= 1 ? 0 : Math.max(0, this.squeezeLeft - delta);
+    if (this.down >= 1 && this.throatAt < 0) {
+      this.throatAt = this.time;
+      this.sound('gulp');
+    }
   }
   // The bag rocks either way. Each displacement rolls the mixture
   // around the wall. A stationary tap never grinds food in the stomach.
@@ -240,7 +306,15 @@ export class Meal {
     if (this.ended || this.leaving || (this.part !== 'small' && this.part !== 'large')) return;
     const tube = this.part === 'small' ? this.small : this.large;
     if (tube.ending) return;
-    this.stroke = Math.min(tube.total, this.stroke + amount);
+    if (!tube.water && this.openAt < 0) {
+      this.openAt = this.time;
+      this.nextParticle = this.time + 1.38;
+      this.sound('juice');
+    }
+    const more = Math.min(tube.total - this.reserve, Math.floor(Math.max(amount, 0)));
+    if (!more) return;
+    this.reserve += more;
+    this.stroke += more;
     this.releaseDot(tube);
   }
   private releaseDot(tube: Intestine) {
@@ -266,19 +340,32 @@ export class Meal {
     this.small.up();
     this.leaving = this.small.ending;
     if (this.leaving) {
+      this.leaveAt = this.time;
       this.sound('gulp');
       this.stroke = 0;
     }
     return this.leaving;
   }
+  wrap() {
+    if (!this.readyToWrap) return false;
+    this.large.down(this.large.exit);
+    this.large.up();
+    this.leaving = this.large.ending;
+    if (this.leaving) {
+      this.leaveAt = this.time;
+      this.sound('paper');
+    }
+    return this.leaving;
+  }
   private filter(p: Intestine, held: boolean) {
     this.releaseDot(p);
+    if (!p.water && this.carriedAt < 0 && this.transit(p.particles[0]) >= 0.94) this.carriedAt = this.time;
     // Lengthen the .16 second crossing for the macro lens. Once
     // the nutrients arrive, leave the last few on the blood side
     // in view until a deliberate press further along the tract.
     if (!p.water && !this.leaving && p.ready && !p.particles.some((q) => q.pass && !q.pass.entered)) return;
     const empty = p.water && p.count === p.total;
-    if (held && empty) return;
+    if (empty && (!this.leaving || held)) return;
     this.filterClock += p.ending || p.won || empty ? 1 : 0.086;
     if (this.filterClock >= 1) {
       this.filterClock--;
@@ -290,6 +377,8 @@ export class Meal {
     this.since = 0;
     this.stroke = 0;
     this.leaving = false;
+    this.reserve = 0;
+    this.leaveAt = -1;
     this.filterClock = 0;
     if (this.part === 'small') this.small = new Intestine(ticket.nutrients, routes, q.supply());
     if (this.part === 'large') this.large = new Intestine(ticket.water, routes);
@@ -304,19 +393,20 @@ export class Meal {
     if (p === this.gullet) this.contract();
     if (p === this.stomach && !held) this.lean *= 0.92;
     if (p instanceof Intestine) this.filter(p, held);
+    else if (p === this.stomach && this.stomach.smooth && this.pourAt < 0) this.stomach.strain *= Math.exp(-4 * dt);
     else p.step();
     if (this.eaten !== chewed) this.sound('chomp', this.mouth.amount);
     if (held) return;
-    if (p === this.mouth && this.ready) {
-      if (this.readyAt < 0) this.readyAt = this.time;
-      if (this.time - this.readyAt > 1.12) this.swallow();
-    }
+    if (p === this.mouth && this.swallowing < 1) return;
+    if (p === this.gullet && this.delivery < 1) return;
+    if (p === this.stomach && this.hold < 1) return;
+    if (p instanceof Intestine && this.flush < 1) return;
     const next = this.chain.next(p);
     if (next) this.change(next);
     else if (this.chain.last && p.won && p.age - p.won.at > 0.48) {
       this.ended = true;
       this.since = 0;
-      this.sound('drum');
+      this.sound('parcel');
     }
   }
 }

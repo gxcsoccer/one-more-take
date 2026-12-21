@@ -93,7 +93,7 @@ export function press(stage: Stage, load: Load, p: Puppet) {
   const grip = () => (raised ? slate.grip : rest);
   let raised = false;
   const tap = () => project(stage, node(shutter, 'Press'));
-  const develop = (image: HTMLCanvasElement, n: number) => {
+  const develop = (image: CanvasImageSource, n: number, hit: boolean) => {
     const frame = photos[n],
       { width, height } = frame.userData;
     const paper = document.createElement('canvas');
@@ -104,6 +104,17 @@ export function press(stage: Stage, load: Load, p: Puppet) {
     ctx.fillRect(0, 0, paper.width, paper.height);
     // Letterbox the square negative. Keep its actual aspect and every pixel.
     ctx.drawImage(image, (paper.width - paper.height) / 2, 0, paper.height, paper.height);
+    if (!hit) {
+      ctx.save();
+      ctx.translate(18, 117);
+      ctx.rotate(-0.23);
+      ctx.font = '900 74px system-ui';
+      ctx.fillStyle = '#ffeec8';
+      ctx.fillRect(0, -76, 337, 97);
+      ctx.fillStyle = '#ae3524';
+      ctx.fillText(t('cookie.extra'), 13, 0, 302);
+      ctx.restore();
+    }
     if (prints.has(n)) {
       prints.get(n)!.dispose();
       (frame.material as T.Material).dispose();

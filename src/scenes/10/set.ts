@@ -1,3 +1,4 @@
+import { Group } from 'three';
 import type { Stage } from '../../kit/stage';
 import { stockroom } from '../../kit/props/rig';
 import { project, node } from './props';
@@ -45,6 +46,8 @@ export async function build(stage: Stage) {
   const stock = await stockroom(stage, ['blackout-stage', 'viewfinder-corner', ...keys.map((n) => 'cookie-' + n)]);
   const load = (name: string) => stock('cookie-' + name);
   light(stage, load, stock('blackout-stage'));
+  const company = new Group();
+  const start = stage.scene.children.length;
   const p = puppet(stage, load);
   const glass = loupe(stage, load);
   const camera = press(stage, load, p);
@@ -52,6 +55,10 @@ export async function build(stage: Stage) {
   const order = request(stage, load);
   await camera.slate.dress();
   camera.slate.paint('');
+  // Keep the studio, curtain and lamps for the press. All of the
+  // tabletop pieces, including their contact shadows, travel together.
+  company.add(...stage.scene.children.slice(start));
+  stage.scene.add(company);
   const { duck, box } = camera;
   const at = (target: Parameters<typeof project>[1]) => project(stage, target);
   const points = () => {
@@ -70,7 +77,8 @@ export async function build(stage: Stage) {
       lead: at(glass.lead),
       radius,
       pin: at(p.note),
-      letter: order.centre(),
+      letters: order.centres(),
+      pumps: Array.from({ length: 5 }, (_, i) => p.walk(4, 0.025 + (0.79 * i) / 5)),
       hat: at(duck.hat),
       duck: at(duck.middle),
       beak: at(duck.beak),
@@ -91,7 +99,7 @@ export async function build(stage: Stage) {
     frame.draw(f);
     order.draw(f);
   }
-  return { points, draw, camera, glass, p };
+  return { points, draw, camera, glass, p, company, load };
 }
 export type SetProps = Awaited<ReturnType<typeof build>>;
 export type Places = ReturnType<SetProps['points']>;

@@ -33,6 +33,11 @@ export const scenes: Scene[] = [
     open: () => import('./07/scene'),
   },
   {
+    id: 'cookie', number: '10',
+    progress: async () => (await import('./10/progress')).status,
+    open: () => import('./10/scene'),
+  },
+  {
     id: 'stunt', number: '11',
     progress: async () => (await import('./11/progress')).status,
     open: () => import('./11/scene'),

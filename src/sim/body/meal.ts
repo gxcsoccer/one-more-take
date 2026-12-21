@@ -44,7 +44,7 @@ export const churning: StomachLevel = {
 export const nutrients: IntestineLevel = {
   id: 4,
   region: 'small',
-  objectives: ['H02', 'I04'],
+  objectives: ['H02', 'I03'],
   goal: 'nutrient',
   origin: { x: 0, y: 0 },
   zoom: 1,
@@ -56,7 +56,7 @@ export const nutrients: IntestineLevel = {
 export const water: IntestineLevel = {
   id: 5,
   region: 'large',
-  objectives: ['H02', 'I04'],
+  objectives: ['H02', 'I03'],
   goal: 'water',
   origin: { x: 625, y: 350 },
   zoom: 1.17,

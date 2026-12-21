@@ -11,22 +11,111 @@ import { soundtrack } from './sounds';
 import { effects } from './hud';
 import { darkroom } from './photo';
 
+import './layout.css';
+import { Album } from '../../kit/album';
+import { pressRound } from '../../kit/quiz';
+import { frontPage } from './notebook';
+import { interviewSet } from './interview';
+import { bank, rounds } from './questions';
+import { id, book, done, fresh, restore, save, type Save } from './progress';
+
 document.body.classList.add('cookie');
 const stage = new Stage($('stage'), view);
 const set = await build(stage);
 const prefs = settings();
 let paused = false;
+let clock = 0;
 const audio = soundtrack(() => prefs.sound && !paused);
-let film = new Film(audio.play);
-const room = darkroom(stage, set, () => film);
+let film: Film, hands: Hands, s: Save, album: Album;
+let current = '';
+let insert: ReturnType<typeof interviewSet> | undefined;
+let quiz: ReturnType<typeof pressRound> | undefined;
 const overlay = effects($('hud'));
+const hud = playHud([1, 2, 3], 3, pause, () => start());
+const room = darkroom(stage, set, () => film, {
+  change() {
+    if (film.mode === 'press') ask(s.stats.asked);
+    else {
+      checkpoint();
+      label();
+    }
+  },
+  print(p) {
+    const manual = film.wave !== 3;
+    const shot = manual ? p.brief : 'plan-' + p.brief;
+    book.record({
+      run: s.run,
+      shot,
+      kind: 'take',
+      objectives: ['H02', 'I03'],
+      data: { part: p.part, hit: p.hit, frame: p.number, grains: p.grains, attempt: manual ? s.bites : s.takes },
+    });
+    if (manual) s.stats.shots++;
+    if (p.hit)
+      book.record({ run: s.run, shot, kind: 'got-shot', objectives: ['H02', 'I03'], data: { part: p.part } });
+    checkpoint();
+  },
+  pin(part) {
+    book.record({ run: s.run, shot: 'question', kind: 'take', objectives: ['H03'], data: { part } });
+    checkpoint();
+  },
+});
+function checkpoint() {
+  // An exposure belongs in the book only once its actual image is ready.
+  if (!film.frozen) save(s, film, room.photos);
+}
+function ask(index: number) {
+  if (index >= rounds.length) return finish();
+  hands.clear();
+  overlay.clear();
+  film.enter('press');
+  set.company.visible = false;
+  checkpoint();
+  const show = (insert ??= interviewSet(stage, set.load, audio.play));
+  quiz = pressRound(id, index, rounds, bank, album, s.run, s.stats, book, {
+    pose: (mood) => show.reporter.pose(index, mood),
+    begin: show.begin,
+    play: show.play,
+    observe: () => bank[index].nudge,
+    checkpoint,
+    reveal: (ok) => audio.play(ok ? 'chime' : 'knock'),
+    photo: show.photo,
+    next: () => ask(index + 1),
+    leave: finish,
+  });
+  label();
+}
+function finish() {
+  quiz = undefined;
+  insert?.hide();
+  set.company.visible = true;
+  film.enter('wrap');
+  audio.play('print');
+  checkpoint();
+  label();
+}
 function control() {
   return new Hands(film, {
     note: (part) => void room.note(part),
     photo: () => void room.print(),
     clap: () => {
-      room.reset();
-      film.action();
+      const mode = film.mode;
+      if (!film.action()) return;
+      if (mode !== 'second') room.reset();
+      if (mode === 'ready') s.bites++;
+      if (mode === 'plan') {
+        s.takes++;
+        s.stats.shots++;
+        book.record({
+          run: s.run,
+          shot: 'plan',
+          kind: 'take',
+          objectives: ['H02', 'I03'],
+          data: { gold: film.pins.gold!, water: film.pins.water!, attempt: s.takes },
+        });
+      }
+      checkpoint();
+      label();
     },
     peek: () => {
       if (room.count) room.peek();
@@ -37,33 +126,61 @@ function control() {
     },
   });
 }
-let hands = control();
-const hud = playHud([1, 2, 3], 3, pause, start);
 function pause(yes: boolean) {
+  if (film.mode === 'press' || film.mode === 'wrap' || room.open) return;
   hands.clear();
   paused = yes;
   hud.paused(yes);
   audio.mute();
   overlay.clear();
+  if (yes && film.mode !== 'toy') checkpoint();
   label();
 }
-function start() {
+function start(saved?: Save) {
+  s = saved ?? fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
+  quiz = undefined;
+  insert?.hide();
+  set.company.visible = true;
   room.reset();
+  album = new Album(id, s.run);
   film = new Film(audio.play);
   hands = control();
-  label();
+  if (saved) {
+    restore(s, film);
+    room.restore(s.prints);
+  } else if (book.checkpoint) checkpoint();
+  if (film.mode === 'press') ask(s.stats.asked);
+  else label();
 }
-let current = '';
 function label() {
   current = film.mode;
   document.body.classList.toggle('cookie-take', film.filming);
-  const key = film.filming || film.mode === 'flash' ? 'target' : film.slate ? 'assign' : 'name';
+  const key =
+    film.mode === 'plan'
+      ? 'plan'
+      : film.mode === 'auto'
+        ? 'automatic'
+        : film.bench
+          ? 'name'
+          : film.wave === 2
+            ? 'strike'
+            : 'assign';
+  if (film.mode === 'press') quiz?.redraw();
+  else if (film.mode === 'wrap')
+    frontPage(
+      s,
+      album,
+      room.notes.map((n) => n.part),
+      () => start(),
+      () => ask(s.stats.asked)
+    );
   hud.label();
-  hud.update(true, paused, 0, 0, t('cookie.' + key));
+  const playing = film.mode !== 'press' && film.mode !== 'wrap';
+  hud.update(playing, paused, film.wave - 1, done(s), playing ? t('cookie.' + key) : '');
   set.camera.slate.paint(film.slate ? t('cookie.take') : '');
 }
 chrome(prefs, 'cookie.name', label);
-label();
+start(book.checkpoint ?? undefined);
 $('btn-sound').addEventListener('click', audio.mute);
 const canvas = stage.renderer.domElement;
 const pos = (event: PointerEvent) => ({ x: event.clientX, y: event.clientY });
@@ -81,39 +198,145 @@ for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const
     const q = set.points();
     if (kind === 'pointerup') hands.move(event.pointerId, pos(event), q);
     hands.up(event.pointerId, q, kind !== 'pointerup');
+    if (film.mode === 'plan') checkpoint();
   });
 }
+// A touch on the 3D set can leave a photograph pin or lift the slate.
+// Its compatibility click must not reopen the just-created pin.
+canvas.addEventListener(
+  'touchend',
+  (event) => {
+    if (event.cancelable) event.preventDefault();
+  },
+  { passive: false }
+);
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Escape' && !event.repeat && !room.open) pause(!paused);
+  if (event.code === 'Escape' && !event.repeat) {
+    if (room.open) room.closePin();
+    else pause(!paused);
+  }
 });
 window.addEventListener('blur', () => hands.clear());
+window.addEventListener('pagehide', () => {
+  if (film.mode !== 'toy') checkpoint();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !room.open) pause(true);
 });
 
+const plate = document.createElement('div');
+plate.className = 'cookie-caption';
+$('hud').appendChild(plate);
+function updatePlate(q: ReturnType<typeof set.points>) {
+  const f = film,
+    m = f.food;
+  plate.hidden = room.open || (f.lens !== f.need && f.grab != null);
+  const detail =
+    f.lens !== f.need || m.ended
+      ? ''
+      : m.part === 'mouth'
+        ? m.ready || m.inTransit
+          ? 'lump'
+          : m.eaten
+            ? 'teeth'
+            : ''
+        : m.part === 'gullet' && m.down > 0
+          ? 'contract'
+          : m.part === 'stomach' && m.stomach.progress > 0
+            ? 'mix'
+            : m.part === 'small' && m.proof
+              ? 'filter'
+              : m.part === 'large' && m.fraction > 0.18
+                ? 'dry'
+                : '';
+  const label = t('cookie.' + f.lens) + (detail ? '\n' + t('cookie.' + detail) : '');
+  if (label !== plate.textContent) plate.textContent = label;
+  plate.style.left = q.glass.x + 'px';
+  plate.style.top = q.glass.y + q.radius * 1.11 + 'px';
+}
 let last = performance.now();
+function advance(delta: number) {
+  clock += delta;
+  if (film.mode === 'press') {
+    insert?.step(clock, delta);
+    return;
+  }
+  if (film.mode !== 'wrap') {
+    s.stats.time += delta;
+    if (hands.held) hands.tick(set.points());
+    film.step(delta, hands.held);
+    if (film.pending && !film.frozen) void room.print();
+    if (current !== film.mode) {
+      // A page can already be restored during this flash, before the paper rises.
+      const developed = film.mode === 'flash' && film.wave === 3;
+      if (film.mode === 'ready' || film.mode === 'page' || developed) {
+        if (developed && film.won) {
+          s.stats.first = Number(s.takes === 1);
+          book.record({
+            run: s.run,
+            shot: 'plan',
+            kind: 'got-shot',
+            objectives: ['H02', 'I03'],
+            data: { attempt: s.takes },
+          });
+        }
+        checkpoint();
+      }
+      label();
+    }
+    room.tick(film);
+  }
+  set.draw(film, delta);
+}
 function frame(now: number) {
-  const dt = paused ? 0 : Math.min(0.075, Math.max(0, (now - last) * 0.001));
+  const delta = paused ? 0 : Math.min(0.075, Math.max(0, (now - last) * 0.001));
   last = now;
   if ((!paused && !room.open) || !stage.art.ready) {
-    film.step(dt, hands.held);
-    room.tick(film);
-    if (current !== film.mode) label();
-    set.draw(film, dt);
-    stage.render(dt);
+    advance(delta);
+    stage.render(delta);
     const props = set.points();
     room.locate(film, props);
-    if (!room.open) overlay.draw(film, hands, props);
+    updatePlate(props);
+    if (!room.open && film.mode !== 'press' && film.mode !== 'wrap') overlay.draw(film, hands, props);
     else overlay.clear();
-    stage.art.ready = true;
+    if (!stage.art.ready) {
+      document.documentElement.classList.add('cookie-up');
+      setTimeout(() => document.documentElement.classList.remove('cookie-opening', 'cookie-up'), 1100);
+      stage.art.ready = true;
+    }
   }
   requestAnimationFrame(frame);
 }
 Object.assign(window, {
   __omt: {
-    id: 'cookie',
+    id,
+    ...(import.meta.env.DEV
+      ? {
+          stepFilm() {
+            if (!paused && !room.open && stage.art.ready) advance(1 / 30);
+          },
+        }
+      : {}),
+    get phase() {
+      return film.mode === 'press' ? 'quiz' : film.mode === 'wrap' ? 'wrap' : 'live';
+    },
+    get quizAnswer() {
+      return quiz?.answer ?? -1;
+    },
+    get interview() {
+      return quiz && { ...quiz.status, photos: album.prints.filter(Boolean).length, trial: insert?.sample };
+    },
+    get saved() {
+      return structuredClone(book.checkpoint);
+    },
+    get stats() {
+      return { ...s.stats, done: done(s), takes: s.takes, bites: s.bites };
+    },
+    get log() {
+      return structuredClone(book.forRun(s.run));
+    },
     get seconds() {
-      return film.time;
+      return clock;
     },
     get ready() {
       return stage.art.ready;
@@ -122,7 +345,7 @@ Object.assign(window, {
       return paused;
     },
     get art() {
-      return { loaded: stage.art.loaded, ready: stage.art.ready };
+      return { loaded: [...stage.art.loaded], ready: stage.art.ready };
     },
     get pixelRatio() {
       return stage.pixelRatio;
@@ -134,6 +357,23 @@ Object.assign(window, {
       const m = film.food;
       return {
         mode: film.mode,
+        wave: film.wave,
+        pins: film.pins,
+        first: film.first,
+        selected: film.selected,
+        slate: film.slate,
+        roll: film.roll,
+        discovered: film.seen.size,
+        left: m.left,
+        inTransit: m.inTransit,
+        smooth: m.stomach.smooth,
+        split: m.split,
+        swallowing: m.swallowing,
+        carried: m.carried,
+        waterProof: m.waterProof,
+        pressing: m.pressing,
+        ready: m.ready,
+        notes: room.notes.map((s) => s.part),
         lens: film.lens,
         part: m.part,
         age: film.age,

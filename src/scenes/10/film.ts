@@ -1,9 +1,15 @@
 import { clamp, dt, ease, type Point } from '../../sim/body';
 import { Meal, type Part, type Play, type Beat } from './meal';
-export type Mode = 'toy' | 'ready' | 'rolling' | 'flash' | 'page';
-export type Fault = 'missing' | 'teeth' | 'rock' | 'brush' | 'behind' | 'busy' | 'desk' | 'wait' | 'shutter';
+import { Show } from './story';
+
+export type Mode = 'toy' | 'ready' | 'rolling' | 'flash' | 'page' | 'second' | 'plan' | 'auto' | 'press' | 'wrap';
+export type Fault = 'missing' | 'teeth' | 'rock' | 'brush' | 'behind' | 'busy' | 'desk' | 'wait' | 'shutter' | 'wet';
+export type Brief = 'gold' | 'water';
+export const briefs: Brief[] = ['gold', 'water'];
+export type Pins = Partial<Record<Brief, Part>>;
 export interface Exposure {
   part: Part;
+  brief: Brief;
   hit: boolean;
   grains: number;
   number: number;
@@ -18,25 +24,35 @@ export class Film {
   accumulator = 0;
   food: Meal;
   lens: Part = 'mouth';
-  private acted = false;
-  private demo = false;
+  wave: 1 | 2 | 3 = 1;
+  seen = new Set<Part>();
+  first?: Pins;
+  pins: Pins = {};
+  selected?: Brief;
+  moving?: { brief: Brief; at: Point };
+  show?: Show;
+  pending?: Brief;
+  roll: Exposure[] = [];
+  shot?: Exposure;
+  waste = false;
+  burped = false;
   private inspected = false;
   private turn = -10;
   private lastBeat = -10;
   tapped: Partial<Record<Part | Motif, number>> = {};
   fault?: { at: Point; why: Fault; time: number; cause: Part };
-  shot?: Exposure;
-  exposures = 0;
   frozen = false;
   press = false;
-  reload = false;
   snap = -10;
   burst = -10;
   duck = -10;
   lastNeed = -10;
   grab?: Point;
+  constructor(readonly sound: Play = () => {}) {
+    this.food = new Meal(sound);
+  }
   get play() {
-    return this.mode === 'toy' || this.mode === 'ready' || this.mode === 'rolling';
+    return this.bench || this.filming || this.mode === 'second' || this.mode === 'plan';
   }
   get filming() {
     return this.mode === 'rolling';
@@ -45,19 +61,26 @@ export class Film {
     return this.mode === 'toy' || this.mode === 'ready';
   }
   get slate() {
-    return this.mode === 'ready';
+    return this.mode === 'ready' || this.mode === 'second' || (this.mode === 'plan' && this.complete);
+  }
+  get complete() {
+    return !!(this.pins.gold && this.pins.water);
   }
   get requested() {
-    return this.mode !== 'toy';
+    return !this.bench && this.mode !== 'press' && this.mode !== 'wrap';
   }
   get newBite() {
-    return ease((this.time - this.turn) / 0.63);
+    return ease((this.time - this.turn) / 0.72);
   }
   get hiccup() {
     return this.food.hiccup;
   }
   get hat() {
-    return Math.max(pulse((this.time - this.duck) / 1.14) * 0.42, pulse((this.time - this.burst - 0.26) / 1.91));
+    return Math.max(
+      pulse((this.time - this.duck) / 1.14) * 0.42,
+      pulse((this.time - this.burst - 0.26) / 1.91),
+      this.food.ended ? pulse((this.food.since - 0.51) / 1.85) * 0.74 : 0
+    );
   }
   get wind() {
     return Math.max(pulse((this.time - this.burst) / 1.83), this.hiccup * 0.51);
@@ -66,33 +89,50 @@ export class Film {
     return 1 - ease((this.time - this.snap) / 0.39);
   }
   get request() {
-    return this.mode === 'ready' ? ease(this.age / 0.56) : Number(this.requested);
+    return Number(this.requested);
   }
   get need() {
     return this.food.part;
   }
-  get demonstrating() {
-    return this.mode === 'toy' && !this.acted && this.age < 2.52;
+  get invitation() {
+    if (this.mode !== 'toy' || this.seen.size || this.food.eaten || this.age > this.idle + 0.01) return 0;
+    return pulse((this.age - 1.28) / 0.67) + pulse((this.age - 2.22) / 0.6);
   }
-  constructor(readonly sound: Play = () => {}) {
-    this.food = new Meal(sound);
+  get exposures() {
+    return this.roll.length;
+  }
+  get won() {
+    return this.roll.length === 2 && this.roll.every((q) => q.hit);
+  }
+  get firstPhoto() {
+    return this.wave === 1 && this.exposures === 1 && this.shot?.hit === true;
+  }
+  get direction() {
+    return this.wave === 2 ? 'water' : 'gold';
+  }
+  get lastPrint() {
+    return this.roll.at(-1);
+  }
+  get borrowed() {
+    return this.mode === 'plan' || this.mode === 'second';
   }
   tap(item: Part | Motif) {
     this.tapped[item] = this.time;
   }
-  wobble(item: Part | Motif, duration = 0.48) {
-    const elapsed = (this.time - (this.tapped[item] ?? -10)) / duration;
-    return pulse(elapsed);
+  discover(item: Part) {
+    this.tap(item);
+    if (this.bench) this.seen.add(item);
   }
-  private enter(mode: Mode) {
+  wobble(item: Part | Motif, duration = 0.48) {
+    return pulse((this.time - (this.tapped[item] ?? -10)) / duration);
+  }
+  enter(mode: Mode) {
     this.mode = mode;
-    this.age = 0;
-    this.idle = 0;
+    this.age = this.idle = 0;
     this.fault = undefined;
   }
   touch() {
     this.idle = 0;
-    this.acted = true;
     this.fault = undefined;
   }
   choose(part: Part, manual = true) {
@@ -106,49 +146,100 @@ export class Film {
     this.food = new Meal(this.sound);
     this.choose('mouth', false);
   }
-  action() {
-    if (!this.slate) return;
-    this.touch();
-    if (!this.reload) this.fresh();
-    else this.choose(this.food.part, false);
-    this.reload = false;
-    this.exposures = 0;
+  clear() {
+    this.roll = [];
     this.shot = undefined;
-    this.sound('slate');
-    this.enter('rolling');
+    this.pending = undefined;
+    this.waste = false;
+    this.show = undefined;
+    this.frozen = false;
   }
-  // Keep a bad exposure on the proof sheet and resume at the same bite.
-  dismiss() {
-    if (this.mode !== 'page') return;
-    const next = !!this.shot?.hit || this.food.part === 'large' || this.food.onWayOut || this.food.ended;
-    if (next) {
-      this.fresh();
-      this.enter('ready');
-    } else if (this.exposures >= 2) {
-      this.reload = true;
-      this.enter('ready');
+  action() {
+    if (!this.slate) return false;
+    this.touch();
+    this.sound('slate');
+    if (this.mode === 'second') {
+      // The second plate and the wet remnant belong to the same bite.
+      this.choose('small', false);
+      this.food.brush(7);
+      if (this.food.readyToPass) this.food.continue();
+      this.enter('rolling');
+      return true;
+    }
+    const plan = this.mode === 'plan';
+    this.clear();
+    if (plan) {
+      // The cookie is already held between the puppet's teeth on this slate.
+      this.choose('mouth', false);
+      this.first ??= { ...this.pins };
+      this.selected = undefined;
+      this.show = new Show();
+      this.enter('auto');
     } else {
-      this.choose(this.food.part, false);
+      // A pristine biscuit can stay in the jaw when the slate closes.
+      if (this.need !== 'mouth' || this.food.eaten || this.food.hiccup || this.food.inTransit) this.fresh();
+      else this.choose('mouth', false);
+      this.wave = 1;
       this.enter('rolling');
     }
+    return true;
+  }
+  // A re-take replaces the whole bite and clears the film. The two
+  // locations on a prediction can instead be edited one at a time.
+  dismiss() {
+    if (this.mode !== 'page') return;
+    if (this.firstPhoto) {
+      this.wave = 2;
+      this.shot = undefined;
+      this.enter('second');
+      return;
+    }
+    if (this.won && this.wave === 3) {
+      this.enter('press');
+      return;
+    }
+    const next = this.won || this.wave === 3;
+    this.clear();
+    this.fresh();
+    this.wave = next ? 3 : 1;
+    this.selected = next && !this.complete ? 'gold' : undefined;
+    this.enter(next ? 'plan' : 'ready');
+  }
+  keepShooting() {
+    if (this.mode !== 'page' || this.exposures !== 1 || this.shot?.hit || this.wave !== 1) return;
     this.shot = undefined;
+    this.waste = false;
+    this.choose(this.need, false);
+    this.enter('rolling');
+  }
+  place(brief: Brief, part: Part) {
+    if (this.mode !== 'plan') return;
+    this.pins[brief] = part;
+    this.selected = briefs.find((b) => !this.pins[b]);
+    this.choose(part);
+    this.tap(part);
+    this.sound('paper');
   }
   toyFlash() {
     this.snap = this.time;
     this.sound('click');
     this.duck = this.time;
   }
-  // One request is on the desk in this reel. Expose exactly what the
-  // lens sees, even when the editor wanted a different photograph.
   expose() {
-    if (!this.filming || this.frozen) return;
+    if ((!this.filming && !this.pending) || this.frozen || this.exposures >= 2) return;
+    const brief = this.pending ?? this.direction;
     this.frozen = true;
+    this.pending = undefined;
+    const part = this.lens;
+    const hit = brief === 'gold' ? part === 'small' && this.food.proof : part === 'large' && this.food.waterProof;
     this.shot = {
-      part: this.lens,
-      hit: this.lens === 'small' && this.food.proof,
-      grains: this.food.small?.count ?? 0,
-      number: ++this.exposures,
+      part,
+      brief,
+      hit,
+      grains: brief === 'water' ? (this.food.large?.count ?? 0) : (this.food.small?.count ?? 0),
+      number: this.exposures + 1,
     };
+    this.roll.push(this.shot);
     this.sound('click');
     return this.shot;
   }
@@ -156,6 +247,12 @@ export class Film {
     if (!this.frozen || !this.shot) return;
     this.frozen = false;
     this.snap = this.time;
+    if (this.mode !== 'auto') this.finishShot();
+  }
+  private finishShot() {
+    const good = this.wave === 1 ? this.firstPhoto && this.exposures === 1 : this.won;
+    this.waste = !good && !this.burped;
+    if (this.waste) this.burped = true;
     this.enter('flash');
   }
   reject(at: Point, why: Fault, beat: Beat = 'knock') {
@@ -182,42 +279,51 @@ export class Film {
     if (this.fault && this.time - this.fault.time > 1.71) this.fault = undefined;
     if (this.mode === 'flash') {
       if (this.age - dt < 0.64 && this.age >= 0.64) {
-        if (this.shot!.hit) {
-          this.sound('chime');
-          this.duck = this.time;
-        } else {
+        if (this.waste) {
           this.burst = this.time;
           this.sound('burp');
-        }
+        } else if (this.won || this.firstPhoto) {
+          this.sound('chime');
+          this.duck = this.time;
+        } else this.sound('wind');
       }
-      if (!held && this.age > (this.shot!.hit ? 1.61 : 3.11)) {
+      const exiting = this.wave === 2 && this.won;
+      if (exiting && !held) {
+        if (this.food.readyToWrap) this.food.wrap();
+        this.food.step();
+        if (!this.food.ended || this.food.since < 2.46) return;
+      }
+      if (!held && this.age > (this.waste ? 3.12 : 1.63)) {
         this.sound('print');
         this.enter('page');
       }
       return;
     }
-    if (!this.play) return;
-    if (!this.acted && !this.demo && this.time > 1.77 && !held) {
-      this.demo = true;
-      this.food.chew();
+    if (this.mode === 'auto') {
+      if (this.pending || this.time - this.snap < 0.82) return;
+      this.show!.step(this);
+      if (!this.pending) this.food.step();
+      if (this.food.ended && this.food.since > 2.44) {
+        this.finishShot();
+      }
+      return;
     }
-    // An unattended demonstration gets a new whole biscuit. Never
-    // take away a bite the child has touched.
-    if (this.mode === 'toy' && !this.acted && this.demo && this.time >= 5.1 && this.food.eaten > 0 && !held) {
-      this.fresh();
-      this.sound('swish');
-    }
-    if (this.mode === 'toy' && this.age >= 10 && !held) {
+    if (!this.play || this.borrowed) return;
+    if (this.mode === 'toy' && this.time >= 10 && this.seen.size >= 3 && !held) {
+      this.duck = this.time;
       this.sound('bell');
       this.enter('ready');
     }
     const before = this.food.part;
+    if (!held) {
+      if (this.wave === 2 && this.food.readyToPass) this.food.continue();
+      if (this.bench && this.food.readyToWrap) this.food.wrap();
+    }
     this.food.step(held);
     if (this.food.part !== before) {
-      if (!this.inspected || this.lens === before) this.choose(this.food.part, false);
+      if (!this.inspected || this.lens === before || this.wave === 2) this.choose(this.food.part, false);
       this.lastNeed = this.time;
     }
-    if (this.food.ended && !held && this.food.since > 2.1) this.fresh();
   }
   step(seconds: number, held = false) {
     if (this.frozen) return;
@@ -225,6 +331,7 @@ export class Film {
     while (this.accumulator >= dt - 1e-8) {
       this.accumulator -= dt;
       this.tick(held);
+      if (this.pending) break;
     }
   }
 }

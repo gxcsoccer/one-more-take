@@ -1,9 +1,11 @@
 import { guidance } from '../../kit/guidance';
-import { between, clamp, ease, type Point } from '../../sim/body';
+import { between, ease, type Point } from '../../sim/body';
 import type { Film } from './film';
 import type { Places } from './set';
-import { type Hands, unit } from './hands';
+import { type Hands, unit, clipSpot, pump } from './hands';
 import { order } from './meal';
+import { briefs, type Brief } from './film';
+import { sample } from './sample';
 
 const cream = '#fff9ce',
   golden = '#ffbf43',
@@ -60,108 +62,72 @@ export function effects(root: HTMLElement) {
       );
     }
   }
-  function refusal(f: Film, q: Places, u: number) {
-    if (!f.fault) return;
-    const { at, why, time } = f.fault;
-    const t = f.time - time;
-    const cause = why === 'wait' ? q.clap : why === 'shutter' ? q.shutter : q.bite;
+  const images = { gold: sample('gold'), water: sample('water') };
+  function ticket(at: Point, b: Brief, size: number, selected = false) {
     ink.save();
-    ink.globalAlpha = 1 - ease((t - 1.11) / 0.55);
-    const r = Math.max(18, u * 24);
-    const y = clamp(at.y - r * (1.65 + 0.58 * t), r * 1.26 + innerHeight * 0.07, innerHeight - r);
-    const x = clamp(at.x + r * 0.46, r, innerWidth - r);
-    if (why === 'missing' || why === 'teeth' || why === 'wait') {
-      const hit = between(at, cause, ease(t / 0.73));
-      hit.y -= Math.sin(Math.PI * clamp(t / 0.73)) * r * 1.86;
-      glow(hit, r * 1.35);
-      star(hit, r * 0.47);
-      if (t > 0.66) ring(cause, r * (1.32 + (t - 0.66) * 0.65), golden, Math.max(2, 3 * u));
-    }
-    ink.translate(x, y);
-    ink.scale(r, r);
-    ink.fillStyle = '#183840';
-    ink.strokeStyle = golden;
-    ink.lineWidth = 0.084;
+    ink.translate(at.x, at.y);
+    ink.rotate(b === 'gold' ? -0.12 : 0.104);
+    ink.scale(size, size);
+    ink.fillStyle = '#232126';
+    ink.shadowBlur = 5;
+    ink.shadowOffsetY = 3;
+    ink.shadowColor = '#0009';
     ink.beginPath();
-    ink.arc(0, 0, 1, 0, turn);
+    ink.roundRect(-39, -23, 78, 46, 4);
     ink.fill();
-    ink.stroke();
-    ink.fillStyle = cream;
-    ink.strokeStyle = cream;
-    ink.lineCap = 'round';
-    ink.lineWidth = 0.108;
-    if (why === 'teeth' || why === 'rock') {
-      const gap = 0.175 + 0.13 * Math.cos(t * 16);
-      for (let i = -1; i <= 1; i++)
-        for (const y of [-1, 1]) {
-          ink.beginPath();
-          ink.roundRect(i * 0.366 - 0.16, y * gap, 0.315, y * 0.34, 0.075);
-          ink.fill();
-        }
-      if (why === 'rock') {
-        ink.strokeStyle = '#ff765d';
-        ink.lineWidth = 0.16;
-        ink.beginPath();
-        ink.moveTo(-0.53, 0.55);
-        ink.lineTo(0.56, -0.53);
-        ink.stroke();
-      }
-    } else if (why === 'behind' || why === 'brush') {
-      const y = why === 'behind' ? 0.32 : 0;
-      if (why === 'behind') ink.rotate(-Math.PI / 2);
-      ink.lineWidth = 0.13;
-      ink.beginPath();
-      ink.moveTo(-0.63, -y);
-      ink.lineTo(0.63, -y);
-      ink.moveTo(-0.63, -y);
-      ink.lineTo(-0.36, -0.29 - y);
-      ink.moveTo(-0.63, -y);
-      ink.lineTo(-0.36, 0.29 - y);
-      ink.stroke();
-      ink.fillStyle = golden;
-      ink.beginPath();
-      ink.arc(0.22 * Math.cos(t * 8), 0.38, 0.179, 0, turn);
-      ink.fill();
-    } else if (why === 'busy' || why === 'wait') {
-      ink.fillRect(-0.42, -0.45, 0.28, 0.9);
-      ink.fillRect(0.14, -0.45, 0.28, 0.9);
-    } else {
-      ink.beginPath();
-      ink.arc(0, 0, 0.49, 0, turn);
-      ink.stroke();
-      ink.beginPath();
-      ink.moveTo(-0.36, 0.36);
-      ink.lineTo(0.36, -0.36);
-      ink.stroke();
+    ink.shadowBlur = ink.shadowOffsetY = 0;
+    ink.drawImage(images[b], -36, -16, 72, 32);
+    ink.fillStyle = selected ? cream : '#e1c7a3';
+    for (let i = -3; i <= 3; i++) for (const y of [-21, 18]) ink.fillRect(i * 10 - 3, y, 6, 3);
+    if (selected) {
+      ink.strokeStyle = cream;
+      ink.lineWidth = 2;
+      ink.strokeRect(-40, -24, 80, 48);
     }
     ink.restore();
   }
-  function gesture(f: Film, q: Places, u: number) {
-    if (!f.bench || f.grab) return;
-    if (f.demonstrating) {
-      const a = f.age;
-      if (a > 0.35 && a < 2.49)
-        guide.point(
-          q.mouth,
-          { x: q.mouth.x + 26 * u, y: q.mouth.y + 25 * u },
-          1 - ease((a - 0.72) / 0.99),
-          clamp((a - 0.35) * 2.4) * (1 - ease((a - 1.8) / 0.62))
-        );
-      return;
+  function placement(f: Film, q: Places, u: number) {
+    const picked = f.moving;
+    for (const [i, b] of briefs.entries()) {
+      if (picked?.brief === b) continue;
+      const anchor = clipSpot(f, q, b);
+      if (!anchor) {
+        ticket(q.film[i], b, u * 1.58, f.selected === b);
+        continue;
+      }
+      const p = q.organs[order(f.pins[b]!)];
+      const pin = between(p, anchor, 0.49);
+      ink.save();
+      ink.strokeStyle = '#d79949';
+      ink.lineWidth = 4 * u;
+      ink.beginPath();
+      ink.moveTo(p.x, p.y);
+      ink.lineTo(anchor.x, anchor.y);
+      ink.stroke();
+      ink.restore();
+      ticket(anchor, b, Math.max(0.62, u * 0.89), b === f.selected);
+      ring(pin, 4.6 * u, b === 'gold' ? golden : water, 5 * u);
     }
+    if (picked) ticket({ x: picked.at.x, y: picked.at.y - 22 * u }, picked.brief, u * 1.22, true);
+  }
+  function gesture(f: Film, q: Places, u: number) {
+    if (!f.play || f.slate || f.grab || f.food.inTransit || f.food.ended) return;
     const idle = f.idle;
-    if (idle < 1.8) return;
-    const t = (idle - 1.8) % 4.72;
+    if (idle < 12) return;
+    const t = (idle - 12) % 5.62;
     if (t > 2.51) return;
     const alpha = ease(t / 0.4) * (1 - ease((t - 1.92) / 0.58));
-    const away = Math.floor((idle - 1.8) / 4.72) % 2 === 0;
-    if (f.slate && away) {
-      guide.point(q.clap, { x: q.clap.x + 27 * u, y: q.clap.y - 31 * u }, 1 - ease(t / 1.41), alpha);
+    if (f.mode === 'plan') {
+      const p = q.film[f.selected === 'water' ? 1 : 0];
+      guide.point(p, { x: p.x, y: p.y - 81 * u }, ease(t / 1.81), alpha);
       return;
     }
     const need = f.need,
       p = q.organs[order(need)];
-    if (f.food.readyToPass) {
+    if (f.filming && (f.food.proof || f.food.waterProof)) return;
+    if (need === 'mouth' && f.food.ready) {
+      guide.point(q.mouth, q.neck[0], ease((t - 0.39) / 1.27), alpha);
+    } else if (f.food.readyToPass) {
       guide.point(q.edge[2], q.edge[6], ease((t - 0.31) / 1.48), alpha);
     } else if (need === 'gullet') {
       const from = { x: p.x, y: q.lump.y - 21 * u };
@@ -175,7 +141,8 @@ export function effects(root: HTMLElement) {
         alpha
       );
     } else if (need === 'large') {
-      guide.point(q.edge[1], q.edge[6], ease((t - 0.31) / 1.48), alpha);
+      const at = pump(q, f.food.pressing);
+      guide.point({ x: at.x - 6 * u, y: at.y - 24 * u }, at, 0.5 - 0.5 * Math.cos(t * 5.46), alpha);
     } else {
       guide.point(p, { x: p.x + 8 * u, y: p.y + 16 * u }, 0.5 + 0.5 * Math.sin(t * 8.31), alpha);
     }
@@ -215,20 +182,22 @@ export function effects(root: HTMLElement) {
     }
     if (f.filming) {
       const tick = 0.5 + 0.5 * Math.sin(t * 5.24);
-      if (f.lens === 'small' && m.proof) {
+      if ((f.lens === 'small' && m.proof && f.wave === 1) || (f.lens === 'large' && m.waterProof)) {
         const a = { x: q.shutter.x + 45 * u, y: q.shutter.y - 46 * u };
         star(a, (10 + 7 * tick) * u);
         sparks(q.glass, q.radius * 0.91, m.spent / 0.91, 7);
       }
       ring(q.shutter, u * (59 + tick * 2), '#fff2b5', Math.max(1.6, 2.66 * u));
     } else if (f.slate) {
-      sparks(q.letter, q.radius * 0.58, f.age / 1.36, 10);
+      sparks(q.clap, q.radius * 0.58, f.age / 1.36, 10);
       star({ x: q.clap.x - 76 * u, y: q.clap.y - 83 * u }, u * (7 + 6 * Math.sin(t * 3.56)));
     }
     if (m.part === 'mouth' && m.eaten) sparks(q.mouth, 58 * u, (m.mouth.age - m.mouth.lastBite) / 0.41, 7, water);
     if (m.part === 'large' && m.spent < 0.61) sparks(q.lump, 42 * u, m.spent / 0.61, 6, water);
     if (m.ended) sparks(q.lump, 59 * u, m.since / 0.71, 8);
     if (f.time - f.lastNeed < 1.45) sparks(q.lump, 53 * u, (t - f.lastNeed) / 1.45, 6);
+    if (f.mode === 'plan') placement(f, q, u);
+    if (h.marking) ring(q.pin, 44 * u, cream, 3 * u);
     if (h.pin && h.hand?.dragging) {
       const a = h.pin,
         r = 24 * u;
@@ -253,8 +222,7 @@ export function effects(root: HTMLElement) {
       ink.fillRect(0, 0, w, innerHeight);
       ink.restore();
     }
-    if (!h.held) gesture(f, q, u);
-    refusal(f, q, u);
+    if (!h.held && !h.marking) gesture(f, q, u);
   }
   return { draw, clear };
 }
