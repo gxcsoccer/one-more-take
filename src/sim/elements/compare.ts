@@ -1,5 +1,6 @@
-import { Elements, M, ambient, dt } from '../elements';
-import { Lab, GridLab, clamp, rect, near, type Point, type Level, type Handle, type Grip } from './lab';
+import { Heat } from './heat';
+import { Field, Elements, M, ambient, dt } from '../elements';
+import { Lab, GridLab, clamp, smooth, mix, rect, near, type Point, type Level, type Handle, type Grip } from './lab';
 
 export interface SourceLevel extends Level {
   kind: 'sources';
@@ -10,7 +11,8 @@ export interface SourceLevel extends Level {
 }
 export interface CupLevel extends Level {
   kind: 'cups';
-  cups: Point[];
+  cup: Point;
+  tap: Point;
   items: { id: 'copper-block' | 'nail'; w: number; h: number; temp: number; at: Point }[];
   cold: number;
   mark: [number, number];
@@ -200,108 +202,222 @@ export class Sources extends Lab<SourceLevel> {
   }
 }
 
-function average(f: Elements, x: number, y: number, w: number, h: number) {
+function average(f: Field, x: number, y: number, w: number, h: number) {
   let n = 0;
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) n += f.temperature[f.at(i, j)];
   return n / (w * h);
 }
 
-// Every cup starts with exactly 120 equal amounts. Keep the isolated
-// calorimeter closed when an object comes in. It contacts the water,
-// not a new heat source set to its initial temperature.
+// One closed calorimeter. Flatten the metal and the stirred water into
+// two bodies that share a contact face. Dosing adds actual 12 °C water
+// cells. It never replaces the thermal history of the existing sample.
 export class Cups extends Lab<CupLevel> {
-  readonly slots = this.level.cups.map(() => -1);
-  readonly vessels = this.level.cups.map(() => new Elements(12, 22, M.Vacuum));
-  readonly dropped = this.level.cups.map(() => -1);
+  readonly sample = new Field(12, 26, M.Vacuum);
+  private readonly heat = new Heat(this.sample);
+  readonly restart = { x: 269, y: 646 };
+  readonly base = 645;
+  readonly supply = 48;
   chosen = -1;
-  missed = false;
+  dose = 0;
+  private inlet = 0;
+  private touched = false;
+  private letGo?: Point;
+  private releasedAt = 0;
+  private drainAt?: number;
+  private inspection?: { id: number; at: number };
   constructor(l: CupLevel) {
     super(l);
-    for (const f of this.vessels) f.fill({ x: 0, y: 12, w: 12, h: 10 }, M.Water, l.cold);
+    this.resetWater();
+  }
+  private resetWater() {
+    this.sample.fill({ x: 0, y: 0, w: 12, h: 26 }, M.Vacuum);
+    this.sample.fill({ x: 0, y: 12, w: 12, h: 10 }, M.Water, this.level.cold);
+    this.dose = this.inlet = 0;
+    this.chosen = -1;
+    this.letGo = this.drainAt = undefined;
+    this.touched = this.started = false;
+  }
+  protected get startOnDrag() {
+    return false;
+  }
+  get volume() {
+    return 120 + this.dose;
+  }
+  get reserve() {
+    return this.supply - this.dose;
+  }
+  get comparison(): [number, number] {
+    return [this.reserve, 24];
   }
   get bonus() {
-    return this.chosen >= 0 && this.inside(this.chosen) && !this.missed;
+    return this.chosen >= 0 && this.reserve >= this.comparison[1];
   }
   get observation(): [number, number] {
-    return [this.observedSites.size, this.slots.length];
-  }
-  get gauges() {
-    return this.level.cups
-      .map((_, i) => this.meter(i))
-      .filter((g) => this.slots[g.id] >= 0 && this.age - this.dropped[g.id] > 0.24);
-  }
-  meter(id: number) {
-    return { x: this.level.cups[id].x + 81, y: 343, id };
+    return [this.observedSites.size, this.level.items.length];
   }
   get ready() {
-    return this.slots.every(
-      (i, j) => i >= 0 && this.age - this.dropped[j] > 0.6 && Math.abs(this.objectHeat(i) - this.water(j)) < 0.4
+    return (
+      this.touched &&
+      !this.running &&
+      this.drainAt === undefined &&
+      Math.abs(this.water - this.objectHeat(this.chosen)) < 0.2
     );
   }
-  private inside(j: number) {
-    const [lo, hi] = this.level.mark,
-      t = this.water(j);
-    return t >= lo && t <= hi;
+  get inBand() {
+    return this.result >= this.level.mark[0] && this.result <= this.level.mark[1];
+  }
+  get result() {
+    return Math.round(this.water * 10) / 10;
+  }
+  get running() {
+    return this.grip?.part === 'tap' && near(this.grip.touch, this.level.tap, 83) && this.reserve > 0;
+  }
+  get draining() {
+    return this.drainAt === undefined ? 0 : clamp((this.age - this.drainAt) / 0.68);
+  }
+  get canRetry() {
+    return (this.ready && !this.inBand) || (this.chosen < 0 && this.dose > 0);
   }
   guide() {
-    const item = this.level.items.findIndex((_, i) => !this.tried.has(i));
-    if (item >= 0) return [this.level.items[item].at, this.level.cups[this.slots.indexOf(-1)]];
-    return this.gauges.filter((g) => !this.observedSites.has(g.id));
+    if (this.chosen >= 0) {
+      if (!this.ready || this.inBand) return [];
+      return [this.result > this.level.mark[1] && this.reserve ? this.level.tap : this.restart];
+    }
+    if (this.observedSites.size < 2)
+      return [this.dial, this.level.items.find((_, i) => !this.observedSites.has(i))!.at];
+    return [this.level.cup];
+  }
+  get probeSites() {
+    return this.chosen < 0 ? this.level.items.map((a) => a.at) : [];
+  }
+  protected get probeRadius() {
+    return 51;
+  }
+  protected catchesProbe(q: Point) {
+    // On a sampled object, pick up the metal by its centre. The
+    // thermometer can still be moved by its dial or stem.
+    if ((this.reserve && near(q, this.level.tap, 46)) || (this.canRetry && near(q, this.restart, 43))) return false;
+    if (this.probeSites.some((pt, i) => this.observedSites.has(i) && near(pt, q, 38))) return false;
+    return super.catchesProbe(q);
+  }
+  private get measuring() {
+    return this.probeSites.findIndex((q) => near(q, this.probe, 2));
+  }
+  protected observe(id: number) {
+    if (this.inspection?.id !== id) this.inspection = { id, at: this.age };
+  }
+  private readProbe() {
+    if (!this.inspection) return;
+    const { id, at } = this.inspection;
+    if (this.measuring !== id || this.grip?.part !== 'probe') this.inspection = undefined;
+    else if (this.age - at >= 0.16) this.observedSites.add(id);
+  }
+  up(cancel = false) {
+    if (this.grip?.part === 'probe') {
+      const i = this.measuring;
+      if (!cancel && this.grip.lifted && i >= 0) this.observedSites.add(i);
+      this.inspection = undefined;
+    }
+    super.up(cancel);
+  }
+  reading() {
+    for (const [i, a] of this.level.items.entries()) {
+      if (rect(this.probe, this.item(i), a.id === 'nail' ? 147 : 136, a.id === 'nail' ? 29 : 74))
+        return this.objectHeat(i);
+    }
+    const { x, y } = this.probe;
+    if (Math.abs(x - this.level.cup.x) < 97 && y >= this.surface && y <= this.base) return this.water;
+    return ambient;
+  }
+  get fall() {
+    return this.chosen < 0 ? 0 : clamp((this.age - this.releasedAt) / 0.36);
   }
   item(i: number) {
-    const j = this.slots.indexOf(i);
-    return this.follow(i, j < 0 ? this.level.items[i].at : this.level.cups[j]);
+    if (i !== this.chosen || !this.letGo) return this.follow(i, this.level.items[i].at);
+    const u = this.fall;
+    return { x: mix(this.letGo.x, this.level.cup.x, smooth(u)), y: mix(this.letGo.y, this.base - 59, u * u) };
+  }
+  get surface() {
+    const a = this.level.items[this.chosen],
+      mass = a ? a.w * a.h : 0;
+    const lifted = a
+      ? clamp((this.item(this.chosen).y - (this.base - 1.8 * (14 + (121 * this.volume) / 260)) + 20) / 66)
+      : 0;
+    return this.base - 1.8 * (14 + (121 * (this.volume + mass * lifted)) / 260) * (1 - this.draining);
   }
   objectHeat(i: number) {
-    const j = this.slots.indexOf(i),
-      a = this.level.items[i];
-    return j < 0 ? a.temp : average(this.vessels[j], 0, 12 - a.h, a.w, a.h);
+    const a = this.level.items[i];
+    return i === this.chosen && this.touched ? average(this.sample, 0, 12 - a.h, a.w, a.h) : a.temp;
   }
-  water(i: number) {
-    return average(this.vessels[i], 0, 12, 12, 10);
+  get water() {
+    let t = 0;
+    const base = this.sample.at(0, 12);
+    for (let i = 0; i < this.volume; i++) t += this.sample.temperature[base + i];
+    return t / this.volume;
   }
   pick(q: Point): Handle | undefined {
-    for (const [i, a] of this.level.items.entries())
-      if (!this.tried.has(i) && rect(q, a.at, 206, 138)) return [i, a.at];
-    const cup = this.level.cups.find((p, j) => this.slots[j] !== -1 && rect(q, p, 215, 210));
-    if (cup) return ['choose', cup];
-  }
-  drag(g: Grip) {
-    g.point = { x: clamp(g.point.x, 75, 949), y: clamp(g.point.y, 125, 678) };
-  }
-  drop(g: Grip) {
-    if (g.part === 'choose') {
-      const j = this.level.cups.findIndex((p) => near(p, g.from, 1));
-      if (!this.ready || !rect(g.touch, g.from, 225, 225)) {
-        this.reject(g.touch, this.slots.includes(-1) ? 'cup' : 'probe');
+    if (this.drainAt !== undefined) return;
+    if (this.canRetry && near(q, this.restart, 65)) return ['retry', this.restart];
+    if (this.reserve && near(q, this.level.tap, 67)) return ['tap', this.level.tap];
+    if (this.chosen >= 0) return;
+    for (const [i, a] of this.level.items.entries()) {
+      if (!rect(q, a.at, 204, 126)) continue;
+      if (!this.observedSites.has(i)) {
+        this.reject(q, 'probe');
         return;
       }
-      this.chosen = j;
-      if (!this.inside(j)) {
-        this.missed = true;
-        this.reject(g.touch, 'target-band');
-      }
+      return [i, a.at];
+    }
+  }
+  protected press(g: Grip) {
+    if (g.part === 'tap') this.started = true;
+  }
+  drag(g: Grip) {
+    if (typeof g.part !== 'number') return;
+    g.point = { x: clamp(g.point.x, 80, 944), y: clamp(g.point.y, 108, this.base - 59) };
+  }
+  drop(g: Grip) {
+    if (g.part === 'retry') {
+      if (!g.lifted && this.canRetry) this.drainAt = this.age;
       return;
     }
     if (typeof g.part !== 'number') return;
-    const i = g.part,
-      j = this.level.cups.findIndex(
-        (p, k) => this.slots[k] === -1 && rect(g.point, { x: p.x, y: p.y - 21 }, 237, 251)
-      );
-    if (!g.lifted || j < 0) {
+    if (!g.lifted || !rect(g.point, this.level.cup, 252, 272)) {
       this.reject(g.touch, 'cup');
       return;
     }
-    this.slots[j] = i;
-    this.tried.add(i);
-    this.dropped[j] = this.age;
-    const a = this.level.items[i];
-    this.vessels[j].fill({ x: 0, y: 12 - a.h, w: a.w, h: a.h }, M.Metal, a.temp);
+    this.started = true;
+    this.releasedAt = this.age;
+    this.letGo = { ...g.point };
+    this.chosen = g.part;
+  }
+  protected idleStep() {
+    this.readProbe();
   }
   advance() {
-    for (const [j, i] of this.slots.entries())
-      if (i !== -1 && this.age - this.dropped[j] >= 0.24) this.vessels[j].step();
-    return this.chosen >= 0 && this.inside(this.chosen);
+    if (this.won) return true;
+    this.readProbe();
+    if (this.drainAt !== undefined) {
+      if (this.draining === 1) this.resetWater();
+      return false;
+    }
+    if (this.running) {
+      this.inlet += dt * 36;
+      while (this.inlet >= 1 && this.reserve) {
+        this.inlet--;
+        this.sample.put(this.sample.at(0, 12) + this.volume, M.Water, this.level.cold);
+        this.dose++;
+      }
+    }
+    if (this.chosen < 0) return false;
+    const i = this.chosen;
+    if (!this.touched && this.item(i).y + 19 >= this.surface) {
+      const a = this.level.items[i];
+      this.sample.fill({ x: 0, y: 12 - a.h, w: a.w, h: a.h }, M.Metal, a.temp);
+      this.touched = true;
+    }
+    if (this.touched) this.heat.step();
+    return this.ready && this.inBand;
   }
 }
 

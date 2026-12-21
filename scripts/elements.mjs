@@ -168,18 +168,22 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await hold(512, 467, 2700, '4-insulated', 4300, '4-recede', 3700);
     await wait(1340);
     await state(4);
-    await level(5, 4120);
+    await level(5, 3200);
     await capture('5-a');
-    for (const x of [183, 512, 841]) {
-      await sw([x, 218], [x, 500]);
-      await wait(420);
-      await hold(x + 81, 343, 116);
-    }
-    await wait(2600);
-    await capture('5-choose');
+    // Drag the dial. The sensing tip is 42 px left and 132 px below it.
+    await sw([131, 486], [232, 129], 888);
+    await capture('5-nail');
+    await sw([190, 261], [549, 562]);
+    await wait(2920);
+    await capture('5-short');
     assert.equal((await record())[4]?.best, undefined);
-    await hold(512, 500, 135);
-    await wait(1680);
+    await hold(269, 646, 112);
+    await wait(741);
+    await sw([232, 129], [881, 129], 820);
+    await sw([881, 129], [556, 129], 840);
+    await capture('5-choose');
+    await sw([514, 261], [528, 506]);
+    await wait(3100);
     await state(5);
     await level(6);
     await capture('6-a');

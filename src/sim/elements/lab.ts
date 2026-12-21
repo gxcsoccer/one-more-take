@@ -147,15 +147,21 @@ export abstract class Lab<L extends Level = Level> {
   protected observe(id: number) {
     this.observedSites.add(id);
   }
+  protected get probeRadius() {
+    return 28;
+  }
+  protected catchesProbe(p: Point) {
+    const dial = this.dial;
+    return (
+      near(p, dial, 52) ||
+      near(p, this.probe, 22) ||
+      near(p, { x: (dial.x + this.probe.x) / 2, y: (dial.y + this.probe.y) / 2 }, 34)
+    );
+  }
   down(p: Point) {
     if (this.won || this.grip) return false;
     this.idle = 0;
-    const dial = this.dial;
-    const onProbe =
-      this.level.probe &&
-      (near(p, dial, 52) ||
-        near(p, this.probe, 22) ||
-        near(p, { x: (dial.x + this.probe.x) / 2, y: (dial.y + this.probe.y) / 2 }, 34));
+    const onProbe = this.level.probe && this.catchesProbe(p);
     const gauge = this.gaugeAt(p);
     const fire = this.level.burner;
     const heat = fire && this.onBurner(p, fire);
@@ -203,7 +209,7 @@ export abstract class Lab<L extends Level = Level> {
       this.probe.x = clamp(x, 18, 929);
       this.probe.y = clamp(y, 190, 739);
       this.probeSites.forEach((q, i) => {
-        if (!near(this.probe, q, 28)) return;
+        if (!near(this.probe, q, this.probeRadius)) return;
         Object.assign(this.probe, q);
         this.observe(i);
       });

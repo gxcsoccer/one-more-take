@@ -1,4 +1,4 @@
-import { Sources } from '../../sim/elements/compare';
+import { Cups, Sources } from '../../sim/elements/compare';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Air } from '../../sim/elements/air';
@@ -26,6 +26,11 @@ const drag = (a: Point, b: Point, hold = 0.14, watch = 0.55, duration = 1.08): M
 });
 const press = (a: Point, hold = 0.26, watch = 0.52): Move => ({ path: [a], duration: 0, hold, watch });
 
+function inspect(p: Cups, i: number) {
+  const at = p.level.items[i].at,
+    dial = p.dial;
+  return drag(dial, { x: at.x + dial.x - p.probe.x, y: at.y + dial.y - p.probe.y }, 0.46, 0.38, 1.01);
+}
 function moves(l: Heat | Matter, p: Lab): Move[] {
   switch (l.kind) {
     case 'bridge':
@@ -35,7 +40,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'sources':
       return [press(l.heaters[0], 1.53, 0.36)];
     case 'cups':
-      return [drag(l.items[0].at, l.cups[0], 0.1, 1.63)];
+      return p instanceof Cups ? [inspect(p, 0)] : [];
     case 'mix':
       return [press(l.feeds[0].valve, 0.25, 1.48)];
     case 'expand':
@@ -68,6 +73,7 @@ function preview(p: Lab, i: number): Move[] {
     if (b) p.move(b);
     p.up();
   }
+  if (p instanceof Cups) return [inspect(p, i)];
   if (p instanceof Sources) return [press(p.level.heaters[i], 1.56, 0.29)];
   if (p instanceof Bridge) {
     if (i !== p.bar) operate(p.position(i), centre(p.level.slot));

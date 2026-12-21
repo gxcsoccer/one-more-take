@@ -2,7 +2,7 @@ import type { WorldFind } from '../../kit/world-finds';
 import type { Lab, Point } from '../../sim/elements/lab';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
-import { Sources } from '../../sim/elements/compare';
+import { Cups, Sources } from '../../sim/elements/compare';
 import { sun } from './sources';
 import { Solids } from '../../sim/elements/solids';
 import { Pour } from '../../sim/elements/pour';
@@ -29,6 +29,7 @@ function choices(p: Lab): Find[] {
           ['above', { x: 477, y: 232 }],
           ['below', { x: 477, y: 450 }],
         ];
+  if (p instanceof Cups) return p.level.items.map((a, i) => [i === 2 ? 'small-copper' : a.id, a.at]);
   if (p instanceof Sources)
     return [
       ['sun', p.level.heaters[0]],
@@ -58,7 +59,13 @@ function choices(p: Lab): Find[] {
 function drawPicture(c: Brush, a: Art, id: string, earned: boolean) {
   const tint = earned ? '#afffe0' : '#c5d4d9';
   if (id === 'sun') sun(c, 0, 0, 13);
-  else if (id === 'stove') {
+  else if (id === 'small-copper') a.draw(c, 'copper-block', 0, 0, 0.118);
+  else if (id === 'nail') {
+    c.save();
+    c.rotate(-0.46);
+    a.draw(c, 'nail', 0, 0, 0.18, 0.25);
+    c.restore();
+  } else if (id === 'stove') {
     a.draw(c, 'flame-0', 0, 5, 0.085, 0.075);
     a.draw(c, 'hot-plate', 0, 7, 0.13);
   } else if (id === 'above' || id === 'below') {

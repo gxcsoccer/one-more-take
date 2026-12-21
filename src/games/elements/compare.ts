@@ -1,8 +1,9 @@
 import { stands } from './sources';
-import { type Cups, type Mixing } from '../../sim/elements/compare';
-import { smooth, clamp } from '../../sim/elements/lab';
+import { measurement } from './measure';
+import { type Mixing } from '../../sim/elements/compare';
+import { clamp } from '../../sim/elements/lab';
 import { arc, dot, glow, type Brush, type Art } from './art';
-import { halo, liquidGlass, meter, number, probe, temperature } from './instruments';
+import { liquidGlass, meter, probe, temperature } from './instruments';
 
 export function comparisons(art: Art) {
   const { draw } = art;
@@ -23,86 +24,7 @@ export function comparisons(art: Art) {
     c.restore();
   }
 
-  function cups(c: Brush, p: Cups) {
-    const metal = (i: number, x: number, y: number, scale: number) => {
-      const t = p.objectHeat(i),
-        heat = clamp((t - 24) / 62);
-      if (heat > 0) glow(c, x, y, 136 * scale, '255,118,23', 0.56 * heat, 0.62);
-      draw(c, p.level.items[i].id, x, y, scale);
-      if (heat > 0.05) glow(c, x - 12, y, 92 * scale, '255,145,51', 0.65 * heat, 0.24);
-    };
-    const size = (i: number) => {
-      const a = p.level.items[i];
-      return a.id === 'nail' ? 1 : Math.sqrt((a.w * a.h) / 84);
-    };
-    const ready = p.ready;
-    for (const [j, { x, y }] of p.level.cups.entries()) {
-      const t = p.water(j),
-        i = p.slots[j];
-      const fall = i === -1 ? 0 : clamp((p.age - p.dropped[j]) / 0.4);
-      const mass = i === -1 ? 0 : p.level.items[i].w * p.level.items[i].h;
-      if (ready) {
-        const selected = p.chosen === j;
-        const pulse = 0.5 + 0.5 * Math.sin(p.age * 4.5);
-        const color = selected ? (p.won ? '#95ffc0' : '#ff926d') : '#ffec9d';
-        glow(
-          c,
-          x,
-          y + 3,
-          167,
-          selected ? (p.won ? '121,255,164' : '255,78,58') : '255,201,68',
-          selected ? 0.62 : 0.1 + 0.15 * pulse
-        );
-        if (!p.won || selected) {
-          c.save();
-          c.lineWidth = selected ? 5 : 2.8;
-          if (!selected) c.setLineDash([12, 8]);
-          c.strokeStyle = color;
-          c.beginPath();
-          c.roundRect(x - 118, 373, 236, 248, 27);
-          c.stroke();
-          c.restore();
-        }
-      }
-      const fallY = 356 + 189 * fall * fall;
-      if (i !== -1) {
-        metal(i, x, fallY, 0.98 * size(i));
-        if (p.tried.has(j)) {
-          // Keep each starting temperature with its own destination,
-          // even if the child swapped the cups.
-          c.save();
-          c.globalAlpha = smooth(fall);
-          dot(c, '#122e3ec9', x - 38, 331, 37);
-          number(c, x - 38, 330, p.level.items[i].temp, 22, '#ffca85', '°C');
-          c.fillStyle = '#ffd392';
-          c.beginPath();
-          c.moveTo(x - 47, 373);
-          c.lineTo(x - 29, 373);
-          c.lineTo(x - 38, 383);
-          c.fill();
-          c.restore();
-        }
-      }
-      const depth = 14 + (121 * (120 + mass * smooth(fall))) / 220;
-      glass(c, 'cup', x, 601, 1.5, depth, t, p.age, (b) => {
-        if (i < 0) return;
-        b.save();
-        b.globalAlpha = 0.62 * smooth((fall - 0.34) / 0.66);
-        draw(b, p.level.items[i].id, 0, (fallY - 601) / 1.5, (0.98 * size(i)) / 1.5);
-        b.restore();
-      });
-      meter(c, art, p, p.meter(j), t, 0.21, 1.07);
-      if (p.grip?.lifted && i === -1) halo(c, x, 390, 196, 46, Math.abs(p.grip.point.x - x) < 124);
-    }
-    for (const [i, a] of p.level.items.entries()) {
-      if (p.tried.has(i)) continue;
-      const { x, y } = p.item(i);
-      const lifting = p.grip?.part === i;
-      if (!lifting) probe(c, art, { x: x + 15, y: y - 6 }, a.temp, 0.86, 0.91);
-      metal(i, x, y, 1.18 * size(i));
-    }
-    band(c, 512, 674, p.level.mark);
-  }
+  const cups = measurement(art, glass);
   function mixing(c: Brush, p: Mixing) {
     const { feeds, tanks, mark, join } = p.level;
     const opening = p.opening;
