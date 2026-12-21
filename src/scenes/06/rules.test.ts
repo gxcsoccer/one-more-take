@@ -10,6 +10,8 @@ const q = {
   cold: { x: 854, y: 714 },
   clap: { x: 570, y: 779 },
   reverse: null,
+  level: { x: 817, y: 583 },
+  bulbs: [],
   raised: false,
   slate: true,
   mark: { x: 570, y: 542 },
@@ -68,6 +70,8 @@ function rehearse() {
     finger(g, i, -1, 0.22);
     g.lift();
   }
+  expect(g.offered).toBe(true);
+  g.next();
   expect(g.mode).toBe('clear');
   pass(g, 3.26);
   expect(g.mode).toBe('want');
@@ -78,7 +82,7 @@ function rehearse() {
 function perform(g: Trick, ring = false) {
   finger(g, ring ? 0 : 4, ring ? 1 : -1, 1.64);
   finger(g, 1, 1, 1.06);
-  finger(g, 3, -1, 3.1);
+  finger(g, 3, -1, 4.7);
   expect(g.cue).toBe('air');
   finger(g, 2, 1, 0.85);
   expect(g.mode).toBe('cross');
@@ -90,7 +94,10 @@ function perform(g: Trick, ring = false) {
 function ready() {
   const g = rehearse();
   perform(g);
-  pass(g, 7.31);
+  pass(g, 12);
+  expect(g.mode).toBe('bow');
+  g.next();
+  pass(g, 3.41);
   expect(g.mode).toBe('ready');
   return g;
 }
@@ -107,7 +114,7 @@ describe('Free play and fingers', () => {
     g.touch();
     expect(g.demo).toBe(-1);
   });
-  it('counts distinct parts and changes only on a real last lift', () => {
+  it('counts distinct parts and offers the clap only after a real last lift and waits for a new tap', () => {
     const g = new Trick(),
       h = input(g);
     finger(g, 0, 1, 0.7);
@@ -129,8 +136,17 @@ describe('Free play and fingers', () => {
     pass(g, 0.1, h);
     const gas = g.s.gas;
     h.up(3);
-    expect(g.mode).toBe('clear');
+    expect(g.mode).toBe('toy');
     expect(g.s.gas).toBe(gas);
+    expect(g.offered).toBe(true);
+    h.down(4, q.clap, q);
+    h.move(4, q.parts[0], q);
+    h.up(4);
+    pass(g, 36, h);
+    expect(g.mode).toBe('toy');
+    h.down(5, q.duck, q);
+    h.up(5);
+    expect(g.mode).toBe('clear');
     pass(g, 3.25);
     expect(g.mode).toBe('want');
     expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
@@ -176,14 +192,14 @@ describe('Free play and fingers', () => {
     expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
     expect(g.running).toBe(false);
   });
-  it('holds two contacts through the drop and the chime, then springs back', () => {
+  it('drops the weight permanently but lowers the gate on the cooling float', () => {
     const g = new Trick(),
       h = input(g);
     h.down(1, q.heat, q);
     h.down(2, q.cold, q);
     h.move(1, q.vial, q);
     h.move(2, q.parts[4], q);
-    pass(g, 1.76, h);
+    pass(g, 2.1, h);
     expect(g.fall).toBe(1);
     expect(g.rang).toBeDefined();
     expect(g.s.liquid).toBeGreaterThan(70);
@@ -191,9 +207,9 @@ describe('Free play and fingers', () => {
     expect(g.discoveries).toEqual([0, 1, 0, 0, 2]);
     h.up(2);
     h.up(1);
-    pass(g, 10);
-    expect(g.fall).toBe(0);
-    expect(g.unlocked).toBeUndefined();
+    pass(g, 105);
+    expect(g.fall).toBe(1);
+    expect(g.unlocked).toBeDefined();
     expect(g.rang).toBeUndefined();
     expect(g.mode).toBe('toy');
   });
@@ -226,6 +242,7 @@ describe('The walk to the star box', () => {
       show = new Show();
     for (const i of [0, 1, 2] as const) finger(g, i, -1, 0.1);
     g.lift();
+    g.next();
     pass(g, 3.24 + 0.92);
     expect(show.draw(g, 1 / 60, () => false).point).toBe(1);
     pass(g, 1.98);
@@ -238,13 +255,13 @@ describe('The walk to the star box', () => {
     expect(g.obstacle).toBe('lake');
     expect(g.s.gas).toBeCloseTo(50);
     pass(g, 1.99);
-    finger(g, 3, -1, 3.1);
+    finger(g, 3, -1, 4.7);
     expect(g.cue).toBe('lock');
     finger(g, 2, 1, 1.43);
     expect(g.obstacle).toBe('lock');
     expect(g.showingNeed).toBe(true);
     pass(g, 2.1);
-    finger(g, 4, -1, 1.6);
+    finger(g, 4, -1, 1.91);
     expect(g.cue).toBe('bell');
     expect(g.unlocked).toBeDefined();
     finger(g, 2, 1, 1.43);
@@ -267,8 +284,9 @@ describe('The walk to the star box', () => {
     expect(g.spray).toBeGreaterThan(0);
     expect(g.s.liquid).toBeGreaterThan(70);
     finger(g, 4, -1, 1.36);
-    finger(g, 3, -1, 3.1);
+    finger(g, 3, -1, 4.7);
     g.lift();
+    g.next();
     expect(g.mode).toBe('clear');
     pass(g, 8.4);
     expect(g.mode).toBe('live');
@@ -292,7 +310,7 @@ describe('The walk to the star box', () => {
   it('allows a second contact to ring the bell mid-jump', () => {
     const g = rehearse();
     finger(g, 4, -1, 1.72);
-    finger(g, 3, -1, 3.1);
+    finger(g, 3, -1, 4.7);
     finger(g, 2, 1, 0.63);
     expect(g.mode).toBe('attempt');
     finger(g, 1, 1, 0.85);
@@ -307,7 +325,7 @@ describe('The walk to the star box', () => {
       h = input(g);
     finger(g, 0, 1, 1.2);
     finger(g, 1, 1, 1.3);
-    finger(g, 3, -1, 3.1);
+    finger(g, 3, -1, 4.7);
     h.down(1, q.parts[2], q);
     pass(g, 1.31, h);
     expect(g.mode).toBe('cross');
@@ -325,6 +343,8 @@ describe('The walk to the star box', () => {
     const g = rehearse(),
       show = new Show();
     perform(g, true);
+    pass(g, 4.5);
+    g.next();
     let intermediate = false;
     for (let frame = 0; frame < 60 * 8; frame++) {
       const temperaturesBefore = temperatures(g.s);
@@ -370,15 +390,19 @@ describe('The clapper and the take', () => {
     const score = g.lamps;
     pass(g, 2);
     expect(new Show().draw(g, 0, () => false).lights).toBe(score);
-    pass(g, 3.4);
+    pass(g, 20);
+    expect(g.mode).toBe('bow');
+    expect(g.arrow).toBe(true);
+    h.down(22, q.clap, q);
+    h.up(22);
     expect(g.mode).toBe('change');
     expect(g.score).toBe(score);
   });
   it('lets the weight finish falling even when the last lamp goes out mid-drop', () => {
     const g = ready();
     g.roll();
-    pass(g, 59.21);
-    finger(g, 4, -1, 0.73);
+    pass(g, 58.46);
+    finger(g, 4, -1, 1.4);
     expect(g.mode).toBe('take');
     expect(g.fall).toBeGreaterThan(0);
     expect(g.fall).toBeLessThan(1);
@@ -389,7 +413,7 @@ describe('The clapper and the take', () => {
     expect(g.mode).toBe('ready');
     expect(g.unlocked).toBeDefined();
   });
-  it('pulls the curtain, cools a timed-out set and waits for a fresh tap', () => {
+  it('pulls the curtain, preserves the mechanical catch and waits for a fresh tap', () => {
     const g = ready();
     g.roll();
     finger(g, 4, -1, 1.7);
@@ -404,13 +428,14 @@ describe('The clapper and the take', () => {
     expect(g.mode).toBe('ready');
     expect(g.remaining).toBe(takeDuration);
     expect(g.misses).toBe(1);
-    expect(g.unlocked).toBeUndefined();
+    expect(g.unlocked).toBeDefined();
     g.roll();
     finger(g, 4, -1, 1.58);
-    finger(g, 3, -1, 3.1);
+    finger(g, 3, -1, 4.7);
     finger(g, 1, 1, 1.09);
     finger(g, 2, 1, 0.83);
-    pass(g, 8);
+    pass(g, 10);
+    g.next();
     expect(g.mode).toBe('change');
   });
 });

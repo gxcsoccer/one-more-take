@@ -1,16 +1,20 @@
 import './plan.css';
 import { t } from '../../i18n';
-import { subjects, type Mark, type Subject } from './storyboard';
+import { subjects, back, type Mark, type Subject } from './storyboard';
 import { planDrawing, powerIcon, clapper } from './drawing';
 import type { Direction } from '../../sim/hat';
 import type { Trick } from './rules';
 import type { Soundtrack } from './sounds';
 
 const layout: Record<Subject, [number, number, number, number]> = {
-  4: [105, 29, 145, 40],
-  1: [237, 43, 125, 54],
-  2: [481, 210, 198, 237],
-  3: [705, 154, 168, 161],
+  4: [145, 21, 82, 21],
+  1: [232, 21, 89, 21],
+  2: [357, 22, 127, 111],
+  3: [478, 23, 109, 68],
+  5: [155, 263, 108, 273],
+  6: [433, 257, 91, 266],
+  7: [525, 260, 90, 311],
+  8: [317, 258, 122, 333],
 };
 const icon = (d: Direction) => powerIcon(d > 0);
 const polarity = (d: Direction) => (d > 0 ? 'warm' : 'cool');
@@ -58,10 +62,19 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     token.hidden = true;
     paper.querySelectorAll('.hover').forEach((b) => b.classList.remove('hover'));
   }
+  // Empty spaces belong to their own leg. A mark on the return
+  // drawing is always numbered 5 or higher, even if placed first.
+  const slots = (marks: Mark[]) =>
+    [false, true].flatMap((home) => {
+      const row: (Mark | undefined)[] = marks.filter((m) => back(m.part) === home);
+      row.length = 4;
+      return Array.from(row);
+    });
   function slips(marks: Mark[], editing: boolean) {
+    const ordered = slots(marks);
     return subjects
       .map((_, i) => {
-        const m = marks[i];
+        const m = ordered[i];
         const body = m
           ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) + '<span>' + name(m.part) + '</span>'
           : '<b>' + String(i + 1) + '</b>';
@@ -71,7 +84,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
           '<button ' +
           attrs +
           ' data-ticket="' +
-          i +
+          (m ? marks.indexOf(m) : -1) +
           '" ' +
           (m ? 'aria-label="' + t('hat.remove', { part: name(m.part) }) + '"' : 'disabled') +
           '>' +
@@ -83,15 +96,16 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
   }
   function render() {
     const b = game.board;
+    const ordered = slots(b.marks);
     const points = subjects
       .map((part) => {
         const [x, y, w, h] = layout[part],
-          i = b.marks.findIndex((m) => m.part === part);
-        const m = b.marks[i];
+          i = ordered.findIndex((m) => m?.part === part);
+        const m = ordered[i];
         const badge = m ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) : '?';
         const desc = m ? String(i + 1) + ' · ' + name(part) + ' · ' + colourName(m.dir) : name(part);
         return `<button class="hat-subject ${m ? polarity(m.dir) : 'empty'}" data-part="${part}" aria-label="${desc}"
-        style="left:${(x - w / 2) / 10}%;top:${y / 6.4}%;width:${w / 10}%;height:${(440 - y) / 6.4}%;--spot:${(h - y) / 10}cqw">
+        style="left:${(x - w / 2) / 10}%;top:${y / 6.4}%;width:${w / 10}%;height:${((back(part) ? 461 : 226) - y) / 6.4}%;--spot:${(h - y) / 10}cqw">
         <span class="hat-stamp">${badge}</span><span class="hat-part-name">${name(part)}</span></button>`;
       })
       .join('');
@@ -104,7 +118,9 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     paper.innerHTML =
       planDrawing +
       points +
-      `<div class="hat-tools">${tools}<div class="hat-order">${slips(b.marks, true)}</div>
+      `<span class="hat-leg">${t('hat.out')}</span><span class="hat-leg back">${t('hat.back')}</span>
+      <div class="hat-order">${slips(b.marks, true)}</div>
+      <div class="hat-tools">${tools}
       <button class="hat-undo" aria-label="${t('hat.undo')}" ${history.length ? '' : 'disabled'}>${undo}</button>
       <button class="hat-roll" aria-label="${t('hat.record')}" ${b.ready ? '' : 'disabled'}>${clapper}</button></div>`;
   }
@@ -210,7 +226,8 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
       game = g;
       cancel();
       veil.hidden = paused || g.mode !== 'plan';
-      strip.hidden = paused || !g.playback || !(g.playing || g.jumping);
+      strip.hidden =
+        paused || !g.playback || !(g.playing || g.jumping || (g.mode === 'return' && g.journey.leg !== 'home'));
       if (!veil.hidden) render();
       if (!strip.hidden) strip.innerHTML = slips(g.board.marks, false);
     },
@@ -222,6 +239,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
       if (strip.hidden) return;
       const current = game.playback?.index ?? -1;
       Array.from(strip.children).forEach((e, i) => {
+        e.classList.toggle('other-leg', game.returning !== i >= 4);
         e.classList.toggle('now', current === i);
         e.classList.toggle('past', current > i);
       });

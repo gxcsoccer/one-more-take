@@ -1,7 +1,7 @@
 import { Machine, parts, rim, bellHeight, type Part, type Direction } from '../../sim/hat';
 import { clamp, ease } from './pose';
 import { Journey } from './journey';
-import { Playback, Storyboard } from './storyboard';
+import { Playback, Storyboard, target, type Contact } from './storyboard';
 export type { Part } from '../../sim/hat';
 
 export type Mode =
@@ -58,13 +58,15 @@ export class Trick {
   mode: Mode = 'toy';
   wave: 1 | 2 | 3 = 1;
   score = 0;
+  homeScore = 0;
+  offered = false;
+  private reverse = false;
+  private toSlate = false;
+  protest = -100;
   readonly board = new Storyboard();
   playback?: Playback;
   takes = 0;
   journey: Journey;
-  private spring = 0;
-  private raisedFrom = 0;
-  private raising = false;
   readonly machine = new Machine();
   s = this.machine.read();
   time = 0;
@@ -119,11 +121,14 @@ export class Trick {
     return (
       this.toy ||
       (this.wave === 1 && (this.playing || this.jumping)) ||
-      (this.mode === 'return' && this.journey.active)
+      (this.wave === 2 && this.mode === 'return' && this.journey.active)
     );
   }
   get running() {
-    return this.final && this.wave === 1 && (this.mode === 'take' || this.mode === 'attempt');
+    if (!this.final) return false;
+    return this.wave === 1
+      ? this.mode === 'take' || this.mode === 'attempt'
+      : this.wave === 2 && this.mode === 'return' && this.journey.leg !== 'home';
   }
   get resetting() {
     return this.mode === 'reset' || this.mode === 'clear';
@@ -141,16 +146,26 @@ export class Trick {
     return this.explored.slice();
   }
   get lamps() {
-    return this.final && this.wave === 1 ? Math.ceil((12 * this.remaining) / takeDuration) : 0;
+    return this.final && this.wave !== 3 ? Math.ceil((12 * this.remaining) / takeDuration) : 0;
   }
   get returning() {
-    return this.mode === 'return' || this.mode === 'change';
+    return this.reverse;
   }
-  get lifting() {
-    return this.raising;
+  get celebrating() {
+    return this.mode === 'bow' || (this.mode === 'return' && this.journey.leg === 'home');
+  }
+  get celebrationAge() {
+    return this.returning ? this.journey.age : this.age;
+  }
+  get arrow() {
+    if (this.toy) return this.offered;
+    return (
+      this.celebrating &&
+      !(this.wave === 3 && !this.returning) &&
+      this.celebrationAge >= (this.final && this.wave !== 3 ? 5.55 : 4.15)
+    );
   }
   get fall() {
-    if (this.raising) return this.raisedFrom * (1 - ease((this.time - this.spring) / 0.86));
     if (this.dropped === undefined) return 0;
     const down = clamp((this.time - this.dropped) / 0.43) ** 2;
     return this.resetting ? down * (1 - ease((this.age - 1.08) / 1.13)) : down;
@@ -178,7 +193,9 @@ export class Trick {
   private clearSet() {
     this.machine.reset();
     this.s = this.machine.read();
-    this.landed = this.raising = this.spilling = false;
+    this.landed = this.reverse = this.spilling = this.offered = false;
+    this.protest = -100;
+    this.struck.fill(-100);
     this.dropped = this.unlocked = this.rang = this.obstacle = undefined;
     this.sign.fill(0);
     this.lastContact.fill(-100);
@@ -195,11 +212,18 @@ export class Trick {
     this.wave = wave;
     this.playback = undefined;
     if (wave === 1) this.ready();
-    else if (wave === 2) {
-      this.journey = new Journey(this.sound);
-      this.landed = true;
-      this.enter('change');
-    } else this.enter('plan');
+    else if (wave === 2) this.homeSet(false);
+    else this.enter('plan');
+  }
+  homeSet(toSlate: boolean) {
+    this.clearSet();
+    this.toSlate = toSlate;
+    this.reverse = this.landed = true;
+    this.final = this.wave === 3 || toSlate;
+    this.machine.reset('return');
+    this.s = this.machine.read();
+    this.journey = new Journey(this.sound);
+    this.enter('change');
   }
   record() {
     if (this.mode !== 'plan' || !this.board.ready) return;
@@ -229,16 +253,34 @@ export class Trick {
     this.first = true;
     this.idle = 0;
   }
-  // Only an actual last finger lifting can change free play into rehearsal.
+  // Lifting offers the clapper. A fresh tap is the only way out.
   lift() {
-    if (this.toy && this.playCount >= 3) {
-      this.enter('clear');
+    if (this.toy && this.playCount >= 3 && !this.offered) {
+      this.offered = true;
       this.sound('laugh');
     }
   }
+  next() {
+    if (!this.arrow) return;
+    this.sound('clap');
+    if (this.toy) this.enter('clear');
+    else if (this.wave === 1) {
+      if (!this.final) this.enter('reset');
+      else {
+        this.score = this.lamps;
+        this.restart(2);
+      }
+    } else if (this.wave === 2) {
+      if (!this.final) this.homeSet(true);
+      else {
+        this.homeScore = this.lamps;
+        this.restart(3);
+      }
+    } else this.press();
+  }
   roll() {
     if (this.mode !== 'ready') return;
-    this.enter('take');
+    this.enter(this.returning ? 'return' : 'take');
     this.sound('clap');
   }
   ask() {
@@ -246,18 +288,27 @@ export class Trick {
     this.focus = this.cue;
     this.askAt = Math.max(this.time, (this.unlocked ?? -100) + 1.19, (this.rang ?? -100) + 1.03);
   }
-  contact(part: Part, dir: Direction, sustained = false) {
+  contact(part: Contact, dir: Direction, sustained = false) {
     if (!this.active && !(this.holdingAir && sustained && part === 2 && dir > 0)) return;
-    if (this.returning && !this.working(part)) return;
     this.pulse(part, dir, sustained);
   }
-  working(part: Part) {
-    if (!this.returning) return true;
-    const leg = this.journey.leg;
-    if (leg === 'lower') return part === 2;
-    return part === 3 || (part === 0 && (leg === 'grip' || leg === 'melt'));
-  }
-  private pulse(part: Part, dir: Direction, sustained: boolean) {
+  private pulse(part: Contact, dir: Direction, sustained: boolean) {
+    if (this.returning && !sustained) {
+      const j = this.journey;
+      const helps =
+        (part === 'key' && dir > 0 && j.leg === 'melt') ||
+        (part === 0 && dir < 0 && !j.seated) ||
+        (part === 3 && dir > 0 && j.seated && !j.landed) ||
+        (part === 2 && dir < 0 && j.landed);
+      if (!helps) {
+        this.protest = this.time;
+        this.sound('squeak');
+      }
+    }
+    if (part === 'key') {
+      if (this.returning) this.journey.touch(dir, this.time, sustained);
+      return;
+    }
     this.lastContact[part] = this.time;
     if (sustained && this.playing && part === 2 && dir > 0 && !this.blocker) this.airPressed = true;
     if (!sustained) {
@@ -286,18 +337,10 @@ export class Trick {
     this.machine.touch(part, dir, sustained);
   }
   private mechanisms(previousLevel: number) {
-    // Remove the pressure on either mechanism and its return spring
-    // closes it again. Reversing a stroke also works mid-air.
-    if (this.raising && this.time - this.spring >= 0.86) this.raising = false;
-    if (!this.s.fits && this.dropped !== undefined) {
-      this.raisedFrom = this.fall;
-      this.dropped = this.unlocked = undefined;
-      this.raising = true;
-      this.spring = this.time;
-      this.sound('tick');
-    } else if (this.s.fits && this.dropped === undefined) {
-      this.dropped = this.time - 0.43 * Math.sqrt(this.fall);
-      this.raising = false;
+    // Gravity keeps the weight on the lower stop. Only the visible
+    // jack on the reset stroke can lift it back through the collar.
+    if (this.s.fits && this.dropped === undefined) {
+      this.dropped = this.time;
       this.sound('catch');
     }
     if (this.dropped !== undefined && this.fall === 1 && this.unlocked === undefined) {
@@ -394,13 +437,12 @@ export class Trick {
       this.sound('puff');
     }
     if (this.mode === 'press' || this.mode === 'wrap' || this.mode === 'plan') return;
-    if (this.playing || this.jumping) {
-      this.playback?.step(dt, (m, held) => this.pulse(m.part, m.dir, held));
-    }
-    if (this.mode === 'change') {
-      this.machine.touch(0, 1, true);
-      this.machine.touch(3, -1, true);
-      this.machine.touch(2, 1, true);
+    if (
+      this.playing ||
+      this.jumping ||
+      (this.mode === 'return' && this.journey.active && this.journey.leg !== 'drop')
+    ) {
+      this.playback?.step(dt, (m, held) => this.pulse(target[m.part], m.dir, held));
     }
     const rig = this.returning ? 'return' : this.toy ? 'bench' : this.final ? 'take' : 'rehearsal';
     this.machine.step(dt, this.resetting && this.age >= 0.42, rig);
@@ -413,9 +455,16 @@ export class Trick {
     if (this.s.steam > 0 && !before.steam) this.sound('hiss');
     if (this.running) this.count(dt);
     // A plate still descending when time expires keeps its momentum.
-    if (this.playing || this.jumping || this.toy || this.mode === 'miss' || this.mode === 'ready')
+    if (
+      !this.returning &&
+      (this.playing || this.jumping || this.toy || this.mode === 'miss' || this.mode === 'ready')
+    )
       this.mechanisms(before.level);
-    if (this.mode === 'take' && this.playback?.end && this.playback.age > 0.75) {
+    if (
+      (this.mode === 'take' || (this.mode === 'return' && this.journey.active)) &&
+      this.playback?.end &&
+      this.playback.age > 0.75
+    ) {
       this.enter('flop');
       this.sound('miss');
     }
@@ -438,17 +487,12 @@ export class Trick {
         }
         break;
       case 'bow':
-        if (!this.beatIndex && this.age >= 1.81) {
+        if (!this.beatIndex && this.age >= 3.13) {
           this.beatIndex++;
           this.sound('bow');
         }
-        if (this.age > (this.final ? 4.72 : 3.71) && !held) {
-          if (!this.final) this.enter('reset');
-          else if (this.wave === 1) {
-            this.score = this.lamps;
-            this.restart(2);
-          } else this.press();
-        }
+        // The two halves of the same prediction run on a single clap.
+        if (this.wave === 3 && this.age >= 4.42) this.homeSet(false);
         break;
       case 'reset':
       case 'clear':
@@ -461,16 +505,20 @@ export class Trick {
         break;
       case 'change':
         if (this.age >= 3.02) {
-          this.machine.stop(0);
-          this.machine.stop(2);
-          this.machine.stop(3);
-          this.enter('return');
+          if (this.toSlate) this.ready();
+          else {
+            this.playback?.turn();
+            this.enter('return');
+          }
           this.sound('trill');
         }
         break;
       case 'return':
         this.journey.step(dt, this.machine, this.s);
-        if (this.journey.leg === 'home' && this.journey.age >= 2.91 && !held) this.restart(3);
+        if (this.journey.leg === 'home' && !this.beatIndex && this.journey.age >= 3.13) {
+          this.beatIndex++;
+          this.sound('bow');
+        }
         break;
       case 'flop':
         if (!this.beatIndex && this.age > 0.47) {
@@ -484,7 +532,10 @@ export class Trick {
           this.beatIndex++;
           this.sound('laugh');
         }
-        if (this.age >= 3.28) this.ready();
+        if (this.age >= 3.28) {
+          if (this.returning) this.homeSet(true);
+          else this.ready();
+        }
         break;
     }
   }

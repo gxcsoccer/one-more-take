@@ -16,7 +16,7 @@ export async function hat({ page, root, shot, phase, omt }) {
   };
   async function apply(part, dir, until) {
     await tap(dir > 0 ? 'heat' : 'cold');
-    const { x, y } = await omt('o.grips.parts[' + part + ']');
+    const { x, y } = await omt(part === 'key' ? 'o.grips.reverse.key' : 'o.grips.parts[' + part + ']');
     await page.mouse.move(x, y);
     await page.mouse.down();
     try {
@@ -25,6 +25,12 @@ export async function hat({ page, root, shot, phase, omt }) {
       await page.mouse.up();
     }
   }
+  const next = async () => {
+    await wait(() => window.__omt.stage.arrow);
+    await after(0.59);
+    assert(await omt('o.pose.arrow && o.grips.slate'));
+    await tap('clap');
+  };
   const solve = async () => {
     await apply(3, -1, () => window.__omt.pose.s.ice === 1);
     await apply(4, -1, () => window.__omt.stage.unlocked);
@@ -49,12 +55,18 @@ export async function hat({ page, root, shot, phase, omt }) {
   await apply(1, 1, () => window.__omt.stage.rang);
   await tap('parts[4]');
   await tap('parts[0]');
+  await wait(() => window.__omt.stage.arrow);
+  await after(0.74);
+  await mode('toy');
+  await next();
   await mode('clear');
   await mode('want');
   assert.equal(await omt('o.stage.rang||o.stage.unlocked'), false);
   await mode('live');
   assert.equal(await omt('o.stage.obstacle'), 'lake');
   await solve();
+  await mode('bow');
+  await next();
   await mode('ready');
   await after(0.69);
   assert.equal(await omt('o.stage.remaining'), 60);
@@ -66,22 +78,43 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.grips.slate'), false);
   await solve();
   await mode('bow');
-  await wait(() => window.__omt.pose.prize === 1 && window.__omt.pose.bow > 0.68);
+  await wait(() => window.__omt.pose.sink > 0.98);
+  await wait(() => window.__omt.pose.prize === 1 && window.__omt.pose.bow > 0.99);
+  await wait(() => window.__omt.stage.arrow);
+  assert((await omt('o.pose.earned')) > 2);
   assert((await omt('o.stage.lamps')) > 0);
   await shot('hat-crown');
+  await next();
   await mode('return');
   await leg('grip');
   assert.equal(await omt('o.saved.reel'), 'return');
   await shot('hat-return');
-  await apply(3, 1, () => window.__omt.stage.leg === 'slip');
+  await apply('key', 1, () => window.__omt.stage.leg === 'slip');
   await leg('grip');
-  await apply(0, -1, () => window.__omt.stage.leg === 'melt');
-  await apply(3, 1, () => window.__omt.stage.leg === 'sail');
-  assert.equal(await omt('o.pose.s.water'), 100);
-  assert((await omt('o.pose.s.steam')) > 0.2);
-  await leg('lower');
-  await apply(2, -1, () => window.__omt.stage.leg === 'home');
+  async function returnHome() {
+    await apply(0, -1, () => window.__omt.stage.leg === 'melt');
+    await apply('key', 1, () => window.__omt.stage.leg === 'boil');
+    assert.equal(await omt('o.pose.s.ice'), 1);
+    await apply(3, 1, () => window.__omt.stage.leg === 'sail');
+    assert.equal(await omt('o.pose.s.water'), 100);
+    assert((await omt('o.pose.s.steam')) > 0.2);
+    await leg('lower');
+    await apply(2, -1, () => window.__omt.stage.leg === 'home');
+    await wait(() => window.__omt.stage.arrow);
+    assert.equal(await omt('o.pose.bow'), 1);
+    await next();
+  }
+  await returnHome();
+  await mode('ready');
+  await after(0.71);
+  assert.equal(await omt('o.saved.reel'), 'homeTake');
+  await tap('clap');
+  await mode('return');
+  await after(1.12);
+  assert(await omt('o.stage.running && !o.pose.point'));
+  await returnHome();
   await mode('plan');
+  assert((await omt('o.stage.homeScore')) > 0);
   const stamp = async (part, dir) => {
     await page.locator('.hat-ink[data-dir="' + dir + '"]').tap();
     await page.locator('.hat-subject[data-part="' + part + '"]').tap();
@@ -91,6 +124,11 @@ export async function hat({ page, root, shot, phase, omt }) {
   await stamp(1, 1);
   assert(await page.locator('.hat-roll').isDisabled());
   await stamp(4, -1);
+  assert(await page.locator('.hat-roll').isDisabled());
+  await stamp(5, -1);
+  await stamp(6, 1);
+  await stamp(7, 1);
+  await stamp(8, -1);
   const marks = await omt('o.stage.plan');
   await page.locator('.hat-roll').tap();
   await mode('flop');
@@ -101,6 +139,11 @@ export async function hat({ page, root, shot, phase, omt }) {
   await shot('hat-plan');
   await page.locator('.hat-roll').tap();
   await mode('cross');
+  await mode('return');
+  await leg('boil');
+  await leg('sail');
+  await leg('home');
+  await next();
   await phase('quiz');
   assert.equal(await omt('o.stats.done'), 3);
   assert.equal(await omt('o.stage.takes'), 2);
@@ -131,11 +174,22 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.stats.asked'), 3);
   assert.equal(await page.locator('.newspaper img').count(), 3);
   await shot('hat-paper');
+  assert.equal(await page.locator('.hat-bulbs').count(), 2);
+  const paper = page.locator('.newspaper');
+  const rect = await paper.boundingBox();
+  const replay = page.locator('#again');
+  const replayRect = await replay.boundingBox();
+  await page.locator('#notebook summary').tap();
+  assert.equal(await page.locator('.hat-marks li').count(), 8);
+  assert.equal(await page.locator('.hat-ledger span').count(), 2);
+  assert.deepEqual(await paper.boundingBox(), rect);
+  assert.deepEqual(await replay.boundingBox(), replayRect);
+  await shot('hat-notebook');
   await page.locator('#again').tap();
   await mode('toy');
   assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await previous(), books);
   console.log(
-    'Hat passed. Fan reset, crossing, crown, missed key, steam return, prediction retake, three interviews, reload and replay.'
+    'Hat passed. Manual claps, two timed takes, separate key and basin, two-leg prediction retake, three interviews, notebook and replay.'
   );
 }

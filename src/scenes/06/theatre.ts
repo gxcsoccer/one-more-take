@@ -129,6 +129,12 @@ export function theatre(stage: Stage) {
   cast(bell, new T.TorusGeometry(0.55, 0.24, 10, 24), trim, 0, 0.39);
   cast(bell, new T.CylinderGeometry(0.24, 0.24, 2.77, 16), dark, 0, -4.48);
   cast(bell, new T.SphereGeometry(0.84, 24, 16), wire, 0, -5.54);
+  // A brass float rides the actual meniscus and pushes the bell
+  // pull up its guide. As the tube cools, gravity lowers both.
+  const float = attach(outside, new T.Group(), bx, 0, stand.z + 1.45);
+  block(float, trim, v(1.58, 0), 3.51, 0.38, 0.59);
+  cast(float, new T.CylinderGeometry(1.35, 1.35, 0.51, 29), highlight, 0, 0, 0.02);
+  cast(float, new T.SphereGeometry(0.43, 14, 10), wire, 3.13, 0, 0.11);
   const post = attach(outside, new T.Group(), right, rim + 3.47, front);
   const arm = attach(post, new T.Group());
   block(arm, wire, v(-5.72), 11.69, 1.74, 0.76, 0.23);
@@ -192,12 +198,14 @@ export function theatre(stage: Stage) {
     draw(p: Pose) {
       fan.draw(p);
       outside.visible = p.homeward === 0;
+      float.position.y = p.s.level + 0.35;
       plate.position.y = 4.56 - 0.38 * ease((p.fall - 9.5) / 1.4);
       lid.rotation.x = -Math.PI * 1.45 * p.open;
       ruby.emissive.setRGB(0.095 + 1.56 * p.gate, 0.003 + 0.153 * p.gate, 0.011 + 0.034 * p.gate);
       catchBar.position.y = rim - 10.92 * ease((p.unlock - 0.23) / 0.77);
       catchBar.rotation.z = 0.21 * p.lockShake - 0.22 * p.unlock;
-      bolt.position.y = 0.73 * p.unlock;
+      catchBar.visible = p.unlock < 0.996;
+      bolt.position.y = 1.27 * p.unlock;
       bolt.rotation.z = -0.96 * p.unlock;
       bolt.position.x = -1.13 * p.unlock;
       bell.rotation.z = 0.33 * p.chime;

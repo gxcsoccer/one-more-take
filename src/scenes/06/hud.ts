@@ -1,3 +1,4 @@
+import { engravings } from './plates';
 import { guidance } from '../../kit/guidance';
 import { temperatures, type Direction, parts } from '../../sim/hat';
 import { clamp, ease, lerp } from './pose';
@@ -19,6 +20,7 @@ export function effects(parent: HTMLElement) {
   canvas.className = 'hat-particles';
   parent.append(canvas);
   const c = canvas.getContext('2d')!;
+  const plates = engravings(c);
   const guide = guidance(parent, () => false);
   guide.say('');
   guide.clear();
@@ -188,11 +190,11 @@ export function effects(parent: HTMLElement) {
     const maxY = q.heat.y - u * 76 - h;
     const labels: Point[] = [];
     for (const i of recent.slice(0, 2)) {
-      const at = q.parts[i],
+      const at = i === 1 && q.reverse ? q.reverse.steam : q.parts[i],
         pad = Math.max(28, (i === 2 ? 94 : 63) * u);
       const xDist = pad + w + 5,
         yDist = pad + h;
-      const dy = [-46, -75, 9, 0, -62][i] * u;
+      const dy = [-46, -75, -149, 0, -62][i] * u;
       const candidates = [
         [xDist, dy],
         [-xDist, dy],
@@ -236,11 +238,11 @@ export function effects(parent: HTMLElement) {
         t = vals[i],
         paint = colour(t >= 20 ? 1 : -1);
       c.save();
-      c.globalAlpha = touching(i) ? 1 : 1 - ease((game.time - game.lastContact[i] - 2.75) / 0.82);
+      c.globalAlpha = 1;
       const edge = Math.max(0.15, Math.min(0.76, (29 * size) / Math.max(1, distance(at, point))));
       line(2.8 * size, paint, lerp(at.x, x, edge), lerp(at.y, y, edge), x, y);
       c.translate(x, y);
-      c.fillStyle = '#111b2df5';
+      c.fillStyle = '#111b2d';
       c.strokeStyle = paint;
       c.lineWidth = 3.5 * size;
       c.beginPath();
@@ -393,7 +395,7 @@ export function effects(parent: HTMLElement) {
       const a = j.age;
       if (game.mode === 'return') {
         const target = j.leg === 'grip' ? q.parts[0] : j.leg === 'melt' ? r.key : j.leg === 'lower' ? air : tray;
-        if (j.active && j.leg !== 'drop') {
+        if (!game.final && j.active && j.leg !== 'drop') {
           const k = a % 4.6;
           const tint = j.leg === 'melt' || j.leg === 'boil' ? hot : cold;
           trail(q.tip, target, (k - 0.38) / 0.93, u * 1.58);
@@ -402,7 +404,17 @@ export function effects(parent: HTMLElement) {
         }
         if (j.leg === 'melt') sparks(r.receiver, a / 0.79, u * 1.47, gold);
         if (j.leg === 'drop') sparks(r.receiver, (a - 0.51) / 0.53, u * 1.45, gold);
-        if (j.leg === 'boil') sparks(tray, a / 0.87, u * 1.33, hot);
+        if (j.leg === 'boil') sparks(r.key, a / 0.87, u * 1.33, gold);
+        if (j.leg === 'drop' && a > 0.96 && a < 3.28) {
+          glow(r.key.x, r.key.y, 82 * u, gold);
+          sparks(r.key, (a - 2.78) / 0.58, u * 1.71, gold);
+        }
+        if (p.shake > 0) {
+          const age = t - game.protest;
+          sparks(q.duck, age / 0.8, u * 1.29, white, 7);
+          if (game.sign[3] < 0 && t - game.struck[3] < 1) coldMotes(tray, t, u * 1.4, p.shake);
+          if (j.direction < 0 && j.ice && t - j.contact < 1) coldMotes(r.key, t, u * 1.45, p.shake);
+        }
         if (j.leg === 'slip') {
           sparks(tray, (a - 0.43) / 0.74, u * 2, cold, 29);
           chase(r.gripPath, (a - 0.58) / 1.26, u * 1.21, gold, true);
@@ -432,10 +444,28 @@ export function effects(parent: HTMLElement) {
       }
     }
     if (game.mode === 'want' && game.jumpAge < 0) {
+      // The first glance takes in all three obstacles and both cables,
+      // even if the player never triggers a refusal.
+      const light = Math.sin(Math.PI * clamp(game.age / 1.94));
+      for (const [points, tint] of [
+        [q.gold, gold],
+        [q.red, red],
+      ] as const) {
+        c.save();
+        c.globalAlpha = light * 0.71;
+        c.shadowColor = tint;
+        c.shadowBlur = 17 * u;
+        line(6 * u, tint, ...points.flatMap((pt) => [pt.x, pt.y]));
+        c.restore();
+        chase(points, (game.age - 0.17) / 1.32, u * 1.17, tint, true);
+      }
+      spotlight(tray, game.age / 1.86, u * 1.36, cold);
+      spotlight(q.lock, (game.age - 0.12) / 1.76, u * 1.15, gold);
+      spotlight(q.gate, (game.age - 0.23) / 1.69, u * 1.23, red);
       trail(q.tip, q.star, (game.age - 0.42) / 0.81, u * 1.45);
       spotlight(q.star, (game.age - 0.38) / 1.64, u * 1.43, gold);
     }
-    if (p.ready) {
+    if (p.ready || (game.toy && game.arrow)) {
       const w = game.age % 3.18;
       trail(q.tip, q.clap, (w - 0.55) / 0.78, u * 1.47);
       spotlight(q.clap, (w - 0.77) / 1.79, u * 1.61, gold);
@@ -527,24 +557,6 @@ export function effects(parent: HTMLElement) {
       c.restore();
     }
   }
-  function bath(at: Point, hot: boolean, u: number) {
-    const s = Math.max(0.5, u);
-    c.save();
-    c.translate(at.x, at.y + 96 * u);
-    c.fillStyle = '#301823';
-    c.strokeStyle = hot ? '#ffb068' : '#70edff';
-    c.lineWidth = 3 * s;
-    c.beginPath();
-    c.roundRect(-46 * s, -16 * s, 92 * s, 34 * s, 12 * s);
-    c.fill();
-    c.stroke();
-    c.fillStyle = white;
-    c.font = '800 ' + s * 25 + 'px ui-rounded,system-ui';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(hot ? '100°C' : '0°C', 0, 2 * s);
-    c.restore();
-  }
   function clock(q: Positions, game: Trick, gamePose: Hands['show']['pose'], u: number) {
     const { timer } = gamePose;
     if (timer <= 0) return;
@@ -563,16 +575,8 @@ export function effects(parent: HTMLElement) {
     c.save();
     const { x, y } = at;
     const ink = temp >= 49.98 ? '#fffef2' : gold;
-    line(4 * u, ink, x - 23 * u, y, x + 14 * u, y);
-    dot(x - 23 * u, y, 5 * u, ink);
-    c.font = '800 ' + Math.max(10, 26 * u) + 'px ui-rounded,system-ui';
-    c.lineWidth = 6 * u;
-    c.strokeStyle = '#1a0f19';
-    c.fillStyle = ink;
-    c.textBaseline = 'middle';
-    c.textAlign = 'left';
-    c.strokeText('50°C', x + 20 * u, y);
-    c.fillText('50°C', x + 20 * u, y);
+    line(4 * u, ink, x - 42 * u, y, x - 8 * u, y);
+    line(4 * u, ink, x - 16 * u, y - 7 * u, x - 8 * u, y, x - 16 * u, y + 7 * u);
     c.restore();
   }
   function boiling(surface: Point, u: number, t: number) {
@@ -660,8 +664,8 @@ export function effects(parent: HTMLElement) {
       }
       squirt(q.vent, q.duck, p.spray, u);
       business(game, q, h, u);
-      bath(q.heat, true, u);
-      bath(q.cold, false, u);
+      plates.heat(game, q, u);
+      plates.labels(game, q, u);
       if (p.star > 0) sparks(q.star, clamp(h.show.glint), 1.63 * u, gold);
       if (p.applause > 0 && motion) {
         fallingStars(p.burst, q.star, u);
@@ -670,6 +674,7 @@ export function effects(parent: HTMLElement) {
       }
       gauges(game, h, q, u, vals);
       clock(q, game, p, u);
+      plates.award(q, p, u);
       if (game.demo >= 0 && game.demo <= 1.95) guideStroke(q.heat, air, 1, size, game.demo);
       if (game.active && game.demo < 0) {
         const dir = h.show.selected,
@@ -704,10 +709,10 @@ export function effects(parent: HTMLElement) {
       traces.set(f.id, trace);
       if (motion) trace.forEach((e, i) => dot(e.x, e.y, size * (i + 1) * 0.6, colour(f.dir) + '83'));
       if (!f.spent) power(f.at, f.dir, t, size);
-      if (f.carried && !f.spent && f.on === undefined && typeof f.hover === 'number')
+      if (f.carried && !f.spent && f.on === undefined && (typeof f.hover === 'number' || f.hover === 'key'))
         arc(f.at.x, f.at.y, 44 * size, white, 5 * size, clamp((t - f.since) * 3));
     }
-    for (const f of h.feedback) badge(f, size, t);
+    if (game.toy) for (const f of h.feedback) badge(f, size, t);
   }
   return {
     draw,

@@ -1,20 +1,30 @@
-import type { Direction } from '../../sim/hat';
+import type { Direction, Part } from '../../sim/hat';
 
-// Four cues printed on the drawing. The ring is drawn around its
-// spindle so the pencil always marks the spindle, never an empty hole.
-export const subjects = [4, 1, 3, 2] as const;
+// One drawing, two passes. The pool and the bellows appear twice
+// because they must be worked again on the way home.
+export const outward = [4, 1, 3, 2] as const;
+export const homeward = [5, 6, 7, 8] as const;
+export const subjects = [...outward, ...homeward] as const;
 export type Subject = (typeof subjects)[number];
 export type Mark = { part: Subject; dir: Direction };
+export type Contact = Part | 'key';
+export const target: Record<Subject, Contact> = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 0, 6: 'key', 7: 3, 8: 2 };
+export const back = (id: Subject) => id > 4;
 
 export function isPlan(value: unknown): value is Mark[] {
   return (
     Array.isArray(value) &&
     value.length <= subjects.length &&
-    value.every((m) => m && subjects.includes(m.part) && (m.dir === 1 || m.dir === -1)) &&
+    value.every(
+      (m, i) =>
+        m &&
+        subjects.includes(m.part) &&
+        (m.dir === 1 || m.dir === -1) &&
+        (!i || back(m.part) || !back(value[i - 1].part))
+    ) &&
     new Set(value.map((m) => m.part)).size === value.length
   );
 }
-
 export class Storyboard {
   marks: Mark[] = [];
   get ready() {
@@ -22,39 +32,51 @@ export class Storyboard {
   }
   mark(part: Subject, dir: Direction) {
     const index = this.marks.findIndex((m) => m.part === part);
-    if (index < 0) this.marks.push({ part, dir });
-    else if (this.marks[index].dir === dir) this.marks.splice(index, 1);
+    if (index < 0) {
+      const split = this.marks.findIndex((m) => back(m.part));
+      this.marks.splice(!back(part) && split !== -1 ? split : this.marks.length, 0, { part, dir });
+    } else if (this.marks[index].dir === dir) this.marks.splice(index, 1);
     else this.marks[index] = { part, dir };
   }
   move(from: number, to: number) {
-    if (!this.marks[from] || !this.marks[to] || from === to) return;
+    const a = this.marks[from],
+      b = this.marks[to];
+    if (!a || !b || from === to || back(a.part) !== back(b.part)) return;
     this.marks.splice(to, 0, ...this.marks.splice(from, 1));
   }
 }
 
-// The camera executes the pencil marks. There is no model answer here.
-// In particular, the air cue can be first and the others still play.
+// Each mark has a fixed exposure, whichever token was chosen.
+// A bad launch, a dropped key or a silent horn fails in the machinery.
+const exposure: Record<Subject, number> = { 4: 1.65, 1: 1.7, 3: 4.8, 2: 1.3, 5: 2, 6: 3.21, 7: 9.45, 8: 2.18 };
 export class Playback {
   index = -1;
   age = 0;
   private started = false;
+  private returning = false;
   constructor(readonly tape: readonly Mark[]) {}
   get mark() {
-    return this.tape[this.index];
+    return this.end ? undefined : this.tape[this.index];
   }
   get end() {
-    return this.index === this.tape.length;
+    return this.index >= (this.returning ? this.tape.length : outward.length);
+  }
+  turn() {
+    this.returning = true;
+    this.index = outward.length;
+    this.age = 0;
+    this.started = false;
   }
   step(dt: number, contact: (m: Mark, held: boolean) => void) {
     this.age += dt;
     if (this.end) return;
-    const duration = this.mark?.part === 3 ? 3.26 : this.mark?.part === 2 ? 1.27 : 1.63;
-    if (this.age >= (this.index < 0 ? 0.83 : duration + 0.81)) {
+    const m = this.mark;
+    if (this.age >= (m ? exposure[m.part] + (m.part === 6 ? 1.8 : 0.81) : 0.83)) {
       this.index++;
       this.age = 0;
       this.started = false;
     }
-    if (this.mark && this.age < duration) {
+    if (this.mark && this.age < exposure[this.mark.part]) {
       contact(this.mark, this.started);
       this.started = true;
     }

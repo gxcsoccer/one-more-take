@@ -72,14 +72,21 @@ function pause(on: boolean) {
 function label() {
   shown = game.mode;
   hud.label();
-  const rolling = game.final && (game.playing || game.jumping || game.mode === 'cross' || game.mode === 'bow');
+  const rolling =
+    game.final &&
+    (game.playing ||
+      game.jumping ||
+      game.mode === 'cross' ||
+      game.celebrating ||
+      game.running ||
+      (game.mode === 'return' && game.wave === 3));
   document.body.classList.toggle('hat-take', rolling);
   const caption = game.toy
     ? 'hat.name'
-    : game.returning
-      ? 'hat.return'
-      : game.mode === 'flop'
-        ? 'hat.flop'
+    : game.mode === 'flop'
+      ? 'hat.flop'
+      : game.returning
+        ? 'hat.return'
         : game.mode === 'plan'
           ? 'hat.plan'
           : rolling
@@ -150,32 +157,32 @@ function start(saved?: Save) {
 function transition() {
   const mode = game.mode;
   if (mode === 'clear') s.reel = 'rehearsal';
-  if (mode === 'ready') s.reel = 'take';
-  if (mode === 'take' && shown === 'ready') {
+  if (mode === 'ready') s.reel = game.wave === 2 ? 'homeTake' : 'take';
+  if (game.running && shown === 'ready') {
     s.stats.shots++;
-    evidence('cross', 'take', { attempt: game.misses + 1 });
+    const shot = game.wave === 2 ? 'return' : 'cross';
+    const prior = book.forRun(s.run).filter((e) => e.shot === shot && e.kind === 'take').length;
+    evidence(shot, 'take', { attempt: prior + 1 });
   }
   if (mode === 'cross' && game.final && game.wave === 1) {
     const { ring, ball, liquid, gas, ice } = game.s;
     crossing = { ring, ball, liquid, gas, ice };
   }
-  if (mode === 'change') {
+  if (mode === 'change' && game.wave === 2 && shown === 'bow') {
     s.reel = 'return';
     run.open(1, 0);
-    if (!game.misses) s.stats.first++;
+    if (book.forRun(s.run).filter((e) => e.shot === 'cross' && e.kind === 'take').length === 1) s.stats.first++;
     evidence('cross', 'got-shot', { ...crossing, bulbs: game.score, seconds: game.remaining });
   }
-  if (mode === 'return') {
+  if (mode === 'change' && game.wave === 2 && game.final) s.reel = 'homeTake';
+  if (mode === 'return' && game.wave === 2 && game.final) {
     if (game.journey.leg === 'sail') boiler = { steam: game.s.steam, water: game.s.water };
-    if (game.journey.leg === 'home') evidence('return', 'got-shot', { ...boiler, gas: game.s.gas });
-    if (game.journey.leg === 'slip' || game.journey.leg === 'drop') {
-      s.stats.shots++;
-      evidence('return', 'take', { gripped: game.journey.leg === 'drop', ring: game.s.ring, water: game.s.water });
-    }
+    if (game.journey.leg === 'home') boiler = { ...boiler, gas: game.s.gas, seconds: game.remaining };
   }
   if (mode === 'plan') {
     if (shown === 'return') {
       s.reel = 'plan';
+      evidence('return', 'got-shot', { ...boiler, bulbs: game.homeScore });
       if (book.forRun(s.run).filter((e) => e.shot === 'return' && e.kind === 'take').length === 1) s.stats.first++;
     }
     run.open(2, 0);
@@ -197,7 +204,7 @@ chrome(prefs, 'hat.name', label);
 start(book.checkpoint ?? undefined);
 $('btn-sound').addEventListener('click', music.mute);
 canvas.addEventListener('pointerdown', (e) => {
-  if (run.paused || e.button !== 0 || !run.playing || game.wave === 3) return;
+  if (run.paused || e.button !== 0 || !run.playing || (game.wave === 3 && !game.arrow)) return;
   canvas.setPointerCapture(e.pointerId);
   hands.down(e.pointerId, { x: e.clientX, y: e.clientY }, production.points());
   run.move();
@@ -293,6 +300,9 @@ Object.assign(window, {
         leg: game.journey.leg,
         legAge: game.journey.age,
         score: game.score,
+        homeScore: game.homeScore,
+        arrow: game.arrow,
+        jacket: game.journey.ice,
         cue: game.cue,
         time: game.time,
         age: game.age,

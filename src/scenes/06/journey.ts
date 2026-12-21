@@ -1,4 +1,4 @@
-import { type Machine, type Reading } from '../../sim/hat';
+import { Machine, type Reading, type Direction } from '../../sim/hat';
 import type { Beat } from './rules';
 import { clamp, ease } from './pose';
 
@@ -6,11 +6,28 @@ export type Leg = 'grip' | 'melt' | 'drop' | 'slip' | 'boil' | 'sail' | 'lower' 
 
 // The ring takes up slack in a cable. The key can only turn the valve
 // once seated. There is no deadline between closing the jaws and melting
-// the ice. If it falls through, the magnet retrieves it for another try.
+// the ice. If it falls through, the claw retrieves it for another try.
 export class Journey {
   leg: Leg = 'grip';
   age = 0;
-  constructor(private sound: (event: Beat) => void) {}
+  // The suspended key and the pool have independent heat budgets.
+  private readonly block = new Machine();
+  ice = 1;
+  contact = -100;
+  direction: Direction = 1;
+  constructor(private sound: (event: Beat) => void) {
+    this.block.reset('ice');
+  }
+  touch(dir: Direction, time: number, held: boolean) {
+    if (!this.ice || this.leg === 'slip') return;
+    this.contact = time;
+    this.direction = dir;
+    if (!held) this.sound(dir === 1 ? 'thaw' : 'freeze');
+    this.block.touch(3, dir, held);
+  }
+  stop() {
+    this.block.stop(3);
+  }
   get active() {
     return (
       this.leg === 'grip' || this.leg === 'melt' || this.leg === 'boil' || this.leg === 'drop' || this.leg === 'lower'
@@ -37,34 +54,37 @@ export class Journey {
   }
   step(dt: number, machine: Machine, s: Reading) {
     this.age += dt;
+    if (this.leg === 'slip' && this.age > 0.54) this.block.touch(3, -1, true);
+    this.block.step(dt, false, 'jacket');
+    this.ice = this.block.read().thickness;
+    if (!this.ice && this.leg !== 'slip') this.stop();
     const held = this.pull(s) >= 1;
     switch (this.leg) {
       case 'grip':
       case 'melt':
-        if (!s.thickness) {
+        if (!this.ice) {
           if (held) this.enter('drop', 'tick');
           else {
-            machine.stop(3);
             this.enter('slip', 'bump');
           }
         } else if (held && this.leg === 'grip') this.enter('melt', 'catch');
         else if (!held && this.leg === 'melt') this.enter('grip', 'tick');
         break;
       case 'slip':
-        if (this.age > 0.54) machine.touch(3, -1, true);
         if (this.age - dt < 0.6 && this.age >= 0.6) this.sound('splash');
-        if (this.age >= 2.36 && s.ice === 1) this.enter(held ? 'melt' : 'grip', 'freeze');
+        if (this.age >= 2.36 && this.ice === 1) this.enter(held ? 'melt' : 'grip', 'freeze');
         break;
       case 'drop':
-        if (this.age >= 1.01) this.enter('boil', 'catch');
+        if (this.age >= 3.31) this.enter('boil', 'catch');
         break;
       case 'boil':
-        if (s.water === 100 && s.steam >= 0.28) {
+        if (s.water === 100 && s.steam >= 30 / 130) {
           machine.stop(3);
           this.enter('sail', 'whistle');
         }
         break;
       case 'sail':
+        if (this.age - dt < 1.15 && this.age >= 1.15) machine.ventSteam();
         if (this.age >= 2.72) this.enter('lower', 'hop');
         break;
       case 'lower':

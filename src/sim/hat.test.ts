@@ -34,7 +34,7 @@ describe('The magician’s actual working parts', () => {
     expect(apply(m, 0, 1, 1).fits).toBe(true);
     expect(m.read().ring).toBeGreaterThan(50);
     expect(apply(m, 0, 1, 8).fits).toBe(true);
-    expect(apply(new Machine(), 4, -1, 1).fits).toBe(true);
+    expect(apply(new Machine(), 4, -1, 1.45).fits).toBe(true);
     expect(apply(new Machine(), 0, -1, 2).fits).toBe(false);
     expect(apply(new Machine(), 4, 1, 2).fits).toBe(false);
   });
@@ -42,7 +42,7 @@ describe('The magician’s actual working parts', () => {
     const m = new Machine();
     m.touch(0, 1);
     m.touch(4, -1);
-    m.step(0.12);
+    m.step(0.17);
     expect(m.read().fits).toBe(true);
     expect(m.read().ring).toBeLessThan(35);
     expect(m.read().ball).toBeGreaterThan(5);
@@ -64,10 +64,10 @@ describe('The magician’s actual working parts', () => {
   });
   it('keeps 0 °C on both sides of the phase change, never refreezing hot water', () => {
     const m = new Machine();
-    const half = apply(m, 3, -1, 1.87);
+    const half = apply(m, 3, -1, 3.19);
     expect(half.water).toBe(0);
     expect(half.ice).toBeCloseTo(0.5, 1);
-    const ice = apply(m, 3, -1, 1.21);
+    const ice = apply(m, 3, -1, 1.48);
     expect(ice.ice).toBe(1);
     expect(ice.water).toBe(0);
     m.step(11);
@@ -85,7 +85,7 @@ describe('The magician’s actual working parts', () => {
   });
   it('melts a complete sheet in the room without a hidden heater', () => {
     const m = new Machine();
-    apply(m, 3, -1, 3);
+    apply(m, 3, -1, 4.7);
     m.step(25);
     const partial = m.read();
     expect(partial.water).toBe(0);
@@ -101,12 +101,12 @@ describe('The magician’s actual working parts', () => {
     apply(m, 3, 1, 3.06);
     let prev = m.read().water;
     expect(prev).toBeCloseTo(75, 0);
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 35; i++) {
       const s = apply(m, 3, -1, 0.25);
       expect(prev - s.water).toBeLessThanOrEqual(4.51);
-      if (i < 15) expect(s.ice).toBe(0);
-      if (i >= 17) expect(s.water).toBe(0);
-      if (i === 19) expect(s.ice).toBeCloseTo(0.55, 1);
+      if (i < 19) expect(s.ice).toBe(0);
+      if (i >= 20) expect(s.water).toBe(0);
+      if (i === 24) expect(s.ice).toBeCloseTo(0.5, 1);
       prev = s.water;
     }
     expect(m.read().ice).toBe(1);
@@ -122,7 +122,7 @@ describe('The magician’s actual working parts', () => {
     expect(more.steam).toBeGreaterThan(boil.steam + 0.2);
     expect(apply(m, 3, -1, 1.8).steam).toBe(0);
     expect(m.read().water).toBeLessThan(100);
-    expect(apply(m, 3, -1, 8).ice).toBe(1);
+    expect(apply(m, 3, -1, 10).ice).toBe(1);
   });
   it('uses the same two baths, with five thermal responses and no artificial cutoffs', () => {
     const m = new Machine();
@@ -135,6 +135,19 @@ describe('The magician’s actual working parts', () => {
       const down = apply(m, i, -1, 12);
       expect(temperatures(down)[i]).toBeCloseTo(0, 1);
     }
+  });
+  it('takes two minutes for a full sheet to thaw in rehearsal and keeps the sign at zero through the retreat', () => {
+    const m = new Machine();
+    m.reset('ice');
+    m.step(43, false, 'rehearsal');
+    expect(m.read().ice).toBeLessThan(1);
+    expect(m.read().water).toBe(0);
+    m.step(76, false, 'rehearsal');
+    expect(m.read().ice).toBeGreaterThan(0);
+    expect(m.read().water).toBe(0);
+    m.step(2, false, 'rehearsal');
+    expect(m.read().ice).toBe(0);
+    expect(m.read().water).toBeGreaterThan(0);
   });
   it('preserves the same heat input across frame rates', () => {
     const run = (hz: number) => {

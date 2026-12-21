@@ -112,6 +112,8 @@ export async function build(stage: Stage) {
         hat: project(stage, node(machine.lift, 'Top')),
         sign: project(stage, node(machine.sign, 'Read')),
         clock: project(stage, node(clock, 'Centre')),
+        bulbs: lamps.map((l) => project(stage, l)),
+        level: reverse.level(),
         star: project(stage, node(machine.dais, 'Medallion')),
         globe: project(stage, node(machine.pin, 'Finial')),
         brim: project(stage, node(machine.silk, 'Deck')),
@@ -141,13 +143,13 @@ export async function build(stage: Stage) {
       slateShadow.visible = slate;
       slateShadow.position.set(slateX, 0, 36.42 + 1.52 * p.raised);
       clap.place(slateX, 40.53 - 2.57 * p.raised);
-      clap.update(dt, p.time, slate, p.ready || (p.slate >= 0 && p.slate < 0.18));
+      clap.update(dt, p.time, slate, p.ready || p.arrow || (p.slate >= 0 && p.slate < 0.18));
       slatePoint = clap.lay(lerp(Math.PI / 2, 0.176, p.raised));
       lastSlate = p.slate;
       clock.visible = p.timer > 0;
-      clock.position.y = 26.381 - 5.439 + 0.91 * p.hoist;
+      clock.position.y = 26.381 - 5.439 + 0.91 * p.hoist - p.homeward * 38 * p.hoist * (1 - p.hoist);
       clock.position.x = 26.211078 - 32.74 * p.hoist;
-      lamps.forEach((l, i) => (l.visible = i < p.lights));
+      lamps.forEach((l, i) => (l.visible = i < p.lights && p.earned <= i * 0.097));
       flame.position.z = -0.332 * p.heat;
       snow.position.z = -0.332 * p.chill;
     },

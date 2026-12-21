@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { type Direction, type Part, temperatures } from '../../sim/hat';
 import { Trick } from './rules';
 import { Show } from './show';
-import { Storyboard, subjects, type Subject, type Mark } from './storyboard';
+import { Storyboard, outward, homeward, type Subject, type Mark } from './storyboard';
 import { decode, restore, fresh } from './progress';
 import { rounds, bank } from './questions';
 import { Trial, readings } from './trial';
@@ -10,7 +10,7 @@ import { Trial, readings } from './trial';
 function tick(g: Trick, seconds: number, rate = 60) {
   for (let i = 0; i < Math.round(seconds * rate); i++) g.step(1 / rate, false);
 }
-function finger(g: Trick, i: Part, d: Direction, seconds: number) {
+function finger(g: Trick, i: Part | 'key', d: Direction, seconds: number) {
   g.contact(i, d);
   for (let k = 0; k < Math.round(seconds * 60); k++) {
     g.contact(i, d, true);
@@ -23,8 +23,8 @@ function begin() {
   tick(g, 3.24);
   expect(g.mode).toBe('return');
   expect(g.s.ice).toBe(1);
-  expect(g.s.gas).toBeCloseTo(50);
-  expect(g.s.ring).toBeGreaterThan(93);
+  expect(g.s.gas).toBeCloseTo(20);
+  expect(g.s.ring).toBeCloseTo(59);
   return g;
 }
 describe('A take without the rehearsal prompts', () => {
@@ -36,7 +36,7 @@ describe('A take without the rehearsal prompts', () => {
     g.roll();
     finger(g, 4, 1, 0.81);
     expect(events).toContain('squeak');
-    expect(g.s.ball).toBeGreaterThan(76);
+    expect(g.s.ball).toBeGreaterThan(64);
     expect(g.s.fits).toBe(false);
     g.contact(2, 1);
     for (let i = 0; i < 6 * 40; i++) {
@@ -49,20 +49,21 @@ describe('A take without the rehearsal prompts', () => {
     expect(g.obstacle).toBe('lake');
     expect(g.showingNeed).toBe(false);
   });
-  it('the return springs withdraw both latches when the cause goes away during the take', () => {
+  it('gravity keeps the weight down even after reheating while the float follows the liquid', () => {
     const g = new Trick();
     g.restart(1);
     g.roll();
-    finger(g, 4, -1, 0.95);
+    finger(g, 4, -1, 1.8);
     finger(g, 1, 1, 0.96);
     tick(g, 5);
     expect(g.fall).toBe(1);
     expect(g.rang).toBeDefined();
+    finger(g, 4, 1, 1);
     tick(g, 30);
     expect(g.running).toBe(true);
     expect(g.s.fits).toBe(false);
-    expect(g.fall).toBe(0);
-    expect(g.unlocked).toBeUndefined();
+    expect(g.fall).toBe(1);
+    expect(g.unlocked).toBeDefined();
     expect(g.rang).toBeUndefined();
   });
   it('can reset even a fully boiled toy tray and both heated metals on the fan', () => {
@@ -71,6 +72,7 @@ describe('A take without the rehearsal prompts', () => {
     expect(g.s.steam).toBeCloseTo(0.56);
     for (const i of [4, 0] as const) g.contact(i, 1);
     g.lift();
+    g.next();
     tick(g, 3.61);
     expect(g.mode).toBe('want');
     expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
@@ -83,10 +85,10 @@ describe('Return trick', () => {
     tick(g, 85);
     expect(g.journey.leg).toBe('grip');
     expect(g.s.ice).toBe(1);
-    finger(g, 3, 1, 1.78);
+    finger(g, 'key', 1, 3.18);
     expect(g.journey.leg).toBe('slip');
-    tick(g, 3);
-    expect(g.s.ice).toBe(1);
+    tick(g, 4.3);
+    expect(g.journey.ice).toBe(1);
     expect(g.journey.drop).toBe(0);
     expect(g.journey.leg).toBe('grip');
     finger(g, 0, -1, 1.72);
@@ -94,34 +96,82 @@ describe('Return trick', () => {
     finger(g, 0, 1, 1);
     expect(g.journey.leg).toBe('grip');
   });
-  it('heats through the melting and boiling plateaus and contracts air after the flight', () => {
-    const g = begin();
-    finger(g, 0, -1, 1.7);
-    tick(g, 63);
+  function sail(g: Trick) {
+    finger(g, 0, -1, 1.79);
     expect(g.journey.leg).toBe('melt');
-    finger(g, 3, 1, 0.81);
+    finger(g, 'key', 1, 1.57);
+    expect(g.journey.ice).toBeCloseTo(0.48, 1);
     expect(g.s.water).toBe(0);
-    expect(g.s.thickness).toBeCloseTo(0.46, 1);
-    finger(g, 3, 1, 1.11);
-    expect(g.journey.leg).toBe('drop');
-    finger(g, 3, 1, 3.66);
+    finger(g, 'key', 1, 9.45);
     expect(g.journey.leg).toBe('boil');
+    expect(g.s.ice).toBe(1);
+    expect(g.s.water).toBe(0);
+    finger(g, 3, 1, 5.31);
     expect(g.s.steam).toBe(0);
-    finger(g, 3, 1, 4.01);
+    finger(g, 3, 1, 4.12);
     expect(g.s.water).toBe(100);
-    expect(g.s.steam).toBeGreaterThan(0.24);
+    expect(g.s.steam).toBeGreaterThan(0.22);
     expect(g.journey.leg).toBe('sail');
+    const level = g.s.steam;
     tick(g, 3.2);
+    expect(g.s.steam).toBeCloseTo(level);
+    expect(g.s.water).toBeLessThan(100);
     finger(g, 2, 1, 1.12);
     expect(g.journey.leg).toBe('lower');
     const before = g.s.lift;
-    finger(g, 2, -1, 2.56);
+    finger(g, 2, -1, 3.12);
     expect(g.s.lift).toBeLessThan(before - 6);
     expect(g.journey.leg).toBe('home');
-    for (let i = 0; i < 250; i++) g.step(1 / 60, true);
+  }
+  it('leaves the basin frozen under a finger that melted the separate jacket and waits at both bows', () => {
+    const g = begin();
+    sail(g);
+    tick(g, 70);
     expect(g.mode).toBe('return');
-    tick(g, 0.2);
+    const show = new Show();
+    const p = show.draw(g, 0, () => false);
+    expect(p.bow).toBe(1);
+    expect(p.arrow).toBe(true);
+    expect(p.hidden).toBe(0);
+    g.next();
+    tick(g, 102);
+    expect(g.mode).toBe('ready');
+    expect(g.remaining).toBe(60);
+    g.roll();
+    expect(g.running).toBe(true);
+    tick(g, 1.1);
+    expect(show.draw(g, 0, () => false).point).toBe(0);
+    sail(g);
+    const bulbs = g.lamps;
+    expect(bulbs).toBeGreaterThan(0);
+    tick(g, 83);
+    expect(g.lamps).toBe(bulbs);
+    expect(g.mode).toBe('return');
+    g.next();
     expect(g.mode).toBe('plan');
+    expect(g.homeScore).toBe(bulbs);
+  });
+  it('plays the opposite changes and resets the return set on timeout', () => {
+    const g = begin();
+    g.homeSet(true);
+    tick(g, 4);
+    g.roll();
+    finger(g, 0, 1, 1);
+    finger(g, 1, -1, 1);
+    finger(g, 2, 1, 1);
+    finger(g, 3, 1, 2);
+    expect(g.s.ring).toBeGreaterThan(59);
+    expect(g.s.liquid).toBeLessThan(20);
+    expect(g.s.gas).toBeGreaterThan(21);
+    expect(g.s.water).toBeGreaterThan(0);
+    expect(g.journey.ice).toBe(1);
+    tick(g, 55.5);
+    expect(g.mode).toBe('miss');
+    tick(g, 7);
+    expect(g.mode).toBe('ready');
+    expect(g.s.ice).toBe(1);
+    expect(g.journey.leg).toBe('grip');
+    expect(g.remaining).toBe(60);
   });
 });
 function permutations(xs: Subject[]): Subject[][] {
@@ -132,6 +182,10 @@ const tape: Mark[] = [
   { part: 1, dir: 1 },
   { part: 3, dir: -1 },
   { part: 2, dir: 1 },
+  { part: 5, dir: -1 },
+  { part: 6, dir: 1 },
+  { part: 7, dir: 1 },
+  { part: 8, dir: -1 },
 ];
 describe('The pencilled take', () => {
   it('edits polarity in place, reorders the ticket strip and requires every ticket', () => {
@@ -152,34 +206,88 @@ describe('The pencilled take', () => {
     g.record();
     expect(g.mode).toBe('plan');
   });
-  it('runs all 384 distinct scripts, including cues after an early launch. Exactly six physically work', () => {
+  it('runs all 384 outbound scripts with a working return, including cues after an early launch. Exactly six physically work', () => {
     let scripts = 0,
       wins = 0;
-    for (const order of permutations([...subjects])) {
+    for (const order of permutations([...outward])) {
       for (let bits = 0; bits < 16; bits++) {
         const g = new Trick();
         g.restart(3);
         const marks = order.map((part, i): Mark => ({ part, dir: bits & (1 << i) ? 1 : -1 }));
-        g.board.marks = marks;
+        g.board.marks = [...marks, ...tape.slice(4)];
         g.record();
         // A stray finger must not fix a predicted action.
         g.contact(0, 1);
         const seen: number[] = [];
-        for (let j = 0; j < 480; j++) {
+        for (let j = 0; j < 1380; j++) {
           g.step(0.05, false);
           const current = g.playback?.mark;
-          if (current && seen.at(-1) !== current.part) seen.push(current.part);
+          if (g.arrow) g.next();
+          if (current && current.part <= 4 && seen.at(-1) !== current.part) seen.push(current.part);
           if (g.mode === 'plan' || g.mode === 'press') break;
         }
         const ok = order.at(-1) === 2 && marks.every((m) => tape.some((k) => m.part === k.part && m.dir === k.dir));
         expect(seen).toEqual(order);
         expect(g.mode).toBe(ok ? 'press' : 'plan');
-        expect(g.board.marks).toEqual(marks);
+        expect(g.board.marks).toEqual([...marks, ...tape.slice(4)]);
         scripts++;
         if (g.mode === 'press') wins++;
       }
     }
     expect([scripts, wins]).toEqual([384, 6]);
+  });
+  it('runs all 384 return scripts with a valid crossing, including heating the basin before the valve opens', () => {
+    let scripts = 0,
+      wins = 0;
+    for (const order of permutations([...homeward])) {
+      for (let bits = 0; bits < 16; bits++) {
+        const g = new Trick();
+        g.restart(3);
+        const marks = order.map((part, i): Mark => ({ part, dir: bits & (1 << i) ? 1 : -1 }));
+        const original = [...tape.slice(0, 4), ...marks];
+        g.board.marks = original.slice();
+        g.record();
+        for (let frame = 0; frame < 1600 && g.mode !== 'plan' && !g.arrow; frame++) {
+          g.step([0.075, 0.039, 0.017, 0.067, 0.024][frame % 5], false);
+        }
+        // The clamp must close before melting the jacket. The steam
+        // can wait behind the valve. Cool the lift once he has landed.
+        const works =
+          order.indexOf(5) < order.indexOf(6) &&
+          order.at(-1) === 8 &&
+          marks.every((m) => tape.some((k) => m.part === k.part && m.dir === k.dir));
+        if (g.arrow) g.next();
+        expect(g.mode).toBe(works ? 'press' : 'plan');
+        expect(g.board.marks).toEqual(original);
+        scripts++;
+        if (g.mode === 'press') wins++;
+      }
+    }
+    expect([scripts, wins]).toEqual([384, 3]);
+  });
+  it('keeps the prediction when the ice is melted before the jaws close, then fixes one move', () => {
+    const g = new Trick();
+    g.restart(3);
+    g.board.marks = tape.slice();
+    g.board.move(5, 4);
+    const plan = g.board.marks.slice();
+    g.record();
+    let slipped = false;
+    for (let i = 0; i < 1200 && g.mode !== 'plan'; i++) {
+      g.step(1 / 16, false);
+      slipped ||= g.journey.leg === 'slip';
+    }
+    expect(slipped).toBe(true);
+    expect(g.mode).toBe('plan');
+    expect(g.board.marks).toEqual(plan);
+    g.board.move(5, 4);
+    g.record();
+    tick(g, 62, 16);
+    expect(g.journey.leg).toBe('home');
+    expect(g.arrow).toBe(true);
+    g.next();
+    expect(g.mode).toBe('press');
+    expect(g.takes).toBe(2);
   });
   it('replays at different display rates with the same result', () => {
     for (const hz of [14, 30, 60, 120]) {
@@ -187,7 +295,10 @@ describe('The pencilled take', () => {
       g.restart(3);
       g.board.marks = tape.slice();
       g.record();
-      tick(g, 23, hz);
+      tick(g, 60, hz);
+      expect(g.arrow).toBe(true);
+      expect(g.journey.leg).toBe('home');
+      g.next();
       expect(g.mode).toBe('press');
     }
   });
@@ -200,7 +311,7 @@ describe('Only resumable reels enter the lot', () => {
     restore(s, g);
     expect(g.mode).toBe('plan');
     g.board.mark(3, -1);
-    expect(s.plan.length).toBe(4);
+    expect(s.plan.length).toBe(8);
     for (const invalid of [
       { reel: 'bogus' },
       { score: 13 },
@@ -247,7 +358,7 @@ describe('Reporter experiments use both readings, including after a retry', () =
     }
     expect(readings()).toEqual([
       ['0 s', '100°C', '130 mL'],
-      ['2 s', '100°C', '100 mL'],
+      ['60 s', '100°C', '100 mL'],
     ]);
   });
 });

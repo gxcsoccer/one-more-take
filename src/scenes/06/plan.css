@@ -21,7 +21,7 @@
   background: radial-gradient(ellipse at 48% 53%, #09313de8, #04080ffb);
 }
 .hat-paper {
-  width: min(95vw, 134vh);
+  width: min(96vw, 137vh);
   aspect-ratio: 1000/640;
   position: relative;
   isolation: isolate;
@@ -76,7 +76,7 @@
   display: block;
   border-radius: 2em;
   padding: 0.31em 0;
-  font-size: clamp(12px, 2.65cqw, 5.3vh);
+  font-size: min(2.26cqw, 4.4vh);
   line-height: 1.15;
   font-weight: 750;
   color: var(--ivory);
@@ -88,15 +88,15 @@
   align-items: center;
   justify-content: center;
   position: absolute;
-  right: -0.1cqw;
+  right: 0.25cqw;
   top: var(--spot);
   border: 0.33cqw solid var(--ivory);
-  height: 6cqw;
-  min-width: 6cqw;
-  padding: 0 0.84cqw;
+  height: 5.3cqw;
+  min-width: 5.3cqw;
+  padding: 0 0.54cqw;
   box-sizing: border-box;
   border-radius: 9cqw;
-  font-size: 4.1cqw;
+  font-size: 3.38cqw;
   font-weight: 800;
   line-height: 1;
   background: var(--ink, #082334);
@@ -104,7 +104,7 @@
   transform: rotate(4deg);
 }
 .hat-stamp svg {
-  width: 4.3cqw;
+  width: 3.4cqw;
   margin-left: 0.39cqw;
 }
 .hat-subject.empty .hat-stamp {
@@ -124,7 +124,7 @@
   align-items: center;
   justify-content: space-evenly;
   position: absolute;
-  inset: 73% 1.7% 3.1%;
+  inset: 75% 1.7% 3.1%;
   border-top: 2px dashed #b2d1bfab;
   padding-top: 1cqw;
 }
@@ -150,9 +150,57 @@
   outline-offset: 0.55cqw;
   box-shadow: 0 0 2.4cqw var(--tint);
 }
+.hat-leg {
+  position: absolute;
+  top: 13%;
+  left: 1.35%;
+  width: 8%;
+  text-align: center;
+  color: var(--amber);
+  font-size: 2.87cqw;
+  font-weight: 800;
+}
+.hat-leg.back {
+  top: 50%;
+}
 .hat-order {
-  display: flex;
-  gap: 0.83cqw;
+  position: absolute;
+  inset: 0 1.84% 25.1% 65.2%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.48cqw;
+  align-items: center;
+}
+.hat-planner .hat-paper .hat-order .hat-slip {
+  width: 100%;
+  height: 12.61cqw;
+  min-width: 0;
+  font-size: 2.03cqw;
+  padding-top: 2.21cqw;
+}
+.hat-order .hat-slip span {
+  white-space: nowrap;
+  letter-spacing: -0.045em;
+}
+.hat-order .hat-slip svg {
+  margin: 0.27cqw 0 0.5cqw 0;
+}
+.hat-planner .hat-paper .hat-order .hat-slip.empty {
+  padding: 0;
+  font-size: 3.93cqw;
+}
+.hat-paper .hat-tools {
+  justify-content: center;
+  gap: 4.8cqw;
+}
+.hat-tools .hat-undo {
+  margin-left: 7cqw;
+}
+.hat-order .hat-slip b {
+  font-size: 2.56cqw;
+}
+.hat-order .hat-slip.empty b {
+  font-size: 3.94cqw;
 }
 .hat-order .hat-slip,
 .hat-running .hat-slip {
@@ -248,7 +296,7 @@
   left: 50%;
   top: min(90vh, calc(50vh + 30vw));
   transform: translate(-50%, -50%);
-  width: min(74vw, 93vh);
+  width: min(76vw, 95vh);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -260,6 +308,9 @@
   height: 9.76cqw;
   width: 10.33cqw;
   font-size: 2.24cqw;
+}
+.hat-running .hat-slip.other-leg {
+  display: none;
 }
 .hat-running .hat-slip:not(.now) {
   opacity: 0.7;

@@ -54,37 +54,53 @@ export class Show {
     p.time = time;
     const slateAge = time - this.clapped;
     p.ready = mode === 'ready';
-    p.boardVisible = p.ready || game.toy || (this.rolling && mode === 'take' && slateAge < 0.42);
+    p.arrow = game.arrow;
+    p.earned = game.celebrating && game.final && game.wave !== 3 ? Math.max(0, game.celebrationAge - 3.31) : 0;
+    p.boardVisible = p.arrow || p.ready || game.toy || (this.rolling && game.running && slateAge < 0.42);
     p.slate = p.ready ? -1 : slateAge < 1.26 ? slateAge : -1;
-    p.raised = p.ready
-      ? ease(age / 0.45)
-      : p.slate >= 0
-        ? this.rolling
-          ? 1 - ease((p.slate - 0.16) / 0.49)
-          : 0.29 * beat(p.slate / 0.63)
-        : 0;
+    p.raised = p.arrow
+      ? 1
+      : p.ready
+        ? ease(age / 0.45)
+        : p.slate >= 0
+          ? this.rolling
+            ? 1 - ease((p.slate - 0.16) / 0.49)
+            : 0.29 * beat(p.slate / 0.63)
+          : 0;
     p.flight = miss ? ease((age - 0.23) / 0.67) * (1 - ease((age - 2.52) / 0.59)) : 0;
     p.curtain = miss ? ease((age - 0.69) / 0.43) * (1 - ease((age - 2.37) / 0.5)) : 0;
-    p.bow = miss ? pulse((age - 1.37) / 0.73) : bow ? ease((age - 1.83) / 0.43) * (1 - ease((age - 2.71) / 0.58)) : 0;
+    p.bow = miss ? pulse((age - 1.37) / 0.73) : bow ? ease((age - 2.81) / 0.62) : 0;
     p.reach = mode === 'flop' ? ease((age - 0.28) / 0.74) * (1 - ease((age - 2.45) / 0.63)) : 0;
-    p.sink = bow ? ease((age - 0.07) / 0.61) * (1 - ease((age - 0.86) / 0.63)) : 0;
+    p.sink = bow ? ease((age - 0.26) / 0.86) * (1 - ease((age - 1.75) / 0.81)) : 0;
     p.prize = bow
-      ? ease((age - 0.69) / 0.19)
+      ? ease((age - 1.32) / 0.32)
       : game.returning
         ? 1
         : back && game.landed
           ? 1 - ease((age - 0.08) / 0.46)
           : 0;
-    p.homeward = p.winch = p.steam = p.keyDrop = p.keySpin = p.slip = p.magnet = p.whistle = p.down = p.hidden = 0;
-    p.applause = bow || mode === 'wrap' ? 1 : 0;
+    p.homeward =
+      p.winch =
+      p.steam =
+      p.keyDrop =
+      p.keySpin =
+      p.slip =
+      p.claw =
+      p.jacket =
+      p.shake =
+      p.whistle =
+      p.down =
+      p.hidden =
+        0;
+    p.applause = game.celebrating || mode === 'wrap' ? 1 : 0;
     p.spin = mode === 'flop' ? 2 * Math.PI * ease((age - 0.35) / 1.3) : 0;
-    p.burst = bow ? clamp((age - 1.1) / 2.61) : 0;
+    p.burst = game.celebrating ? clamp((game.celebrationAge - 2.16) / 2.61) : 0;
     p.heat = held(1) ? 1 : pulse((time - this.bubbles[0]) / 0.36);
     p.chill = held(-1) ? 1 : pulse((time - this.bubbles[1]) / 0.36);
     p.ring = game.response(0);
     p.ball = game.response(4);
     p.jam = game.dropped === undefined ? beat((time - game.jam) / 0.91) : 0;
-    p.jack = game.lifting ? 1 : game.dropped === undefined ? 0 : jack;
+    p.jack = game.dropped === undefined ? 0 : jack;
     p.fall = travel * game.fall;
     p.spray = clamp((time - game.spray) / 1.18);
     const spill = pulse((time - game.spray - 0.38) / 0.58);
@@ -99,7 +115,11 @@ export class Show {
     p.open =
       game.unlocked === undefined ? Math.max(0, p.open - 2.03 * dt) : ease((gold - 0.81) / 0.67) * (1 - rewind);
     p.chime = Math.sin((time - game.chime) * 22) * beat((time - game.chime) / 1.49);
-    p.gate = game.rang === undefined ? Math.max(0, p.gate - 1.65 * dt) : ease((red - 0.52) / 0.71) * (1 - rewind);
+    // The red float drives the arm both ways. Its last notch clears
+    // the lid as the float touches the bell.
+    const rod = ease((s.level - 12) / 8.5);
+    const gate = game.rang === undefined ? 0.48 * rod : 0.48 + 0.52 * ease(red / 0.59);
+    p.gate += (gate * (1 - rewind) - p.gate) * (1 - Math.exp(-10 * dt));
     p.fan = back ? ease((age - 0.18) / 0.58) * (1 - ease((age - 2.6) / 0.58)) : 0;
     const hit = time - game.impact;
     const asking = game.showingNeed ? time - game.askAt : 100;
@@ -123,14 +143,18 @@ export class Show {
     p.shiver = game.obstacle === 'lake' ? beat((hit - 0.76) / 0.76) : 0;
     p.lights = game.lamps;
     p.timer =
-      p.ready || game.running || (game.wave === 1 && game.final && (crossing || bow)) ? Math.ceil(game.remaining) : 0;
-    p.hoist = bow
+      p.ready || game.running || (game.wave !== 3 && game.final && (crossing || game.celebrating))
+        ? Math.ceil(game.remaining)
+        : 0;
+    p.hoist = game.returning
       ? 1
-      : crossing
-        ? ease((age - 0.7) / 0.76)
-        : mode === 'attempt'
-          ? ease(age / 0.32) * (1 - ease((age - leapTime - recoil - 0.29) / 0.57))
-          : 0;
+      : bow
+        ? 1
+        : crossing
+          ? ease((age - 0.7) / 0.76)
+          : mode === 'attempt'
+            ? ease(age / 0.32) * (1 - ease((age - leapTime - recoil - 0.29) / 0.57))
+            : 0;
     const laugh = (time - this.tickle) / 0.72,
       peek = pulse(laugh),
       sneeze = beat((time - game.sneeze) / 0.89);
@@ -157,7 +181,7 @@ export class Show {
       p.bounce += beat(age / 0.56) * 1.23;
     }
     if (bow) {
-      p.bounce += 2.14 * beat((age - 1.29) / 0.51) + 1.06 * beat((age - 3.34) / 0.51);
+      p.bounce += 2.14 * beat((age - 2.37) / 0.51);
       p.moustache += 0.9 * beat((age - 0.19) / 0.98) * Math.sin(age * 22);
     }
     const spin = (time - this.spun) / 1.22;
@@ -167,6 +191,10 @@ export class Show {
     this.winding += (back ? 11 : crossing ? 8 : game.toy ? 1.75 : 0.76) * dt;
     p.wind = this.winding + 2.2 * peek + Math.PI * 2 * ease(spin);
     if (game.returning) this.returnAct(game);
+    if (game.arrow && game.toy) {
+      p.point = ease((time % 3.5) / 0.35) * (1 - ease(((time % 3.5) - 1.12) / 0.46));
+      p.dip = 1;
+    }
     return p;
   }
 
@@ -180,12 +208,18 @@ export class Show {
     p.down = coming ? ease((game.age - 0.18) / 1.65) : 1;
     p.winch = game.journey.pull(game.s);
     p.keyDrop = game.journey.drop;
-    p.keySpin = game.journey.seated ? 1 : leg === 'drop' ? ease((age - 0.57) / 0.42) : 0;
+    p.keySpin = game.journey.seated ? 1 : leg === 'drop' ? ease((age - 0.82) / 2.36) : 0;
+    p.jacket = game.journey.ice;
+    p.shake = beat((game.time - game.protest) / 1.05);
+    p.peck += p.shake * 0.94;
+    p.moustache += p.shake * Math.sin(game.time * 35);
+    p.look += p.shake * 0.31;
     p.slip = leg === 'slip' ? p.keyDrop : 0;
-    p.magnet = leg === 'slip' ? ease((age - 0.61) / 0.49) * (1 - ease((age - 1.82) / 0.37)) : 0;
+    p.claw = leg === 'slip' ? ease((age - 0.61) / 0.49) * (1 - ease((age - 1.82) / 0.37)) : 0;
     p.whistle = leg === 'sail' ? ease(age / 0.41) * (1 - ease((age - 1.48) / 1.19)) : 0;
     p.steam = leg === 'sail' ? ease(age / 0.46) * (1 - ease((age - 1.57) / 1.21)) : 0;
     p.stride = 1 - u;
+    p.hoist = 1 - u;
     p.turn = 1;
     p.jump = 4 * u * (1 - u) * 4.37;
     p.pitch = 0.11 * Math.sin(u * Math.PI * 2);
@@ -195,12 +229,15 @@ export class Show {
     p.fan = 0;
     p.dip = leg === 'lower' ? 1 : leg === 'grip' ? -0.43 : 0.46;
     const wave = age % 4.6;
-    p.point = game.active ? ease((wave - 0.23) / 0.36) * (1 - ease((wave - 1.27) / 0.41)) : 0;
+    p.point = game.active && !game.final ? ease((wave - 0.23) / 0.36) * (1 - ease((wave - 1.27) / 0.41)) : 0;
     p.peck += p.point * 0.62;
     if (leg === 'home') {
-      p.hidden = ease((age - 0.61) / 1.23);
-      p.bow = beat(age / 0.73);
-      p.spin = Math.PI * 2 * ease((age - 0.45) / 1.18);
+      p.hidden = ease((age - 0.21) / 1.05) * (1 - ease((age - 1.71) / 0.93));
+      p.bow = ease((age - 2.81) / 0.62);
+      p.spin = Math.PI * 2 * ease((age - 0.22) / 1.13);
+      p.pitch = -1.13 * beat((age - 0.07) / 1.41);
+      p.deck = lerp(p.deck, rim, ease((age - 1.81) / 0.82));
+      p.bounce += 2.9 * beat((age - 2.45) / 0.57);
       p.star = beat(age / 2.53);
     }
   }

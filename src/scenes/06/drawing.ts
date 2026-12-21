@@ -1,12 +1,15 @@
-// A shooting diagram of the outbound machine. These are the actual
-// linkages, but there are no arrows suggesting a direction or sequence.
-export const planDrawing = `<svg viewBox="0 0 1000 464" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.4" stroke="#f4e6c0" aria-hidden="true">
+// One sheet, two views of the same stage. Broken lines connect the
+// mechanisms. The player supplies every thermal cue and its order.
+export const planDrawing = `<svg viewBox="0 0 1000 482" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.4" stroke="#f4e6c0" aria-hidden="true">
   <defs>
     <pattern id="hat-hatch" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="rotate(30)"><path stroke-width="1.5" opacity=".63" d="M3 0v10"/></pattern>
     <path id="hat-star" d="M0-14 4-4 15-4 6 3 9 14 0 8-9 14-6 3-15-4-4-4Z" fill="#ffcf65" stroke-width="1"/>
     <path id="hat-ripple" d="M0 0q9 8 18 0t18 0 18 0 18 0 18 0 18 0 18 0"/>
     <g id="hat-diamond"><path d="M0-12Q1 0 9 0Q0 1 0 12Q-1 0-9 0Q0-1 0-12" fill="#f8edc1" stroke-width="1"/></g>
   </defs>
+  <path opacity=".55" stroke-width="2" stroke="#96cabb" stroke-dasharray="5 8" d="M22 243H978M641 19V464"/>
+  <path stroke="#ffdb92" stroke-width="5" d="M29 140H85L68 124M85 140L68 156M85 374H29L46 358M29 374L46 390"/>
+  <g transform="translate(92 1) scale(.55 .49)">
   <g stroke="#98ccc8" opacity=".5" stroke-width="1.6">
     <path d="M23 322H973M35 329H966M79 61V313M233 64V310M481 65V313M704 84V326M884 115V340" stroke-dasharray="7 8"/>
     <path d="M35 31h26m-13-13v26m901-13h26m-13-13v26M35 443h26m-13-13v26m901-13h26m-13-13v26"/>
@@ -32,7 +35,7 @@ export const planDrawing = `<svg viewBox="0 0 1000 464" fill="none" stroke-linej
     <path d="M192 106c19-11 4-48 42-48s23 37 42 48Z" fill="#936825" stroke="#ffda87"/>
     <path d="M201 96h66M218 74q6-8 17-8"/>
   </g>
-  <g fill="#153348">
+  <g id="hat-lift" fill="#153348">
     <path d="M355 218l16 91q107 28 217 0l15-91Z"/>
     <path fill="url(#hat-hatch)" d="M365 254q113 23 233-1l-4 21q-114 25-226 0Z"/>
     <ellipse cx="481" cy="219" rx="143" ry="22" fill="#346378"/>
@@ -42,7 +45,7 @@ export const planDrawing = `<svg viewBox="0 0 1000 464" fill="none" stroke-linej
     <path d="M456 264h50m-25-1v-26"/>
     <use href="#hat-star" x="393" y="265"/><use href="#hat-star" x="566" y="265"/>
   </g>
-  <g fill="#bb8533" stroke="#ffe49b">
+  <g id="hat-duck" fill="#bb8533" stroke="#ffe49b">
     <path d="M431 145v-27m-16-4a9 9 0 1 1 16 4a9 9 0 1 1 16-4l-16 5Z"/>
     <path d="M474 150C362 111 371 208 472 218c74 5 100-35 61-66" fill="#e6ac45"/>
     <path d="M439 161q-47 0-19 23t54 8Q482 171 439 161Z" fill="url(#hat-hatch)"/>
@@ -69,6 +72,31 @@ export const planDrawing = `<svg viewBox="0 0 1000 464" fill="none" stroke-linej
     <circle cx="886" cy="273" r="31"/><use href="#hat-star" transform="translate(886 273) scale(1.42)"/>
   </g>
   <g><use href="#hat-diamond" x="379" y="72"/><use href="#hat-diamond" x="626" y="103"/><use href="#hat-diamond" x="864" y="68"/><use href="#hat-diamond" x="925" y="136"/></g>
+  </g>
+  <g transform="translate(93 251) scale(.54 .49)" stroke-width="4.2">
+    <path d="M42 319H973M102 70H928" stroke="#b6ebdf" opacity=".4" stroke-dasharray="6 9"/>
+    <path d="M103 144V67Q103 37 138 37H656V250" stroke="#ffcf75" stroke-width="7" stroke-dasharray="4 9"/>
+    <path d="M813 275V342H237V247" stroke="#95dfed" stroke-width="6"/>
+    <g fill="#17455a">
+      <path d="M53 176h12v139H53zM143 176h12v139h-12zM40 305h129v14H40z"/>
+      <ellipse cx="105" cy="163" rx="60" ry="22" fill="url(#hat-hatch)"/>
+      <ellipse cx="105" cy="163" rx="33" ry="11"/>
+      <path d="M53 181c0 17 104 17 104 0m0 12c0 17-104 17-104 0" stroke="#ff9562" stroke-width="7"/>
+      <path d="M224 309V185q0-25-28-51h86q-27 25-27 51v124Z"/>
+      <circle cx="239" cy="242" r="29" fill="#922135"/>
+      <circle cx="239" cy="235" r="6"/><path d="M239 241v17" stroke-width="7"/>
+    </g>
+    <use href="#hat-lift" transform="translate(-58 -8)"/>
+    <use href="#hat-duck" transform="translate(1326 15) scale(-.81 .81)"/>
+    <g fill="#653549"><path d="M808 209h148v106H808Z"/><use href="#hat-star" x="882" y="261" transform="translate(-529 -157) scale(1.6)"/></g>
+    <g fill="#388299" stroke="#baf4f1">
+      <rect x="575" y="77" width="110" height="138" rx="14"/><path d="M581 127l41-46m22 128l35-38"/>
+      <path d="M694 207h108v62H694Z" fill="url(#hat-hatch)"/><path d="M710 269v46m78-46v46"/>
+      <path d="M577 296v-44h35m66 44v-44h-32" stroke-width="11"/>
+    </g>
+    <g stroke="#ffdf8d" stroke-width="10"><circle cx="630" cy="125" r="24"/><path d="M630 149v49h20m-17-19h13"/></g>
+    <text x="750" y="303" font-size="30" font-weight="800" stroke="none" fill="#a4edff" text-anchor="middle">0°C</text>
+  </g>
 </svg>`;
 
 export const powerIcon = (warm: boolean) =>

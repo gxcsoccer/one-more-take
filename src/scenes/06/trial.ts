@@ -43,16 +43,16 @@ export class Trial {
   step(dt: number) {
     if (this.choice < 0 || this.finished) return;
     this.age = Math.min(this.duration, this.age + dt);
-    const span = this.round === 'piston' ? 1.45 : this.round === 'melt' ? 1.5 : 2;
+    const span = this.round === 'piston' ? 1.45 : this.round === 'melt' ? 1.5 : 60;
     const end = span * clamp((this.age - 0.28) / (this.round === 'piston' ? 1.45 : 2.15));
     // Keep the exposure repeatable on reload and on variable refresh
-    // displays. Two seconds of heat remove 30 mL from a 130 mL tray.
+    // displays. Sixty seconds of heat remove 30 mL from a 130 mL tray.
     while (this.elapsed + 1 / 60 <= end + 1e-8) {
       if (this.round === 'piston') {
         if (this.choice !== 2) this.machine.touch(4, this.choice === 0 ? -1 : 1, true);
         if (this.choice >= 2) this.machine.touch(0, -1, true);
       } else this.machine.touch(3, 1, true);
-      this.machine.step(1 / 60);
+      this.machine.step(1 / 60, false, this.round === 'boil' ? 'sample' : 'bench');
       this.elapsed += 1 / 60;
       if (this.s.fits) this.through ??= 0.28 + this.elapsed;
     }

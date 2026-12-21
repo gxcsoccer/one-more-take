@@ -3,12 +3,13 @@ import { isPlan, type Mark } from './storyboard';
 import type { Trick } from './rules';
 
 export const id = 'hat';
-const progress = { toy: 0, rehearsal: 0, take: 0, return: 1, plan: 2, press: 3, wrap: 3 };
+const progress = { toy: 0, rehearsal: 0, take: 0, return: 1, homeTake: 1, plan: 2, press: 3, wrap: 3 };
 export interface Save {
   run: number;
   reel: keyof typeof progress;
   stats: ReturnType<typeof counts>;
   score: number;
+  homeScore?: number;
   plan: Mark[];
   takes: number;
   misses: number;
@@ -22,6 +23,7 @@ export function decode(raw: unknown): Save | null {
   if (!s?.stats || typeof s.reel !== 'string' || !Object.hasOwn(progress, s.reel) || !count(s.run) || !s.run)
     return null;
   if (!isPlan(s.plan) || !count(s.score) || s.score > 12 || !count(s.takes) || !count(s.misses)) return null;
+  if (s.homeScore !== undefined && (!count(s.homeScore) || s.homeScore > 12)) return null;
   const a = s.stats;
   if (!inside(a.time, 0, 1e8) || ![a.shots, a.first, a.asked, a.right].every(count)) return null;
   const n = done(s);
@@ -29,7 +31,7 @@ export function decode(raw: unknown): Save | null {
   if (
     n > 0 !== s.score > 0 ||
     (n < 2 && (s.takes || s.plan.length)) ||
-    (n === 3 && (!s.takes || s.plan.length !== 4))
+    (n === 3 && (!s.takes || (s.plan.length !== 8 && !(s.plan.length === 4 && s.plan.every((m) => m.part <= 4)))))
   )
     return null;
   return s;
@@ -39,12 +41,14 @@ export const status = () => book.checkpoint && { done: done(book.checkpoint), to
 export function save(s: Save, g: Trick) {
   s.plan = g.board.marks.map((m) => ({ ...m }));
   s.score = g.score;
+  s.homeScore = g.homeScore;
   s.takes = g.takes;
   s.misses = g.misses;
   book.write(structuredClone(s));
 }
 export function restore(s: Save, g: Trick) {
   g.score = s.score;
+  g.homeScore = s.homeScore ?? 0;
   g.takes = s.takes;
   g.misses = s.misses;
   g.board.marks = s.plan.map((m) => ({ ...m }));
@@ -59,6 +63,10 @@ export function restore(s: Save, g: Trick) {
       break;
     case 'return':
       g.restart(2);
+      break;
+    case 'homeTake':
+      g.wave = 2;
+      g.homeSet(true);
       break;
     case 'plan':
       g.restart(3);

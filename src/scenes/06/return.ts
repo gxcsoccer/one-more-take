@@ -124,14 +124,29 @@ function organ(root: T.Group) {
   const valve = attach(pipe, new T.Group(), 0, 6.41, 1.96);
   cast(valve, new T.TorusGeometry(2.39, 0.29, 12, 44), red);
   for (let i = 0; i < 3; i++) block(valve, red, v(), 4.81, 0.31, 0.27).rotation.z = (i * Math.PI) / 3;
-  cast(valve, new T.SphereGeometry(0.69, 24, 16), light);
+  cast(valve, new T.CylinderGeometry(1.39, 1.39, 0.68, 32), gold, 0, 0, 0.13).rotation.x = Math.PI / 2;
+  cast(valve, new T.CircleGeometry(0.55, 24), leather, 0, 0.38, 0.5);
+  block(valve, leather, v(0, -0.43, 0.51), 0.52, 1.18, 0.13);
+  const bolt = block(pipe, light, v(0, 9.52, 1.96), 4.43, 0.65, 0.81);
+  const hoot = brass(0xffce63, 0x321c08);
+  ring(mouth, 2.93, 0.21, 7.95, hoot);
   const exit = attach(mouth, new T.Object3D(), 0, 8);
   return {
     exit,
     draw(p: Pose) {
-      valve.rotation.z = -p.keySpin * 2.04 - p.whistle * 0.31;
+      const open = ease((p.keySpin - 0.71) / 0.29);
+      valve.rotation.z = -open * 2.04 - p.whistle * 0.31;
+      bolt.position.x = -3.34 * open;
+      const temperature = p.s.liquid;
+      const warmth = (temperature - 20) / (temperature > 20 ? 80 : 20);
+      mouth.scale.setScalar(1 + 0.18 * warmth);
+      hoot.emissive.setRGB(
+        0.34 + Math.max(0, warmth),
+        0.24 + Math.max(0, -warmth) * 0.53,
+        0.04 + Math.max(0, -warmth)
+      );
       mouth.position.y = 13.27 + 1.36 * p.whistle;
-      mouth.rotation.z = 0.073 * p.whistle * Math.sin(p.time * 38);
+      mouth.rotation.z = (0.073 * p.whistle + 0.127 * p.shake) * Math.sin(p.time * 38);
     },
   };
 }
@@ -185,17 +200,16 @@ export function returnRig(stage: Stage) {
     cast(freezer, new T.CylinderGeometry(0.17, 0.17, 12, 12), gold, side * 2.1, 10.73);
     cast(freezer, new T.SphereGeometry(0.26, 12, 8), light, side * 2.44, 4.9, 1.51);
   }
-  // A missed key comes back on a theatre magnet, visibly attached
-  // throughout the upward stroke. Its silver tips meet the key bow.
-  const magnet = attach(hanging, new T.Group());
-  cast(
-    magnet,
-    rod(0.42, v(-1.06, 0), v(-1.06, 1.41), v(-0.69, 2.14), v(0, 2.35), v(0.69, 2.14), v(1.06, 1.41), v(1.06, 0)),
-    red
-  );
-  const steel = brass(0xe4eeed, 0x45516b, 0.61);
-  for (const side of [-1, 1]) cast(magnet, new T.CylinderGeometry(0.46, 0.46, 0.92, 16), steel, 1.06 * side, -0.43);
-  cast(magnet, new T.CylinderGeometry(0.094, 0.094, 23, 10), light, 0, 13.84);
+  // A scissor claw closes around the bow and lifts a slipped key.
+  const claw = attach(hanging, new T.Group());
+  const tongs = [-1, 1].map((side) => {
+    const finger = attach(claw, new T.Group());
+    block(finger, enamel, v(0, -1.65), 0.66, 3.82, 0.92);
+    block(finger, gold, v(-side * 0.49, -3.38), 1.45, 0.65, 0.96);
+    cast(finger, new T.SphereGeometry(0.45, 12, 8), light, 0, 0, 0.41);
+    return { finger, side };
+  });
+  cast(claw, new T.CylinderGeometry(0.12, 0.12, 24, 10), gold, 0, 12);
   const jaws = attach(rig, new T.Group(), x, rim + 1.22, z);
   cast(
     jaws,
@@ -220,7 +234,8 @@ export function returnRig(stage: Stage) {
 
   // A communicating tube makes even the first centimetre lost at
   // boiling visible below the temperature sign.
-  const gauge = attach(rig, new T.Group(), x, 0.61, z + 6.52);
+  const gauge = attach(stage.scene, new T.Group(), x - 2.64, 0.61, z + 6.52);
+  gauge.scale.x = 0.57;
   const water = brass(0x23c4e6, 0x0a869c, 0.29);
   const gaugeDepth = 6.78;
   block(gauge, leather, v(0, 3.62, 0), 6.34, 7.28, 1.81, 0.62);
@@ -234,8 +249,8 @@ export function returnRig(stage: Stage) {
   const pipe = drive(
     stage,
     [
-      v(x, 0.87, z + 7.21),
-      v(x - 1, 0.76, 25.38),
+      v(x - 2.64, 0.87, z + 7.21),
+      v(x - 2.69, 0.76, 25.38),
       v(11.64, 0.62, 28.56),
       v(5.34, 0.61, 31.39),
       v(-11.48, 0.62, 31.39),
@@ -248,8 +263,11 @@ export function returnRig(stage: Stage) {
     rig
   );
   const mouth = attach(jaws, new T.Object3D());
+  let iced = false;
   return {
+    level: () => project(stage, float),
     points: () => ({
+      iced,
       key: project(stage, pendant.bow),
       receiver: project(stage, mouth),
       steam: project(stage, whistle.exit),
@@ -258,6 +276,9 @@ export function returnRig(stage: Stage) {
       pipe: pipe(),
     }),
     draw(p: Pose) {
+      liquid.scale.y = 1 - p.s.steam;
+      liquid.position.y = 0.23 + 0.5 * gaugeDepth * liquid.scale.y;
+      float.position.y = 0.23 + gaugeDepth * liquid.scale.y;
       rig.visible = p.homeward > 0;
       if (!rig.visible) return;
       const heat = clamp((p.s.ring - 15) / 60);
@@ -268,24 +289,29 @@ export function returnRig(stage: Stage) {
       plunger.position.y = 1.61 * p.winch;
       pulley.position.y = 24 * ease(p.keySpin);
       pulley.visible = p.keySpin < 0.995;
-      pendant.key.position.x = 2.78 * ease(p.keyDrop);
+      const slide = ease(p.keySpin / 0.73);
+      const turn = ease((p.keySpin - 0.72) / 0.28);
+      pendant.key.position.x = lerp(2.78 * ease(p.keyDrop), -21.2531 - hanging.position.x, slide);
+      pendant.key.position.z = lerp(0, stand.z + 3.61 - z, slide) + 6 * Math.sin(slide * Math.PI);
       reel.rotation.z = p.winch * 4.67;
       for (const { jaw, side } of clamps) {
-        jaw.position.x = side * lerp(3.68, 1.45, p.winch);
+        jaw.position.x = side * (lerp(3.68, 1.21, p.winch) + 1.71 * ease(slide * 4));
         jaw.rotation.z = side * (1 - p.winch) * 0.32;
       }
-      pendant.draw(p.s.thickness * (1 - p.keyDrop));
+      iced = p.jacket > 0 && p.keyDrop < 0.05;
+      pendant.draw(p.jacket * (1 - p.keyDrop));
       freezer.position.y = 14 * p.keyDrop;
-      pendant.key.position.y = -6.04 * p.keyDrop - 5.1 * p.slip;
-      pendant.key.rotation.y = p.keySpin * Math.PI;
-      pendant.key.rotation.z = 2 * Math.PI * p.slip * (1 - ease(p.magnet));
-      magnet.visible = p.magnet > 0;
-      magnet.position.copy(pendant.key.position).add(v(0, 3.94 + 15 * (1 - p.magnet), 0.31));
-      jaws.position.y = rim + 1.22 - 3.52 * ease(p.keySpin);
-      pendant.key.position.y -= 3.52 * ease(p.keySpin);
-      liquid.scale.y = 1 - p.s.steam;
-      liquid.position.y = 0.23 + 0.5 * gaugeDepth * liquid.scale.y;
-      float.position.y = 0.23 + gaugeDepth * liquid.scale.y;
+      const from = -6.04 * p.keyDrop - 5.1 * p.slip;
+      pendant.key.position.y = lerp(from, 9.15 - hanging.position.y, slide) + 10.7 * Math.sin(Math.PI * slide);
+      pendant.key.rotation.y = turn * Math.PI;
+      pendant.key.rotation.z = 2 * Math.PI * p.slip * (1 - ease(p.claw)) - turn * 0.54;
+      claw.visible = p.claw > 0;
+      claw.position.copy(pendant.key.position).add(v(0, 5.81 + 15 * (1 - p.claw), 0.31));
+      for (const { finger, side } of tongs) {
+        finger.position.x = side * 0.92;
+        finger.rotation.z = side * (0.62 - 0.52 * ease((p.claw - 0.68) / 0.32));
+      }
+      jaws.position.y = rim + 1.22 - 5.51 * ease(slide);
       whistle.draw(p);
     },
   };

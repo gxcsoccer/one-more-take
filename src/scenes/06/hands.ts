@@ -6,7 +6,7 @@ import type { Soundtrack } from './sounds';
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const scale = (q: Positions) => distance(q.heat, q.cold) / 705;
-export type Hit = Part | 'heat' | 'cold' | 'stars' | 'quack' | 'slate' | 'desk';
+export type Hit = Part | 'key' | 'heat' | 'cold' | 'stars' | 'quack' | 'slate' | 'desk';
 export type Refusal = 'moving' | 'empty' | 'taken';
 type Finger = {
   id: number;
@@ -18,6 +18,7 @@ type Finger = {
   carried: boolean;
   on?: Hit;
   spent: boolean;
+  advancing?: boolean;
   block?: Refusal;
 };
 export type Feedback = { at: Point; why: Refusal; until: number; id: number };
@@ -32,8 +33,9 @@ export function aim(at: Point, q: Positions): Hit {
   if (q.slate && box(q.clap, 106, q.raised ? 146 : 64, q.raised ? -30 : 0)) return 'slate';
   if (q.reverse) {
     if (box(q.parts[0], 113, 131) || near(q.pin, 67)) return 0;
-    if (box(q.reverse.key, 91, 119) || near(q.reverse.receiver, 79) || box(q.reverse.level, 72, 115)) return 3;
-    if (near(q.reverse.steam, 62)) return 'stars';
+    if (q.reverse.iced && box(q.reverse.key, 81, 116, 18)) return 'key';
+    if (near(q.reverse.receiver, 79) || box(q.reverse.level, 72, 115) || near(q.parts[3], 114)) return 3;
+    if (near(q.reverse.steam, 69) || box(q.vial, 74, 191)) return 1;
   }
   // A duck is a toy, including when a powered finger lands on it.
   // No part of its silhouette ever heats the hidden cylinder.
@@ -70,7 +72,7 @@ export class Hands {
     for (let i = this.feedback.length - 1; i >= 0; i--) if (this.feedback[i].id === id) this.feedback.splice(i, 1);
   }
   private reject(h: Finger, why: Refusal) {
-    if (h.block === why) return;
+    if (!this.game.toy || h.block === why) return;
     this.dismiss(h.id);
     h.block = why;
     this.feedback.push({ at: h.at, id: h.id, why, until: this.game.time + 0.86 });
@@ -78,11 +80,7 @@ export class Hands {
   private apply(h: Finger) {
     const key = h.hover;
     if (!this.game.active || h.spent) return;
-    if (typeof key === 'number') {
-      if (!this.game.working(key)) {
-        this.reject(h, 'moving');
-        return;
-      }
+    if (typeof key === 'number' || key === 'key') {
       const other = [...this.active.values()].find((f) => f !== h && f.on === key && !f.spent);
       if (other) {
         this.reject(h, 'taken');
@@ -114,6 +112,10 @@ export class Hands {
     };
     this.active.set(id, h);
     this.game.touch();
+    if (this.game.arrow && !first && (hit === 'slate' || (hit === 'quack' && this.game.toy))) {
+      h.advancing = h.spent = true;
+      return;
+    }
     if (hit === 'slate' && this.game.mode === 'ready') {
       h.spent = true;
       this.show.roll();
@@ -128,12 +130,13 @@ export class Hands {
     if (hit === 'heat' || hit === 'cold') {
       this.show.pick(dir);
       this.sound.pluck(dir);
-    } else if (typeof hit !== 'number') this.apply(h);
+    } else if (typeof hit !== 'number' && hit !== 'key') this.apply(h);
   }
   move(id: number, at: Point, q: Positions) {
     const h = this.active.get(id);
     if (!h) return;
     h.at = at;
+    if (h.advancing && distance(h.from, at) > Math.max(12, 18 * scale(q))) h.advancing = false;
     if (h.spent) return;
     const moved = distance(h.from, at) > Math.max(2, 2.4 * scale(q));
     if (!moved) return;
@@ -142,6 +145,8 @@ export class Hands {
     h.since = this.game.time;
     const hit = aim(at, q);
     if (hit === h.hover) return;
+    if (h.on === 'key') this.game.journey.stop();
+    else if (typeof h.on === 'number') this.game.machine.stop(h.on);
     h.hover = hit;
     h.on = undefined;
     h.block = undefined;
@@ -154,7 +159,10 @@ export class Hands {
         h.on = undefined;
       }
       if (!h.spent && !h.block) {
-        if (typeof h.on === 'number') this.game.contact(h.on, h.dir, true);
+        if (h.on === 'key' && !this.game.journey.ice) {
+          h.on = undefined;
+          h.spent = true;
+        } else if (typeof h.on === 'number' || h.on === 'key') this.game.contact(h.on, h.dir, true);
         else if (h.on === undefined && this.game.time - h.since >= 1 / 3) this.apply(h);
       }
       const badge = this.feedback.find((f) => f.id === h.id);
@@ -176,8 +184,12 @@ export class Hands {
       else if (!h.carried || this.game.time - h.since >= 1 / 3) this.apply(h);
     }
     if (cancel && typeof h.on === 'number') this.game.machine.stop(h.on);
+    if (cancel && h.on === 'key') this.game.journey.stop();
     this.active.delete(id);
-    if (!cancel && !this.held) this.game.lift();
+    if (!cancel && !this.held) {
+      if (h.advancing) this.game.next();
+      else this.game.lift();
+    }
   }
   clear() {
     for (const id of this.active.keys()) this.up(id, true);
