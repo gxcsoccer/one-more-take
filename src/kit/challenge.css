@@ -48,6 +48,7 @@ dialog.challenge button:focus-visible {
   outline-offset: 2px;
 }
 dialog.challenge .language,
+dialog.challenge .space,
 dialog.challenge .go,
 dialog.challenge .review {
   min-height: 46px;

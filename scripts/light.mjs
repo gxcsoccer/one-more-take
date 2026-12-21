@@ -343,13 +343,17 @@ await worldPlay(
     await dialog.locator('.language').tap();
     assert.equal(await dialog.getAttribute('lang'), 'en');
     await shot('challenge-en');
+    const english = await height();
     await answer('A lit torch');
+    assert.equal(await height(), english);
     assert.match(await feedback.textContent(), /reflect light/);
     await dialog.locator('.go').tap();
     await dialog.locator('.language').tap();
     await shot('challenge-zh');
     for (const key of ['灯光照到书上', '光沿直线传播', '变大', '透明玻璃']) {
+      const unanswered = await height();
       await answer(key);
+      assert.equal(await height(), unanswered);
       await dialog.locator('.go').tap();
     }
     assert.match(await dialog.locator('h2').textContent(), /4 \/ 5/);
