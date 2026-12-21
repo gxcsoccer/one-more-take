@@ -3,6 +3,7 @@
 import { gameWait } from './game-time.mjs';
 import { chromium } from 'playwright-core';
 import { mail } from './mail.mjs';
+import { van } from './van.mjs';
 import { ice } from './ice.mjs';
 import { stunt } from './stunt.mjs';
 import { bath } from './bath.mjs';
@@ -12,7 +13,7 @@ import { watchWords } from './words.mjs';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
-const plays = { monster, blackout, wardrobe, bath, stunt, ice, mail };
+const plays = { monster, blackout, wardrobe, bath, stunt, ice, mail, van };
 const ids = Object.keys(plays);
 const [only, ...rest] = process.argv.slice(2);
 if (rest.length || (only !== undefined && !ids.includes(only))) throw new Error('Expected one of: ' + ids.join(', '));
@@ -81,9 +82,9 @@ async function monster() {
   // Old save slots never start a different film automatically.
   await page.reload();
   await page.waitForSelector('.slate-card[data-scene="monster"]');
-  if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath,ice,mail,stunt' ||
+  if ((await page.locator('.slate-card').evaluateAll(cards => cards.map(c => c.dataset.scene))).join() !== 'monster,blackout,wardrobe,bath,ice,mail,van,stunt' ||
       await page.evaluate(() => !!window.__omt))
-    fail('Expected all seven scenes on the lot');
+    fail('Expected all eight scenes on the lot');
   if (await page.getAttribute('html', 'lang') !== 'zh-CN') fail('Lost the language preference');
   await shot('01-lot-zh');
   await page.click('#btn-lang');
