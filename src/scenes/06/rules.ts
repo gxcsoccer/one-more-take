@@ -525,7 +525,7 @@ export class Trick {
     const lights = this.lamps;
     this.remaining = Math.max(0, this.remaining - dt);
     if (this.lamps < lights && this.remaining > 0) this.sound('tick', this.lamps);
-    if (this.remaining <= 0) {
+    if (this.remaining <= 0 && this.wave !== 2) {
       this.stoppedWhen = this.now;
       this.postMiss = -showReason;
       const leg = this.journey.leg;
@@ -543,7 +543,9 @@ export class Trick {
       this.enter('miss');
     }
   }
-  step(dt: number, held: boolean) {
+  // The player can study a phase change in close-up. Keep the stage
+  // clock running, but expose the working prop at the filmed rate.
+  step(dt: number, held: boolean, live?: { exposure: number; elapsed: number }) {
     this.time += dt;
     this.age += dt;
     if (this.demo >= demoContact - demoStart && !this.attempted && !this.demonstrated) {
@@ -567,7 +569,7 @@ export class Trick {
       if (bad) this.flop(bad);
     }
     const rig = this.returning ? 'return' : this.toy ? 'bench' : this.final ? 'take' : 'rehearsal';
-    this.machine.step(dt, this.resetting && this.age >= 0.42, rig);
+    this.machine.step(live?.exposure ?? dt, this.resetting && this.age >= 0.42, live ? 'home' : rig);
     const before = this.s;
     this.s = this.machine.read();
     // A timed take cannot run dry. An unhurried bench or rehearsal can.
@@ -583,7 +585,7 @@ export class Trick {
       this.sound('freeze');
     }
     if (this.s.steam > 0 && !before.steam) this.sound('hiss');
-    if (this.running) this.count(dt);
+    if (this.running) this.count(live?.elapsed ?? dt);
     // A plate still descending when time expires keeps its momentum.
     if (
       !this.returning &&
@@ -647,7 +649,7 @@ export class Trick {
         break;
       case 'return':
         const leg = this.journey.leg;
-        this.journey.step(dt, this.machine, this.s);
+        this.journey.step(live?.exposure ?? dt, this.machine, this.s, !!live);
         if (this.journey.leg !== leg) this.progress();
         if (this.journey.leg === 'home' && !this.beatIndex && this.journey.age >= 3.13) {
           this.beatIndex++;

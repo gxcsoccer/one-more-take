@@ -9,6 +9,7 @@ import { view } from './lighting';
 import { build } from './set';
 import { Crossing } from './crossing';
 import { FirstAct } from './first';
+import { ReturnAct } from './direct-return';
 import { wings } from './wings';
 import { Trick } from './rules';
 import { Hands } from './hands';
@@ -30,6 +31,7 @@ const production = await build(stage);
 const openingSet = await wings(stage, production.load);
 openingSet.group.visible = false;
 let first: FirstAct | undefined;
+let back: ReturnAct | undefined;
 const waves = [{ targets: [{}] }, { targets: [{}] }, { targets: [{ blind: true }] }],
   run = new Run(waves, 0.1);
 const prefs = settings();
@@ -64,6 +66,8 @@ function checkpoint() {
     s.opening = first.g.snapshot();
     s.reel = first.g.filming ? 'take' : 'rehearsal';
   }
+  if (back && game.mode === 'return') s.home = back.r.snapshot();
+  else delete s.home;
   save(s, game);
 }
 function evidence(
@@ -77,6 +81,7 @@ function pause(on: boolean) {
   if (!run.playing) return;
   hands.clear();
   first?.clear();
+  back?.clear();
   run.paused = on;
   guidance.pause(on);
   hud.paused(on);
@@ -214,6 +219,7 @@ function clapFirst() {
   s.reel = 'return';
   useOpening(false);
   game.restart(2);
+  back = new ReturnAct(game, undefined, stage, production, fx, music);
   run.open(1, 0);
   transition();
 }
@@ -228,6 +234,8 @@ function start(saved?: Save) {
   hands = new Hands(game, show, music);
   useOpening(done(s) === 0);
   first = undefined;
+  back = undefined;
+  boiler = {};
   if (done(s) === 0) {
     // Old saves can name a reel without having an individual stop.
     const g = new Crossing(
@@ -242,7 +250,14 @@ function start(saved?: Save) {
       evidence('cross', 'take', { attempt: 1 });
       checkpoint();
     }
-  } else restore(s, game);
+  } else {
+    restore(s, game);
+    if (game.wave === 2) {
+      back = new ReturnAct(game, s.home, stage, production, fx, music);
+      if (game.journey.landed)
+        boiler = { steam: game.s.steam, water: game.s.water, gas: game.s.gas, seconds: game.remaining };
+    }
+  }
   shown = game.mode;
   leg = game.journey.leg;
   run.open(game.wave - 1, 0);
@@ -275,8 +290,13 @@ function transition() {
   if (mode === 'plan') {
     if (before === 'return') {
       s.reel = 'plan';
-      evidence('return', 'got-shot', { ...boiler, bulbs: game.homeScore });
-      if (book.forRun(s.run).filter((e) => e.shot === 'return' && e.kind === 'take').length === 1) s.stats.first++;
+      const misses = back?.r.misses ?? 0;
+      evidence('return', 'got-shot', { ...boiler, bulbs: game.homeScore, misses });
+      if (!misses && book.forRun(s.run).filter((e) => e.shot === 'return' && e.kind === 'take').length === 1)
+        s.stats.first++;
+      back = undefined;
+      stage.reframe(view);
+      fx.clear();
     }
     run.open(2, 0);
   }
@@ -303,8 +323,9 @@ $('btn-sound').addEventListener('click', music.mute);
 canvas.addEventListener('pointerdown', (e) => {
   if (run.paused || e.button !== 0 || !run.playing || (game.wave === 3 && !game.arrow)) return;
   canvas.setPointerCapture(e.pointerId);
-  if (first) {
-    first.down(e.pointerId, { x: e.clientX, y: e.clientY });
+  const act = first ?? back;
+  if (act) {
+    act.down(e.pointerId, { x: e.clientX, y: e.clientY });
     run.move();
     return;
   }
@@ -313,7 +334,8 @@ canvas.addEventListener('pointerdown', (e) => {
   transition();
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (first) return first.move(e.pointerId, { x: e.clientX, y: e.clientY });
+  const act = first ?? back;
+  if (act) return act.move(e.pointerId, { x: e.clientX, y: e.clientY });
   if (hands.active.has(e.pointerId)) hands.move(e.pointerId, { x: e.clientX, y: e.clientY }, production.points());
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
@@ -326,7 +348,8 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as cons
       else if (g.phase !== before || g.misses !== misses) checkpoint();
       return;
     }
-    hands.up(e.pointerId, event !== 'pointerup');
+    if (back) back.up(e.pointerId, { x: e.clientX, y: e.clientY }, event !== 'pointerup');
+    else hands.up(e.pointerId, event !== 'pointerup');
     transition();
   });
 // The clapper advances on pointerup. When the next sheet is already
@@ -342,9 +365,10 @@ canvas.addEventListener(
 window.addEventListener('blur', () => {
   hands.clear();
   first?.clear();
+  back?.clear();
 });
 window.addEventListener('pagehide', () => {
-  if (first) checkpoint();
+  if (first || back) checkpoint();
 });
 window.addEventListener('keydown', (e) => {
   if (!e.repeat && e.code === 'Escape') pause(!run.paused);
@@ -368,8 +392,14 @@ function advance(dt: number) {
       first.draw(dt);
       return;
     }
-    hands.tick();
-    game.step(dt, hands.held);
+    if (back) {
+      const misses = back.r.misses;
+      back.step(dt);
+      if (misses !== back.r.misses) checkpoint();
+    } else {
+      hands.tick();
+      game.step(dt, hands.held);
+    }
     transition();
     plan.step();
   }
@@ -377,7 +407,8 @@ function advance(dt: number) {
     insert?.step(clock, dt);
   } else {
     const p = show.draw(game, dt, (dir) => hands.has(dir));
-    production.draw(p, dt);
+    if (back) back.draw(p, dt);
+    else production.draw(p, dt);
   }
 }
 function frame(now: number) {
@@ -387,9 +418,10 @@ function frame(now: number) {
   if (!run.paused || !unveiled) {
     advance(dt);
     stage.render(dt);
-    if (first) {
+    const act = first ?? back;
+    if (act) {
       fx.clear();
-      if (!run.paused) first.cues();
+      if (!run.paused) act.cues();
     } else if (run.playing && game.mode !== 'plan') fx.draw(game, hands, production.points());
     else fx.clear();
     if (!unveiled) {
@@ -435,7 +467,7 @@ Object.assign(window, {
       return stage.art.ready;
     },
     get grips() {
-      return first?.grips ?? production.points();
+      return first?.grips ?? back?.grips ?? production.points();
     },
     get measure() {
       if (first) return { ice: first.g.s.ice, liquid: first.g.liquid };
@@ -482,6 +514,7 @@ Object.assign(window, {
         misses: game.misses,
         held: hands.active.size,
         feedback: hands.feedback.map((f) => f.why),
+        ...back?.status,
       };
     },
     get phase() {

@@ -38,11 +38,15 @@ export function focus(stage: Stage, g: Crossing) {
   // Keep the actor's reaction in the same frame as the prop. The pin
   // gets a tighter insert so the gap can be seen before anything drops.
   const x = metal ? 20.58 : low ? 14.63 : bank + width / 2 - (fault === 'wet' ? 1.3 : 5.1);
-  const y = metal ? 16.8 : low ? 12.17 : fault === 'wet' ? 8.47 : 12.06;
+  const y = metal ? 16.8 : low ? 12.17 : fault === 'wet' ? 8.47 : 14.11;
   stage.reframe((aspect) => {
     const base = view(aspect);
     const span = lerp(lerp(86 + high * 6, metal ? 47.5 : 42, zoom), 24.3, ring);
-    const height = lerp(lerp(62.4 + high * 7.8, metal ? 37.2 : low ? 43.5 : 38.8, zoom), 24.5, ring);
+    const height = lerp(
+      lerp(62.4 + high * 7.8, metal ? 37.2 : low ? 43.5 : fault === 'warm' ? 44.2 : 38.8, zoom),
+      24.5,
+      ring
+    );
     return {
       ...base,
       width: Math.max(span, height * aspect),
@@ -97,6 +101,7 @@ export function marks(stage: Stage, rig: Awaited<ReturnType<typeof wings>>, g: C
     heat,
     pool,
     piston,
+    collar: point(post, 20, z + 3.48),
     air,
     target,
     duck,
@@ -105,7 +110,7 @@ export function marks(stage: Stage, rig: Awaited<ReturnType<typeof wings>>, g: C
       g.site === 'pool'
         ? { x: pool.x + span * (g.contact - 0.5), y: pool.y }
         : g.site === 'piston'
-          ? { x: piston.x - 5.39 * unit * ease(g.metalView), y: piston.y }
+          ? { x: piston.x - 6.37 * unit * ease(g.metalView), y: piston.y - 3.59 * unit * ease(g.metalView) }
           : target,
     onDuck: (p: Point) =>
       Math.abs(p.x - duck.x) < Math.max(32, 9.8 * unit) && Math.abs(p.y - duck.y) < Math.max(32, 8.6 * unit),

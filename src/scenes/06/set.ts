@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { button } from './tokens';
 import type { Stage } from '../../kit/stage';
 import { stockroom } from '../../kit/props/rig';
 import { Clapper } from '../../kit/props/clapper';
@@ -53,19 +54,8 @@ export async function build(stage: Stage) {
   wings[1].scale.set(1, 1.482, 1);
   const clock = prop(scene, load('clock'), 'Centre', v(26.211078, 26.381, 6.516));
   const lamps = Array.from({ length: 12 }, (_, i) => node(clock, 'Lamp' + (i + 1)));
-  const hot = prop(scene, load('heat'), 'Desk', v(-15.899793, 0, 38.927));
-  const cold = prop(scene, load('chill'), 'Desk', v(17.424441, 0, 38.927));
-  for (const [key, x, z] of [
-    [hot, -15.899793, 38.927],
-    [cold, 17.424441, 38.927],
-  ] as const) {
-    key.scale.setScalar(1.19);
-    align(key, 'Desk', v(x, 0, z));
-  }
-  const flame = node(hot, 'Key'),
-    snow = node(cold, 'Key');
-  const warmHit = node(hot, 'Press'),
-    coldHit = node(cold, 'Press');
+  const hot = button(scene, load, 1, -15.899793, 38.927, 1.19);
+  const cold = button(scene, load, -1, 17.424441, 38.927, 1.19);
   const clap = new Clapper(stage, { x: 0.38, z: 43.62, turn: -0.086, rest: 0.47, ready: 0.502 }, () => '');
   let slatePoint = clap.grip;
   await clap.dress();
@@ -77,7 +67,7 @@ export async function build(stage: Stage) {
     const pt = duck.body.localToWorld(v(x, y, 0));
     return stage.toClient(pt.x, pt.y, pt.z);
   };
-  for (const base of [hot, cold]) shadow(stage, base.position, 11, 10);
+  for (const x of [-15.899793, 17.424441]) shadow(stage, v(x, 0, 38.927), 11, 10);
   const slateShadow = shadow(stage, v(0.38, 0, 36.42), 14, 7);
   const silver = node(machine.pin, 'Shaft');
   const onShaft = () => {
@@ -97,16 +87,16 @@ export async function build(stage: Stage) {
     duck,
     stars,
     clap,
-    points() {
+    points(returning = !machine.pin.visible) {
       return {
-        heat: project(stage, warmHit),
-        cold: project(stage, coldHit),
+        heat: project(stage, hot.hit),
+        cold: project(stage, cold.hit),
         clap: slatePoint,
         raised,
         slate,
         tip: project(stage, duck.tip),
         ...rig.points(),
-        reverse: machine.pin.visible ? null : reverse.points(),
+        reverse: returning ? reverse.points() : null,
         // Point to the top of the tray. Its mounting socket is lower
         // and would put the glint over the printed temperature.
         parts: [...targets.map((o) => project(stage, o)), stage.toClient(bridge.x, rim, bridge.z), onShaft()],
@@ -131,7 +121,7 @@ export async function build(stage: Stage) {
         carpet: project(stage, node(machine.dais, 'Bow')),
       };
     },
-    draw(p: Pose, dt: number) {
+    draw(p: Pose, dt: number, lightKeys: 'both' | 'off' | 1 | -1 = 'both') {
       machine.draw(p);
       rig.draw(p);
       reverse.draw(p);
@@ -159,8 +149,8 @@ export async function build(stage: Stage) {
       clock.position.y = 20.942 + 0.91 * p.hoist + 1.82 * Math.max(0, p.hoist - 1);
       clock.position.x = 26.211078 - 32.74 * p.hoist;
       lamps.forEach((l, i) => (l.visible = i < p.lights && p.earned <= i * lampDelay));
-      flame.position.z = -0.332 * p.heat;
-      snow.position.z = -0.332 * p.chill;
+      hot.draw(lightKeys === 'both' || lightKeys === 1, p.heat);
+      cold.draw(lightKeys === 'both' || lightKeys === -1, p.chill);
     },
   };
 }

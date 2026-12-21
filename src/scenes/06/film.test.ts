@@ -229,7 +229,7 @@ describe('Return trick', () => {
     expect(g.mode).toBe('plan');
     expect(g.homeScore).toBe(bulbs);
   });
-  it('plays the opposite changes and resets the return set on timeout', () => {
+  it('keeps the opposite changes visible and allows a return with no lamps left', () => {
     const g = begin();
     g.homeSet(true);
     tick(g, 4);
@@ -245,15 +245,14 @@ describe('Return trick', () => {
     expect(g.s.ice).toBeGreaterThan(0);
     expect(g.s.ice).toBeLessThan(1);
     expect(g.journey.ice).toBe(1);
-    tick(g, 55.5);
-    expect(g.mode).toBe('miss');
-    expect(g.stoppedAt).toBe('lock');
-    expect(new Show().draw(g, 0, () => false).point).toBeGreaterThan(0.6);
-    tick(g, 11.3);
-    expect(g.mode).toBe('ready');
-    expect(g.s.ice).toBe(1);
+    tick(g, 72);
+    expect(g.mode).toBe('return');
     expect(g.journey.leg).toBe('grip');
-    expect(g.remaining).toBe(60);
+    expect(g.remaining).toBe(0);
+    expect(g.s.ice).toBeLessThan(1);
+    finger(g, 0, -1, 2.3);
+    expect(g.journey.leg).toBe('melt');
+    expect(g.lamps).toBe(0);
   });
 });
 function permutations(xs: Subject[]): Subject[][] {

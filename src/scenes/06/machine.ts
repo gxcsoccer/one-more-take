@@ -112,7 +112,10 @@ export function apparatus(stage: Stage, load: Load) {
       water.visible = s.ice < 1 && s.fill > 0;
       water.scale.x = s.ice - 1;
       water.scale.y = Math.max(1e-6, s.fill);
-      degrees(s.fill <= 1e-9 ? '—' : Math.round(s.water) + '°C');
+      // The thermometer reaches 100 only on the actual boiling plateau.
+      const temp =
+        s.water > 0 && s.water < 100 ? Math.max(1, Math.min(99, Math.round(s.water))) : Math.round(s.water);
+      degrees(s.fill <= 1e-9 ? '—' : temp + '°C');
     },
     measure() {
       const at = (model: typeof frame, key: string) => point(node(model, key));

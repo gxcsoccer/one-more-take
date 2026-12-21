@@ -281,13 +281,21 @@ export function returnRig(stage: Stage) {
     }),
     draw(p: Pose) {
       spouting = p.steam > 0.04;
-      liquid.visible = p.s.fill > 0;
-      liquid.scale.y = Math.max(1e-6, p.s.fill);
+      // The sight glass records liquid alone. A full slab has no
+      // liquid left in the glass until it starts melting.
+      const fill = p.homeward ? p.s.fill * (1 - p.s.ice) : p.s.fill;
+      liquid.visible = fill > 0;
+      liquid.scale.y = Math.max(1e-6, fill);
       liquid.position.y = 0.23 + 0.5 * gaugeDepth * liquid.scale.y;
       float.position.y = 0.23 + gaugeDepth * liquid.scale.y;
       rig.visible = p.homeward > 0;
       if (!rig.visible) return;
       const heat = clamp((p.s.ring - 15) / 60);
+      // Amplify the real change of diameter. Above the starting
+      // temperature the collar grows and the jaws spread even farther.
+      const slack = clamp((p.s.ring - 59) / 34);
+      const width = 1 - 0.26 * p.winch + 0.21 * slack;
+      stove.scale.set(width, 1, width);
       coil.emissive.setRGB(0.08 + heat * 1.26, 0.019 + 0.13 * heat, 0.008);
       coil.color.setRGB(0.15 + 0.8 * heat, 0.12 + 0.18 * heat, 0.09);
       hanging.position.y = 24.41 + 18 * (1 - p.down);
@@ -301,7 +309,8 @@ export function returnRig(stage: Stage) {
       pendant.key.position.z = lerp(0, stand.z + 3.61 - z, slide) + 6 * Math.sin(slide * Math.PI);
       reel.rotation.z = p.winch * 4.67;
       for (const { jaw, side } of clamps) {
-        jaw.position.x = side * (lerp(3.68, 1.21, Math.max(p.winch, 0.8 * p.slip)) + 1.71 * ease(slide * 4));
+        jaw.position.x =
+          side * (lerp(3.68 + slack * 1.52, 1.21, Math.max(p.winch, 0.8 * p.slip)) + 1.71 * ease(slide * 4));
         jaw.rotation.z = side * (1 - p.winch) * 0.32;
       }
       heldByClaw = p.hanging;

@@ -54,7 +54,10 @@ export function action(g: Crossing) {
   const crown = flying ? ease((t - 1.45) / 0.38) : bow ? 1 : back ? 1 - ease((t - 0.2) / 0.53) : 0;
   const peek = g.testing ? g.since : -1;
   const shiver = wet ? show : windowAt(peek, 1.08, 2.72);
-  const dip = wet ? ease((fail - 0.1) / 0.53) * (1 - rescue) : windowAt(peek, 0.4, 1.94, 0.61);
+  const hot = warm && g.warmWater;
+  const test = hot ? windowAt(fail, 0.18, 1.15, 0.36) : 0;
+  const yelp = hot ? arch((fail - 0.93) / 0.74) : 0;
+  const dip = wet ? ease((fail - 0.1) / 0.53) * (1 - rescue) : Math.max(test, windowAt(peek, 0.4, 1.94, 0.61));
   const pad = bank + width * g.wetAt;
   const feeling = g.phase === 'pool' && g.site === 'pool' && g.pack === -1 && s.ice > 0;
   const probe = (feeling ? 1 : warm && !g.warmWater ? show : 0) * (0.5 - 0.5 * Math.cos(g.time * 6));
@@ -76,7 +79,10 @@ export function action(g: Crossing) {
   const reach = air && !g.fault && !g.pack ? windowAt(t, 1.21, 3.19) : 0;
   const buzz = Math.sin(g.time * 32);
   const launch = arch(hop);
-  const fan = warm && g.warmWater ? show * (0.6 + 0.4 * Math.sin(g.now * 15)) : 0;
+  // Let the raised wing sweep past the beak before turning out to
+  // the audience. A partial thaw at zero gets the tentative probe only.
+  const fan = hot ? windowAt(fail, 1.26, 3.57) * (0.77 + 0.22 * Math.sin((fail - 1.26) * 14)) : 0;
+  const turn = hot ? windowAt(fail, 2.95, 4.69, 0.46) : 0;
   const groan = jam || low ? show * (1 - sit) * (1 - tumble) : 0;
   const scan = waiting ? ease(t / 0.46) : phase === 'walk' ? 1 - ease(t / 0.34) : windowAt(peek, 1.6, 3.64, 0.61);
   const p = { ...rest, s };
@@ -97,12 +103,14 @@ export function action(g: Crossing) {
     0.78 * sit,
     reach,
     fan,
+    yelp,
     launch * 0.63
   );
   p.look =
     0.46 *
     Math.max(
       scan,
+      turn,
       wet ? 0.06 : shiver * 0.62,
       groan,
       windowAt(t, 2.44, 3.83) * (phase === 'piston' || air ? 1 : 0),
@@ -112,8 +120,8 @@ export function action(g: Crossing) {
   // tumble the spin axis runs across the open hole, not towards camera.
   if (jam || low) p.look = 0;
   if (low) p.spin = 0.316 * ease(tumble / 0.29);
-  p.dip = dip + 0.62 * probe - 0.76 * reach + 0.42 * tug - 1.28 * fan + 0.39 * knock + sit;
-  p.moustache = 0.46 * buzz * (shiver + groan) + 0.059 * Math.sin(9 * g.time);
+  p.dip = dip + 0.62 * probe - 0.76 * reach + 0.42 * tug - 1.81 * fan - 0.64 * yelp + 0.39 * knock + sit;
+  p.moustache = 0.46 * buzz * (shiver + groan + 1.8 * yelp + fan) + 0.059 * Math.sin(9 * g.time);
   p.lockShake = tug + (jam ? 0.57 * groan : 0);
   p.prize = crown;
   p.open = open;
@@ -136,14 +144,16 @@ export function action(g: Crossing) {
     ? lerp(lip, deck, retreat) + 4.8 * arch(retreat)
     : deck +
       (lip - deck) * (air || flying || bow ? rise : 0) +
-      4.33 * launch -
+      4.33 * launch +
+      3.1 * yelp -
       0.3 * dip -
       9 * p.sink +
       5.16 * arch(rescue);
   const feet = lerp(y, lip + 5.62, tumble) + 5.13 * arch(tumble) + 1.03 * bounce;
   p.jump = feet - deck;
   const pitch =
-    -0.19 * dip -
+    0.32 * yelp -
+    0.19 * dip -
     0.17 * probe -
     0.15 * knock +
     0.15 * tug * Math.sin(14 * t) +
@@ -158,7 +168,8 @@ export function action(g: Crossing) {
     p,
     x:
       lerp(x, chest - 1.46, tumble) -
-      4.46 * arch(tumble) +
+      4.46 * arch(tumble) -
+      1.97 * yelp +
       0.1 * buzz * shiver +
       0.36 * knock * Math.sin(22 * t) +
       (jam ? 1.39 * tug * (0.59 + 0.41 * Math.cos(10 * fail)) : 0) +
@@ -173,6 +184,7 @@ export function action(g: Crossing) {
     dip,
     probe,
     fan,
+    yelp,
     groan,
     open,
     metal,
@@ -214,8 +226,8 @@ export function puppeteer(duck: ReturnType<typeof magician>) {
       const advance = near ? tread : -tread;
       const foot = near && at.x > 0 ? 1 : 0;
       o.position.copy(at);
-      o.position.x += 1.52 * advance + foot * (1.65 * dip + 1.71 * probe - 0.72 * a.sit);
-      o.position.y += 1.1 * Math.max(0, advance) - 0.68 * dip * foot + 0.32 * probe * foot;
+      o.position.x += 1.52 * advance + foot * (1.65 * dip + 1.71 * probe - 0.72 * a.sit + a.yelp * 1.76);
+      o.position.y += 1.1 * Math.max(0, advance) - 0.68 * dip * foot + (0.32 * probe + 2.1 * a.yelp) * foot;
       const kick = Math.sin(p.time * 19 + (near ? 0 : Math.PI));
       o.position.y += Math.max(a.sit, a.tumble) * (0.86 + 0.5 * kick);
       o.rotation.z = 0.26 * advance - 0.38 * dip * foot + (a.sit + a.tumble) * (0.23 + 0.52 * kick);

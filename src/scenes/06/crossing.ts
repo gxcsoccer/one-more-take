@@ -21,7 +21,7 @@ const pulseTicks = 46;
 const wrongPulse = pulseTicks * tick;
 const wrongEffect = { pool: 'warm', piston: 'jam', air: 'low' } as const;
 export const choiceTime = 8;
-export const unlock = { drop: 0.23, slide: 0.91, open: 1.54, done: 2.77 };
+export const unlock = { drop: 0.83, slide: 1.55, open: 2.27, done: 3.47 };
 
 // An out-of-order contact gets a short insert of that prop, then winds
 // back to the cut. No heat leaks into the saved stunt. In particular a
@@ -165,6 +165,12 @@ export class Crossing {
   get insertPower() {
     return this.insert?.dir;
   }
+  get narrowing() {
+    return clamp((20 - this.s.ball) / 15);
+  }
+  get frozenWater() {
+    return capacity - this.liquid;
+  }
   get metalView() {
     return this.zoom;
   }
@@ -195,7 +201,7 @@ export class Crossing {
   }
   get showReading() {
     if (this.insert) return this.site === 'pool';
-    return (this.phase === 'pool' && this.tried) || this.phase === 'ice' || this.phase === 'walk';
+    return this.phase === 'pool' || this.phase === 'ice' || this.phase === 'walk';
   }
   get testing() {
     return this.phase === 'pool' && !this.tried && !this.filming && this.since < 3.64;
@@ -338,13 +344,20 @@ export class Crossing {
     this.age += dt;
     const studying =
       this.phase === 'piston' && this.pack === -1 && !this.insert && this.flight === 1 && this.s.ball <= 20;
-    const seated = this.phase === 'unlock' && this.age < unlock.open - 0.2;
+    // Cooling from room temperature takes 2.28 s. With the pause
+    // at the open gap and the pull back, hold this shot for the same
+    // five seconds as the heated, jammed pin.
+    const seated = this.phase === 'unlock' && this.age < unlock.open - 0.09;
     this.zoom = clamp(this.zoom + (studying || seated ? dt / 0.39 : -dt / 0.65));
     if (this.filming && this.available && !this.insert) this.elapsed += delta;
     if (this.fault) {
       if (this.fault === 'wet' && this.failureAge >= 0.72 && !this.soundIndex) {
         this.soundIndex++;
         this.sound('splash');
+      }
+      if (this.fault === 'warm' && this.warmWater && !this.soundIndex && this.failureAge >= 0.93) {
+        this.soundIndex++;
+        this.sound('squeak');
       }
       if (this.insert) this.s = this.insert.at((closeUpEnd - this.failureAge) / 0.73);
       if ((this.fault === 'jam' || this.fault === 'low') && this.failureAge > 1.62 && !this.soundIndex) {

@@ -11,11 +11,20 @@ export type FirstSave = {
   misses: number;
   help?: true;
 };
+const homeSteps = ['grip', 'melt', 'release', 'boil', 'lower', 'home'] as const;
+export type HomeSave = {
+  step: (typeof homeSteps)[number];
+  remaining: number;
+  misses: number;
+  recovered?: true;
+  help?: true;
+};
 const progress = { toy: 0, rehearsal: 0, take: 0, return: 1, homeTake: 1, plan: 2, press: 3, wrap: 3 };
 export interface Save {
   run: number;
   reel: keyof typeof progress;
   opening?: FirstSave;
+  home?: HomeSave;
   stats: ReturnType<typeof counts>;
   score: number;
   homeScore: number;
@@ -49,6 +58,22 @@ export function decode(raw: unknown): Save | null {
       !count(opening.misses) ||
       (opening.help !== undefined &&
         (opening.help !== true || !opening.filming || !opening.misses || opening.step === 'bow'))
+    )
+      return null;
+  }
+  if (s.home !== undefined) {
+    const h = s.home;
+    if (
+      n !== 1 ||
+      !h ||
+      !homeSteps.includes(h.step) ||
+      !count(h.misses) ||
+      !inside(h.remaining, 0, 60) ||
+      (s.reel === 'return' && h.remaining !== 60) ||
+      (h.help !== undefined && (h.help !== true || !h.misses || h.step === 'home' || s.reel !== 'homeTake')) ||
+      (h.recovered !== undefined &&
+        (h.recovered !== true || !h.misses || (h.step !== 'grip' && h.step !== 'release'))) ||
+      (h.step === 'release' && !h.recovered)
     )
       return null;
   }

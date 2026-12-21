@@ -6,6 +6,7 @@ import type { Marks } from './focus';
 import type { Point } from './hands';
 import type { effects } from './hud';
 import { ease, lerp } from './pose';
+import { arrow, teachingHand, trail, slate } from './signals';
 
 type Paint = ReturnType<typeof effects>['paint'];
 const cream = '#fff8d9',
@@ -14,19 +15,16 @@ const cream = '#fff8d9',
   hot = '#ff9852',
   ink = '#302037';
 
-function instrument({ c, line, dot }: Paint, g: Crossing, q: Marks) {
-  const { x, y } = q.plate;
-  const u = Math.max(q.unit, 7.4);
+function instrument({ c, line }: Paint, g: Crossing, q: Marks) {
+  const { x, y } = q.plate,
+    u = Math.max(q.unit, 7.4);
   const solid = g.liquid === 0;
-  const freezing = g.s.water === 0 && !solid;
-  const w = 18.26,
-    h = 4.13;
   c.save();
-  c.translate(x, y);
+  c.translate(x, y + 0.75 * u);
   c.scale(u, u);
   c.beginPath();
-  c.roundRect(-w / 2, -h / 2, w, h, 0.52);
-  c.fillStyle = solid ? '#d8ffff' : '#fff2c9';
+  c.roundRect(-9.69, -3.04, 19.38, 6.08, 0.52);
+  c.fillStyle = solid ? '#defbff' : '#fff3cf';
   c.fill();
   c.lineWidth = 0.46;
   c.strokeStyle = '#523023';
@@ -34,30 +32,33 @@ function instrument({ c, line, dot }: Paint, g: Crossing, q: Marks) {
   c.lineWidth = 0.22;
   c.strokeStyle = solid ? ice : gold;
   c.stroke();
-  const amount = g.liquid / capacity;
-  line(0.47, '#b3cfdb', -7.83, 1.1, 7.83, 1.1);
-  if (!solid) line(0.47, '#177bb3', -7.83, 1.1, -7.83 + 15.66 * amount, 1.1);
-  else {
-    dot(-7, -0.4, 1.06, '#037c75');
-    line(0.27, 'white', -7.54, -0.44, -7.13, -0.06, -6.48, -0.88);
-  }
-  // The temperature stays put on the left while the water count and
-  // the length of the blue bar fall independently on the right.
+  c.beginPath();
+  c.roundRect(-9.01, -2.31, 5.67, 3.43, 0.5);
+  c.fillStyle = g.s.water === 0 ? '#006881' : '#622e23';
+  c.fill();
   const degrees = g.s.water > 0 ? Math.max(1, Math.round(g.s.water)) : 0;
-  const left = solid ? -3.76 : -5.59;
-  if (freezing) {
-    c.beginPath();
-    c.roundRect(left - 2.79, -1.56, 5.58, 2.32, 0.53);
-    c.fillStyle = '#006b86';
-    c.fill();
-  }
-  c.font = '850 1.83px system-ui,sans-serif';
+  c.font = '850 1.82px system-ui,sans-serif';
   c.textBaseline = 'middle';
   c.textAlign = 'center';
-  c.fillStyle = freezing ? '#f4ffff' : '#173046';
-  c.fillText(degrees + ' °C', left, -0.43, 5.04);
-  c.fillStyle = solid ? '#014c64' : '#392424';
-  c.fillText(g.liquid + ' mL ' + (lang === 'zh' ? '水' : 'water'), solid ? 3.61 : 2.86, -0.43, solid ? 8.92 : 10.7);
+  c.fillStyle = '#fff9de';
+  c.fillText(degrees + ' °C', -6.18, -0.52, 5.06);
+  // Both figures count portions of the original 130 mL of water.
+  // Ice occupies more space. Never call the second value ice volume.
+  const row = (y: number, name: string, ml: number, colour: string) => {
+    c.fillStyle = colour;
+    c.textAlign = 'left';
+    c.font = '790 1.46px system-ui,sans-serif';
+    c.fillText(name, -2.74, y, 6.32);
+    c.textAlign = 'right';
+    c.font = '860 1.59px system-ui,sans-serif';
+    c.fillText(ml + ' mL', 8.93, y, 5.31);
+  };
+  row(-1.46, lang === 'zh' ? '液态水' : 'Liquid water', g.liquid, '#142b41');
+  row(0.43, lang === 'zh' ? '结冰的水' : 'Water frozen', g.frozenWater, '#006880');
+  const divider = -8.82 + (17.64 * g.liquid) / capacity;
+  line(0.57, '#73dbe7', -8.82, 2.04, 8.82, 2.04);
+  if (!solid) line(0.57, '#0970ad', -8.82, 2.04, divider, 2.04);
+  if (g.liquid && g.frozenWater) line(0.2, '#fff', divider, 1.7, divider, 2.38);
   c.restore();
 }
 
@@ -103,40 +104,6 @@ function splash({ c, dot }: Paint, toe: Point, u: number, amount: number, t: num
     dot(x, y, r, '#59dbff');
   }
   c.restore();
-}
-
-function arrow({ line }: Paint, at: Point, dir: number, u: number, colour: string) {
-  const { x, y } = at;
-  for (const [w, color] of [
-    [0.97, ink],
-    [0.58, colour],
-  ] as const) {
-    line(w * u, color, x - dir * 2.65 * u, y, x, y);
-    line(w * u, color, x - dir * 1.15 * u, y - 1.19 * u, x, y, x - dir * 1.15 * u, y + 1.19 * u);
-  }
-}
-
-function trail({ c, line }: Paint, from: Point, to: Point, dir: Direction, k: number) {
-  c.save();
-  c.setLineDash([1, 10 * k]);
-  line(3.6 * k, dir > 0 ? hot : ice, from.x, from.y, to.x, to.y);
-  c.restore();
-}
-function teachingHand(p: Paint, g: Crossing, q: Marks, k: number) {
-  const b = g.cue;
-  if (b < 0 || b >= 2.72) return;
-  const travel = ease((b - 0.21) / 1.58);
-  const from = q.source,
-    to = q.target;
-  const at = { x: lerp(from.x, to.x, travel), y: lerp(from.y, to.y, travel) };
-  const { c, guide, power } = p;
-  c.save();
-  c.globalAlpha = ease(b / 0.18) * (1 - ease((b - 2.29) / 0.43));
-  if (travel < 1) trail(p, at, to, g.need, k);
-  power(at, g.need, g.now, k);
-  c.restore();
-  // Lift the hand away as soon as the pack lands. The token stays.
-  if (travel < 1) guide.point(from, to, travel, ease(b / 0.18) * (1 - ease((b - 1.56) / 0.23)));
 }
 
 function photographs({ c, dot, glow }: Paint, film: HTMLCanvasElement, album: Album) {
@@ -244,9 +211,13 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
     }
     if (g.testing) splash(p, toe, u, ease((g.since - 1.03) / 0.14) * (1 - ease((g.since - 1.41) / 0.51)), t);
     if (fault === 'wet') splash(p, toe, u, ease((a - 0.64) / 0.23) * (1 - ease((a - 4.66) / 0.43)), t);
+    if (fault === 'warm' && g.warmWater) {
+      splash(p, toe, u, 0.91 * ease((a - 0.49) / 0.19) * ease((1.02 - a) / 0.24), t);
+      sparks(toe, (a - 0.88) / 0.63, k * 1.31, hot, 12);
+    }
     const heated = g.site !== 'pool' || g.warmWater;
     if (heated && (fault === 'warm' || (g.pack === 1 && g.flight === 1))) {
-      heatHaze(target, k, t, 0.94);
+      if (g.site !== 'pool') heatHaze(target, k, t, 0.94);
       shimmer(target, k * 1.68, t, 1);
     }
     if (phase === 'piston' && !g.filming && !fault && age >= 1.33 && age < 3.15 && !g.pack) {
@@ -256,6 +227,22 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
     if (fault === 'order') {
       if (g.insertPower === -1) coldMotes(target, t, k, 1);
       else if (heated) heatHaze(target, k, t, 0.9);
+    }
+    const pin = phase === 'piston' && !fault && g.pack === -1 && !g.insertPower;
+    const clearance = phase === 'unlock' && age < unlock.drop + 0.29;
+    if ((pin || clearance) && g.metalView > 0) {
+      const f = ease(g.narrowing);
+      const scale = ease(g.metalView) * (clearance ? ease((unlock.drop + 0.29 - age) / 0.32) : 1);
+      for (const side of [-1, 1]) {
+        // Arrowheads follow the narrowing silver edge. The collar,
+        // fixed at the original width, is the child's reference.
+        const x = q.piston.x + side * (3.48 - 1.87 * f + 0.17 * Math.sin(t * 6)) * u;
+        arrow(p, { x, y: q.piston.y + 0.34 * u }, -side, scale * u * 1.03, ice);
+        if (f > 0.56) {
+          const gleam = scale * ease((f - 0.56) / 0.44) * (0.76 + 0.24 * Math.cos(6 * t));
+          glint(q.collar.x + side * 1.37 * u, q.collar.y, 0.42 * u * gleam, ice);
+        }
+      }
     }
     if (fault === 'jam' || fault === 'low') {
       const scale = ease(a / 0.42);
@@ -309,7 +296,7 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
           arc(source.x, source.y, u * (4.75 + 0.57 * pulse), color, 3.32 * k);
         }
         if (drag) power(drag.at, drag.dir, t, k);
-        else if (phase !== 'ice' && !picked) teachingHand(p, g, q, k);
+        else if (phase !== 'ice' && !picked) teachingHand(p, q.source, q.target, g.need, g.cue, g.now, k);
       }
       if (g.pack) {
         const dir = g.pack;
@@ -345,5 +332,6 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
       if (age > 2.8) guide.point({ x: at.x - 1.3 * u, y: at.y - 1.8 * u }, at, 0.5 - 0.5 * Math.cos(4 * t));
     }
     snaps(g, q);
+    if (phase === 'reset') slate(p, 1, age);
   };
 }

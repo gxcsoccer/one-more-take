@@ -247,5 +247,5 @@ export function engravings(c: CanvasRenderingContext2D) {
       c.restore();
     }
   }
-  return { labels, heat, award };
+  return { labels, heat, award, plaque };
 }

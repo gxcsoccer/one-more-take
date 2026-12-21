@@ -25,6 +25,16 @@ export class Journey {
   constructor(private sound: (event: Beat) => void) {
     this.block.reset('ice');
   }
+  // Resume on a stable frame. A recovered key hangs bare in the claw.
+  restore(leg: Leg, recovered: boolean) {
+    this.leg = leg;
+    this.age = 0;
+    this.recovered = recovered;
+    if (recovered || this.seated) {
+      this.block.reset();
+      this.ice = 0;
+    }
+  }
   touch(dir: Direction, time: number, held: boolean) {
     // A bare key hangs from the claw after a failed catch. Cooling
     // the ring aligns the jaws. Only a new tap can unhook the key.
@@ -68,9 +78,9 @@ export class Journey {
     this.age = 0;
     this.sound(sound);
   }
-  step(dt: number, machine: Machine, s: Reading) {
+  step(dt: number, machine: Machine, s: Reading, interactive = false) {
     this.age += dt;
-    this.block.step(dt, false, 'jacket');
+    this.block.step(dt, false, interactive ? 'home' : 'jacket');
     this.ice = this.block.read().thickness;
     if (!this.ice && this.leg !== 'slip') this.stop();
     const held = this.pull(s) >= 1;

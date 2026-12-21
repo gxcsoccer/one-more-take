@@ -31,7 +31,7 @@ export const whistleCharge = 4 / capacity;
 export const pourStart = 1.04,
   pourEnd = 2.54,
   jugDuration = 3.54;
-export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample' | 'opening';
+export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample' | 'opening' | 'home';
 
 export class Machine {
   private field = new Field(parts.length);
@@ -56,6 +56,14 @@ export class Machine {
     if (tray === 'ice' || tray === 'return') {
       this.field.put(3, M.Ice, 0);
     } else if (tray === 'boiling') this.field.put(3, M.Water, 100);
+  }
+  // A short insert on another prop starts from the live energy in
+  // each sample. It cannot fill the whistle or move the real latch.
+  preview() {
+    const next = new Machine();
+    for (const i of parts) next.field.heat(i, this.field.energy[i] - next.field.energy[i]);
+    next.exhaust = this.exhaust;
+    return next;
   }
   // Replace just the spent pool. Vent the last vapour so it cannot
   // condense into the fresh water as a second, unearned refill.
@@ -84,9 +92,9 @@ export class Machine {
     this.exhaust += out / boiling;
     this.field.heat(3, -out);
   }
-  private tray(delta: number) {
+  private tray(delta: number, minimum = 0) {
     const f = this.field;
-    let next = Math.max(0, Math.min(reservoir - this.exhaust * boiling, f.energy[3] + delta));
+    let next = Math.max(minimum, Math.min(reservoir - this.exhaust * boiling, f.energy[3] + delta));
     for (const edge of [0, fusion, liquidLimit]) if (Math.abs(next - edge) < 1e-9) next = edge;
     f.heat(3, next - f.energy[3]);
   }
@@ -100,7 +108,7 @@ export class Machine {
       }
       const heating = !fan && this.strokes[3] > 0 && this.pulse[3] > 0;
       if (!heating) this.separateVapour();
-      this.condensing = !heating && this.exhaust > 0 && rig !== 'return';
+      this.condensing = !heating && this.exhaust > 0 && rig !== 'return' && rig !== 'home';
       if (this.condensing) {
         const cold = this.strokes[3] > 0 && this.pulse[3] < 0;
         this.exhaust = Math.max(0, this.exhaust - dt * (cold ? 0.37 : fan ? 0.32 : 0.081));
@@ -119,7 +127,13 @@ export class Machine {
         // back to a simmer at boiling. The effective capacity stays
         // fixed as water is lost. The interview uses a gentler flame.
         let flow = 18;
-        if (d < 0 && rig === 'opening' && f.temperature[3] <= 10.5 * dt) {
+        if (d > 0 && rig === 'home' && f.temperature[3] < 100 && f.temperature[3] + flow * dt >= 100) {
+          // The first boiling frame is still a full tray. The next
+          // exchange, after the camera settles, produces the first gas.
+          this.tray(100 - f.temperature[3]);
+          return;
+        }
+        if (d < 0 && (rig === 'opening' || rig === 'home') && f.temperature[3] <= 10.5 * dt) {
           // End the first pulse at the phase boundary, even when a slow
           // frame spans several ticks. The next pulse removes latent heat.
           if (f.temperature[3] > 0) {
@@ -130,9 +144,22 @@ export class Machine {
           flow = 6;
         } else if (d < 0) flow = f.temperature[3] > ambient ? 18 : 10.5;
         else if (rig === 'sample') flow = (boiling * 30) / (capacity * 60);
-        else if (rig === 'jacket' || (rig === 'return' && f.solid(3))) flow = 6;
+        else if (rig === 'jacket' || ((rig === 'return' || rig === 'home') && f.solid(3))) flow = 6;
         else if (f.temperature[3] >= 100) flow = (boiling * 2) / capacity;
-        this.tray(d * flow * dt);
+        if (rig === 'home' && d > 0 && f.temperature[3] === 100 && this.exhaust < whistleCharge) {
+          const target = liquidLimit + (whistleCharge - this.exhaust) * boiling;
+          // Keep rounding in the last heat exchange from costing an
+          // extra frame of water. There is only one whistle per trip.
+          if (f.energy[3] + flow * dt >= target - 1e-9) {
+            this.exhaust = whistleCharge;
+            f.heat(3, liquidLimit - f.energy[3]);
+            return;
+          }
+        }
+        // The return tray and key start completely frozen. A cold
+        // token can cool solid ice below zero. The energy of the field
+        // brings it back to zero before any of the ice can melt.
+        this.tray(d * flow * dt, rig === 'home' ? -10 : 0);
       } else {
         const source = this.pulse[i] > 0 ? warm[i] : 0;
         // Match the initial warming rate, then approach the new equilibrium.
@@ -140,7 +167,14 @@ export class Machine {
         // test still decides the exact tick on which the pin can fall.
         const coolingPin = rig === 'opening' && i === 4 && !source;
         const slow = coolingPin && f.temperature[i] <= ambient;
+        const before = f.temperature[i];
         f.exchange(i, source, contactRate[i] * (source ? 80 / (source - ambient) : slow ? 0.54 : 1));
+        // Mechanical stops release the token at the same temperature
+        // even after the child has warmed the ring or bellows repeatedly.
+        if (rig === 'home' && !source && (i === 0 || i === 2)) {
+          const stop = i === 0 ? 14 : 7.2;
+          if (before > stop && f.temperature[i] < stop) f.heat(i, (stop - f.temperature[i]) / f.inverse[i]);
+        }
         // End rapid cooling at room temperature so even a reheated pin
         // starts the close-up at the same reading as a fresh one.
         if (coolingPin && !slow && f.temperature[i] < ambient) f.heat(i, (ambient - f.temperature[i]) / f.inverse[i]);
@@ -157,7 +191,13 @@ export class Machine {
       // Insulate the bridge once a sheet starts. Its edge cannot retreat
       // while the child is working the gate. The flame and reset fan
       // can still supply the heat of fusion.
-      if (rig === 'opening' || rig === 'jacket' || (rig === 'return' && i === 0) || (i === 3 && f.solid(i) > 0))
+      if (
+        rig === 'home' ||
+        rig === 'opening' ||
+        rig === 'jacket' ||
+        (rig === 'return' && i === 0) ||
+        (i === 3 && f.solid(i) > 0)
+      )
         return;
       f.exchange(i, ambient, rate);
     }

@@ -1,9 +1,9 @@
 import * as T from 'three';
-import { meshes } from '../../kit/assets';
+import { button } from './tokens';
 import { Clapper } from '../../kit/props/clapper';
 import { mount } from '../../kit/props/rig';
 import type { Stage } from '../../kit/stage';
-import { rim, type Direction } from '../../sim/hat';
+import { rim } from '../../sim/hat';
 import { bellows, thermalTint } from './bellows';
 import { attach, block, brass, cast } from './brass';
 import { coronet } from './costume';
@@ -104,6 +104,12 @@ function latch(root: T.Group, load: Load) {
   }
   const ring = prop(frame, load('gauge-ring'), 'Face', v(0, 20, 0));
   ring.scale.setScalar(0.91);
+  // The lit inside edge stays on the fixed brass ring. As the shaft
+  // contracts, the dark clearance becomes visible on both sides.
+  const liner = cast(frame, new T.RingGeometry(1.65, 1.82, 64), brass(0xb8ffff, 0x2199ce, 0.16), 0, 20.014, 0);
+  liner.rotation.x = -Math.PI / 2;
+  const inset = cast(frame, new T.CylinderGeometry(1.805, 1.805, 0.93, 64, 1, true), ink(), 0, 19.5, 0);
+  inset.material.side = T.DoubleSide;
   const pin = prop(frame, load('silver-pin'), 'Shoulder', v(0, 20, 0));
   const y = pin.position.y;
   const shaft = node(pin, 'Shaft');
@@ -114,7 +120,8 @@ function latch(root: T.Group, load: Load) {
   return (a: Action) => {
     frame.visible = a.metal > 0.34;
     const ball = a.p.s.ball;
-    const size = 1.25 + 0.38 * Math.max(0, Math.min(1, (ball - 20) / 22)) - 0.49 * ease((20 - ball) / 15);
+    const size = 1.25 + 0.38 * Math.max(0, Math.min(1, (ball - 20) / 22)) - 0.62 * ease((20 - ball) / 15);
+    liner.visible = ball < 18 && a.p.fall < 10.8;
     shaft.scale.set(size, 1, size);
     node(pin, 'Foot').scale.set(1 / size, 1, 1 / size);
     pin.position.y = y - a.p.fall + 0.34 * a.p.lockShake * Math.abs(Math.cos(20 * a.p.time));
@@ -139,36 +146,9 @@ function platform(root: T.Group) {
   }
   block(box, trim, v(0, 1, 0), 8.15, 0.84, 11.44);
   return (a: Action) => {
-    body.visible = a.cloth > 0.2;
+    // The bellows is already attached when the glove draws the cloth.
     plank.position.y = lerp(deck, lip, a.rise);
     expand(plank.position.y - 2.57, a.p.s.gas);
-  };
-}
-
-function button(root: T.Group, load: Load, dir: Direction) {
-  const piece = prop(root, load(dir > 0 ? 'heat' : 'chill'), 'Desk', v());
-  piece.scale.setScalar(1.27);
-  const hit = node(piece, 'Press');
-  const key = node(piece, 'Key');
-  const colors = meshes(piece).flatMap((mesh) => {
-    const copy = (m: T.Material) => m.clone();
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
-    return [mesh.material]
-      .flat()
-      .filter((m) => m instanceof T.MeshStandardMaterial)
-      .map((m) => ({ m, base: m.color.clone(), light: m.emissiveIntensity }));
-  });
-  return {
-    hit,
-    draw(active: boolean, visible: boolean, pressed: boolean, x: number) {
-      piece.visible = visible;
-      align(piece, 'Desk', v(x, 0, 38.3));
-      key.position.z = pressed ? -0.35 : 0;
-      for (const { m, base, light } of colors) {
-        m.color.copy(base).multiplyScalar(active ? 1 : 0.065);
-        m.emissiveIntensity = active ? light : 0.02;
-      }
-    },
   };
 }
 
@@ -195,8 +175,8 @@ export async function wings(stage: Stage, load: Load) {
   silk.scale.set(0.27, 0.25, 0.3);
   align(silk, 'Deck', v());
   const reach = stagehand(root);
-  const fire = button(root, load, 1),
-    snow = button(root, load, -1);
+  const fire = button(root, load, 1, -14, 38.3, 1.27),
+    snow = button(root, load, -1, 2, 38.3, 1.27);
   const clap = new Clapper(stage, { x: 9.6, z: 36.3, turn: -0.035, rest: 0.613, ready: 0.614 }, () => '');
   await clap.dress();
   clap.paint('');
@@ -277,9 +257,8 @@ export async function wings(stage: Stage, load: Load) {
         );
       }
       const warm = g.phase === 'air' || g.phase === 'leap';
-      const keys = g.phase !== 'bow' && (!back || retreat > 0.72);
-      fire.draw(g.available && (g.filming || warm), keys, g.pack === 1, !g.filming && warm ? 9 : -14);
-      snow.draw(g.available && (g.filming || !warm), keys, g.pack === -1, !g.filming && warm ? -14 : 2);
+      fire.draw(g.available && (g.filming || warm), Number(g.pack === 1));
+      snow.draw(g.available && (g.filming || !warm), Number(g.pack === -1));
       clap.update(dt, g.time, g.arrow, g.arrow);
       slate = clap.lay(0.27);
       const part = g.phase === 'piston' ? 1 : g.phase === 'air' ? 2 : 0;

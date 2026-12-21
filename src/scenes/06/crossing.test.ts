@@ -30,13 +30,27 @@ describe('The first two pictures', () => {
     advance(3.54, 6);
     expect(g.cue).toBeGreaterThan(1.15);
     expect(g.s.ice).toBe(0);
-    expect(g.showReading).toBe(false);
+    expect(g.showReading).toBe(true);
+    expect(g.s.water).toBe(20);
     const before = g.cue;
     g.step(0.05);
     expect(g.cue).toBe(before);
     clock.time += 2.1;
     g.step(0.04);
     expect(g.cue).toBeGreaterThan(3);
+  });
+  it.each([false, true])('shows the full room-temperature pool before any contact, take %s', (filming) => {
+    const { g, advance } = play(saved('pool', filming));
+    advance(3.6);
+    expect(g.showReading).toBe(true);
+    expect([g.s.water, g.liquid, g.frozenWater]).toEqual([20, 130, 0]);
+    g.place(-1);
+    advance(4.8);
+    expect(g.s.water).toBe(0);
+    expect(g.frozenWater).toBeGreaterThan(0);
+    expect(g.frozenWater + g.liquid).toBe(130);
+    advance(3);
+    expect([g.liquid, g.frozenWater]).toEqual([0, 130]);
   });
   it('keeps the untouched pool in shot before the stagehand lifts the duck back out', () => {
     const { g, advance, sounds } = play();
@@ -180,6 +194,27 @@ describe('The first two pictures', () => {
     g.place(-1);
     advance(7);
     expect(g.phase).toBe('ice');
+  });
+  it('tests warm water with a foot, recoils, fans and looks out in order', () => {
+    const { g, advance, sounds } = play(saved('pool', true));
+    g.place(1);
+    advance(1.4);
+    expect(g.warmWater).toBe(true);
+    expect(action(g).dip).toBeCloseTo(1);
+    expect(action(g).yelp).toBe(0);
+    advance(0.67);
+    expect(action(g).yelp).toBeGreaterThan(0.95);
+    expect(sounds.at(-1)).toBe('squeak');
+    advance(1.01);
+    expect(action(g).dip).toBe(0);
+    expect(action(g).fan).toBeGreaterThan(0.5);
+    advance(1.45);
+    expect(action(g).p.look).toBeGreaterThan(0.44);
+    expect(g.s.steam).toBe(0);
+    expect(g.liquid).toBe(130);
+    advance(1.75);
+    expect(g.available).toBe(true);
+    expect(sounds.filter((x) => x === 'squeak')).toHaveLength(1);
   });
   it('answers a misplaced heater with warmth, cannot empty the pool and lets the same player freeze it', () => {
     const { g, advance } = play();
@@ -365,6 +400,7 @@ describe('A choice on the real set', () => {
         expect(g.liquid).toBeLessThanOrEqual(previous);
         expect(g.liquid).toBeGreaterThan(0);
         expect(g.right - g.left).toBeCloseTo(g.s.ice);
+        expect(g.liquid + g.frozenWater).toBe(130);
         both += 1 / fps;
         seen.add(g.liquid);
       }
@@ -403,6 +439,20 @@ describe('A choice on the real set', () => {
     expect(hot.g.s.fits).toBe(true);
     expect(play(hot.g.snapshot()).g.s).toEqual(hot.g.s);
   });
+  it.each([15, 30, 60, 120])('keeps the cold insert as long as the hot one at %i fps', (fps) => {
+    const { g, advance } = play(saved('piston', true));
+    g.place(-1);
+    let zoom = 0,
+      clear = 0;
+    for (let i = 0; i < 7 * fps && g.phase !== 'air'; i++) {
+      advance(1 / fps, fps);
+      if (g.metalView > 0) zoom += 1 / fps;
+      if (g.s.fits && !action(g).p.fall) clear += 1 / fps;
+    }
+    expect(Math.abs(zoom - closeUpEnd)).toBeLessThan(0.19);
+    expect(clear).toBeGreaterThan(0.77);
+    expect(g.phase).toBe('air');
+  });
   it('shows the narrowing pin, clearance, drop and bolt in that order, with the lid still shut', () => {
     const { g, advance, sounds } = play(saved('piston'));
     advance(1.45);
@@ -417,7 +467,11 @@ describe('A choice on the real set', () => {
     advance(0.67);
     expect(g.s.fits).toBe(true);
     expect(action(g).p.fall).toBe(0);
-    advance(0.42);
+    advance(0.52);
+    expect(g.narrowing).toBe(1);
+    expect(action(g).p.fall).toBe(0);
+    expect(g.metalView).toBe(1);
+    advance(0.51);
     expect(action(g).p.fall).toBeGreaterThan(0);
     expect(action(g).slide).toBe(0);
     advance(0.71);

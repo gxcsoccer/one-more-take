@@ -45,17 +45,6 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     const p = await omt('o.grips.' + where);
     await page.touchscreen.tap(p.x, p.y);
   };
-  async function apply(part, dir, until) {
-    await tap(dir > 0 ? 'heat' : 'cold');
-    const { x, y } = await omt(part === 'key' ? 'o.grips.reverse.key' : 'o.grips.parts[' + part + ']');
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    try {
-      await wait(until, undefined, 16);
-    } finally {
-      await page.mouse.up();
-    }
-  }
   const next = async (mode, reel, done) => {
     await wait(() => window.__omt.stage.arrow);
     await after(0.59);
@@ -209,41 +198,77 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await leg('grip');
   assert.equal(await omt('o.saved.reel'), 'return');
   await frame('hat-return');
-  await apply('key', 1, () => window.__omt.stage.leg === 'slip');
-  async function returnHome(slipped = false) {
-    if (slipped) {
-      await after(1.37);
-      assert.equal(await omt('o.stage.leg'), 'slip');
-      assert((await omt('o.pose.slip')) > 0.96);
-      await apply(0, -1, () => window.__omt.stage.leg === 'release');
-      await after(1.13);
-      assert.equal(await omt('o.stage.leg'), 'release');
-      assert.equal(await omt('o.stage.jacket'), 0);
-      await tap('reverse.key');
-      await leg('boil');
-    } else {
-      await apply(0, -1, () => window.__omt.stage.leg === 'melt');
-      await apply('key', 1, () => window.__omt.stage.leg === 'boil');
-    }
+  assert.deepEqual(await omt('o.stage.lit'), ['ring']);
+  await tap('key');
+  await tap('heat');
+  assert.equal(await omt('o.stage.applied'), undefined);
+  await tap('ring');
+  await leg('melt');
+  assert.deepEqual(await omt('o.stage.lit'), ['key']);
+  await tap('heat');
+  await leg('boil');
+  async function returnHome(filming) {
     assert.equal(await omt('o.pose.s.ice'), 1);
-    await apply(3, 1, () => window.__omt.stage.leg === 'sail');
+    if (filming) await drop('heat', 'pool');
+    else {
+      assert.deepEqual(await omt('o.stage.lit'), ['pool']);
+      await tap('pool');
+    }
+    await wait(() => window.__omt.pose.s.water === 100);
+    assert.equal(await omt('o.stage.closeUp'), 1);
+    assert.equal(await omt('o.stage.liquid'), 130);
+    await wait(() => window.__omt.stage.liquid <= 128);
     assert.equal(await omt('o.pose.s.water'), 100);
+    await leg('sail');
+    assert.equal(await omt('o.pose.s.water'), 100);
+    assert.equal(await omt('o.stage.liquid'), 126);
     assert((await omt('o.pose.s.steam')) * 130 >= 4);
     await leg('lower');
-    await apply(2, -1, () => window.__omt.stage.leg === 'home');
+    if (filming) {
+      await tap('cold');
+      await tap('air');
+    } else await tap('air');
+    await leg('home');
     await wait(() => window.__omt.stage.arrow);
     assert.equal(await omt('o.pose.bow'), 1);
-    if (slipped) await next('change', 'homeTake', 1);
-    else await next('plan', 'plan', 2);
+    if (filming) await next('plan', 'plan', 2);
+    else await next('change', 'homeTake', 1);
   }
-  await returnHome(true);
+  await returnHome(false);
   await mode('ready');
   await after(0.71);
   assert.equal(await omt('o.saved.reel'), 'homeTake');
   await mode('return');
   await after(1.12);
   assert(await omt('o.stage.running && !o.pose.point'));
-  await returnHome();
+  assert.deepEqual(await omt('o.stage.lit'), ['ring', 'key', 'pool', 'air']);
+  await tap('key');
+  assert.equal(await omt('o.stage.applied'), undefined);
+  await tap('heat');
+  assert.equal(await omt('o.stage.selected'), 1);
+  await tap('key');
+  await leg('slip');
+  await after(1.37);
+  assert((await omt('o.pose.slip')) > 0.96);
+  await leg('grip');
+  assert.equal(await omt('o.stage.recovered'), true);
+  await drop('cold', 'ring');
+  await leg('release');
+  assert.equal(await omt('o.saved.home.step'), 'release');
+  await page.reload();
+  await ready();
+  await mode('return');
+  await after(0.35);
+  assert.equal(await omt('o.saved.run'), run);
+  assert.equal(await omt('o.stage.leg'), 'release');
+  assert.equal(await omt('o.stage.misses'), 1);
+  assert.equal(await omt('o.stage.jacket'), 0);
+  await tap('key');
+  await leg('boil');
+  await returnHome(true);
+  assert.equal(await omt("o.log.filter(e=>e.shot==='return' && e.kind==='take').length"), 1);
+  assert.equal(await omt("o.log.find(e=>e.shot==='return' && e.kind==='got-shot').data.misses"), 1);
+  assert.equal(await omt('o.saved.home'), undefined);
   // The last stage frame can remain on the HUD canvas after a failed run.
   // Keep the whole layer behind the board, including during fast playback.
   const effects = page.locator('.hat-particles');
