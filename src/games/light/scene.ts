@@ -34,7 +34,7 @@ function readResult(value: unknown): Outcome | null {
     ? data
     : null;
 }
-worldScene('light', levels.length, dt, async (initial, choose) => {
+await worldScene('light', levels.length, dt, async (initial, choose) => {
   const art = await worldArt('light', initial);
   const backdrop = room(art);
   const book = worldBook('light', levels.length, readResult, undefined, version);

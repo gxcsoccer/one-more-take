@@ -38,10 +38,44 @@ try {
     assert.deepEqual(cards, films);
     assert.equal(await page.locator('[data-world], .portal, body.world').count(), 0);
   };
+  // Refuse a graphics context once in each real entry point. The reload
+  // must preserve the deep link and mount the actual set on the next try.
+  await page.addInitScript(() => {
+    const fail = sessionStorage.getItem('fail-first-build');
+    if (!fail) return;
+    sessionStorage.removeItem('fail-first-build');
+    if (fail === 'slate') {
+      // This one fails after an awaited texture, inside the actual async build.
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+        if (image.src?.endsWith('/clapper-board.webp')) throw new Error('Could not paint slate');
+        return draw.call(this, image, ...args);
+      };
+    } else HTMLCanvasElement.prototype.getContext = () => { throw new Error('No graphics context'); };
+  });
+  async function failOnce(url, fault = 'context') {
+    await page.evaluate((fault) => sessionStorage.setItem('fail-first-build', fault), fault);
+    await page.goto(url);
+    const button = page.locator('#load-retry');
+    await button.waitFor();
+    assert.equal(await page.locator('html.curtain').count(), 0);
+    const english = (await page.locator('html').getAttribute('lang')) === 'en';
+    assert.equal(await button.textContent(), english ? 'Try again' : '重新加载');
+    return button;
+  }
+  async function retry(url) {
+    const button = await failOnce(url);
+    await Promise.all([page.waitForEvent('domcontentloaded'), button.tap()]);
+    assert.equal(page.url(), url);
+  }
   await page.goto(root);
   await lot();
   assert(!paths.some((p) => /\/assets\/(hub|light|grow|models)\//.test(p)));
   await shot('scenes');
+  await failOnce(root + '?scene=bath', 'slate');
+  await shot('load-error');
+  await page.locator('#load-scenes').tap();
+  await lot();
   const title = await page.locator('#slate-title').textContent();
   await page.locator('#btn-lang').tap();
   assert.notEqual(await page.locator('#slate-title').textContent(), title);
@@ -49,7 +83,9 @@ try {
   await shot('translated');
   for (const [number, id] of films) {
     for (const key of [number, id]) {
-      await page.goto(root + '?scene=' + key + '&origin=bookmark' + (soft ? '&pr=.5&sm=512' : ''));
+      const url = root + '?scene=' + key + '&origin=bookmark' + (soft ? '&pr=.5&sm=512' : '');
+      if (key === number) await retry(url);
+      else await page.goto(url);
       await page.waitForFunction(
         (id) => {
           const film = window.__omt;
@@ -68,13 +104,13 @@ try {
     }
   }
   for (const name of ['grow', 'light']) {
-    await page.goto(root + '?scene=' + name);
+    await retry(root + '?scene=' + name);
     await page.waitForSelector('body.' + name + ':not([aria-busy]) nav button[aria-current]');
     await page.locator('#home').tap();
     await lot();
   }
   assert.deepEqual(errors, []);
-  console.log('Verified seven film numbers and names, both languages and direct links to Grow and Light.');
+  console.log('Verified', films.length, 'films, both languages, Grow and Light, including a failed load and retry for each.');
 } finally {
   await browser?.close();
   server.httpServer.close();

@@ -30,3 +30,31 @@ export function gameWait(page) {
     }
   };
 }
+
+// The built game never exposes this clock. The scene smoke test can
+// spend a long wait on simulation ticks, painting only sampled frames.
+export function filmWait(page) {
+  return async (condition, arg, seconds = 20) => {
+    const start = await page.evaluate(() => window.__omt.seconds);
+    // The same self-contained predicates used by gameWait. Check each
+    // substep so a brief contact or a curtain cue cannot be skipped.
+    const check = await page.evaluateHandle('(' + condition.toString() + ')');
+    try {
+      await page.waitForFunction(
+        ({ check, arg, start, seconds }) => {
+          const o = window.__omt;
+          for (let i = 0; i < 30; i++) {
+            if (check(arg)) return true;
+            if (o.seconds - start >= seconds) throw Error('Scene cue timed out: ' + check);
+            o.stepFilm();
+          }
+          return check(arg);
+        },
+        { check, arg, start, seconds },
+        { timeout: 90000 }
+      );
+    } finally {
+      await check.dispose();
+    }
+  };
+}

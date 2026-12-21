@@ -4,13 +4,15 @@ import { settings, storeSettings } from './kit/save';
 import { $, card } from './kit/hud';
 import { slate } from './kit/slate';
 import { scenes } from './scenes';
+import { openSet } from './kit/curtain';
 
 const want = new URLSearchParams(location.search).get('scene');
 const active = scenes.find(scene => scene.id === want || scene.number === want);
-if (want === 'grow') void import('./games/grow/scene');
-else if (want === 'light') void import('./games/light/scene');
-else if (active) void active.open();
-else void lot();
+void openSet(() => {
+  if (want === 'grow') return import('./games/grow/scene');
+  if (want === 'light') return import('./games/light/scene');
+  return active ? active.open() : lot();
+});
 
 async function lot() {
   const rows = await slate(scenes);

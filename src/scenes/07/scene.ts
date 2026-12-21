@@ -258,4 +258,4 @@ async function loadScene() {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-void loadScene();
+await loadScene();

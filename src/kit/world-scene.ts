@@ -139,13 +139,5 @@ export function worldScene(
       } else resize();
     });
   }
-  void run().catch((error) => {
-    console.error(error);
-    const retry = document.createElement('button');
-    retry.className = 'retry';
-    retry.setAttribute('aria-label', 'Retry');
-    retry.textContent = '↻';
-    retry.onclick = () => location.reload();
-    document.body.append(retry);
-  });
+  return run();
 }

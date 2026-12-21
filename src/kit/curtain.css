@@ -1,0 +1,30 @@
+/* Cover the empty HUD before even the entry module arrives. */
+.curtain body::before, body.tabletop::before {
+  content: '✦  ★  ✦';
+  position: fixed;
+  z-index: 100;
+  inset: -4vh 0 0;
+  display: grid;
+  place-items: center;
+  font: 700 min(8vh, 10vw) Georgia, serif;
+  color: #ffda87;
+  text-shadow: 0 3px 0 #7a3016, 0 4px 15px #230007;
+  background:
+    radial-gradient(ellipse at 50% 14%, transparent 10%, #150009ae 97%),
+    linear-gradient(transparent calc(100% - 3.6vh), #cd984c calc(100% - 3.6vh) calc(100% - 3.2vh), transparent calc(100% - 3.2vh)),
+    repeating-linear-gradient(93deg,#5e0c23 0,#91243b 2.6vw,#54051b 5.7vw,#310519 7.5vw,#5e0c23 9.5vw);
+  border-bottom: 1vh double #efc675;
+  box-shadow: 0 5px 32px #100205bd;
+  pointer-events: none;
+}
+/* Only the tabletop sets raise the fabric over a running first frame. */
+html:not(.curtain) body.tabletop::before {
+  transform: translateY(-106%);
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body.tabletop::before { transition: transform .96s cubic-bezier(.45,.04,.14,1), visibility 0s .96s; }
+}
+#modal.load-error .sheet { width: min(440px, 92vw); text-align: center; }
+.load-error h1 { font-size: clamp(21px, 3.5vh, 32px); margin-bottom: .9em; }
+.load-error .big { min-height: 48px; font-size: clamp(18px, 3vh, 25px); }

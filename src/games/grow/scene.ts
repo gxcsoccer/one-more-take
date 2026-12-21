@@ -9,7 +9,7 @@ import { landscape } from './land';
 import { levels } from './levels';
 import { paint } from './plant';
 
-worldScene('grow', levels.length, dt, async (initial, choose) => {
+await worldScene('grow', levels.length, dt, async (initial, choose) => {
   const art = await loadArt(initial);
   const ground = landscape(art);
   const hud = display(art, choose);
