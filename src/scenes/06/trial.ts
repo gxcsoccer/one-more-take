@@ -22,7 +22,7 @@ export class Trial {
     return ease((this.age - 2.45) / 0.6);
   }
   get volume() {
-    return Math.round(capacity * (1 - this.s.steam));
+    return Math.round(capacity * this.s.fill);
   }
   get seconds() {
     return this.elapsed;
@@ -46,7 +46,7 @@ export class Trial {
     const span = this.round === 'piston' ? 1.45 : this.round === 'melt' ? 1.5 : 60;
     const end = span * clamp((this.age - 0.28) / (this.round === 'piston' ? 1.45 : 2.15));
     // Keep the exposure repeatable on reload and on variable refresh
-    // displays. Sixty seconds of heat remove 30 mL from a 130 mL tray.
+    // displays. Sixty seconds of heat remove 30 mL from a 130 mL pool.
     while (this.elapsed + 1 / 60 <= end + 1e-8) {
       if (this.round === 'piston') {
         if (this.choice !== 2) this.machine.touch(4, this.choice === 0 ? -1 : 1, true);

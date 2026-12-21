@@ -105,10 +105,10 @@ export function apparatus(stage: Stage, load: Load) {
       colourIce(20 - 18 * s.ice);
       ice.visible = s.ice > 0;
       ice.scale.x = s.ice;
-      water.visible = s.ice < 1;
+      water.visible = s.ice < 1 && s.fill > 0;
       water.scale.x = 1 - s.ice;
-      water.scale.y = 1 - s.steam;
-      degrees(s.steam >= 1 - 1e-9 ? '—' : Math.round(s.water) + '°C');
+      water.scale.y = Math.max(1e-6, s.fill);
+      degrees(s.fill <= 1e-9 ? '—' : Math.round(s.water) + '°C');
     },
     measure() {
       const at = (model: typeof frame, key: string) => point(node(model, key));

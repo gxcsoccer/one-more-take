@@ -264,11 +264,13 @@ export function returnRig(stage: Stage) {
   );
   const mouth = attach(jaws, new T.Object3D());
   let iced = false,
+    spouting = false,
     heldByClaw = false;
   return {
     level: () => project(stage, float),
     points: () => ({
       iced,
+      spouting,
       hanging: heldByClaw,
       key: project(stage, pendant.bow),
       receiver: project(stage, mouth),
@@ -278,7 +280,9 @@ export function returnRig(stage: Stage) {
       pipe: pipe(),
     }),
     draw(p: Pose) {
-      liquid.scale.y = 1 - p.s.steam;
+      spouting = p.steam > 0.04;
+      liquid.visible = p.s.fill > 0;
+      liquid.scale.y = Math.max(1e-6, p.s.fill);
       liquid.position.y = 0.23 + 0.5 * gaugeDepth * liquid.scale.y;
       float.position.y = 0.23 + gaugeDepth * liquid.scale.y;
       rig.visible = p.homeward > 0;

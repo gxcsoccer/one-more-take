@@ -314,6 +314,7 @@ export class Trick {
     this.pulse(part, dir, sustained);
   }
   private pulse(part: Contact, dir: Direction, sustained: boolean) {
+    if (part === 3 && this.s.jug >= 0) return;
     if (this.returning && !sustained) {
       const j = this.journey;
       const helps =
@@ -391,7 +392,7 @@ export class Trick {
     }
     if (!this.playing) return;
     if (this.cue !== this.focus || (this.time - this.askAt >= 12 && this.idle >= 12)) this.ask();
-    if (!this.airPressed || this.s.lift < rim - 0.001) return;
+    if (this.s.jug >= 0 || !this.airPressed || this.s.lift < rim - 0.001) return;
     this.vent = this.time;
     this.sound('puff', -1);
     this.checksGap = !this.final && this.blocker === 'lake' && this.s.ice > 0;
@@ -506,6 +507,14 @@ export class Trick {
     this.machine.step(dt, this.resetting && this.age >= 0.42, rig);
     const before = this.s;
     this.s = this.machine.read();
+    // A timed take cannot run dry. An unhurried bench or rehearsal can.
+    if ((this.toy || this.mode === 'live') && this.s.steam >= 1 - 1e-9) {
+      this.machine.refill();
+      this.s = this.machine.read();
+      this.sign[3] = 0;
+      this.lastContact[3] = -100;
+    }
+    if (before.jug >= 0 && before.fill === 0 && this.s.fill > 0) this.sound('splash');
     if (before.ice < 1 && this.s.ice === 1) {
       this.frozen = this.time;
       this.sound('freeze');

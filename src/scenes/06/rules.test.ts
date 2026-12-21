@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Trick, takeDuration } from './rules';
-import { type Direction, type Part, temperatures } from '../../sim/hat';
+import { type Direction, type Part, pourStart, pourEnd, temperatures } from '../../sim/hat';
 import { Show } from './show';
 import { Hands, aim } from './hands';
 import type { Soundtrack } from './sounds';
@@ -136,6 +136,36 @@ describe('Free play and fingers', () => {
     pass(g, 13.18, h);
     expect(g.lookAgain).toBe(-1);
     expect(h.show.draw(g, 1 / 60, () => false).point).toBe(0);
+  });
+  it('tops up an empty pool from the jug once, without reheating under a resting finger', () => {
+    const sounds: string[] = [];
+    const g = new Trick((beat) => sounds.push(beat)),
+      h = input(g);
+    h.down(1, q.heat, q);
+    h.up(1);
+    h.down(2, q.parts[3], q);
+    pass(g, 69, h);
+    expect(g.s.boiling).toBe(true);
+    expect(g.s.fill).toBeGreaterThan(0);
+    expect(g.s.jug).toBe(-1);
+    pass(g, 0.81, h);
+    expect(g.s.fill).toBe(0);
+    expect(g.s.boiling || g.s.condensing).toBe(false);
+    expect(g.s.jug).toBeGreaterThan(0);
+    pass(g, (pourStart + pourEnd) / 2 - g.s.jug, h);
+    expect(g.s.fill).toBeCloseTo(0.5, 1);
+    expect(h.show.draw(g, 1 / 60, () => false).point).toBe(1);
+    expect(g.s.water).toBe(20);
+    pass(g, 6, h);
+    expect(g.s.fill).toBe(1);
+    expect(g.s.steam).toBe(0);
+    expect(g.s.water).toBe(20);
+    expect(g.s.jug).toBe(-1);
+    expect(g.playCount).toBe(1);
+    expect(sounds.filter((s) => s === 'splash')).toHaveLength(1);
+    h.up(2);
+    finger(g, 3, -1, 0.5);
+    expect(g.s.water).toBeLessThan(20);
   });
   it('counts distinct parts and offers the clap only after a real last lift and waits for a new tap', () => {
     const g = new Trick(),

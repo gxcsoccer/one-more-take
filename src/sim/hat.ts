@@ -24,6 +24,10 @@ export const capacity = 130; // mL at the start of a take
 // The whistle needs the vapour from 4 mL. The stronger stage flame
 // boils off 2 mL/s, so even a whole minute cannot empty the tray.
 export const whistleCharge = 4 / capacity;
+// The first water reaches the pool after the duck lifts and tips its jug.
+export const pourStart = 1.04,
+  pourEnd = 2.54,
+  jugDuration = 3.54;
 export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample';
 
 export class Machine {
@@ -34,6 +38,7 @@ export class Machine {
   private readonly hot = (7 * (273.15 + launchMark)) / (273.15 + ambient);
   private sheet = false;
   private exhaust = 0;
+  private jug = -1;
   private condensing = false;
   constructor() {
     this.reset();
@@ -41,6 +46,7 @@ export class Machine {
   reset(tray?: 'ice' | 'boiling' | 'return') {
     this.sheet = false;
     this.exhaust = 0;
+    this.jug = -1;
     this.condensing = false;
     this.accumulator = 0;
     this.strokes.fill(0);
@@ -51,9 +57,19 @@ export class Machine {
       this.sheet = true;
     } else if (tray === 'boiling') this.field.put(3, M.Water, 100);
   }
+  // Replace just the spent pool. Vent the last vapour so it cannot
+  // condense into the fresh water as a second, unearned refill.
+  refill() {
+    this.stop(3);
+    this.jug = 0;
+    this.exhaust = 0;
+    this.condensing = this.sheet = false;
+    this.field.put(3, M.Water, ambient);
+  }
   // A tap imparts a short pulse. Sustaining contact keeps the same source
   // applied. The tray also accepts heat at its two phase boundaries.
   touch(i: Part, dir: Direction, sustained = false) {
+    if (i === 3 && this.jug >= 0) return;
     this.pulse[i] = dir;
     this.strokes[i] = Math.max(this.strokes[i], sustained ? 0.09 : 0.86);
   }
@@ -77,6 +93,11 @@ export class Machine {
   private tick(i: Part, fan: boolean, rig: Rig) {
     const f = this.field;
     if (i === 3) {
+      if (this.jug >= 0) {
+        this.jug += dt;
+        if (this.jug >= jugDuration) this.jug = -1;
+        return;
+      }
       const heating = !fan && this.strokes[3] > 0 && this.pulse[3] > 0;
       if (!heating) this.separateVapour();
       this.condensing = !heating && this.exhaust > 0 && rig !== 'return';
@@ -161,6 +182,8 @@ export class Machine {
       water,
       condensing: this.condensing,
       steam,
+      jug: this.jug,
+      fill: this.jug < 0 ? 1 - steam : Math.max(0, Math.min(1, (this.jug - pourStart) / (pourEnd - pourStart))),
       boiling: water === 100 && steam < 1 - 1e-9 && this.strokes[3] > 0 && this.pulse[3] > 0,
       thickness,
       ice: this.sheet ? Math.min(1, thickness / 0.65) : thickness,

@@ -52,7 +52,7 @@ export function interviewSet(stage: Stage, load: Load, music: Soundtrack) {
   const suspended = attach(basin, new T.Group(), 0, 23.5, 0);
   const key = frozenKey(suspended);
   suspended.scale.setScalar(1.26);
-  const data = plaque(basin, v(0, 23.12, -3.68), 27.43, 11.24);
+  const data = plaque(basin, v(0, 24.91, -3.68), 27.43, 10.96);
   const volume = plaque(basin, v(0, 4.29, 6.64), 10.12, 4.07);
   const heater = prop(basin, load('heat'), 'Desk', v(-11.73, 0, 1.32));
   const source = node(heater, 'Key');
@@ -64,7 +64,7 @@ export function interviewSet(stage: Stage, load: Load, music: Soundtrack) {
     const loop = cast(tube, new T.TorusGeometry(3.56, 0.29, 8, 36), coil, 0, 0.82 * i);
     loop.rotation.x = Math.PI / 2;
   }
-  const vapour = clouds(basin);
+  const mist = condensation(basin);
   contactShadow(basin, 18, 15, 0);
 
   const trial = new Trial();
@@ -104,7 +104,7 @@ export function interviewSet(stage: Stage, load: Load, music: Soundtrack) {
       }
       source.position.z = -0.34 * Number(trial.seconds > 0 && !trial.finished);
       water.visible = s.thickness < 1;
-      water.scale.set(1 - s.thickness, 1 - s.steam, 1);
+      water.scale.set(1 - s.thickness, s.fill, 1);
       ice.visible = s.thickness > 0;
       ice.scale.x = s.thickness;
       temp(Math.round(s.water) + '°C');
@@ -134,7 +134,7 @@ export function interviewSet(stage: Stage, load: Load, music: Soundtrack) {
       trial.step(dt);
       if (!prev && trial.drop > 0) music.play('catch');
       show();
-      vapour(time, trial.round === 'boil' ? clamp(3 * trial.seconds) : 0);
+      mist(time, trial.round === 'boil' ? clamp(3 * trial.seconds) : 0);
       if (trial.finished && resolve) {
         resolve();
         resolve = undefined;
@@ -160,15 +160,32 @@ export function interviewSet(stage: Stage, load: Load, music: Soundtrack) {
     },
     photo() {
       return stage.nextFrame((canvas) => {
-        const c = stage.toClient(-16.54, 14.51, 16.46);
-        const top = stage.toClient(-16.54, 30.8, 16.46);
+        // Leave a border above the raised readings and below the volume.
+        const pool = trial.round === 'boil';
+        const c = stage.toClient(-16.54, pool ? 15.35 : 14.51, 16.46);
+        const top = stage.toClient(-16.54, pool ? 33.2 : 30.8, 16.46);
         return photograph(canvas, c.x / innerWidth, c.y / innerHeight, (2 * (c.y - top.y)) / innerHeight);
       });
     },
   };
 }
 
-function clouds(parent: T.Group) {
+// Faint heat ripples directly above the pool. Visible mist starts
+// farther out where the rising water vapour cools into droplets.
+function condensation(parent: T.Group) {
+  const ripple = canvasTexture(64, 128, (c) => {
+    c.strokeStyle = '#ffe9b2';
+    c.lineWidth = 4.2;
+    c.beginPath();
+    c.moveTo(32, 120);
+    c.bezierCurveTo(2, 79, 62, 52, 32, 8);
+    c.stroke();
+  });
+  const heat = [-4, -2.6, 0.1, 2.6, 4].map((x) => {
+    const s = attach(parent, new T.Sprite(new T.SpriteMaterial({ map: ripple, depthWrite: false })), x, 16.42, 1.28);
+    s.scale.set(1.6, 2.28, 1);
+    return s;
+  });
   const map = canvasTexture(64, 64, (c) => {
     const g = c.createRadialGradient(32, 32, 1, 32, 32, 31);
     g.addColorStop(0, '#fff');
@@ -177,19 +194,24 @@ function clouds(parent: T.Group) {
     c.fillStyle = g;
     c.fillRect(0, 0, 64, 64);
   });
-  const puffs = Array.from({ length: 32 }, () => {
+  const puffs = Array.from({ length: 24 }, () => {
     const sprite = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false }));
     parent.add(sprite);
     return sprite;
   });
   return (time: number, strength: number) => {
+    heat.forEach((s, i) => {
+      s.visible = strength > 0;
+      s.material.opacity = strength * (0.38 + 0.14 * Math.cos(i + time * 6));
+      s.scale.x = Math.sin(i * 3.4 + time * 7) * 1.74;
+    });
     puffs.forEach((s, i) => {
       const f = (time * 0.92 + i * 0.415) % 1;
       const side = i % 2 ? -1 : 1;
       s.visible = strength > 0;
-      s.material.opacity = 0.49 * strength * Math.sin(f * Math.PI);
-      s.position.set(side * (3 + f * 7 + 1.2 * Math.sin(f * 7 + i)), 14.24 + f * 3.72, 2.5 + 1.8 * Math.sin(i));
-      s.scale.setScalar(2.31 + f * 1.62);
+      s.material.opacity = 0.31 * strength * Math.sin(f * Math.PI);
+      s.position.set(side * (7.72 + f * 5.41 + 0.62 * Math.sin(f * 7 + i)), 17.76 + f * 1.32, 2.7 + Math.sin(i));
+      s.scale.setScalar(1.35 + f * 1.65);
     });
   };
 }

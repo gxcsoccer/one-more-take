@@ -1,5 +1,5 @@
 import { leapTime, recoil, returnTime, pointTime } from './rules';
-import { rim, travel, type Direction } from '../../sim/hat';
+import { jugDuration, rim, travel, type Direction } from '../../sim/hat';
 import { clamp, ease, initial, lerp } from './pose';
 import type { Trick } from './rules';
 
@@ -208,6 +208,18 @@ export class Show {
     if (game.arrow && game.toy) {
       p.point = ease((time % 3.5) / 0.35) * (1 - ease(((time % 3.5) - 1.12) / 0.46));
       p.dip = 1;
+    }
+    if (s.jug >= 0) {
+      // Reach over the brim, steady the wing during the pour, then
+      // fold it away. The jug handle follows this wing in world space.
+      const reach = ease(s.jug / 0.63) * ease((jugDuration - s.jug) / 0.65);
+      p.point = reach;
+      p.dip = -0.14;
+      p.look = 0;
+      p.jump = reach * (rim - p.deck);
+      p.excursion = 2.11 * reach;
+      p.peck = 0.29 * reach;
+      p.bounce = 0;
     }
     return p;
   }

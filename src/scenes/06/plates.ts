@@ -38,7 +38,6 @@ export function engravings(c: CanvasRenderingContext2D) {
     c.restore();
   }
   function labels(g: Trick, q: Positions, u: number) {
-    const y = q.vial.y + 222 * u;
     const signs = nameplates(q);
     const labelPart = (point: Point, tag: Point, key: string, edge: number) => {
       c.save();
@@ -53,8 +52,20 @@ export function engravings(c: CanvasRenderingContext2D) {
     };
     labelPart(q.parts[0], signs.ring, q.reverse ? 'hat.part5' : 'hat.part0', 63);
     if (!q.reverse) labelPart(q.parts[4], signs.piston, 'hat.part4', 31);
-    if (!q.reverse) plaque(q.vial.x, y, u, 115, t('hat.part1'));
-    else plaque(q.vial.x, y, u, 167, t('hat.hose'));
+    if (q.reverse?.spouting) {
+      // The hot gas is invisible. Point into the clear space below the mist.
+      const { x, y } = q.reverse.steam;
+      c.save();
+      c.strokeStyle = brass;
+      c.lineWidth = 3.2 * u;
+      c.beginPath();
+      c.moveTo(signs.column.x, signs.column.y);
+      c.lineTo(x + 9 * u, y - 43 * u);
+      c.stroke();
+      lamp(x + 9 * u, y - 43 * u, 5 * u, brass);
+      c.restore();
+    }
+    plaque(signs.column.x, signs.column.y, u, q.reverse ? 167 : 115, t(q.reverse ? 'hat.hose' : 'hat.part1'));
     plaque(q.mark.x - 219 * u, q.mark.y + 40 * u, u, 98, t('hat.part2'));
     const water = q.sign;
     const scaleX = water.x + 33 * u;
@@ -69,12 +80,19 @@ export function engravings(c: CanvasRenderingContext2D) {
     c.stroke();
     c.restore();
     plaque(scaleX, water.y + 92 * u, u, 106, t('hat.part3'));
-    plaque(scaleX, scaleY, u, 123, Math.round(capacity * (1 - g.s.steam)) + ' mL', '#bcfaff');
+    plaque(
+      scaleX,
+      scaleY,
+      u,
+      123,
+      (g.s.fill > 0 && g.s.fill * capacity < 0.5 ? '<1' : Math.round(capacity * g.s.fill)) + ' mL',
+      '#bcfaff'
+    );
     if (g.s.boiling && !g.underSteam) plaque(water.x, water.y - (q.reverse ? 236 : 326) * u, u, 132, t('hat.boil'));
     if (q.reverse?.iced)
       plaque(q.reverse.key.x, q.reverse.key.y - 85 * u, u, 114, Math.round(g.journey.temperature) + '°C', '#aff6ff');
-    plaque(q.heat.x, q.heat.y + 96 * u, u, 193, t('hat.source') + ' 100°C', cream, '#ffaf70');
-    plaque(q.cold.x, q.cold.y + 96 * u, u, 162, t('hat.sink') + ' 0°C', cream, '#73e7ff');
+    plaque(q.heat.x, q.heat.y + 96 * u, u, 128, t('hat.source'), cream, '#ffaf70');
+    plaque(q.cold.x, q.cold.y + 96 * u, u, 128, t('hat.sink'), cream, '#73e7ff');
   }
   // The same warm wisps travel in both directions. The blue source
   // receives energy from the part, never blows "cold" into it.

@@ -67,10 +67,12 @@ describe('A take without the rehearsal prompts', () => {
     expect(g.unlocked).toBeDefined();
     expect(g.rang).toBeUndefined();
   });
-  it('can reset even a fully boiled toy tray and both heated metals on the fan', () => {
+  it('can reset mid-pour with both metals heated and leaves the rehearsal pool full', () => {
     const g = new Trick();
-    finger(g, 3, 1, 76);
-    expect(g.s.steam).toBeCloseTo(1);
+    finger(g, 3, 1, 71);
+    expect(g.s.jug).toBeGreaterThan(0);
+    expect(g.s.fill).toBeGreaterThan(0);
+    expect(g.s.fill).toBeLessThan(1);
     for (const i of [4, 0] as const) g.contact(i, 1);
     g.lift();
     g.next();
@@ -78,6 +80,8 @@ describe('A take without the rehearsal prompts', () => {
     expect(g.mode).toBe('want');
     expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
     expect(g.s.steam).toBe(0);
+    expect(g.s.fill).toBe(1);
+    expect(g.s.jug).toBe(-1);
   });
 });
 describe('Return trick', () => {

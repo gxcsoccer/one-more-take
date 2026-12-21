@@ -174,7 +174,7 @@ export function effects(parent: HTMLElement) {
       c.font = '850 17px ui-rounded,system-ui';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(game.s.steam >= 1 - 1e-9 ? '—' : Math.round(vals[3]) + '°C', 0, 1);
+      c.fillText(game.s.fill <= 1e-9 ? '—' : Math.round(vals[3]) + '°C', 0, 1);
       c.restore();
     }
     if (!game.active && !game.holdingAir && !game.playback) return;
@@ -459,25 +459,26 @@ export function effects(parent: HTMLElement) {
         }
         if (p.steam > 0) {
           const { x, y } = r.steam;
-          // A second outlet on the boiler vents upwards into the feet.
-          // Its spreading cloud follows the kinematic arc back to the hat.
-          const feet = { x: q.belly.x, y: q.belly.y + 67 * u };
-          const base = { x: tray.x + 72 * u, y: q.surface.y + 6 * u };
-          for (let i = 0; i < 34; i++) {
-            const a = (i * 0.618 + t * 1.62) % 1;
-            const dx = (8 + 27 * a) * Math.cos(i * 2.6 + t * 4) * u;
-            const px = lerp(base.x, feet.x, a) + dx;
-            const py = lerp(base.y, feet.y, a) - 0.39 * Math.abs(feet.y - base.y) * a * (1 - a);
-            c.save();
-            c.globalAlpha = p.steam * Math.sin(a * Math.PI) * 0.58;
-            glow(px, py, (25 + 28 * a) * u, '#f4ffff');
-            c.restore();
-          }
-          for (let i = 0; i < 32; i++) {
+          // Only heat ripples near the exits. The first visible droplets
+          // form higher up, as the vapour mixes with cooler air.
+          const base = { x: tray.x + 31 * u, y: q.surface.y };
+          shimmer(r.steam, u, t, p.steam);
+          shimmer(base, u, t, p.steam);
+          const drift = clamp((base.x - q.belly.x + 48 * u) / (288 * u));
+          for (let i = 0; i < 22; i++) {
             const d = (i * 0.41 + t * 1.39) % 1;
             c.save();
-            c.globalAlpha = p.steam * Math.sin(d * Math.PI) * 0.67;
-            glow(x + Math.sin(d * 5 + i) * 45 * d * u, y - d * 206 * u, (35 + d * 51) * u, '#efffff');
+            c.globalAlpha = p.steam * Math.sin(d * Math.PI) * 0.46;
+            glow(x + Math.sin(d * 5 + i) * 54 * d * u, y - (101 + d * 102) * u, (25 + d * 40) * u, '#efffff');
+            // The second jet launches the duck. Keep the gap even when
+            // both feet are still low or have flown past the boiler.
+            c.globalAlpha *= 0.67;
+            glow(
+              base.x + (Math.cos(i + 6 * d) * (12 + 24 * d) - 107 * drift * d) * u,
+              base.y - (111 + 49 * d) * u,
+              (23 + 32 * d) * u,
+              '#f4ffff'
+            );
             c.restore();
           }
           sparks(q.brim, (a - 1.77) / 0.93, u * 2.6, gold, 29);
@@ -640,17 +641,32 @@ export function effects(parent: HTMLElement) {
     line(4 * u, ink, x - 16 * u, y - 7 * u, x - 8 * u, y, x - 16 * u, y + 7 * u);
     c.restore();
   }
+  function shimmer(at: Point, u: number, t: number, amount: number) {
+    c.save();
+    c.lineWidth = 2.3 * u;
+    c.strokeStyle = '#ffe6a9';
+    for (let j = -1; j <= 1; j++) {
+      const x = at.x + 19 * j * u,
+        y = at.y - 12 * u,
+        bend = Math.sin(t * 9 + j * 2) * 13 * u;
+      c.globalAlpha = amount * (0.29 + 0.14 * Math.sin(t * 6 + j));
+      c.beginPath();
+      c.moveTo(x, y);
+      c.bezierCurveTo(x - bend, y - 20 * u, x + bend, y - 35 * u, x, y - 59 * u);
+      c.stroke();
+    }
+    c.restore();
+  }
   function boiling(surface: Point, u: number, t: number) {
     c.save();
     for (let i = 0; i < 33; i++) {
       const phase = (t * (0.81 + (i % 5) * 0.09) + i * 0.429) % 1;
       const x = surface.x + (Math.sin(i * 4.53) * 81 + 7 * Math.sin(phase * 9.4)) * u;
-      const y = surface.y + u * (Math.cos(i * 11.39) * 31 - 62 * phase * phase);
+      const y = surface.y + u * (Math.cos(i * 11.39) * 25 + 13 - 21 * phase * phase);
       const radius = u * (4 + (i % 7) + phase * 6);
       c.globalAlpha = 0.83 * Math.sin(Math.PI * phase);
       arc(x, y, radius, white, 2.4 * u);
       dot(x - radius * 0.28, y - radius * 0.39, radius * 0.21, white);
-      if (i < 10) glow(x, y - 110 * u * phase, 46 * u, '#dffbff');
     }
     c.restore();
   }
@@ -709,8 +725,11 @@ export function effects(parent: HTMLElement) {
           if (motion && vals[i] < 18) coldMotes(a, t + i, u, power);
         }
       }
-      if (p.s.water > 29) heatHaze(tray, u, t, 0.43 * clamp((p.s.water - 29) / 64));
-      if (p.s.boiling) boiling(q.surface, u, t);
+      if (p.s.water > 29 && !p.steam && !p.s.boiling) heatHaze(q.surface, u, t, 0.43 * clamp((p.s.water - 29) / 64));
+      if (p.s.boiling) {
+        boiling(q.surface, u, t);
+        shimmer(q.surface, u, t, 0.92);
+      }
       if (!q.reverse && p.s.steam > 0) condenser(q, u, t, p.s.condensing);
       if (!q.reverse && p.s.ball < 12) {
         for (const side of [-1, 1])

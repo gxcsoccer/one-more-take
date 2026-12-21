@@ -6,6 +6,7 @@ import { returnRig } from './return';
 import { theatre } from './theatre';
 import { apparatus } from './machine';
 import { magician } from './magician';
+import { waterJug } from './jug';
 import { light } from './lighting';
 import { v, prop, node, shadow, project, align, bridge } from './props';
 import { rim } from '../../sim/hat';
@@ -44,6 +45,7 @@ export async function build(stage: Stage) {
   const rig = theatre(stage);
   const reverse = returnRig(stage);
   const duck = magician(stage, load);
+  const pour = waterJug(scene, duck.tip, node(machine.water, 'Surface'));
   const wings = [load('curtain'), load('curtain')];
   scene.add(...wings);
   wings[0].scale.set(-1.689, 1.482, 1);
@@ -130,6 +132,7 @@ export async function build(stage: Stage) {
       rig.draw(p);
       reverse.draw(p);
       duck.draw(p);
+      pour(p.s);
       follow.intensity = Math.max(3.8 * p.curtain, 1.27 * p.turn + 0.62 * p.applause);
       for (const [i, w] of wings.entries()) {
         w.visible = p.curtain > 0.001;

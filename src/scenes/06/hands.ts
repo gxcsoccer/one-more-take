@@ -3,6 +3,7 @@ import type { Positions } from './set';
 import type { Trick } from './rules';
 import type { Show } from './show';
 import type { Soundtrack } from './sounds';
+const contactDwell = 1 / 3; // seconds before a carried token starts applying heat
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const scale = (q: Positions) => distance(q.heat, q.cold) / 705;
@@ -33,6 +34,9 @@ export function nameplates(q: Positions) {
   const raised = piston.y < ring.y;
   return {
     ring: { x, y },
+    column: q.reverse?.spouting
+      ? { x: q.reverse.steam.x + 172 * u, y: q.reverse.steam.y - 57 * u }
+      : { x: q.vial.x, y: q.vial.y + 222 * u },
     piston: { x, y: raised ? Math.min(y - 64 * u, piston.y - 20 * u) : Math.max(y + 64 * u, piston.y + 24 * u) },
   };
 }
@@ -49,7 +53,7 @@ export function aim(at: Point, q: Positions): Hit {
   const signs = nameplates(q);
   if (box(signs.ring, 64, 24)) return 0;
   if (!q.reverse && box(signs.piston, 64, 24)) return 4;
-  if (box({ x: q.vial.x, y: q.vial.y + 222 * u }, 58, 24)) return 1;
+  if (box(signs.column, q.reverse ? 84 : 58, 24)) return 1;
   if (box({ x: q.mark.x - 219 * u, y: q.mark.y + 40 * u }, 49, 24)) return 2;
   if (q.reverse) {
     if (box(q.parts[0], 113, 131) || near(q.pin, 67)) return 0;
@@ -101,6 +105,10 @@ export class Hands {
     const key = h.hover;
     if (!this.game.active || h.spent) return;
     if (typeof key === 'number' || key === 'key') {
+      if (key === 3 && this.game.s.jug >= 0) {
+        this.reject(h, 'moving');
+        return;
+      }
       const other = [...this.active.values()].find((f) => f !== h && f.on === key && !f.spent);
       if (other) {
         this.reject(h, 'taken');
@@ -191,11 +199,11 @@ export class Hands {
         h.on = undefined;
       }
       if (!h.spent && !h.block) {
-        if (h.on === 'key' && !this.game.journey.ice) {
+        if ((h.on === 'key' && !this.game.journey.ice) || (h.on === 3 && this.game.s.jug >= 0)) {
           h.on = undefined;
           h.spent = true;
         } else if (typeof h.on === 'number' || h.on === 'key') this.game.contact(h.on, h.dir, true);
-        else if (h.on === undefined && this.game.time - h.since >= 1 / 3) this.apply(h);
+        else if (h.on === undefined && this.game.time - h.since >= contactDwell) this.apply(h);
       }
       const badge = this.feedback.find((f) => f.id === h.id);
       if (badge) {
@@ -213,14 +221,14 @@ export class Hands {
       if (h.hover === 'desk') this.reject(h, 'empty');
       // Only a direct tap may pulse on release. A dragged token must
       // already have settled, even on its last target.
-      else if (!h.carried || this.game.time - h.since >= 1 / 3) this.apply(h);
+      else if (!h.carried || this.game.time - h.since >= contactDwell) this.apply(h);
     }
     if (
       typeof h.on === 'number' &&
-      (cancel || (h.carried && h.on === 2) || (h.on === 3 && this.game.time - h.since > 1 / 3))
+      (cancel || (h.carried && h.on === 2) || (h.on === 3 && this.game.time - h.since > contactDwell))
     )
       this.game.machine.stop(h.on);
-    if (h.on === 'key' && (cancel || this.game.time - h.since > 1 / 3)) this.game.journey.stop();
+    if (h.on === 'key' && (cancel || this.game.time - h.since > contactDwell)) this.game.journey.stop();
     this.active.delete(id);
     if (!cancel && !this.held) {
       if (h.advancing) this.game.next();

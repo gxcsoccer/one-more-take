@@ -1,4 +1,4 @@
-// Play both languages through the seven pictures, using the visible controls.
+// Capture seven pictures per language (fourteen in all) with the visible controls.
 // In CI, stepFilm advances 1/30 s per simulation tick during waits and checks
 // each tick, skipping intermediate paints. Run without CI or OMT_HAT_CLOCK
 // to check real-time pacing and the animation between those pictures.
@@ -51,11 +51,33 @@ async function shoot({ page, root, shot, phase, omt }, language) {
       await page.mouse.up();
     }
   }
-  const next = async () => {
+  const next = async (mode, reel, done) => {
     await wait(() => window.__omt.stage.arrow);
     await after(0.59);
     assert(await omt('o.pose.arrow && o.grips.slate'));
+    // Pause on release, before the next paint. Inspect the checkpoint in
+    // this event too, so a later animation tick cannot mask a stale save.
+    const snapshot = await page.evaluateHandle((sampled) => {
+      const result = {};
+      window.addEventListener(
+        'pointerup',
+        () => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+          const o = window.__omt;
+          Object.assign(result, { mode: o.stage.mode, reel: o.saved.reel, paused: o.paused, done: o.stats.done });
+          // On a slow GPU the reporter can already be under the finger
+          // when Chrome delivers the compatibility click on this touch.
+          if (sampled && o.stage.mode === 'press') o.stepFilm();
+        },
+        { once: true }
+      );
+      return result;
+    }, sampled);
     await tap('clap');
+    const paused = mode !== 'press'; // Escape is inactive in the interview.
+    assert.deepEqual(await snapshot.jsonValue(), { mode, reel, paused, done });
+    await snapshot.dispose();
+    if (paused) await page.locator('.shoot-resume').tap();
   };
   const solve = async () => {
     await apply(3, -1, () => window.__omt.pose.s.ice === 1);
@@ -86,7 +108,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await wait(() => window.__omt.stage.arrow);
   await after(0.74);
   await mode('toy');
-  await next();
+  await next('clear', 'rehearsal', 0);
   await mode('clear');
   await mode('want');
   assert.equal(await omt('o.stage.rang||o.stage.unlocked'), false);
@@ -94,7 +116,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   assert.equal(await omt('o.stage.obstacle'), 'lake');
   await solve();
   await mode('bow');
-  await next();
+  await next('reset', 'rehearsal', 0);
   await mode('ready');
   await after(0.69);
   assert.equal(await omt('o.stage.remaining'), 60);
@@ -124,7 +146,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   assert((await omt('o.pose.earned')) > 2);
   assert((await omt('o.stage.lamps')) > 0);
   await frame('hat-crown');
-  await next();
+  await next('change', 'return', 1);
   await mode('return');
   await leg('grip');
   assert.equal(await omt('o.saved.reel'), 'return');
@@ -153,18 +175,8 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     await apply(2, -1, () => window.__omt.stage.leg === 'home');
     await wait(() => window.__omt.stage.arrow);
     assert.equal(await omt('o.pose.bow'), 1);
-    if (!slipped) {
-      // Precisely between the clapper release and the next paint. This
-      // used to leave a live plan attached to a homeTake checkpoint.
-      await page.evaluate(() => {
-        window.addEventListener(
-          'pointerup',
-          () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })),
-          { once: true }
-        );
-      });
-    }
-    await next();
+    if (slipped) await next('change', 'homeTake', 1);
+    else await next('plan', 'plan', 2);
   }
   await returnHome(true);
   await mode('ready');
@@ -174,10 +186,8 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await after(1.12);
   assert(await omt('o.stage.running && !o.pose.point'));
   await returnHome();
-  assert.equal(await omt('o.paused'), true);
   assert.equal(await omt('o.saved.reel'), 'plan');
   assert.equal(await omt('o.stats.done'), 2);
-  await page.locator('.shoot-resume').tap();
   await mode('plan');
   assert((await omt('o.stage.homeScore')) > 0);
   const stamp = async (part, dir) => {
@@ -239,15 +249,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await leg('boil');
   await leg('sail');
   await leg('home');
-  // On a slow GPU the first interview may already be in the DOM when
-  // Chrome sends the compatibility click for the last canvas touch.
-  // Force that ordering once. The clapper sits over answer B on a 4:3 iPad.
-  if (sampled) {
-    await page.evaluate(() => {
-      window.addEventListener('pointerup', () => window.__omt.stepFilm(), { once: true });
-    });
-  }
-  await next();
+  await next('press', 'press', 3);
   await phase('quiz');
   assert.equal(await omt('o.interview.state'), 'asking', 'the clapper must never answer a reporter');
   assert.equal(await omt('o.interview.attempts'), 0);
@@ -318,6 +320,6 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   console.log(
     'Hat passed',
     language,
-    'Manual claps, interrupted take, same-frame pause, plan reload, retake, press, notebook and replay.'
+    'Manual claps, interrupted take, six release-time pauses, plan reload, retake, press, notebook and replay.'
   );
 }

@@ -188,7 +188,7 @@ const en: Dict = {
   'hat.press.outZero': 'The ice loses heat and stays at 0°C.',
   'hat.press.inUp': 'The ice gains heat and the temperature rises.',
   'hat.press.outDown': 'The ice loses heat and the temperature falls.',
-  'hat.press.boil': 'The tray is heated. Nothing spills or leaks. Which explanation fits both readings?',
+  'hat.press.boil': 'The pool is heated. Nothing spills or leaks. Which explanation fits both readings?',
   'hat.press.boil.photo': 'Water becomes vapour',
   'hat.press.boil.why': 'Both readings were 100°C. As the water boiled, 30 mL of liquid water changed into water vapour.',
   'hat.press.boil.seen': 'Compare both temperatures, then compare the volumes of liquid water.',
