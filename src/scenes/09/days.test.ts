@@ -252,6 +252,30 @@ describe('Night shoot', () => {
     wait(c, 13);
     expect(c.night!.missed).toBe(true);
   });
+  it.each([1, 4, 11, 31])('shows the shutter for a half-ring lift with %i pointer samples', (steps) => {
+    for (const food of [3, 4]) {
+      const c = dawn();
+      wait(c, 62);
+      c.plant.store = food;
+      c.down('stem', zero);
+      const start = c.grip!.anchor;
+      for (let i = 1; i <= steps; i++) {
+        const delta = { x: (20 * i) / steps, y: (-257 * i) / steps };
+        c.drag(delta, { x: start.x + delta.x, y: start.y + delta.y });
+        c.update(dt, true);
+      }
+      c.up();
+      expect(c.plant.store).toBeLessThan(0.08);
+      expect(c.shootable).toBe(food === 4);
+      expect(c.stranded).toBe(food === 3);
+      expect(c.pointAt).toBe(food === 3 ? 'seeds' : undefined);
+      if (food === 4) {
+        tap(c, 'camera');
+        wait(c, 4);
+        expect(c.night!.missed).toBe(true);
+      }
+    }
+  });
   it('shows one empty-frame preview without spending seeds, and points out an unaffordable climb', () => {
     const c = dawn();
     wait(c, 62);

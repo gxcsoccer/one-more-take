@@ -18,9 +18,10 @@ import { matchedProngs, summer } from './noon';
 import { morning, type Cutting } from './continuity';
 export type Day = 1 | 2 | 3;
 export const portrait = { x: 20, y: -177 };
-// Dimensions of the drawn brackets in Grow's coordinates. The stem
-// cannot overshoot the other three edges, even on a diagonal pull.
-export const moonFrame = { halfHeight: 117, inset: 39, lift: 12 };
+// Measure the face down to the chin inside the ring of seeds. The
+// outer seeds can cross the lower bracket without hiding the smile.
+// The stem cannot overshoot the other edges, even on a diagonal pull.
+export const moonFrame = { halfHeight: 117, inset: 26, lift: 12 };
 export const pinch = 46;
 export const daylight = 60;
 const evening = 12;
