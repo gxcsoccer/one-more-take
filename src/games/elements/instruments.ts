@@ -301,3 +301,43 @@ export function sequence(c: Brush, art: Art, icons: string[], active: number, y 
   }
   c.restore();
 }
+
+export function advanceButton(c: Brush, at: Point, age: number) {
+  const { x, y } = at;
+  c.save();
+  glow(c, x, y, 98, '255,188,61', 0.35);
+  dot(c, '#172e40', x, y + 5, 51);
+  dot(c, '#ffda60', x, y, 47);
+  arc(c, x, y, 48, '#fff1a3', 3);
+  const beat = (age * 0.82) % 1;
+  arc(c, x, y, 50 + beat * 13, 'rgba(255,242,160,' + (1 - beat) * 0.7 + ')', 3);
+  c.translate(x, y);
+  c.strokeStyle = '#183043';
+  c.lineJoin = c.lineCap = 'round';
+  c.lineWidth = 8;
+  c.beginPath();
+  c.moveTo(-21, 0);
+  c.lineTo(21, 0);
+  c.moveTo(4, -18);
+  c.lineTo(22, 0);
+  c.lineTo(4, 18);
+  c.stroke();
+  c.restore();
+}
+export function liftCue(c: Brush, art: Art, x: number, y: number, age: number) {
+  const f = (age * 1.5) % 1;
+  c.save();
+  c.translate(x, y);
+  dot(c, '#143b42ed', 0, 0, 54);
+  arc(c, 0, 0, 53, '#9cffc0', 3);
+  c.strokeStyle = '#afffcc';
+  c.lineWidth = 5;
+  c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(-15, -23 - 5 * f);
+  c.lineTo(0, -37 - 5 * f);
+  c.lineTo(15, -23 - 5 * f);
+  c.stroke();
+  art.draw(c, 'hand', -4, 5 - 18 * f, 0.56, 0.56, 1 - f * 0.4);
+  c.restore();
+}

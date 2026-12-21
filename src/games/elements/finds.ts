@@ -1,5 +1,6 @@
 import type { WorldFind } from '../../kit/world-finds';
 import type { Lab, Point } from '../../sim/elements/lab';
+import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Cups, Mixing, Sources } from '../../sim/elements/compare';
@@ -29,6 +30,11 @@ function choices(p: Lab): Find[] {
           ['above', { x: 477, y: 232 }],
           ['below', { x: 477, y: 450 }],
         ];
+  if (p instanceof Expand)
+    return [
+      ['ring', p.hotPlate],
+      ['ball', p.level.ring],
+    ];
   if (p instanceof Mixing) return p.level.feeds.map((f) => ['inlet' + f.temp, f.valve]);
   if (p instanceof Cups) return p.level.items.map((a, i) => [i === 2 ? 'small-copper' : a.id, a.at]);
   if (p instanceof Sources)
@@ -59,7 +65,10 @@ function choices(p: Lab): Find[] {
 
 function drawPicture(c: Brush, a: Art, id: string, earned: boolean) {
   const tint = earned ? '#afffe0' : '#c5d4d9';
-  if (id.startsWith('inlet')) {
+  if (id === 'ring') {
+    a.draw(c, 'ring-back', 0, 0, 0.2);
+    a.draw(c, 'ring-front', 0, 0, 0.2);
+  } else if (id.startsWith('inlet')) {
     const t = Number(id.slice(5));
     c.save();
     c.fillStyle = t === 38 ? '#ffbf4b' : t === 58 ? '#ed7430' : '#d94036';

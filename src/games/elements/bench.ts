@@ -1,4 +1,5 @@
 import { number } from './instruments';
+import { Expand } from '../../sim/elements/expand';
 import { IceLab } from '../../sim/elements/bridge';
 import { Sources, Cups, Mixing } from '../../sim/elements/compare';
 import { Delivery } from '../../sim/elements/sort';
@@ -203,7 +204,10 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     art.draw(c, 'hand', q.x + 7, q.y + 10 * Math.sin(phase * 4), 1, 1, 1 - smooth((phase - 1.5) * 2));
     return;
   }
-  const prompt = p instanceof IceLab || p instanceof Sources || p instanceof Cups || p instanceof Mixing ? 2.2 : 10;
+  const prompt =
+    p instanceof IceLab || p instanceof Sources || p instanceof Cups || p instanceof Mixing || p instanceof Expand
+      ? 2.2
+      : 10;
   const t = p.age - p.introduction;
   if (t < 3.25) {
     const progress = smooth((t - 0.54) / 1.8) * Math.max(0, points.length - 1);

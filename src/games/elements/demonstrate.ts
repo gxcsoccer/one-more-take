@@ -1,4 +1,5 @@
 import { Cups, Mixing, Sources } from '../../sim/elements/compare';
+import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Air } from '../../sim/elements/air';
@@ -72,6 +73,10 @@ function preview(p: Lab, i: number): Move[] {
     if (!p.down(a)) throw Error('Unreachable preview gesture');
     if (b) p.move(b);
     p.up();
+  }
+  if (p instanceof Expand) {
+    p.stage = 1;
+    return [press(i ? p.level.ring : p.hotPlate, 1.34, 0.53)];
   }
   if (p instanceof Mixing) return [press(p.level.feeds[i].valve, 1.5, 0.33)];
   if (p instanceof Cups) return [inspect(p, i)];

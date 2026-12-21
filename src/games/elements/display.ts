@@ -1,3 +1,4 @@
+import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Cups, Mixing, Sources } from '../../sim/elements/compare';
@@ -77,7 +78,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
     draw(c: Brush, p: Lab, v: View, finds: WorldFind[]) {
       const [value, target] = p.comparison;
       const percent = p instanceof Sources || p instanceof Bridge,
-        peak = p instanceof Forge && !!p.level.statue;
+        peak = p instanceof Expand || (p instanceof Forge && !!p.level.statue);
       const label = peak
         ? value + ' / ≤' + target + '°C'
         : value + ' / ' + target + (percent ? '%' : p instanceof Cups || p instanceof Mixing ? ' ml' : '');
@@ -93,13 +94,15 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
                 target,
                 max: percent
                   ? 100
-                  : peak
-                    ? 60
-                    : p instanceof Cups
-                      ? p.supply
-                      : p instanceof Mixing
-                        ? p.capacity
-                        : undefined,
+                  : p instanceof Expand
+                    ? 100
+                    : peak
+                      ? 60
+                      : p instanceof Cups
+                        ? p.supply
+                        : p instanceof Mixing
+                          ? p.capacity
+                          : undefined,
                 drawItem(ctx) {
                   icon(ctx, art, 1, p);
                   ctx.fillStyle = '#fff4cd';
