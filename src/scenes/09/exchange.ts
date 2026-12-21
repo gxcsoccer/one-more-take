@@ -113,16 +113,17 @@ export function exchange(parent: T.Group, vein: (l: Leaf, f: number) => T.Vector
   return (c: CloseUp) => {
     const heat = c.heat;
     const first = c.plant.leaves.find((l) => l.lit && l.wet && l.open === 1);
-    const mark = first ? vein(first, 0.93) : new T.Vector3();
+    const mark = vein(first ?? c.plant.leaves[0], 0.93);
     // The room supplies the gas. The beam stays above the blade while
     // the bubbles and their label approach it from below.
-    mark.y -= 4.2;
+    mark.y -= 6.55;
     mark.x -= 3.1;
     mark.z += 4;
     const since = c.time - c.firstAir;
     const show = !!first && c.day === 1 && c.firstAir >= 0 && c.photo === undefined;
     label(mark, show && since < 3.5);
-    carbon(mark, show && since > 4.2 && since < 9.4);
+    const dawn = c.day === 2 && c.photo === undefined && (c.firstTouch === undefined || c.active < 3.8);
+    carbon(mark, dawn || (show && since > 4.2 && since < 9.4));
     for (const [i, leaves] of clusters.entries())
       for (const [j, { bubble, mist }] of leaves.entries()) {
         const l = c.plant.leaves[i];

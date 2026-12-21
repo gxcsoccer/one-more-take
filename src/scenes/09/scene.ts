@@ -3,21 +3,21 @@ import './scene.css';
 import * as T from 'three';
 import { t } from '../../i18n';
 import { $, chrome, playHud } from '../../kit/hud';
-import { opening } from '../../kit/cards';
 import { node, project } from '../../kit/props/tabletop';
 import { Stage } from '../../kit/stage';
 import { Clapper } from '../../kit/props/clapper';
+import { guidanceClock } from '../../kit/guidance';
 import { viewfinder } from '../../kit/props/wings';
 import { audioBus } from '../../kit/audio';
 import { Album } from '../../kit/album';
-import { book, fresh, id, recordPair, status } from './progress';
-import { closing } from './press';
+import { book, fresh, id, recordPair, replay } from './progress';
+import { closing, confirmTake, openShoot } from './press';
 import { ShootDays, interviewSet, type Phase } from './shoot';
-import { handleDay, moonFrame, type Day } from './days';
+import { handleDay, firstFrame, moonFrame, type Day } from './days';
 import { elbow, focusProps } from './focus';
 import { settings } from '../../kit/save';
 import { clamp, dist, smooth, tip, type Point } from '../../sim/grow';
-import { CloseUp, bud, drinking, type Role } from './take';
+import { type CloseUp, bud, drinking, type Role } from './take';
 import { centre, interviewView, intoAir, intoGlass, scale, screen, shot, soil, stem } from './space';
 import { loadProps } from './props';
 import { greenhouse } from './set';
@@ -45,7 +45,15 @@ let reel = new Album(id, film.run, 'plant.album');
 let shoot = new ShootDays(film, reel);
 let phase: Phase = 'intro';
 let press: ReturnType<typeof closing> | undefined;
-let c = new CloseUp(handleDay(film.done + 1), film.plant);
+let c = shoot.actor(handleDay(film.done + 1));
+let clock: ReturnType<typeof guidanceClock> | undefined;
+function setActor(actor: CloseUp) {
+  clock?.dispose();
+  c = actor;
+  clock = guidanceClock();
+  clock.pause(paused);
+  c.guide = clock;
+}
 let elapsed = 0;
 let then = 0;
 let openingCard = () => {};
@@ -64,6 +72,7 @@ function pause(on: boolean) {
   if (phase !== 'live') return;
   resetHand();
   paused = on;
+  clock?.pause(paused);
   sound.mute(on);
   hud.paused(paused);
   then = performance.now();
@@ -72,13 +81,13 @@ function pause(on: boolean) {
 function take(day: Day) {
   resetHand();
   phase = 'live';
-  c = new CloseUp(day, film.plant);
+  setActor(shoot.actor(day));
   then = performance.now();
   label();
 }
 function restart() {
   press?.close();
-  film = fresh(Math.max(Date.now(), film.run + 1));
+  film = replay(film);
   reel = new Album(id, film.run, 'plant.album');
   shoot = new ShootDays(film, reel);
   book.write(film);
@@ -110,6 +119,10 @@ async function start() {
   const [models] = await Promise.all([loadProps(stage), finder.load, slate.dress(), stage.dress(false)]);
   const light = greenhouse(stage, models);
   const corner = finder.frame.children[2];
+  const rail = new T.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  finder.frame.traverse((m) => {
+    if (m instanceof T.Mesh) m.material = rail;
+  });
   const blink = new T.MeshBasicMaterial({
     color: 0xffeaca,
     transparent: true,
@@ -123,7 +136,7 @@ async function start() {
   const flower = star(world, models['plant-flower']);
   const crewStand = new T.Group();
   world.add(crewStand);
-  const cast = crew(crewStand, models);
+  const cast = crew(crewStand, models, stage.camera.position);
   const matte = document.createElement('div');
   matte.className = 'plant-matte';
   matte.hidden = true;
@@ -132,7 +145,9 @@ async function start() {
   const focusOn = focusProps(world, models['plant-loupe']);
   const grow = fibres(world);
   const answer = gestures(stage, world, models['plant-drip'], $('hud'));
-  const print = rushes(stage, world, models['heat-photo']);
+  const print = rushes(stage, world, models['heat-photo'], (actor, src) => {
+    if (actor === c && phase === 'live') shoot.expose(actor, src);
+  });
   const ground = earth(world);
   const flow = sap(world, models['plant-drip'], leaves.vein, flower.kernel);
   const gaze = new T.Vector2();
@@ -147,6 +162,8 @@ async function start() {
         enter(mode) {
           resetHand();
           if (phase === 'live' || phase === 'intro') c = interviewSet(film.plant!);
+          clock?.dispose();
+          clock = undefined;
           phase = mode;
           hud.update(false, false, 2, 3, '');
           then = performance.now();
@@ -161,7 +178,7 @@ async function start() {
     return press;
   }
   openingCard = () =>
-    opening(id, book.checkpoint, status()?.done ?? 0, 4, (saved) => {
+    openShoot((saved) => {
       if (!saved) restart();
       else if (saved.done === 3) reporters().intro();
       else take(handleDay(saved.done + 1));
@@ -222,6 +239,10 @@ async function start() {
     if (c.heat && near(m.sun, 5.65)) return { role: 'sun' };
     if (c.heat && (near(m.parasol, 4.81) || stage.hit(q.x, q.y, cast.flyer.visible ? cast.flyer : cast.canopy)))
       return { role: 'shade' };
+    if (c.heat) {
+      const nearest = m.leaves.reduce((n, v, i) => (dist(v, q) < dist(m.leaves[n], q) ? i : n), 0);
+      if (near(m.leaves[nearest], 3.32)) return { role: 'leaf', side: p.leaves[nearest].side, blade: nearest };
+    }
     if (c.elbow > 0.12 && near(m.kink, 4.13)) return { role: 'kink' };
     if (m.umbrella && c.flight > 2.39 && (near(m.umbrella, 3.9) || stage.hit(q.x, q.y, cast.flyer)))
       return { role: 'umbrella' };
@@ -293,7 +314,6 @@ async function start() {
     owner = e.pointerId;
     const q = at(e);
     const hit = pick(q);
-    if (hit.role !== 'slate') shoot.repeatUntil = -1;
     c.down(hit.role, q, hit.side, hit.handle, hit.blade);
     if (hit.role === 'print' && hit.side) print.zoom(hit.side - 1, elapsed);
     else print.putBack();
@@ -310,20 +330,38 @@ async function start() {
     else if (owner === undefined && e.pointerType === 'mouse')
       board.style.cursor = pick(at(e)).role === 'table' ? 'default' : 'grab';
   });
+  function clap(confirmed = false) {
+    const next = shoot.clap(c, confirmed);
+    if (next === 'confirm') {
+      // The modal owns focus. Keep the current day and the hand's
+      // demonstration still until either answer, including Escape.
+      paused = true;
+      clock?.pause(true);
+      sound.mute(true);
+      confirmTake((yes) => {
+        paused = false;
+        sound.mute(false);
+        clock?.pause(false);
+        then = performance.now();
+        if (yes) clap(true);
+        else label();
+      });
+    } else if (next) {
+      setActor(next);
+      then = performance.now();
+      label();
+    }
+  }
   function lift(e: PointerEvent) {
     fingers.delete(e.pointerId);
     if (owner !== e.pointerId) return;
     if (e.type === 'pointerup') move(at(e));
-    const replay = e.type === 'pointerup' && c.grip?.role === 'slate' && !c.grip.moved && fingers.size === 0;
+    const tappedSlate = e.type === 'pointerup' && c.grip?.role === 'slate' && !c.grip.moved && fingers.size === 0;
     c.up(e.type !== 'pointerup');
-    if (replay) {
-      const next = shoot.clap(c);
-      if (next) {
-        c = next;
-        then = performance.now();
-        label();
-      }
-    }
+    // A day-one shutter fires on release, between animation frames.
+    // Expose that frame here, even if the tab closes before the next one.
+    if (shoot.commit(c)) draw(0);
+    if (tappedSlate) clap();
     owner = undefined;
     board.style.cursor = 'default';
   }
@@ -364,11 +402,22 @@ async function start() {
     const push = reduced.matches ? 0 : smooth(c.shot / 0.97) * (1 - smooth((c.shot - 2.1) / 1.31));
     const extra = c.day === 1 ? 0 : Math.max(6, focus.y - 31);
     const peek = reduced.matches ? Number(c.preview > 0.5) : c.preview;
+    const seeds = c.hungryPreview && peek > 0;
+    const lens = seeds ? flower.root.position.clone() : focus;
+    const curl = live && !c.testing && !seeds && !c.preview ? (c.heat?.detail ?? 0) : 0;
+    const close = reduced.matches ? Number(curl > 0.51) : curl;
+    const blade = close && c.heat ? stem(p.leaves[c.heat.example].joint) : undefined;
+    if (blade && c.heat) {
+      blade.x -= p.leaves[c.heat.example].side * 3.24;
+      blade.y += 0.91;
+    }
     const interviewing = phase === 'quiz' || phase === 'wrap';
     stage.reframe((a) =>
       interviewing
         ? interviewView(a, centre(tip(c.plant.shoots[0].path)))
-        : shot(a, Math.max(peek, push * (c.night ? 0.85 : 1)), focus, extra)
+        : blade
+          ? shot(a, close, blade, extra * (1 - close))
+          : shot(a, Math.max(peek, push * (c.night ? 0.85 : 1)), lens, extra)
     );
     crewStand.visible = !interviewing;
     const look = c.grip?.at;
@@ -398,7 +447,9 @@ async function start() {
       // Keep the red surface itself at least 64 CSS pixels across.
       const edge = cast.trigger.localToWorld(new T.Vector3(1.11, 0, 0));
       const size = dist(toScreen(cast.trigger), screen(stage, edge));
-      cast.trigger.scale.multiplyScalar(Math.max(1, 34 / Math.max(1, size)));
+      // Both setups use the same projected shutter, independent of zoom.
+      const target = clamp(window.innerHeight * 0.055, 31, 39);
+      cast.trigger.scale.multiplyScalar(target / Math.max(1, size));
     }
     if (live) answer(c, reduced.matches, marks());
     if (previous !== c) {
@@ -449,27 +500,38 @@ async function start() {
       else play('shrink', 1.18);
     }
     const next = c.photo !== undefined;
-    const badge = next ? '➜' : c.time < shoot.repeatUntil ? '↻ ?' : '↻';
+    const badge = next ? '➜' : '↻';
     if (badge !== replayBoard) {
       slate.paint(badge);
       replayBoard = badge;
     }
-    const called = c.time - c.clap < 0.95 || next || c.time < shoot.repeatUntil;
+    const called = c.time - c.clap < 0.95 || next;
     slate.update(dt, c.time, live, called);
     boardCentre = slate.lay(0.16 + 0.23 * (1 - smooth((c.shot - 3.6) / 0.64)));
     finder.frame.position.copy(focus);
     print.wall(reel.takes, live ? c.day : 4, elapsed);
     const peg = shoot.change?.from === c.day ? smooth(shoot.change.age / 1.06) : 0;
     const shutter = print.update(c, flower.root.position, reduced.matches, () => play('clap', 1.49), peg);
-    finder.frame.visible = live && !c.testing && c.shot < 1.36 && !shutter;
-    const breath = 0.065 * Math.sin(c.time * 3.4);
-    const half = moonFrame.halfHeight * scale;
-    finder.frame.scale.set(c.night ? 3.25 : 1.93 + breath, c.night ? half / radius : 1.93 + breath, 1.93);
+    finder.frame.visible =
+      live &&
+      !seeds &&
+      !c.testing &&
+      (!c.night?.missed || peek > 0) &&
+      (!c.heat || c.ready || peek > 0) &&
+      c.shot < 0 &&
+      !shutter;
+    const crop = c.night ? moonFrame : firstFrame;
+    finder.frame.scale.set((crop.halfWidth * scale) / radius, (crop.halfHeight * scale) / radius, 1.93);
     matte.hidden = peek <= 0;
     if (!matte.hidden) {
-      const a = toScreen(finder.frame.children[0]);
-      const b = toScreen(finder.frame.children[2]);
+      const a = seeds
+        ? screen(stage, lens.clone().add(new T.Vector3(-9.6, 9.6, 0)))
+        : toScreen(finder.frame.children[0]);
+      const b = seeds
+        ? screen(stage, lens.clone().add(new T.Vector3(9.6, -9.6, 0)))
+        : toScreen(finder.frame.children[2]);
       Object.assign(matte.style, {
+        borderRadius: seeds ? '50%' : '0',
         left: a.x + 'px',
         top: a.y + 'px',
         width: b.x - a.x + 'px',
@@ -477,10 +539,13 @@ async function start() {
         opacity: String(peek),
       });
     }
-    const low = c.night?.moonUp && c.belowFrame && !c.night.missed;
+    const low = c.belowFrame && (c.day === 1 ? c.canPose : c.night?.moonUp && !c.night.missed);
     // The right lower corner sits under the flower, opposite the moon.
     corner.scale.setScalar(low ? 2.1 : 1.5);
-    blink.color.set(low ? 0xff8b3c : 0xffeaca);
+    const waiting = c.night && !c.night.moonUp;
+    rail.color.set(waiting ? 0x9dbfe9 : 0xffeaca);
+    rail.opacity = waiting ? 0.69 : 0.86;
+    blink.color.set(low ? 0xff8b3c : rail.color);
     blink.opacity = low && !reduced.matches ? 0.64 + 0.36 * Math.sin(c.time * 6.1) : 0.86;
     const flash = 1 - smooth(Math.abs(c.shot - 1.49) / 0.31);
     stage.renderer.toneMappingExposure = 1.025 - 0.135 * c.dark + (reduced.matches ? 0 : flash * 0.25);
@@ -502,7 +567,7 @@ async function start() {
         play('wake', 0.8);
       }
       draw(dt);
-      if (phase === 'live') shoot.develop(c, print.still(), fingers.size > 0);
+      if (phase === 'live' && print.settled) shoot.hang(c);
     }
     requestAnimationFrame(frame);
   }
@@ -550,6 +615,9 @@ async function start() {
           frameHeight: c.night?.height ?? -c.frame.y,
           direction: c.pointAt,
           preview: c.preview,
+          inspectingSeeds: c.hungryPreview,
+          count: c.tally?.slot,
+          short: !!c.tally?.shake,
           low: c.belowFrame,
           stranded: c.stranded,
           slate: replayBoard,
@@ -561,6 +629,11 @@ async function start() {
           budget: c.keep,
           dark: c.dark,
           heat: c.heat && {
+            age: c.heat.age,
+            detail: c.heat.detail,
+            firstWilt: c.heat.firstWilt,
+            example: c.heat.example,
+            suggest: c.heat.suggest(p),
             shade: c.heat.shaded,
             plan: c.heat.plan,
             fork: c.heat.fork,
@@ -575,6 +648,10 @@ async function start() {
           elbow: c.elbow,
           bank: c.night?.bank,
           clock: c.night?.clock,
+          braked: c.night?.braked,
+          nightCue: c.nightCue,
+          active: c.active,
+          idle: c.idle,
           moon: c.night?.moonUp,
           failed: c.night?.missed,
           pose: c.exposure?.pose,

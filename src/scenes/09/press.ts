@@ -1,14 +1,35 @@
 import * as T from 'three';
 import { lang, t } from '../../i18n';
 import type { Album } from '../../kit/album';
-import { answerMarks, clock, firstAnswers, wrap as newspaper } from '../../kit/cards';
-import { closeCard } from '../../kit/hud';
+import { answerMarks, clock, firstAnswers, opening, wrap as newspaper } from '../../kit/cards';
+import { closeCard, confirmRestart } from '../../kit/hud';
 import { still, capturePrint } from './still';
 import { bank, organs, rounds } from './questions';
 import { reporters } from '../../kit/props/reporters';
 import { pressRound, type interview } from '../../kit/quiz';
 import type { Stage } from '../../kit/stage';
-import { id, book, type Shoot } from './progress';
+import { id, book, status, type Shoot } from './progress';
+
+export function openShoot(start: (saved?: Shoot) => void) {
+  opening(id, book.checkpoint, status()?.done ?? 0, 4, start);
+}
+
+// Reuse the kit's dialog, keyboard handling and language switch. A
+// clapper retake keeps the earlier photographs, unlike a full restart.
+export function confirmTake(answer: (yes: boolean) => void) {
+  let accepted = false;
+  confirmRestart(() => {
+    accepted = true;
+  });
+  const dialog = document.querySelector<HTMLDialogElement>('.restart-confirm')!;
+  function label() {
+    dialog.querySelector('h2')!.textContent = t('plant.retake.ask');
+    dialog.querySelector('#restart-accept')!.textContent = t('plant.retake');
+  }
+  label();
+  dialog.querySelector('.restart-lang')!.addEventListener('click', label);
+  dialog.addEventListener('close', () => answer(accepted), { once: true });
+}
 
 // The choice directs a real detail shot. Even a wrong choice points
 // the lens at the part the child picked before the reporter responds.
@@ -76,8 +97,8 @@ export function closing(
     const s = game.save();
     const entries = book.forRun(s.run);
     const answers = firstAnswers(entries, rounds, bank);
-    const choice = entries.find((e) => e.shot === 'plant-match')?.data?.chosen;
-    const route = choice === 1 ? t('plant.near') : choice === 2 ? t('plant.deep') : '–';
+    const choice = entries.find((e) => e.shot === 'plant-match')?.data;
+    const route = choice ? t(choice.chosenWet ? 'plant.wetRoot' : 'plant.dryRoot') : '–';
     const days = [1, 2, 3].map((n) => t('plant.day' + n));
     const takes = days
       .map((name, i) => {
@@ -95,7 +116,9 @@ export function closing(
       .join('');
     const body = `<div class="wrap-lead"><div><h1>${t('plant.wrap')}</h1></div></div>
       <details id="notebook"><summary>${t('plant.book')}</summary>
-      <p>${t('plant.prediction')} · ${route} · ${t(s.stats.first ? 'plant.fed' : 'plant.dry')}</p>
+      <p>${t('plant.press.roots.why')}</p>
+      <p class="root-answer">${t('plant.choose')} ${t('plant.prediction', { route })}</p>
+      <p class="rolled-leaf">${t('plant.pores')}</p>
       <p>${t('plant.tries')} · ${s.stats.shots}</p>
       <p>${t('plant.time')} · ${clock(s.stats.time)} · ${t('plant.retakes')} · ${s.retakes}</p>
       <p>${t('plant.takes')}</p><ol>${takes}</ol>

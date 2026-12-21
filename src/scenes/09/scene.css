@@ -37,3 +37,59 @@ body.plant .plant-matte {
   box-shadow: 0 0 0 120vmax #031014f7;
   pointer-events: none;
 }
+
+body.tabletop.plant.shoot-live .shoot-pause {
+  font-size: clamp(24px, 3.2vh, 34px);
+  font-weight: 900;
+  line-height: 1;
+}
+body.plant .front-page #notebook p {
+  font-size: 1em;
+  line-height: 1.38;
+  margin-block: 0.58em;
+}
+body.plant .front-page #notebook ol {
+  padding-inline-start: 1.55em;
+  margin-block: 0.48em;
+}
+body.plant .front-page #notebook[open] {
+  padding-bottom: 0.85em;
+  border-bottom: 2px solid #c4a171;
+}
+@media (min-aspect-ratio: 6/5) {
+  /* Keep the photographs on the left as the notes scroll on the right. */
+  body.plant.tabletop .front-page:has(#notebook[open]):not(:has(.reading)) .wrap-lead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.7vh;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    grid-column: 1;
+    grid-row: 1/3;
+  }
+  body.plant.tabletop .front-page:has(#notebook[open]):not(:has(.reading)) .wrap-lead > div {
+    display: block;
+    width: min(100%, 48vh);
+  }
+  body.plant .front-page:has(#notebook[open]) .wrap-lead h1 {
+    display: none;
+  }
+  body.plant .front-page:has(#notebook[open]):not(:has(.reading)) .newspaper {
+    width: min(100%, 54vh);
+    flex-shrink: 0;
+  }
+  body.plant .front-page:has(#notebook[open]) .contact-prints {
+    margin: 0;
+  }
+  body.plant .front-page:has(#notebook[open]) .contact-prints figcaption {
+    font-size: clamp(11px, 1.42vh, 15px);
+    margin-top: 0.3em;
+  }
+  body.plant .front-page #notebook[open] summary {
+    position: sticky;
+    top: 0;
+  }
+}

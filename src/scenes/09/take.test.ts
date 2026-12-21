@@ -1,3 +1,4 @@
+import { chin, firstFrame } from './days';
 import { describe, expect, it } from 'vitest';
 import { bloomCost, dt, inside, leafCost, tip, wetHeight, type Point } from '../../sim/grow';
 import { cutting, viable } from './continuity';
@@ -83,6 +84,8 @@ describe('One take in the greenhouse', () => {
     wait(c, 10);
     expect(c.demo?.part).toBe('root');
     wait(c, 2.4);
+    expect(c.demo?.part).toBe('root');
+    wait(c, 1.12);
     expect(c.demo).toBeUndefined();
     expect(p.drag).toBeUndefined();
     expect(c.limp(0)).toBe(0);
@@ -240,13 +243,17 @@ describe('One take in the greenhouse', () => {
     snap(c);
     const saved = JSON.parse(JSON.stringify(cutting(p)));
     expect(viable(saved)).toBe(true);
-    expect(saved.roots[0].path.length).toBeLessThan(2100);
+    expect(saved.roots[0].path.length).toBeLessThanOrEqual(160);
+    expect(JSON.stringify(saved).length).toBeLessThan(28000);
+    const samePoint = (actual: ReturnType<typeof tip>, original: ReturnType<typeof tip>) => {
+      for (const k of ['x', 'y', 's'] as const) expect(Math.abs(actual[k] - original[k])).toBeLessThanOrEqual(0.016);
+    };
     const dawn = new CloseUp(2, saved).plant;
-    expect(tip(dawn.roots[0].path)).toEqual(root(c));
-    expect(bud(dawn)).toEqual(bud(p));
+    samePoint(tip(dawn.roots[0].path), root(c));
+    samePoint(bud(dawn), bud(p));
     for (const i of [0, 2]) {
       expect(dawn.water[i].contact).toBeDefined();
-      expect(tip(dawn.water[i].route!)).toEqual(tip(p.water[i].route!));
+      samePoint(tip(dawn.water[i].route!), tip(p.water[i].route!));
     }
   });
 
@@ -353,9 +360,40 @@ describe('One take in the greenhouse', () => {
     leaf(c);
     wait(c, 3);
     expect(c.canPose).toBe(true);
-    expect(c.pointAt).toBeUndefined();
+    expect(c.pointAt).toBe(inFrame(c.plant) ? undefined : 'frame');
   });
 
+  it('tests the actual chin against the day-one bracket, including a 149-unit lift', () => {
+    const c = parasol();
+    leaf(c);
+    wait(c, 4);
+    const tipAt = tip(c.plant.shoots[0].path);
+    const limit = c.frame.y + firstFrame.halfHeight - chin;
+    expect(limit).toBe(-156);
+    tipAt.x = c.frame.x;
+    for (const y of [-149, limit + 0.01, limit, limit - 0.01]) {
+      tipAt.y = y;
+      expect(c.belowFrame).toBe(y > limit);
+      expect(c.pointAt).toBe(y > limit ? 'frame' : undefined);
+      expect(inFrame(c.plant)).toBe(y <= limit);
+    }
+  });
+  it('shows the empty sockets, then points at a leaf until the child acts', () => {
+    const c = parasol();
+    c.down('camera', seed);
+    c.up();
+    wait(c, 1);
+    expect(c.hungryPreview).toBe(true);
+    expect(c.preview).toBe(1);
+    wait(c, 4);
+    expect(c.preview).toBe(0);
+    expect(c.pointAt).toBe('leaf');
+    wait(c, 2.75);
+    expect(c.pointAt).toBe('leaf');
+    c.down('leaf', seed);
+    expect(c.hungryPreview).toBe(false);
+    c.up(true);
+  });
   it('makes an unlit head wait even when there is enough in the seed', () => {
     const c = parasol(),
       p = c.plant;
@@ -421,7 +459,7 @@ describe('One take in the greenhouse', () => {
     expect(p.won).toBeUndefined();
     const exposure = c.shot;
     wait(c, 0.5, true);
-    expect(c.shot).toBeCloseTo(exposure);
+    expect(c.shot).toBeCloseTo(exposure + 0.5);
     wait(c, 4);
     const height = now(c);
     c.down('stem', seed);

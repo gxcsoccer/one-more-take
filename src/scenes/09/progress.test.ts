@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { book, checkpoint, fresh, recordDay, recordPair, recordRetake, status } from './progress';
+import { book, checkpoint, fresh, recordDay, recordPair, recordRetake, replay as playAgain, status } from './progress';
 import { previousDay } from './test-plant';
 
 const shallow = { route: 1, reached: false, fed: false, seconds: 2.9 } as const;
@@ -28,7 +28,9 @@ it('counts each day once, separates retakes from predictions and wraps after thr
   recordPair(film, [deep, shallow]);
   expect(film.stats).toMatchObject({ first: 0, shots: 2 });
   expect(book.forRun(film.run).find((e) => e.shot === 'plant-match')?.data).toMatchObject({
+    question: 'plant.choose',
     chosen: 1,
+    chosenWet: false,
     chosenFood: false,
     otherFood: true,
     attempt: 1,
@@ -49,7 +51,10 @@ it('shows progress for the current run after Play again, even with an earlier wr
   previous.stats.shots = 1;
   book.write(previous);
   expect(status()).toEqual({ done: 4, total: 4 });
-  const replay = fresh(203);
+  const replay = playAgain(previous, 204);
+  expect(replay.springRight).toBe(!previous.springRight);
+  expect(playAgain(replay, 204).springRight).toBe(previous.springRight);
+  expect(checkpoint({ ...replay, springRight: 'yes' })).toBeNull();
   book.write(replay);
   expect(replay.stats.shots).toBe(0);
   expect(status()).toEqual({ done: 0, total: 4 });

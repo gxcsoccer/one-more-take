@@ -18,7 +18,7 @@ The opening slate lists eight film scenes. Pick a scene or use its number or nam
 
 **Scene 07 · Underwater Post Office** is playable in both languages. Help the duck stamp dry letters before the last boat. Test two claims about air, then plan the final pair behind a blind.
 
-**Scene 09 · Three Days in the Spotlight** is playable in both languages. Grow a sunflower into the duck’s frame, save food for a night shoot and predict which root will carry water on a hot day. Tap the red button to take a picture. The scene saves it as soon as it develops. Tap the clapper once to move on or retry a missed night shot. Tap twice to restart an unfinished take.
+**Scene 09 · Three Days in the Spotlight** is playable in both languages. Grow a sunflower into the duck’s frame, save food for a night shoot and predict which root will carry water on a hot day. On day two, the crescent on the lens cap matches the empty moon in the frame. Raise the flower, let the leaves keep making food and wait for moonrise. The four sockets on the camera show how much food the night shot costs. On the third day, watch the lowest leaf roll up, then tap a leaf to see how that changes the mist. Tap the red button to shoot. A successful take is saved before the photograph hangs on the line. Tap the clapper once to move on or retry a missed night shot. For an unfinished take, tap the clapper and confirm to restart just that day.
 
 **Scene 11 · Stunt Double Day** is playable in both languages. Make the double catch a flying pie, ring a bell and feed the duck. Seven stunts explore how five body systems work together.
 

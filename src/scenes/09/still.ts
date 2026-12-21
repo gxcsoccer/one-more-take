@@ -30,13 +30,13 @@ export function still(stage: Stage, target: Vector3, span: number) {
   });
 }
 
-// The album accepts JPEG URLs under 120,000 characters on reload. Preserve
-// detail before lowering quality and keep the same budget for all six shots.
+// The six photos and their JSON wrapper stay below 600k characters.
+// Leave room for the run id and the album keys.
 function printJPEG(canvas: HTMLCanvasElement): string {
   for (const quality of [0.92, 0.86, 0.8, 0.72, 0.6]) {
     const src = canvas.toDataURL('image/jpeg', quality);
     if (!src.startsWith('data:image/jpeg;base64,')) throw new Error('Empty print');
-    if (src.length < 120000) return src;
+    if (src.length < 98000) return src;
   }
   if (canvas.width <= 256) throw new Error('Print exceeds album budget');
   const smaller = document.createElement('canvas');
@@ -49,7 +49,7 @@ function printJPEG(canvas: HTMLCanvasElement): string {
 
 // Both the readback and JPEG encoder can fail independently. Retry from a
 // new frame. The illustrated card is already encoded and works offline.
-export async function capturePrint(capture: () => Promise<HTMLCanvasElement>) {
+export async function capturePrint(capture: () => Promise<HTMLCanvasElement>, missed = false) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const frame = await capture();
@@ -58,5 +58,6 @@ export async function capturePrint(capture: () => Promise<HTMLCanvasElement>) {
       // The first attempt may have lost the drawing buffer on a resize.
     }
   }
-  return { frame: undefined, src: standIn };
+  // An unexposed negative must never show a smiling flower.
+  return { frame: undefined, src: missed ? '' : standIn };
 }

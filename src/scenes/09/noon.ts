@@ -1,5 +1,5 @@
-import { Exposure, interval, larder } from './exposure';
-import { clamp, dist, dt, flowSpeed, tip, type Plant, type Node, type Pocket } from '../../sim/grow';
+import { daylight, Exposure, interval, larder } from './exposure';
+import { clamp, dist, dt, flowSpeed, smooth, tip, type Plant, type Node, type Pocket } from '../../sim/grow';
 
 // Yesterday's two wells stay where the camera saw them. The near seam
 // and the deeper spring start untouched even if an old woody root crosses
@@ -19,13 +19,16 @@ export function summer(p: Plant) {
   p.level.protectedFood = 0;
 }
 
-const drought = 9.5;
+// Both old pockets and the shallow refill last at least twenty seconds.
+const drought = 21.65;
+const releaseAt = 4.72;
 type Intake = { root: number; contact: NonNullable<Pocket['contact']>; route: NonNullable<Pocket['route']> };
 export class Heat extends Exposure {
   private elapsed = 0;
   hunger = 0;
   get sunX() {
-    return -26.5 + 8 * Math.cos((this.age * Math.PI) / 23);
+    // The midday shot holds at the far end, with no reverse sweep.
+    return -18.5 - 16 * clamp(this.age / daylight);
   }
   shutter() {
     if (!this.staging) this.start();
@@ -34,16 +37,42 @@ export class Heat extends Exposure {
   switched = -10;
   folded = new Set<number>();
   private curl = -1;
+  private lowest = 1;
+  private demonstrated = false;
   private touched = false;
   private closed = false;
   get firstWilt() {
     return this.age - (drought - 0.85);
   }
+  // Move close while mist is still rising. Leave three seconds on the
+  // curled blade after the roll, then ease back before offering another.
+  get detail() {
+    if (this.touched || this.shaded || this.staging || (this.closed && !this.demonstrated)) return 0;
+    return smooth((this.firstWilt + 1.65) / 0.88) * (1 - smooth((this.firstWilt - 3.84) / 0.86));
+  }
+  get example() {
+    return this.lowest;
+  }
+  get invitation() {
+    const since = this.firstWilt - releaseAt;
+    return this.demonstrated && !this.touched && !this.shaded && since >= 0 && since < 3.66 ? since : -1;
+  }
+  suggest(p: Plant) {
+    if (this.demand === 0) return 0;
+    // Start with the neighbour of the rolled blade. Alternate open
+    // blades on later passes without asking to close the last one.
+    const open = p.leaves.map((_, i) => (this.lowest + i + 1) % p.leaves.length).filter((i) => !this.folded.has(i));
+    if (this.invitation >= 0) return open[0] ?? 0;
+    const others = open.filter((i) => i !== 0);
+    if (!others.length) return open[0] ?? 0;
+    return others[Math.floor(Math.max(0, this.firstWilt - releaseAt) / 7.4) % others.length];
+  }
   get fan() {
     if (this.shaded || this.staging || this.demand === 0 || this.firstWilt < 0) return -1;
-    if (this.firstWilt < 3.3) return this.firstWilt;
+    if (this.firstWilt < releaseAt) return -1;
+    if (this.invitation >= 0) return this.invitation;
     if (!this.overdrawn || this.demand <= 1) return -1;
-    const beat = this.firstWilt % 7.4;
+    const beat = (this.firstWilt - releaseAt) % 7.4;
     return beat < 3.3 ? beat : -1;
   }
   loss(i: number) {
@@ -125,15 +154,17 @@ export class Heat extends Exposure {
       this.unfold(p);
       // When the first puddle runs dry, one blade curls, stops losing
       // water, then opens. Never override a fold the child made.
+      if (!this.closed) this.lowest = p.leaves.reduce((n, l, i) => (l.joint.y > p.leaves[n].joint.y ? i : n), 0);
       if (this.firstWilt >= 0 && !this.closed) {
         this.closed = true;
         if (!this.touched && !this.shaded) {
-          this.curl = 1;
+          this.demonstrated = true;
+          this.curl = this.lowest;
           this.folded.add(this.curl);
           this.changed = true;
         }
       }
-      if (this.curl >= 0 && this.firstWilt > 1.24) {
+      if (this.curl >= 0 && this.firstWilt >= releaseAt) {
         this.folded.delete(this.curl);
         this.curl = -1;
         this.changed = true;
@@ -149,7 +180,7 @@ export class Heat extends Exposure {
     this.wall = { ...p.level.wall };
     if (this.shaded) Object.assign(p.level.wall, { x: 290, y: -690 });
     this.stock = shallow.stock;
-    if (!held && near) this.stock = Math.max(0, this.stock - dt * (0.52 + this.demand));
+    if (!held && near) this.stock = Math.max(0, this.stock - dt * Math.min(0.72, 0.49 + 0.075 * this.demand));
     if (this.changed) {
       p.gold = p.gold.filter((g) => !this.shaded && !this.folded.has(p.leaves.indexOf(g.leaf)));
       this.freshFrom = p.age;
@@ -216,8 +247,11 @@ export class Heat extends Exposure {
 // A controlled insert through the loupe. Both prongs share every point
 // up to the fork and have equal length, depth and curvature thereafter.
 // Return to the live root system as soon as the comparison is over.
-export function matchedProngs(p: Plant) {
-  const pair = [1, -1].map((side) => {
+export function matchedProngs(p: Plant, springRight: boolean) {
+  // The pocket number identifies the water supply. Only the two
+  // matched paths in the insert trade places, never the child's roots.
+  // Looking through the glass reverses the simulation x axis.
+  const pair = (springRight ? [1, -1] : [-1, 1]).map((side) => {
     const path: Node[] = [{ x: 0, y: 0, s: 0 }];
     for (let i = 1; i <= 38; i++) {
       const k = Math.max(0, (i - 9) / 29);

@@ -1,29 +1,18 @@
-import {
-  along,
-  dt,
-  flowSpeed,
-  release,
-  smooth,
-  sprout,
-  step,
-  tip,
-  wetHeight,
-  type Level,
-  type Plant,
-} from '../../sim/grow';
+import { along, dt, flowSpeed, smooth, sprout, tip, type Level, type Plant } from '../../sim/grow';
 
-import { Exposure, larder } from './exposure';
-export { exposure, larder, nightPrice } from './exposure';
-import { matchedProngs, summer } from './noon';
+import { daylight, Exposure, larder } from './exposure';
+export { daylight, exposure, larder, nightPrice } from './exposure';
+import { summer } from './noon';
 import { morning, type Cutting } from './continuity';
 export type Day = 1 | 2 | 3;
 export const portrait = { x: 20, y: -177 };
-// Measure the face down to the chin inside the ring of seeds. The
-// outer seeds can cross the lower bracket without hiding the smile.
-// The stem cannot overshoot the other edges, even on a diagonal pull.
-export const moonFrame = { halfHeight: 117, inset: 26, lift: 12 };
+// Draw and test the same lower edge, through the chin. The outer
+// seeds may hang below it. The day-one sides allow a 44-unit face.
+export const firstFrame = { halfWidth: 88, halfHeight: 72, lift: 34 };
+export const moonFrame = { halfWidth: 179, halfHeight: 112.5, lift: 16.5 };
+export const chin = 17;
+export const firstMark = { x: portrait.x, y: portrait.y - firstFrame.lift };
 export const pinch = 46;
-export const daylight = 60;
 const evening = 12;
 export const hotClay = { x: -123, y: 35, rx: 29, ry: 16 };
 
@@ -116,10 +105,10 @@ export class NightCall extends Exposure {
     return this.height + moonFrame.lift - moonFrame.halfHeight;
   }
   fits(p: Plant) {
-    return -tip(p.shoots[0].path).y >= this.lowerEdge + moonFrame.inset;
+    return -tip(p.shoots[0].path).y >= this.lowerEdge + chin;
   }
   canReach(p: Plant) {
-    const gap = this.lowerEdge + moonFrame.inset + tip(p.shoots[0].path).y;
+    const gap = this.lowerEdge + chin + tip(p.shoots[0].path).y;
     return p.store >= Math.max(0.07, gap * p.level.stemCost);
   }
   get attached() {
@@ -171,93 +160,4 @@ export class NightCall extends Exposure {
   }
 }
 
-// One negative and one positive take, with the same plant, light, camera,
-// time of day and water stocks. Open just one of the two recorded routes.
-export type Route = 1 | 2;
-export function fromNegative(negative: Plant, route: Route) {
-  const p = structuredClone(negative);
-  p.water.forEach((w, i) => {
-    if (i !== route) w.route = undefined;
-    w.since = p.age;
-  });
-  return p;
-}
-function negativeOf(p: Plant) {
-  const copy = structuredClone(p);
-  release(copy);
-  copy.gold = [];
-  copy.income = -1;
-  copy.leaves.forEach((l) => {
-    l.wet = false;
-    l.made = 0;
-  });
-  return copy;
-}
-export type Proof = { route: Route; reached: boolean; fed: boolean; seconds: number };
-export class MatchCut {
-  readonly negative: Plant;
-  readonly live: Plant;
-  choice?: Route;
-  current?: Route;
-  queued?: Route;
-  // A second pick stays visible on the loupe. Let both measurements
-  // finish before running the queued correction on the same negative.
-  queue(route: Route) {
-    if (this.current) this.queued = route === this.choice ? undefined : route;
-  }
-  elapsed = 0;
-  results: Proof[] = [];
-  attempts = 0;
-  correct = false;
-  missed = false;
-  private remaining = 0;
-  constructor(p: Plant) {
-    this.live = structuredClone(p);
-    release(this.live);
-    this.negative = matchedProngs(negativeOf(p));
-  }
-  get choosing() {
-    return !this.current && !this.correct;
-  }
-  choose(route: Route) {
-    if (!this.choosing) return;
-    this.queued = undefined;
-    this.choice = route;
-    this.results = [];
-    this.attempts++;
-    this.missed = false;
-    return this.start(route);
-  }
-  private start(route: Route) {
-    this.elapsed = 0;
-    this.remaining = 0;
-    this.current = route;
-    return fromNegative(this.negative, route);
-  }
-  // The lens runs each exposure for exactly the same 174 fixed steps.
-  tick(p: Plant, seconds: number) {
-    if (!this.current) return;
-    this.elapsed += seconds;
-    this.remaining += seconds * 0.66;
-    const end = this.negative.ticks + 174;
-    while (this.remaining >= dt && p.ticks < end) {
-      step(p);
-      this.remaining -= dt;
-    }
-    if (p.ticks < end || this.elapsed < 4.8) return;
-    this.results.push({
-      route: this.current,
-      reached: wetHeight(p) >= p.leaves[0].joint.s,
-      fed: p.income >= 0,
-      seconds: 174 * dt,
-    });
-    if (this.results.length === 1) return this.start(this.current === 1 ? 2 : 1);
-    this.current = undefined;
-    const [a, b] = this.results;
-    this.correct = a.reached && a.fed && !b.reached && !b.fed;
-    this.missed = !this.correct;
-    if (this.correct) this.queued = undefined;
-    return structuredClone(this.correct ? this.live : this.negative);
-  }
-}
 export const handleDay = (day: number): Day => (day === 2 ? 2 : day === 3 ? 3 : 1);

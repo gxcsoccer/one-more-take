@@ -1,10 +1,12 @@
+import { Portrait, bud, drinking, faceTip, inFrame, inSun, supplied } from './portrait';
+import { demo, demonstrationTarget, nightCue, pointAt } from './direction';
+import type { guidanceClock } from '../../kit/guidance';
 import {
   begin,
   bloomCost,
   clamp,
   dist,
   dt,
-  healthyLeaves,
   growSegment,
   inside,
   move,
@@ -19,35 +21,14 @@ import {
   type Oval,
 } from '../../sim/grow';
 
-import {
-  MatchCut,
-  NightCall,
-  nightPrice,
-  moonFrame,
-  hotClay,
-  plantOnSet,
-  portrait,
-  type Day,
-  type Route,
-} from './days';
+import { NightCall, nightPrice, moonFrame, firstMark, hotClay, plantOnSet, portrait, type Day } from './days';
+import { type MatchCut, compareRoots, directHeat } from './comparison';
 import { Heat } from './noon';
 import type { Cutting } from './continuity';
 export { portrait } from './days';
 export const glass = { x: 166, y: 157 };
 export const chalk: Oval = { x: 126, y: 46, rx: 31, ry: 19 };
-export const playTime = 10;
-// The bud stays on the primary root. Even a tip tucked into a blind
-// corner cannot strand the next search for water.
-export const bud = (p: Plant) => p.roots[0].path.find((q) => q.y >= 24)!;
-export const faceTip = (p: Plant) => world(p, tip(p.shoots[0].path));
-export const drinking = (p: Plant) => p.water.find((w) => w.contact && w.stock > 0);
-export const supplied = (p: Plant) => p.water.some((w) => w.route && w.stock > 0);
-export const inSun = (p: Plant) => p.leaves.find((l) => l.lit && l.wet && l.open === 1);
-export function inFrame(p: Plant) {
-  const top = faceTip(p);
-  return Math.abs(top.x - portrait.x) <= 44 && top.y <= portrait.y + 21;
-}
-
+export { playTime, bud, faceTip, inFrame, drinking, supplied, inSun } from './portrait';
 export type Role =
   | 'root'
   | 'stem'
@@ -103,20 +84,39 @@ export class CloseUp {
   }
   wiltedTip?: Point & { at: number };
   tear = -100;
-  sunOpened = 0;
+  private readonly first?: Portrait;
   tugged = -100;
+  // A real performance gets a fresh kit clock on each set. Pure model
+  // tests can supply an independent clock or advance with their steps.
+  guide?: Pick<ReturnType<typeof guidanceClock>, 'time' | 'idle' | 'progress'>;
   private lastWork = 0;
-  private earnedDrops = 0;
+  get active() {
+    return this.guide?.time ?? this.time;
+  }
+  get idle() {
+    return this.guide?.idle ?? this.time - this.lastWork;
+  }
+  private activity() {
+    this.lastWork = this.time;
+    this.guide?.progress();
+  }
+  get waitingMoon() {
+    return !!this.night && !this.night.moonUp && !this.belowFrame && this.photo === undefined;
+  }
+  get nightCue() {
+    return nightCue(this);
+  }
   readonly day: Day;
-  constructor(day: Day = 1, saved?: Cutting) {
+  constructor(
+    day: Day = 1,
+    saved?: Cutting,
+    private readonly springRight = false
+  ) {
     this.day = day;
     this.plant = plantOnSet(day, saved);
     this.demoStart = tip(this.plant.roots[0].path);
-    if (day !== 1) {
-      this.rolling = 0;
-      this.sunOpened = 1;
-      this.earnedDrops = 11;
-    }
+    if (day === 1) this.first = new Portrait();
+    else this.rolling = 0;
     if (day === 3) this.heat = new Heat();
     if (day === 2) {
       this.night = new NightCall(this.plant);
@@ -129,8 +129,6 @@ export class CloseUp {
   firstTouch?: number;
   firstDrag?: number;
   plucked?: { at: number; point: Point };
-  private litDrop?: Plant['leaves'][number];
-  private clearBeam = Infinity;
   sip?: Point & { at: number };
   drank = -100;
   perk = -100;
@@ -144,7 +142,6 @@ export class CloseUp {
   clap = -100;
   press = -100;
   peek = -100;
-  fed?: number;
   parasol?: number;
   parched?: number;
   spent = -100;
@@ -154,22 +151,13 @@ export class CloseUp {
     return this.night ?? this.heat;
   }
   get belowFrame() {
-    return !!this.night && !this.night.fits(this.plant);
+    return this.first ? !inFrame(this.plant) : !!this.night && !this.night.fits(this.plant);
   }
   get stranded() {
     return !!this.night?.moonUp && this.belowFrame && !this.night.canReach(this.plant);
   }
   get pointAt() {
-    if (this.photo !== undefined || this.testing || this.exposure?.staging || this.night?.missed) return;
-    if (this.night && (this.night.straight || this.night.moonUp) && this.belowFrame)
-      return this.night.canReach(this.plant) ? 'frame' : 'seeds';
-    // Shade can interrupt a paid pull just below the brackets. The
-    // empty sockets explain the next leaf before the stem can rise.
-    if (this.day === 1 && this.flight > 2.85 && !this.canPose) return 'seeds';
-    if (this.heat) {
-      if (this.heat.shaded) return 'shade';
-      if (this.heat.demand === 0 || this.plant.store < 1) return 'seeds';
-    }
+    return pointAt(this);
   }
   cord = 0;
   blind = 0;
@@ -177,19 +165,11 @@ export class CloseUp {
   bump?: Cue;
   dust?: Point & { at: number };
   canopy = { x: 0, y: 0 };
-  private progressAt = 0;
   get impatient() {
-    return this.grip || this.photo !== undefined || this.testing ? 0 : Math.max(0, this.time - this.progressAt - 20);
+    return this.grip || this.photo !== undefined || this.testing ? 0 : Math.max(0, this.idle - 20);
   }
   get checking() {
-    return (
-      this.day === 1 &&
-      this.rolling !== undefined &&
-      this.photo === undefined &&
-      !this.grip &&
-      !this.ready &&
-      (this.time - this.rolling) % 8 < 2.46
-    );
+    return this.first?.checking(this) ?? false;
   }
   get cover() {
     return this.shade * (1 - smooth((Math.hypot(this.canopy.x, this.canopy.y + 7.18 * this.blind) - 2.3) / 3.6));
@@ -222,55 +202,16 @@ export class CloseUp {
     return !this.needsWater && !inSun(this.plant) && this.dark < 0.4;
   }
   get demo() {
-    if (
-      this.grip ||
-      this.photo !== undefined ||
-      this.testing ||
-      this.shootable ||
-      this.exposure?.staging ||
-      this.preview
-    )
-      return;
-    if (this.day === 1 && this.firstDrag === undefined) {
-      const age = this.time - 1.22;
-      if (age >= 0 && age <= 2.54 && this.time - this.press > 0.36)
-        return {
-          from: this.demoStart,
-          to:
-            this.firstTouch === undefined
-              ? tip(this.plant.roots[0].path)
-              : { x: this.demoStart.x + 6, y: this.demoStart.y + 23 },
-          age,
-          via: undefined,
-          part: 'root',
-        };
-    }
-    const part = this.demonstrationTarget;
-    if (!part) return;
-    const stalled = part === 'kink' && this.night ? this.night.rig : this.time - this.lastWork;
-    const period = part === 'kink' ? 4 : this.night ? 6.5 : this.heat ? 7.4 : 12;
-    const firstLesson = this.day === 1 && part === 'root' && this.time >= 4.1 && this.time < 6.64;
-    if (!firstLesson && (stalled < period || stalled % period > 2.54)) return;
-    const age = firstLesson ? this.time - 4.1 : stalled % period;
-    const from = this.heat?.next(this.plant) ?? tip(this.plant.roots[0].path);
-    if (this.day === 1 && part === 'root') {
-      const [left, , right] = this.plant.water;
-      const to = dist(from, left) <= dist(from, right) ? left : right;
-      // Pass under the stone instead of demonstrating a blocked stroke.
-      const via = to === left ? { x: -57, y: 118 } : { x: 42, y: 146 };
-      return { from, via, to, age, part };
-    }
-    const pocket = this.heat && part === 'root' ? this.plant.water[this.plant.water[1].route ? 2 : 1] : undefined;
-    const to = pocket
-      ? { x: from.x + 0.58 * (pocket.x - from.x), y: from.y + 0.58 * (pocket.y - from.y) }
-      : { x: from.x + 5, y: Math.min(151, from.y + 23) };
-    return { from, via: undefined, to, age, part };
+    return demo(this, this.demoStart);
   }
   get onAir() {
     return this.rolling !== undefined;
   }
   get shot() {
     return this.photo === undefined ? -1 : this.time - this.photo;
+  }
+  get glare() {
+    return this.first?.glare(this) ?? 0;
   }
   get flight() {
     return this.parasol === undefined ? -1 : this.time - this.parasol;
@@ -316,7 +257,7 @@ export class CloseUp {
   }
   get frame() {
     if (this.heat) return tip(this.plant.shoots[0].path);
-    if (!this.night) return portrait;
+    if (!this.night) return firstMark;
     return { x: portrait.x, y: -this.night.height - moonFrame.lift };
   }
   get ready() {
@@ -333,8 +274,7 @@ export class CloseUp {
         this.sag < 0.06
       );
     if (this.night) return this.night.moonUp && !this.night.missed && this.night.fits(p);
-    if (!inFrame(p) || !this.recovered || healthyLeaves(p) < 2 || p.income < 0) return false;
-    return !!drinking(p) && !!inSun(p) && p.store >= bloomCost;
+    return this.first?.ready(this) ?? false;
   }
   get shootable() {
     return this.photo === undefined && !this.exposure?.staging && this.ready && (this.day !== 1 || this.canPose);
@@ -348,12 +288,35 @@ export class CloseUp {
   get predictionReady() {
     return !!this.heat?.offer && !this.proof && this.photo === undefined;
   }
-  cameraWait = 0;
+  private cameraReadyAt?: number;
+  get cameraWait() {
+    return this.cameraReadyAt === undefined ? 0 : this.active - this.cameraReadyAt;
+  }
+  private nightfall?: number;
+  // Read the four sockets against the flower before the first debit.
+  // Repeating the count never reserves food or disables the shutter.
+  get tally() {
+    if (this.nightfall === undefined || this.photo !== undefined || this.night?.staging || this.night?.missed) return;
+    const age = (this.active - this.nightfall) % 15;
+    const beat = age / 1.12;
+    const slot = beat < nightPrice ? Math.floor(beat) : -1;
+    const short = this.plant.store < nightPrice - 1e-6;
+    return {
+      slot,
+      available: slot >= 0 && this.plant.store >= slot + 1 - 1e-6,
+      nod: slot < 0 ? 0 : Math.sin(Math.PI * (beat - slot)),
+      shake: short && slot < 0 && age < 8.43 ? age - nightPrice * 1.12 : 0,
+    };
+  }
   checkedAt = -100;
+  private inspectSeeds = false;
+  get hungryPreview() {
+    return this.inspectSeeds && this.active - this.checkedAt < 8.15 && this.photo === undefined;
+  }
   get preview() {
     if (this.photo !== undefined || this.exposure?.staging || this.grip) return 0;
-    const age = this.time - this.checkedAt;
-    return smooth((age - 0.28) / 0.4) * (1 - smooth((age - 1.67) / 0.47));
+    const age = this.active - this.checkedAt;
+    return smooth((age - 0.28) / 0.4) * (1 - smooth((age - 3.87) / 0.47));
   }
   firstKernel = -100;
   firstAir = -100;
@@ -361,28 +324,10 @@ export class CloseUp {
   get beckon() {
     if (!this.shootable || this.grip || this.cameraWait < 8) return 0;
     const a = (this.cameraWait - 8) % 8;
-    return smooth(a / 0.45) * (1 - smooth((a - 1.82) / 0.72));
+    return smooth(a / 0.45) * (1 - smooth((a - 3.44) / 0.77));
   }
   get demonstrationTarget() {
-    if (this.heat) {
-      if (this.heat.shaded) return 'shade';
-      if (!this.heat.plan && !this.heat.overdrawn) return 'root';
-      if (this.heat.demand > 1.4 || this.heat.demand === 0) return 'fold';
-      if (!this.heat.plan) return 'root';
-      if (this.predictionReady) return 'card';
-      return;
-    }
-    if (this.night) {
-      if (this.night.missed || this.stranded) return 'slate';
-      if (this.elbow > 0.15) return 'kink';
-      const blades = this.plant.leaves.filter((l) => l.lit && l.wet && l.open >= 1).length;
-      if (blades === 1 && this.plant.store >= 0.5 && this.night.clock < 21) return 'leaf';
-      if (this.night.straight && !this.night.fits(this.plant)) return 'stem';
-      return;
-    }
-    if (!drinking(this.plant)) return 'root';
-    if ((!this.canPose && this.shade > 0.95) || this.needsLight) return 'leaf';
-    return 'stem';
+    return demonstrationTarget(this);
   }
   // Keep part of the seed available for the next root while the only
   // supply is a finite puddle. The seed kernels on set show this portion.
@@ -394,10 +339,10 @@ export class CloseUp {
     return p.shoots[0].path.find((q) => q.y <= -131 && dist(q, p.leaves[0].joint) >= 49);
   }
   get opening() {
-    return this.sunOpened;
+    return this.first?.opening ?? 1;
   }
   get canPose() {
-    return this.day === 1 && this.flight > 2.85 && !!this.litDrop?.lit && this.litDrop.wet && this.litDrop.open === 1;
+    return this.flight > 2.85 && !!this.first?.canPose;
   }
   update(seconds: number, held: boolean) {
     const busy = held || !!this.grip;
@@ -405,7 +350,6 @@ export class CloseUp {
     while (this.payments.length && this.time - this.payments[0].leavesAt > transit) this.payments.shift();
     if (busy) {
       if (this.parched !== undefined) this.parched += seconds;
-      if (this.photo !== undefined) this.photo += seconds;
       if (this.parasol !== undefined && this.flight < 2.85) this.parasol += seconds;
     }
     if (this.grip?.role !== 'stem' && this.grip?.role !== 'kink') {
@@ -413,54 +357,25 @@ export class CloseUp {
       this.bow.y *= Math.exp(-seconds * 9);
     }
     if (this.testing) {
-      const proof = this.proof!;
-      if (!busy && proof.choosing && proof.queued) {
-        this.plant = proof.choose(proof.queued)!;
-        this.clap = this.time;
-      } else if (!busy && proof.current) {
-        const next = proof.tick(this.plant, seconds);
-        if (next) {
-          this.plant = next;
-          if (proof.correct) {
-            const w = next.water[2];
-            // The two experimental plants were copies. Returning from
-            // the lens must not rewind the real drink and invalidate a live shutter.
-            if (w.contact) this.sip = { ...w.contact, at: this.time };
-            this.lastWork = this.time;
-          } else if (proof.missed) this.miss = this.time;
-        }
-      }
+      if (!busy && compareRoots(this, seconds)) this.activity();
       return;
     }
     if (this.photo !== undefined && this.day > 1) return;
-    if (!busy) this.cameraWait = this.shootable ? this.cameraWait + seconds : 0;
+    if (!busy) this.cameraReadyAt = this.shootable ? (this.cameraReadyAt ?? this.active) : undefined;
     if (this.heat && busy) return;
     if (this.night) {
       if (busy) return;
       if (this.photo === undefined) this.night.update(seconds);
+      if (this.night.afterDark) this.nightfall ??= this.active;
     }
-    const speed = 1 - Math.exp(-seconds * 5.6);
-    this.blind += (this.cord - this.blind) * speed;
-    const wall = this.plant.level.wall;
-    // The canopy lands in the beam, including when the lamp has
-    // already moved. Only light passing the edge can reach a low leaf.
-    const shade = this.cover;
-    wall.x =
-      this.day === 1
-        ? (63 - 21 * this.blind) * (1 - shade) + 119 * shade
-        : this.heat
-          ? -148
-          : this.night && !this.night.straight
-            ? 164
-            : 26;
-    wall.y = -228 + 67 * shade;
-    if (this.flight >= 2.48 && this.clearBeam === Infinity) this.clearBeam = this.plant.age;
+    if (this.first) this.first.lamp(this, seconds);
+    else this.plant.level.wall.x = this.heat ? -148 : this.night && !this.night.straight ? 164 : 26;
     this.remainder += seconds;
     while (this.remainder >= dt) {
       this.remainder -= dt;
       this.advance();
     }
-    this.sunOpened = Math.min(this.earnedDrops / 11, 1, this.sunOpened + seconds * 0.29);
+    if (this.first?.update(this, seconds, busy)) this.activity();
     if (busy || this.photo !== undefined) return;
     const long = this.exposure;
     if (long) {
@@ -470,38 +385,17 @@ export class CloseUp {
         this.burns = long.burns;
       }
       if (result === true) this.photo = this.time;
-      if (result === false) this.lastWork = this.miss = this.time;
+      if (result === false) {
+        this.miss = this.time;
+        this.activity();
+      }
       return;
-    }
-    if (this.day !== 1) return;
-    if (this.firstTouch !== undefined && !this.onAir && this.time - this.firstTouch >= playTime)
-      this.rolling = this.clap = this.time;
-    if (this.rolling === undefined) return;
-    if (
-      this.fed !== undefined &&
-      this.time - this.fed > 4.5 &&
-      this.time - this.rolling > 2.8 &&
-      this.parasol === undefined &&
-      this.upperJoint &&
-      supplied(this.plant)
-    ) {
-      this.canopy.y = -7.18 * this.blind;
-      this.parasol = this.time;
-      this.lastWork = this.progressAt = this.time;
     }
   }
 
   private advance(hand = false) {
     const p = this.plant;
-    // The sole demonstration grows a short tip into blank soil.
-    if (this.day === 1 && this.firstTouch === undefined && this.time < 4) {
-      const demo = this.demo;
-      if (demo && demo.age < 2.21) {
-        if (!p.drag) begin(p, this.demoStart);
-        const f = clamp((demo.age - 0.38) / 1.72);
-        move(p, { x: this.demoStart.x + 6 * f, y: this.demoStart.y + 23 * f });
-      } else if (p.drag) release(p);
-    }
+    this.first?.before(this, this.demoStart);
     const d = p.drag;
 
     if (d?.kind === 'stem' && !this.night) {
@@ -517,21 +411,12 @@ export class CloseUp {
     // never enters the store, the stem or the leaf economy.
     const seeking = d?.kind === 'root' && p.water.some((w) => w.stock > 0 && dist(d.to, w) < dist(d.anchor, w));
     const searching = seeking || (this.heat ? !this.heat.plan : !drinking(p));
-    const starter = p.water[1].stock;
-    // A take needs a completed delivery that began after the parasol
-    // landed, from a blade that is still lit and drinking at exposure.
-    const source = p.gold.find(
-      (g) => g.start >= this.clearBeam && p.age + dt - g.start >= g.duration && g.leaf.lit
-    )?.leaf;
     const safety = d?.kind === 'root' && searching ? Math.max(0, 5.6 - p.store) : 0;
     if (safety) p.store += safety;
     if (hand) growSegment(p);
     else step(p);
     if (safety) p.store = Math.max(0, p.store - safety);
-    if (this.day === 1 && (this.firstDrag === undefined || this.grip)) p.water[1].stock = starter;
-    if (source && p.income > paid) this.litDrop = source;
-    if (!this.litDrop?.lit || !this.litDrop.wet) this.litDrop = undefined;
-    if (this.day === 1) for (const w of [p.water[0], p.water[2]]) w.stock = w.seconds;
+    this.first?.after(this, p.income > paid);
     this.night?.after(p);
     const afterGrowth = p.store;
     this.heat?.after(p, !!this.grip);
@@ -539,7 +424,6 @@ export class CloseUp {
     const first = p.water.find((w) => w.route && w.stock > 0 && w.spring && w.contact);
     if (first) this.firstDrink ??= { ...(first.contact ?? first), at: this.time };
     if (p.income > paid) {
-      this.earnedDrops++;
       if (this.firstKernel < 0 && p.store >= this.kernel) this.firstKernel = this.time;
     }
     if (afterGrowth < before - 0.0001 && (this.firstTouch !== undefined || this.day > 1) && d) {
@@ -557,9 +441,8 @@ export class CloseUp {
           height: tip(p.shoots[0].path).s,
         });
       }
-      this.lastWork = this.progressAt = this.time;
+      this.activity();
     }
-    if (p.income >= 0 && this.fed === undefined) this.fed = this.time;
     const arrival = d?.kind === 'root' && p.water.find((w) => w.contact && w.since === p.age && w.stock > 0);
     if (arrival && arrival.contact) this.sip = { ...arrival.contact, at: this.time };
     const dry = this.needsWater;
@@ -605,10 +488,12 @@ export class CloseUp {
       (this.photo !== undefined && !['camera', 'print', 'slate', 'stem', 'duck'].includes(role))
     )
       role = 'table';
-    if (this.firstTouch === undefined) this.lastWork = this.time;
+    if (this.firstTouch === undefined) this.activity();
     this.firstTouch ??= this.time;
     this.press = this.time;
     this.bump = undefined;
+    this.checkedAt = -100;
+    this.inspectSeeds = false;
     // A real finger takes the plant away from the demo. A toy tap doesn't
     // stop an already paid-for pull from finishing as sap comes up.
     if (
@@ -797,13 +682,14 @@ export class CloseUp {
     this.firstDrag ??= this.time;
     if (g.role === 'umbrella') {
       this.canopy = { x: clamp(g.canopy.x + local.x, -10, 12), y: clamp(g.canopy.y + local.y, -11, 13) };
-      this.progressAt = this.time;
+      this.activity();
       return;
     }
     if (g.role === 'light') {
       const position = clamp(g.cord + (at.y - g.start.y) / 86);
       this.cord = position;
-      this.progressAt = this.tugged = this.time;
+      this.tugged = this.time;
+      this.activity();
       return;
     }
     if (this.night && !this.night.straight && ['kink', 'stem', 'stalk'].includes(g.role)) {
@@ -812,7 +698,7 @@ export class CloseUp {
       this.night.bend = 1 - clamp(pull / 40);
       if (pull > 25) {
         this.night.straight = true;
-        this.lastWork = this.progressAt = this.time;
+        this.activity();
       }
       return;
     }
@@ -899,43 +785,23 @@ export class CloseUp {
         else this.photo = this.time;
         this.clap = this.time;
       } else {
-        this.checkedAt = this.duck = this.time;
+        if (this.waitingMoon) {
+          this.activity();
+          this.duck = this.time;
+        } else {
+          this.checkedAt = this.active;
+          this.inspectSeeds =
+            this.day === 1
+              ? p.store < bloomCost || (!this.canPose && this.shade > 0.95 && p.store < this.kernel * 8)
+              : !!this.heat && p.store < 1;
+          this.duck = this.time;
+        }
         if (this.needsWater) this.refuse('water');
         else if (!this.night && (!inSun(p) || this.heat?.shaded)) this.refuse('light');
         else if (this.heat && p.store < 1) this.refuse('empty');
       }
     }
-    if (
-      this.heat &&
-      !cancel &&
-      !this.testing &&
-      this.photo === undefined &&
-      (!g.moved || g.role === 'shade' || g.role === 'sun' || (g.role === 'leaf' && dist(g.start, g.at) > 28))
-    ) {
-      if (g.role === 'card' && this.predictionReady) {
-        this.proof = new MatchCut(p);
-        this.plant = structuredClone(this.proof.negative);
-        this.payments.length = 0;
-        this.clap = this.time;
-      }
-      if (g.role === 'leaf') {
-        this.heat.swap(g.blade);
-        this.swing = this.lastWork = this.progressAt = this.time;
-      }
-      if (g.role === 'sun' || g.role === 'shade' || g.role === 'duck') {
-        this.heat.shade(this.time);
-        this.duck = this.lastWork = this.progressAt = this.time;
-      }
-    }
-    if (g.role === 'route' && !cancel && !g.moved && this.proof?.current) {
-      this.proof.queue(g.turn as Route);
-    } else if (g.role === 'route' && !cancel && !g.moved && this.proof?.choosing) {
-      const next = this.proof.choose(g.turn as Route);
-      if (next) {
-        this.plant = next;
-        this.clap = this.time;
-      }
-    }
+    if (!cancel && this.heat && directHeat(this, g, this.springRight)) this.activity();
     const d = p.drag;
     if (
       g.moved &&
@@ -955,7 +821,7 @@ export class CloseUp {
       );
       if (stale !== -1) p.roots.splice(stale, 1);
     }
-    if (!cancel && g.role === 'leaf' && !this.heat) this.lastWork = this.time;
+    if (!cancel && g.role === 'leaf' && !this.heat) this.activity();
     if (cancel) this.reaching = false;
     if (!this.reaching || this.night) {
       release(p);

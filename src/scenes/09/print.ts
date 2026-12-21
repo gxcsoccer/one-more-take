@@ -11,7 +11,7 @@ import type { CloseUp } from './take';
 
 // Every rehearsal follows the actor, including a thirsty or laughing flower.
 // Earlier photographs are pegged above the photographer for the whole shoot.
-export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
+export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (actor: CloseUp, src: string) => void) {
   const rig = group(parent);
   rig.visible = false;
   const print = put(rig, paper, 0, 0, 0);
@@ -61,10 +61,14 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
   surface.width = surface.height = 896;
   const texture = mountPrint(picture, surface);
   const paperInk = surface.getContext('2d')!;
-  function develop(frame: CanvasImageSource, at: number) {
+  function develop(frame: CanvasImageSource | null, at: number) {
     if (at !== shutter) return;
     paperInk.clearRect(0, 0, surface.width, surface.height);
-    paperInk.drawImage(frame, 0, 0, surface.width, surface.height);
+    if (frame) paperInk.drawImage(frame, 0, 0, surface.width, surface.height);
+    else {
+      paperInk.fillStyle = '#0e1b31';
+      paperInk.fillRect(0, 0, surface.width, surface.height);
+    }
     texture.needsUpdate = true;
     developed = at;
   }
@@ -80,7 +84,7 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
   let developed = -100;
   let good = false;
   let settled = false;
-  let image = '';
+  let flashed = false;
   const moon = new T.Vector3(-11.56, 35.3, 20);
   const traces: HTMLCanvasElement[] = [];
   let sample = -1;
@@ -101,9 +105,6 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
       line.visible = day > 1 && day <= 3;
       hung.forEach((photo, i) => photo.update(images[i], i < day - 1, time - pickedAt, picked === i));
     },
-    still() {
-      return good && settled ? image : '';
-    },
     get settled() {
       return settled;
     },
@@ -112,7 +113,7 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
         run = c;
         shutter = developed = -100;
         good = false;
-        image = '';
+        flashed = false;
         traces.length = 0;
         sample = -1;
         picked = -1;
@@ -135,20 +136,28 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
             /* Motion blur is optional. */
           });
       }
-      const exposeAt = c.shot >= 1.38 && !good;
+      // Read the successful frame immediately, before the camera push,
+      // flash and hanging animation. The paper can travel after a save.
+      const exposeAt = c.shot >= 0 && !good;
       const miss = !!n?.missed && c.photo === undefined && shutter < 0;
       if (exposeAt || miss) {
         good = exposeAt;
         const at = (shutter = c.time);
         const capture = good ? still : expose;
         const target = (n ? moon : face).clone();
-        void capturePrint(() => capture(stage, target, n ? 28.3 : 20.2)).then(({ frame, src }) => {
+        void capturePrint(() => capture(stage, target, n ? 28.3 : 20.2), miss).then(({ frame, src }) => {
           if (run !== c || at !== shutter) return;
-          image = src;
+          if (good) save(c, src);
           if (!frame) {
+            // Settle the dark paper even if the offline card never decodes.
+            develop(null, at);
+            if (!src) return;
             const card = new Image();
             card.onload = () => {
               if (run === c) develop(card, at);
+            };
+            card.onerror = () => {
+              card.onload = null;
             };
             card.src = src;
             return;
@@ -162,10 +171,13 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group) {
           }
           develop(frame, at);
         });
+      }
+      if (!flashed && (miss || c.shot >= 1.38)) {
+        flashed = true;
         sound();
       }
       const age = c.time - developed;
-      const reveal = good ? 1.09 : 0.2;
+      const reveal = good ? 2.47 : 0.2;
       const progress = smooth((age - reveal) / (reduced ? 0.28 : 1.07));
       const hide = c.shot >= 0 && !good ? 1 - smooth(c.shot / 0.51) : 1;
       const peek = smooth((c.time - c.peek) / 0.39) * (1 - smooth((c.time - c.peek - 1.92) / 0.58));

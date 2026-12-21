@@ -1,12 +1,18 @@
 import { count, counts, inside, openBook } from '../../kit/save';
-import type { Day, Proof } from './days';
+import type { Day } from './days';
+import type { Proof } from './comparison';
 import { viable, type Cutting } from './continuity';
 export const id = 'plant';
 export const objectives = ['P01', 'P02', 'I01'];
-export function fresh(run: number) {
-  return { run, done: 0, retakes: 0, stats: counts(), plant: undefined as Cutting | undefined };
+export function fresh(run: number, springRight = run % 2 === 1) {
+  return { run, springRight, done: 0, retakes: 0, stats: counts(), plant: undefined as Cutting | undefined };
 }
 export type Shoot = ReturnType<typeof fresh>;
+// Retakes and resumes keep the same test. Replay deals the other
+// side even if the device rounds its clock to an even number of ms.
+export function replay(previous: Shoot, now = Date.now()) {
+  return fresh(Math.max(previous.run + 1, now), !previous.springRight);
+}
 export function checkpoint(raw: unknown): Shoot | null {
   const s = raw as Shoot;
   if (!s?.stats) return null;
@@ -14,6 +20,7 @@ export function checkpoint(raw: unknown): Shoot | null {
   if (
     ![s.run, s.done, s.retakes, shots, first, asked, right].every(count) ||
     !s.run ||
+    (s.springRight !== undefined && typeof s.springRight !== 'boolean') ||
     !inside(time, 0, 1e8) ||
     s.done > 3 ||
     asked > 3 ||
@@ -64,6 +71,7 @@ export function recordPair(s: Shoot, pair: Proof[]) {
     objectives,
     data: {
       attempt: s.stats.shots,
+      question: 'plant.choose',
       chosen: first.route,
       chosenWet: first.reached,
       otherWet: other.reached,

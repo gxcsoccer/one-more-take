@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { smooth } from '../../sim/grow';
 import { brass, box, hoop, glow, group, oval, put } from '../../kit/props/workshop';
 import { centre } from './space';
 import { daylight } from './days';
@@ -29,8 +30,41 @@ function cutout(path: T.Shape, material: T.Material, d: number) {
   );
 }
 
-// The moon, sun and foil stars hang from the same scenery rail as the
-// camera prints. The moon stays on its mark even in daylight.
+function crescentPath() {
+  const crescent = new T.Shape();
+  crescent.moveTo(2.68, 3.93);
+  crescent.bezierCurveTo(-3.84, 7.35, -7.33, -1.4, -2.43, -4.33);
+  crescent.bezierCurveTo(0.28, -6.12, 4.48, -4.8, 5.03, -1.62);
+  crescent.bezierCurveTo(-0.37, -3.85, -2.19, 2.24, 2.68, 3.93);
+  return crescent;
+}
+
+// A brass camera cap carries the same crescent as the vacant mark.
+export function moonCap(lens: T.Object3D) {
+  const cap = group(lens, 0, 0, 1.18);
+  oval(cap, brass, 0, 0, 0, 2.63, 2.63, 0.49);
+  oval(cap, 0x10264a, 0, 0, 0.12, 2.51, 2.51, 0.54);
+  const enamel = new T.MeshBasicMaterial({ color: 0xffdf81, toneMapped: false });
+  const moon = put(cap, cutout(crescentPath(), enamel, 0.1), 0, 0, 0.73);
+  moon.scale.setScalar(0.404);
+  put(cap, cutout(star(0.39, 5, 0.41), enamel, 0.1), 1, 0.67, 0.73);
+  return (c: CloseUp) => {
+    cap.visible = !!c.night && !c.night.moonUp;
+    if (!cap.visible) return;
+    const release = smooth((c.night!.clock - daylight - 0.06) / 1.31);
+    cap.rotation.y = 0.68 + release * 0.57;
+    cap.position.set(0, -release * 3.7, 1.77 + 1.32 * release);
+    cap.scale.setScalar(1 - release);
+  };
+}
+
+// The empty mark is visible in daylight. A solid moon descends into it
+// as the last carriage rolls off the sunset end of the rail.
+export function sunlight(c: CloseUp) {
+  const progress = Math.min(daylight, c.night?.clock ?? 0) / daylight;
+  return new T.Vector3(-17.8 - 16 * progress, 35.4 - 5.18 * c.dark, 11.91);
+}
+export const moonMark = (c: CloseUp) => new T.Vector3(-19.92, centre(c.frame).y, 11.4);
 export function skies(parent: T.Group) {
   const rig = group(parent, -19.91, 36, 11.4);
   const rail = group(parent, -25.8, 42.73, 11);
@@ -40,6 +74,12 @@ export function skies(parent: T.Group) {
   const carriage = group(rail);
   hoop(carriage, brass, 0, 0, 0.49, 0.64, 0.19);
   box(carriage, brass, 0, -1.63, 0.37, 0.15, 2.14, 0.16);
+  // The brake drops onto the sun's carriage when a hand stops time.
+  const brake = group(carriage, 0, -1.21, 1.24);
+  oval(brake, 0x452b24, 0, 0, 0, 1.89, 1.89, 0.29);
+  hoop(brake, brass, 0, 0, 0.24, 1.8, 0.16);
+  const ivory = new T.MeshBasicMaterial({ color: 0xffefbf, toneMapped: false });
+  for (const side of [-1, 1]) box(brake, ivory, side * 0.5, 0, 0.31, 0.58, 1.99, 0.19, 0.08);
   const wire = put(rig, new T.Mesh(new T.CylinderGeometry(0.041, 0.041, 20, 8), brass), 0, 13.41, 0);
   const night = group(rig),
     day = group(rig);
@@ -56,11 +96,12 @@ export function skies(parent: T.Group) {
     emissiveIntensity: 0.8,
     roughness: 0.68,
   });
-  const crescent = new T.Shape();
-  crescent.moveTo(2.68, 3.93);
-  crescent.bezierCurveTo(-3.84, 7.35, -7.33, -1.4, -2.43, -4.33);
-  crescent.bezierCurveTo(0.28, -6.12, 4.48, -4.8, 5.03, -1.62);
-  crescent.bezierCurveTo(-0.37, -3.85, -2.19, 2.24, 2.68, 3.93);
+  const crescent = crescentPath();
+  const marks = crescent.getPoints(28).map((q) => new T.Vector3(q.x, q.y, 0));
+  const thread = new T.CatmullRomCurve3(marks.slice(0, -1), true);
+  const stitch = new T.MeshBasicMaterial({ color: 0xb7daed, transparent: true, toneMapped: false });
+  const outline = put(rig, new T.Mesh(new T.TubeGeometry(thread, 100, 0.113, 6, true), stitch), 0, 0, 0.18);
+  const pin = put(rig, cutout(star(0.66, 5, 0.45), stitch, 0.081), 2.4, 1.43, 0.23);
   const moon = put(night, cutout(crescent, foil, 0.42), 0, 0, 0);
   put(moon, cutout(crescent, pearl, 0.14), 0, 0, 0.45).scale.set(0.932, 0.934, 1);
   glow(night, 0x7ad5ff, -1, 0, -0.2, 19).material.opacity = 0.56;
@@ -90,29 +131,39 @@ export function skies(parent: T.Group) {
   return (c: CloseUp, reduced: boolean) => {
     const t = reduced ? 0 : c.time;
     const dark = c.dark;
-    night.visible = c.day === 2;
+    const rising = c.night ? smooth((c.night.clock - daylight + 0.35) / 1.8) : 0;
+    night.visible = !!c.night && rising > 0;
+    outline.visible = pin.visible = !!c.night && rising < 1;
+    outline.rotation.z = 0.18;
+    stitch.opacity = (1 - rising) * (c.nightCue === 'moon' ? 1 : 0.68);
+    night.position.y = 12 * (1 - rising);
+    night.scale.setScalar(rising);
+
     day.visible = c.day === 3 || !!c.night;
     rail.visible = !!c.night;
-    carriage.position.x = c.night ? 8 - (16 * Math.min(daylight, c.night.clock)) / daylight : 0;
+    const sun = sunlight(c);
+    brake.visible = !!c.night?.braked && !c.night.afterDark;
+    carriage.position.x = sun.x - rail.position.x;
     const lunarY = c.night ? centre(c.frame).y : 35.91;
     if (c.night) {
-      day.position.set(rail.position.x + carriage.position.x + 19.92, 35.4 - lunarY - 5.18 * dark, 0.51);
+      day.position.set(sun.x + 19.92, sun.y - lunarY, 0.51);
       day.scale.setScalar(0.78 * (1 - dark));
       carriage.visible = dark < 0.94;
     } else {
       day.position.set(0, 0, 0);
       day.scale.setScalar(1);
     }
-    wire.visible = !!c.night;
+    wire.visible = !!c.night && rising > 0;
+    glint.material.opacity = c.nightCue === 'sun' ? 0.9 : 0.49;
     rig.visible = c.day !== 1;
-    shimmer.visible = night.visible && dark > 0.03;
-    rig.position.y = lunarY + 0.12 * Math.sin(t * 1.66);
+    shimmer.visible = !!c.night && dark > 0.03;
+    rig.position.y = lunarY;
     rig.position.x = c.heat?.sunX ?? -19.92;
     wire.scale.y = 0.86;
     moon.rotation.z = 0.18 + 0.08 * Math.sin(1.8 * t);
     little.rotation.z = -t * 0.57;
     moonbeam.intensity = dark * 426;
-    corona.rotation.z = t * 0.24;
+    corona.rotation.z = reduced ? 0 : (c.night?.clock ?? c.heat?.age ?? 0) * 0.24;
     heat.material.opacity = 0.65 + 0.09 * Math.cos(3.52 * t);
     stars.forEach((pin, i) => pin.scale.setScalar(dark * (0.33 + (i % 4) * 0.23 + 0.13 * Math.sin(2 * t + i * 4))));
   };

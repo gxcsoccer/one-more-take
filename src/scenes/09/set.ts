@@ -200,7 +200,7 @@ export function greenhouse(stage: Stage, props: Props) {
     sunHandle.rotation.z = -pull * 1.47 + 0.14 * Math.cos(t + 1) + 0.14 * flash;
     sun.position.y = origin + 2.27;
     sun.target.position.set(end, middle, 23);
-    const lum = (0.86 + 0.08 * Math.cos(t * 1.7) + flash * 0.43) * (1 - blue);
+    const lum = (0.86 + 0.08 * Math.cos(t * 1.7) + flash * 0.43 + c.glare * 0.51) * (1 - blue);
     sun.intensity = (heat ? 4570 : 3200) * lum * (shade ? 0.14 : 1);
     halo.material.opacity = 0.65 * lum;
     ray.material.opacity = (shade ? 0.34 : 0.69) * lum;

@@ -1,5 +1,6 @@
 import { smooth, type Plant } from '../../sim/grow';
 
+export const daylight = 60;
 export const exposure = 12;
 export const nightPrice = 4;
 export const interval = exposure / nightPrice;
@@ -9,6 +10,17 @@ export const larder = 8;
 // A fraction of a seed can buy a fraction of its three seconds. Empty the
 // corresponding socket before letting the actor sink.
 export class Exposure {
+  private lastFrame = 0;
+  braked = false;
+  // The rail covers the same distance in a minute of active play.
+  // Use the kit clock instead of accumulating clipped render deltas.
+  advanceTo(active: number, held: boolean) {
+    const elapsed = Math.max(0, active - this.lastFrame);
+    this.lastFrame = active;
+    this.braked = held;
+    return elapsed;
+  }
+
   pose = -1;
   spent = 0;
   failedAt = -1;

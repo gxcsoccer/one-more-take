@@ -1,3 +1,4 @@
+import { daylight } from './exposure';
 import { type Album } from '../../kit/album';
 import { cutting, morning, type Cutting } from './continuity';
 import { handleDay, type Day } from './days';
@@ -20,55 +21,87 @@ export function interviewSet(saved: Cutting) {
   return actor;
 }
 
-// The print and the clapper are separate events. Closing the tab with the
-// print still in view must resume on the following morning.
+// Save the successful exposure immediately. Printing a JPEG and moving
+// the clapper are independent of the checkpoint.
 export class ShootDays {
   change?: { from: Day; age: number };
-  repeatUntil = -1;
   private advanceAfterPrint = false;
+  private printed = 0;
   constructor(
     private film: Shoot,
     private album: Pick<Album, 'add'>
   ) {}
 
-  clap(c: CloseUp) {
-    if (this.change || c.proof?.current) return;
-    if (c.photo !== undefined) {
-      this.advanceAfterPrint = true;
-    } else if (c.night?.missed || c.stranded || c.time < this.repeatUntil) {
-      this.repeatUntil = -1;
-      recordRetake(this.film, c.day, c.time);
-      const next = new CloseUp(c.day, this.film.plant);
-      next.clap = 0;
-      return next;
-    } else this.repeatUntil = c.time + 3;
+  actor(day: Day) {
+    return new CloseUp(day, this.film.plant, this.film.springRight);
   }
 
-  develop(c: CloseUp, image: string, held: boolean) {
-    // The print supplies an image only on reaching its peg. Reduced
-    // motion can finish earlier, and a second capture can finish later.
-    if (this.change || c.photo === undefined || !image || held) return;
-    if (this.film.done + 1 === c.day) {
-      this.album.add(c.day - 1, image, 'takes');
-      this.film.plant = cutting(c.plant);
-      recordDay(
-        this.film,
-        c.day,
-        c.time,
-        c.plant.store,
-        c.plant.leaves.some((l) => l.wet)
-      );
+  clap(c: CloseUp, confirmed = false) {
+    if (this.change || c.exposure?.staging) return;
+    if (c.photo !== undefined) {
+      this.advanceAfterPrint = true;
+      return;
     }
-    if (this.advanceAfterPrint && this.film.done === c.day) {
+    if (!confirmed && !c.night?.missed && !c.stranded) return 'confirm' as const;
+    recordRetake(this.film, c.day, c.time);
+    const next = this.actor(c.day);
+    next.clap = 0;
+    return next;
+  }
+
+  commit(c: CloseUp) {
+    if (c.photo === undefined || this.film.done + 1 !== c.day) return false;
+    this.film.plant = cutting(c.plant);
+    recordDay(
+      this.film,
+      c.day,
+      c.photo,
+      c.plant.store,
+      c.plant.leaves.some((l) => l.wet)
+    );
+    return true;
+  }
+
+  expose(c: CloseUp, image: string) {
+    if (this.change || c.photo === undefined || this.film.done !== c.day) return;
+    if (image && this.printed !== c.day) {
+      this.album.add(c.day - 1, image, 'takes');
+      this.printed = c.day;
+    }
+  }
+  hang(c: CloseUp) {
+    if (!this.change && this.advanceAfterPrint && this.printed === c.day) {
       this.advanceAfterPrint = false;
-      this.repeatUntil = -1;
       this.change = { from: c.day, age: 0 };
     }
   }
 
   update(phase: Phase, c: CloseUp, dt: number, held: boolean) {
     if (phase !== 'live') return;
-    if (!this.change) return c.update(dt, held);
+    if (!this.change) {
+      const sun = c.exposure;
+      const elapsed = sun && c.guide ? sun.advanceTo(c.active, held) : dt;
+      // Catch up slow paints in bounded steps while the sun is on its
+      // rail. Menus, poses, held gestures and inserts keep their own time.
+      if (
+        sun &&
+        c.guide &&
+        !held &&
+        !c.testing &&
+        !sun.staging &&
+        c.photo === undefined &&
+        (c.night ? !c.night.moonUp : c.heat && c.heat.age < daylight)
+      ) {
+        let seconds = Math.min(elapsed, daylight + 2);
+        while (seconds > 1e-8 && !c.night?.moonUp) {
+          const step = Math.min(1 / 30, seconds);
+          c.update(step, false);
+          seconds -= step;
+        }
+      } else c.update(dt, held);
+      this.commit(c);
+      return;
+    }
     if (held) return;
     this.change.age += dt;
     if (this.change.age >= 1.14 && this.change.from === c.day) {

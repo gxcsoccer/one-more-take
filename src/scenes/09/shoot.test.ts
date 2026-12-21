@@ -13,17 +13,53 @@ function night(run: number) {
   return { shoot, c, film, add };
 }
 
-it('commits a developed moon print exactly once, before the child taps or closes the tab', () => {
+it.each([1 / 30, 0.25, 0.73])('uses one minute of running time with %s s paints and a held hand', (step) => {
+  const { c, shoot } = night(200);
+  let active = 0;
+  c.guide = {
+    get time() {
+      return active;
+    },
+    get idle() {
+      return active;
+    },
+    progress() {},
+  };
+  function pass(n: number, held = false) {
+    const until = active + n;
+    while (active < until) {
+      const delta = Math.min(step, until - active);
+      active += delta;
+      shoot.update('live', c, Math.min(delta, 0.12), held);
+    }
+  }
+  pass(19.5);
+  pass(8.7, true);
+  expect(c.night!.clock).toBeCloseTo(19.5);
+  expect(c.night!.braked).toBe(true);
+  pass(40.42);
+  expect(c.night!.braked).toBe(false);
+  expect(c.tally).toBeUndefined();
+  pass(0.11);
+  expect(c.night!.clock).toBeCloseTo(60.03);
+  expect(c.tally?.slot).toBe(0);
+  expect(c.night!.afterDark).toBe(true);
+});
+it('saves the shutter result synchronously and records the real print once', () => {
   const { shoot, c, film, add } = night(204);
-  shoot.develop(c, 'failed print', false);
+  shoot.expose(c, 'failed print');
   expect(film.done).toBe(1);
   c.photo = 72;
-  c.time = 74.8;
-  shoot.develop(c, '', false);
-  expect(film.done).toBe(1);
+  c.time = 72;
+  shoot.update('live', c, 0.08, true);
+  expect(film.done).toBe(2);
+  expect(book.checkpoint?.done).toBe(2);
+  expect(add).not.toHaveBeenCalled();
+  shoot.expose(c, '');
+  expect(film.done).toBe(2);
   c.time += 0.2;
-  shoot.develop(c, 'moon', false);
-  shoot.develop(c, 'moon', false);
+  shoot.expose(c, 'moon');
+  shoot.expose(c, 'moon');
   expect(add).toHaveBeenCalledExactlyOnceWith(1, 'moon', 'takes');
   expect(book.forRun(204)).toHaveLength(1);
   const saved = checkpoint(JSON.parse(JSON.stringify(book.checkpoint)))!;
@@ -31,7 +67,7 @@ it('commits a developed moon print exactly once, before the child taps or closes
   expect(cutting(new CloseUp(3, saved.plant).plant)).toEqual(cutting(c.plant));
   expect(shoot.change).toBeUndefined();
   shoot.clap(c);
-  shoot.develop(c, 'moon', false);
+  shoot.hang(c);
   expect(shoot.update('live', c, 1.4, true)).toBeUndefined();
   expect(shoot.update('live', c, 1.4, false)).toBe(3);
   expect(shoot.update('live', new CloseUp(3, saved.plant), 1.1, false)).toBeUndefined();
@@ -42,17 +78,31 @@ it('commits a developed moon print exactly once, before the child taps or closes
 it('remembers an early arrow tap but never mistakes two taps for a retake', () => {
   const { shoot, c, film, add } = night(205);
   c.time = c.photo = 74;
+  expect(shoot.commit(c)).toBe(true);
+  expect(shoot.commit(c)).toBe(false);
   shoot.clap(c);
   shoot.clap(c);
-  shoot.develop(c, '', false);
+  shoot.expose(c, '');
   c.time += 4;
-  shoot.develop(c, 'moon', true);
-  expect(add).not.toHaveBeenCalled();
-  shoot.develop(c, 'moon', false);
+  shoot.expose(c, 'moon');
+  expect(add).toHaveBeenCalledTimes(1);
+  expect(shoot.change).toBeUndefined();
+  shoot.hang(c);
   expect(shoot.change?.from).toBe(2);
   expect(film.retakes).toBe(0);
 });
 
+it('asks before discarding an unfinished day and never counts a cancelled request', () => {
+  const { shoot, film, c } = night(210);
+  c.time = 26;
+  expect(shoot.clap(c)).toBe('confirm');
+  expect(shoot.clap(c)).toBe('confirm');
+  expect(film.retakes).toBe(0);
+  expect(c.time).toBe(26);
+  expect(shoot.clap(c, true)).toMatchObject({ day: 2, time: 0 });
+  expect(film.retakes).toBe(1);
+  expect(film.done).toBe(1);
+});
 it('retakes a failed or unreachable night in one tap, keeping the previous print', () => {
   for (const missed of [true, false]) {
     const { shoot, c, film, add } = night(206 + Number(missed));
@@ -60,6 +110,7 @@ it('retakes a failed or unreachable night in one tap, keeping the previous print
     c.night!.missed = missed;
     c.time = 66;
     const retake = shoot.clap(c)!;
+    if (retake === 'confirm') throw Error('A failed take should retry in one tap');
     expect(retake.day).toBe(2);
     expect(retake.time).toBe(0);
     expect(film.done).toBe(1);

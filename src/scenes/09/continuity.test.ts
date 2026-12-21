@@ -1,8 +1,8 @@
 import { previousDay } from './test-plant';
 import { describe, expect, it } from 'vitest';
-import { dt, tip } from '../../sim/grow';
+import { dt, inside, tip } from '../../sim/grow';
 import { CloseUp, bud } from './take';
-import { cutting, viable } from './continuity';
+import { cutting, viable, rootLimit } from './continuity';
 import { fresh, checkpoint } from './progress';
 
 function run(c: CloseUp, t: number) {
@@ -15,6 +15,25 @@ function tap(c: CloseUp, role: 'shade' | 'leaf' | 'sun' | 'camera', side = 0) {
 }
 
 describe('The same actor from one scene change to the next', () => {
+  it('bounds hard scribbles without losing a contact at the edge of a well', () => {
+    const c = new CloseUp(2, previousDay());
+    const p = c.plant;
+    const path = p.roots[0].path;
+    const w = p.water[0];
+    const contact = { x: w.x + w.rx * 0.6 - 0.002, y: w.y + w.ry * 0.8, s: tip(path).s + 7 };
+    path.push(contact);
+    for (let i = 0; i < 27200; i++) path.push({ x: (i % 6) * 0.13459, y: 39.12846, s: tip(path).s + 1.7 });
+    const stored = cutting(p);
+    const root = stored.roots[0];
+    expect(viable(stored)).toBe(true);
+    expect(root.path.length).toBeLessThanOrEqual(rootLimit);
+    expect(JSON.stringify(root).length).toBeLessThan(6900);
+    expect(tip(root.path).y).toBe(39.13);
+    const edge = root.path.find((q) => Math.abs(q.s - contact.s) < 0.01)!;
+    expect(inside(edge, w)).toBe(true);
+    expect(cutting(new CloseUp(2, stored).plant)).toEqual(stored);
+    expect(path.length).toBeGreaterThan(27200);
+  });
   it('uses the same saved wood and joints on every retake, including after JSON', () => {
     const yesterday = new CloseUp(2, previousDay());
     const props = cutting(yesterday.plant);
@@ -66,7 +85,9 @@ describe('The same actor from one scene change to the next', () => {
         expect(well.stock).toBeLessThan(well.seconds);
         expect(well.stock).toBeGreaterThan(0);
       }
-      run(c, 8);
+      run(c, 18);
+      expect(Math.min(left.stock, right.stock)).toBeGreaterThan(0);
+      run(c, 6);
       expect(left.stock + right.stock).toBe(0);
       const target = c.plant.water[1];
       c.down('root', zero, 0, c.newTips[0]);
@@ -90,21 +111,31 @@ describe('The same actor from one scene change to the next', () => {
   it('curls a blade with the first dry pocket and leaves manual folds alone', () => {
     const c = new CloseUp(3, previousDay());
     const h = c.heat!;
-    run(c, 8.3);
+    run(c, 20.3);
+    expect(h.detail).toBe(1);
     expect(h.loss(1)).toBe(1);
     expect(c.plant.water[0].stock).toBeGreaterThan(0);
     run(c, 0.6);
     expect(c.plant.water[0].stock).toBe(0);
-    expect(h.fan).toBeGreaterThan(0);
+    expect(h.detail).toBe(1);
+    expect(h.example).toBe(1);
     expect(h.loss(1)).toBe(0);
     expect(c.plant.leaves[1].open).toBe(0);
     expect(h.demand).toBe(1);
-    run(c, 1.6);
+    run(c, 3.17);
+    expect(h.detail).toBe(1);
+    expect(h.loss(1)).toBe(0);
+    run(c, 2.07);
+    expect(h.detail).toBe(0);
+    expect(h.fan).toBeGreaterThan(0);
+    expect(c.demo?.part).toBe('fold');
+    expect(h.suggest(c.plant)).toBe(0);
     expect(h.demand).toBe(2);
     expect(c.plant.leaves[1].open).toBe(1);
     const manual = new CloseUp(3, previousDay());
     tap(manual, 'leaf', 1);
-    run(manual, 9);
+    run(manual, 22);
+    expect(manual.heat!.detail).toBe(0);
     expect(manual.heat!.loss(0)).toBe(0);
     expect(manual.heat!.loss(1)).toBe(1);
   });

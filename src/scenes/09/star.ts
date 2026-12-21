@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { canvasTexture, meshes } from '../../kit/assets';
-import { glow, group, oval, put } from '../../kit/props/workshop';
+import { glow, group, hoop, oval, put } from '../../kit/props/workshop';
 import { clamp, smooth } from '../../sim/grow';
 import { node as part } from '../../kit/props/tabletop';
 import { arch, centre } from './space';
@@ -153,6 +153,8 @@ function corolla(head: T.Object3D) {
     const pod = group(rim, Math.cos(a) * 3.35, Math.sin(a) * 3.35, 3.08);
     pod.rotation.z = a;
     oval(pod, 0x7c411c, 0, 0, 0, 1.113, 0.984, 0.186);
+    const line = new T.MeshBasicMaterial({ color: 0xffde86, toneMapped: false });
+    const outline = hoop(pod, line, 0, 0, 0.34, 1.08, 0.099);
     const kernel = group(pod, 0, 0, 0.148);
     oval(kernel, filled, 0, 0, 0, 0.99, 0.91, 0.37);
     oval(kernel, 0xffface, -0.347, 0.246, 0.331, 0.31, 0.213, 0.074);
@@ -161,14 +163,14 @@ function corolla(head: T.Object3D) {
       const puff = oval(pod, 0xffebc0, 0, 0, 0.55, 0.22, 0.19, 0.15);
       return { puff, a };
     });
-    return { kernel, fluff };
+    return { kernel, fluff, outline, line };
   });
   const gleam = glow(head, 0xffb421, 0, 0, -0.36, 16);
   const dry = new T.Color(0xbb7852),
     warm = new T.Color(0xfffbec);
   let unfurled = 0.04,
     last = 0;
-  return (c: CloseUp, fold: number) => {
+  return (c: CloseUp, fold: number, reduced: boolean) => {
     const p = c.plant,
       t = c.time;
     const target = c.opening;
@@ -192,13 +194,20 @@ function corolla(head: T.Object3D) {
     const ask = c.night && c.bump?.kind === 'empty' ? smooth(1 - (t - c.bump.at) / 1.5) : 0;
     rim.scale.setScalar(1 + 0.086 * ask + (hungry ? 0.16 : 0));
     label(
-      new T.Vector3(2.73, 0.77, 2.31),
+      new T.Vector3(6.4, 0.91, 2.31),
       c.firstKernel >= 0 && t - c.firstKernel < 4.4 && c.photo === undefined && c.day < 3
     );
-    for (const [i, { kernel, fluff }] of seeds.entries()) {
+    const tally = c.tally;
+    const missing = Math.ceil(balance - 0.015);
+    const blink =
+      missing + (Math.floor(Math.max(0, c.active - c.checkedAt - 0.49) / 0.42) % Math.max(1, count - missing));
+    for (const [i, { kernel, fluff, outline, line }] of seeds.entries()) {
       const waiting = c.payments.some((cost) => cost.slot === i && t < cost.leavesAt);
       const full = waiting ? 1 : clamp(balance - i);
       kernel.visible = full > 0.015;
+      const checking = c.hungryPreview && c.preview > 0.2 && !kernel.visible;
+      outline.visible = tally?.slot === i || (checking && (reduced || i === blink));
+      line.color.set(tally?.slot === i && tally.available ? 0xfffbd2 : 0xff9960);
       const size = full >= 0.999 ? 1.06 : 0.34 + 0.62 * full;
       kernel.scale.setScalar(size * (1 - 0.12 * spending + 0.23 * intake));
       const age = t - c.puff;
@@ -251,7 +260,7 @@ export function star(parent: T.Group, flower: T.Group) {
       hurt.visible = c.day === 3 && !c.testing && c.shot < 0;
       bead.position.set(2.15 + 0.42 * hot, 1.1 - 2.6 * hot, 3.34);
       bead.scale.set(0.224, 0.35, 0.14).multiplyScalar(Math.sin(hot * Math.PI));
-      bloom(c, droop);
+      bloom(c, droop, reduced);
       const flash = c.shot - 1.19;
       dust(reduced ? -1 : flash >= 0 ? flash : t - c.perk, flash >= 0);
       const age = t - c.perk,
@@ -263,7 +272,7 @@ export function star(parent: T.Group, flower: T.Group) {
         Math.sin(Math.PI * clamp(miss / 0.86))
       );
       const tickle = Math.max(0, Math.sin(Math.PI * clamp(poke / 0.68)));
-      const grin = smooth(c.shot / 0.35) * (1 - smooth((c.shot - 2.35) / 1.4));
+      const grin = c.shot < 0 ? 0 : 1 - smooth((c.shot - 2.35) / 1.4);
       const bounce = reduced ? 0 : Math.sin(age * 14.8) * Math.exp(-age * 2.9);
       const bask = smooth(1 - (t - c.light) / 1.13);
       const breath = reduced ? 0 : Math.sin(t * 2.86) * 0.028;

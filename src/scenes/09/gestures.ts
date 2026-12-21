@@ -85,12 +85,11 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
     guide.clear();
     lead.hidden = trail.hidden = true;
     if (demo) {
-      const a = smooth(demo.age / 0.21) * (1 - smooth((demo.age - 2.32) / 0.22));
+      const a = smooth(demo.age / 0.21) * (1 - smooth((demo.age - 3.34) / 0.22));
       const h = stage.renderer.domElement.clientHeight;
-      const f = smooth((demo.age - 0.32) / 1.72);
+      const f = smooth((demo.age - 0.49) / 2.42);
       const part = demo.part;
-      const reopen = c.heat?.demand === 0;
-      const blade = reopen ? 0 : p.leaves.findIndex((_, i) => i !== 0 && !c.heat?.folded.has(i));
+      const blade = c.heat?.suggest(p) ?? 0;
       const from =
         part === 'root'
           ? screen(stage, soil(demo.from))
@@ -125,7 +124,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
         const k = f <= 0.5 ? 2 * f : 2 * f - 1;
         guide.point(from, { x: leg.x + (end.x - leg.x) * k, y: leg.y + (end.y - leg.y) * k }, 1, a);
       } else {
-        const first = c.day === 1 && c.firstTouch === undefined && c.time < 4;
+        const first = c.day === 1 && c.firstTouch === undefined && c.active < 4;
         if (!press && !first) line(trail, from, to, a);
         guide.point(from, to, first ? 1 : press ? Math.cos(f * 2 * Math.PI) ** 2 : f, a);
       }
@@ -177,14 +176,14 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
     const bump = c.bump;
     const elapsed = bump ? c.time - bump.at : Infinity;
     const food = bump?.kind === 'empty';
-    glass.visible = !!bump && elapsed < 1.22 && (food || bump.kind === 'water') && !c.night?.afterDark;
+    glass.visible = !!bump && elapsed < 3.86 && (food || bump.kind === 'water') && !c.night?.afterDark;
     kernel.visible = bump?.kind === 'empty';
     wet.visible = drop.visible = !food;
     if (glass.visible && bump) {
       // An unsuccessful tug produces a sign that shrivels and bursts at the hand.
       const r = boardSize(stage),
-        f = clamp(elapsed / 1.2);
-      const dry = c.wiltedTip && c.time - c.wiltedTip.at < 1.4 && bump.kind === 'empty';
+        f = clamp(elapsed / 3.85);
+      const dry = c.wiltedTip && c.time - c.wiltedTip.at < 3.85 && bump.kind === 'empty';
       const base = dry ? screen(stage, soil(c.wiltedTip!)) : bump;
       const at = stage.frontPoint(
         clamp(base.x + (dry ? 0.26 : 0.93) * r, r, innerWidth - r),
@@ -192,7 +191,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
         49
       );
       glass.position.copy(at);
-      glass.scale.setScalar((2.6 + 0.53 * Math.sin(f * 6)) * (1 - smooth((f - 0.5) / 0.47)));
+      glass.scale.setScalar((2.6 + 0.53 * Math.sin(f * 6)) * (1 - smooth((f - 0.82) / 0.17)));
       glass.rotation.z = reduced ? 0 : Math.sin(f * 16) * 0.24;
     }
   };

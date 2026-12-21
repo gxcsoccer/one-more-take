@@ -1,7 +1,10 @@
+import { guidanceClock } from '../../kit/guidance';
+import { soil } from './space';
 import { previousDay } from './test-plant';
 import { describe, expect, it } from 'vitest';
 import { dt, tip, wetHeight, night, type Point } from '../../sim/grow';
-import { MatchCut, daylight, larder, fromNegative, nightPrice, pinch } from './days';
+import { MatchCut, fromNegative } from './comparison';
+import { daylight, larder, moonFrame, nightPrice, pinch } from './days';
 import { CloseUp, faceTip, inSun, portrait } from './take';
 import { cutting } from './continuity';
 import { checkpoint, fresh } from './progress';
@@ -37,7 +40,7 @@ function choose(c: CloseUp, route: number) {
 }
 
 describe('Set and actor', () => {
-  it('uses the whole two-second hint, stops it on touch and repeats after a stall', () => {
+  it('uses the whole three-second hint, stops it on touch and repeats after a stall', () => {
     const c = new CloseUp();
     wait(c, 1.45);
     expect(c.demo?.part).toBe('root');
@@ -187,6 +190,77 @@ describe('Night shoot', () => {
     wait(c, daylight + 5 - clock);
     return c;
   }
+  it.each([0, 3, 3.999, 4, 8])('counts all four sockets against %s seeds before charging', (food) => {
+    const c = tall(true);
+    c.plant.store = food;
+    wait(c, 10.15); // second count, fifteen seconds after the rail stops
+    for (let i = 0; i < nightPrice; i++) {
+      expect(c.tally).toMatchObject({ slot: i, available: food >= i + 1 });
+      expect(c.shootable).toBe(true);
+      wait(c, 1.12);
+    }
+    expect(c.tally!.shake > 0).toBe(food < 4);
+    expect(c.plant.store).toBe(food);
+    tap(c, 'camera');
+    expect(c.tally).toBeUndefined();
+    expect(c.night!.staging).toBe(true);
+    wait(c, 14);
+    expect(c.night!.missed).toBe(food < 4);
+  });
+  it('directs the child from the sun to the empty moon, then waits for the real night', () => {
+    const c = dawn();
+    wait(c, 7);
+    swipe(c, 'stalk', { x: 137, y: 0 });
+    wait(c, 15);
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    let now = 9000;
+    const clock = guidanceClock(() => now, page);
+    c.guide = clock;
+    swipe(c, 'stem', { x: 0, y: -268 });
+    const sky = c.night!.clock,
+      left = c.plant.store;
+    expect(c.belowFrame).toBe(false);
+    expect(c.shootable).toBe(false);
+    expect(c.pointAt).toBe('sun');
+    now += 3620;
+    expect(c.pointAt).toBe('sun');
+    clock.pause(true);
+    now += 13000;
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    clock.pause(false);
+    now += 5500;
+    expect(c.pointAt).toBe('sun');
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    now += 590;
+    expect(c.pointAt).toBe('moon');
+    now += 3400;
+    expect(c.pointAt).toBe('moon');
+    now += 860;
+    expect(c.nightCue).toBe('sit');
+    expect(c.pointAt).toBeUndefined();
+    tap(c, 'camera');
+    expect(c.preview).toBe(0);
+    expect(c.pointAt).toBe('sun');
+    expect(c.night!.clock).toBe(sky);
+    expect(c.plant.store).toBe(left);
+    expect(c.night!.staging).toBe(false);
+    wait(c, daylight + 2 - sky);
+    expect(c.shootable).toBe(true);
+    expect(c.nightCue).toBeUndefined();
+    clock.dispose();
+  });
+  it('uses the visible chin at the bottom bracket without a second margin', () => {
+    const c = tall(true);
+    const line = -c.frame.y - moonFrame.halfHeight;
+    const face = tip(c.plant.shoots[0].path);
+    for (const offset of [-0.01, 0, 0.01, 8.99]) {
+      face.y = -(line + 17 + offset);
+      expect(c.shootable).toBe(offset >= 0);
+      expect(c.belowFrame).toBe(offset < 0);
+    }
+  });
   it('runs the rail under the clip from dawn, and freezes it only for a hand on the set', () => {
     const c = new CloseUp(2, previousDay());
     wait(c, 4.2);
@@ -287,7 +361,9 @@ describe('Night shoot', () => {
     wait(c, 1);
     expect(c.preview).toBe(1);
     expect(c.night!.pose).toBe(-1);
-    wait(c, 1.5);
+    wait(c, 2.75);
+    expect(c.preview).toBe(1);
+    wait(c, 0.7);
     expect(c.preview).toBe(0);
     expect(c.plant.store).toBe(2);
   });
@@ -351,7 +427,10 @@ describe('Night shoot', () => {
     prong(c, 0);
     prong(c, 1);
     expect(c.heat!.plan).toBe(true);
-    wait(c, 11);
+    wait(c, 20);
+    expect(c.plant.water[1].stock).toBeGreaterThan(0);
+    expect(c.heat!.overdrawn).toBe(false);
+    wait(c, 4);
     expect(c.heat!.overdrawn).toBe(true);
     tap(c, 'leaf', -1);
     wait(c, 3);
@@ -386,14 +465,16 @@ describe('Night shoot', () => {
 });
 
 describe('Two paths, one controlled take', () => {
-  it('offers the card without choosing for the player, preserving two matched negatives', () => {
-    const c = new CloseUp(3, previousDay());
+  it.each([false, true])('shows matched negatives with the spring on the right = %s', (right) => {
+    const c = new CloseUp(3, previousDay(), right);
     wait(c, 37);
     expect(c.proof).toBeUndefined();
     expect(c.predictionReady).toBe(true);
     tap(c, 'card');
     const negative = c.proof!.negative;
     const [first, second] = negative.roots;
+    expect(soil(negative.water[2]).x > soil(negative.water[1]).x).toBe(right);
+    expect(second.path.at(-1)!.x).toBe(negative.water[2].x);
     expect(first.path.map((q) => ({ ...q, x: -q.x || 0 }))).toEqual(second.path.map((q) => ({ ...q, x: q.x || 0 })));
     expect(first.path.at(-1)!.s).toBe(second.path.at(-1)!.s);
     const a = fromNegative(negative, 1),
@@ -406,11 +487,11 @@ describe('Two paths, one controlled take', () => {
     expect(negative.water[2].route).toBeDefined();
   });
   it.each([1, 2] as const)('compares equal exposures starting with route %i, including a long hold', (first) => {
-    const c = new CloseUp(3, previousDay());
+    const c = new CloseUp(3, previousDay(), first === 2);
     wait(c, 7);
     prong(c, 0);
     prong(c, 1);
-    wait(c, 13);
+    wait(c, 32);
     expect(c.heat!.plan).toBe(true);
     expect(c.sag).toBe(1);
     expect(c.heat!.overdrawn).toBe(true);
@@ -483,7 +564,10 @@ describe('Two paths, one controlled take', () => {
     wait(c, 12);
     expect(c.ready).toBe(false);
     prong(c, 0);
-    wait(c, 18);
+    wait(c, 20);
+    expect(c.plant.water[1].stock).toBeGreaterThan(0);
+    expect(c.ready).toBe(false);
+    wait(c, 14);
     expect(c.ready).toBe(true);
     tap(c, 'leaf', 1);
     wait(c, 6);
@@ -521,7 +605,7 @@ describe('Two paths, one controlled take', () => {
     prong(c, 0);
     prong(c, 1);
     tap(c, 'leaf', -1);
-    wait(c, 17);
+    wait(c, 32);
     const heat = c.heat!;
     const paid = heat.burns;
     expect(heat.plan).toBe(true);

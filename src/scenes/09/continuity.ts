@@ -7,21 +7,45 @@ export type Cutting = {
   stalk: Node[];
   leaves: { side: number; length: number; s: number }[];
 };
+const hundredth = (x: number) => Math.round(x * 100) / 100;
+export const rootLimit = 160;
+
+// Preserve which side of a water boundary a point is on. A node just
+// inside the lip must not turn into a missed drink on the next morning.
+function compact(p: Plant, q: Node): Node {
+  let x = hundredth(q.x),
+    y = hundredth(q.y);
+  for (const w of p.water) {
+    const wet = inside(q, w);
+    if (inside({ x, y }, w) === wet) continue;
+    const n = wet ? 0.01 : -0.01;
+    x = hundredth(x + Math.sign(w.x - x) * n);
+    y = hundredth(y + Math.sign(w.y - y) * n);
+  }
+  if (q.y < 24 && y === 24) y = 23.99;
+  return { x, y, s: hundredth(q.s) };
+}
+
 export function cutting(p: Plant): Cutting {
-  // A continuous scribble can grow tens of thousands of segments. Only
-  // thin those oversized paths for storage. Keep the actual fork, bud,
-  // first water contacts and tip at their original travel distances.
-  const roots = p.roots.map((root) => {
-    const { path, start } = root;
-    const stride = Math.ceil(path.length / 2048);
-    if (stride <= 1) return root;
+  // Each saved root keeps the fork, bud, contacts and tip, and the
+  // travelled distance of each sample, even after a very long scribble.
+  const roots = p.roots.map(({ path, start }) => {
     const keep = new Set([
+      path[0],
       tip(path),
       path.find((q) => q.s === start),
       path.find((q) => q.y >= 24),
       ...p.water.map((w) => path.find((q) => inside(q, w))),
     ]);
-    return { start, path: path.filter((q, i) => i % stride === 0 || keep.has(q)) };
+    const stride = path.length <= rootLimit ? 1 : Math.ceil(path.length / (rootLimit - keep.size));
+    const nodes: Node[] = [];
+    for (const [i, node] of path.entries()) {
+      if (i % stride && !keep.has(node)) continue;
+      const q = compact(p, node);
+      if (nodes.length && tip(nodes).s === q.s) nodes.pop();
+      nodes.push(q);
+    }
+    return { start: hundredth(start), path: nodes };
   });
   return structuredClone({
     roots,

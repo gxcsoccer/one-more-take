@@ -78,7 +78,10 @@ export async function plant({ page, root, shot, phase, omt }) {
       const after = await omt('o.state');
       assert.equal(after.photos, day);
       assert.equal(after.done, day);
-      assert.deepEqual(after.handles, before.handles);
+      assert.equal(after.handles.length, before.handles.length);
+      for (const [i, handle] of before.handles.entries()) {
+        for (const k of ['x', 'y', 's']) assert.ok(Math.abs(after.handles[i][k] - handle[k]) <= 0.016);
+      }
       assert.deepEqual(after.widths, before.widths);
       assert.equal(after.height, before.height);
       assert.equal(after.marks.wall.length, day);
@@ -94,8 +97,19 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.ok((await omt('o.state.cry')) > 0);
   await prop('slate');
   assert.equal(await omt('o.saved.retakes'), 0);
+  await page.waitForSelector('.restart-confirm[open]');
+  const heldDay = await omt('o.state.time');
+  const confirmText = await page.locator('#restart-question').innerText();
+  await page.tap('.restart-lang');
+  assert.notEqual(await page.locator('#restart-question').innerText(), confirmText);
+  await page.tap('.restart-lang');
+  assert.equal(await omt('o.state.time'), heldDay);
+  await page.tap('#restart-back');
+  await wait('!s.paused');
+  assert.equal(await omt('o.saved.retakes'), 0);
   await prop('slate');
-  await wait('s.time>.3');
+  await page.tap('#restart-accept');
+  await wait('!s.paused && s.time>.3');
   assert.equal(await omt('o.saved.retakes'), 1);
   await wait('s.time>3.94');
   await branch([
@@ -146,6 +160,9 @@ export async function plant({ page, root, shot, phase, omt }) {
   await wait('s.preview===0');
   await raise();
   await wait('s.shootable && s.store<4');
+  await wait('s.short && s.shootable', 19);
+  assert.equal(await omt('o.state.consumed'), 0);
+  await shot('09-plant-four-sockets');
   await prop('red');
   await wait('s.failed && s.printReady');
   assert.equal(await omt('o.state.photos'), 1);
@@ -164,13 +181,18 @@ export async function plant({ page, root, shot, phase, omt }) {
   await stroke(stem, [{ x: stem.x, y: frame.y - 0.018 * height }], 'stem');
   await wait('s.height>=s.frameHeight-.45');
   await prop('camera');
-  assert.ok(await omt('!o.state.moon && o.state.pose<0'));
+  assert.ok(await omt('!o.state.moon && o.state.pose<0 && !o.state.preview'));
+  assert.ok(['sun', 'moon', 'sit'].includes(await omt('o.state.nightCue')));
+  await shot('09-plant-wait-for-moon');
   await wait('s.moon && s.dark>.99 && s.shootable', 58);
   assert.equal(await omt('o.state.shot'), -1);
   await prop('red');
   await wait('s.consumed===2');
   assert.equal(await omt('o.state.shot'), -1);
   await wait('s.shot>0');
+  assert.equal(await omt('o.saved.done'), 2);
+  await wait('s.photos===2');
+  assert.equal(await omt('o.state.printReady'), false);
   assert.ok(await omt('o.state.consumed===4 && o.state.bank-o.state.store>3.99 && !o.state.lit.some(Boolean)'));
   await exposed(2);
   const old = await omt('o.state.handles');
@@ -181,7 +203,11 @@ export async function plant({ page, root, shot, phase, omt }) {
     const m = await marks();
     await stroke(m.prongs[i], [m.routes[i]], 'root');
   }
-  await wait('s.heat.plan && s.heat.over && s.stocks[1]===0');
+  await wait('s.heat.plan && s.heat.detail===1 && s.heat.firstWilt>1.2 && s.heat.folds.includes(s.heat.example)', 32);
+  assert.equal(await omt('o.state.heat.loss[o.state.heat.example]'), 0);
+  await shot('09-plant-roll');
+  await wait('s.hint==="fold" && s.heat.suggest !== s.heat.example');
+  await wait('s.heat.plan && s.heat.over && s.stocks[1]===0', 48);
   await prop('parasol');
   await wait('s.heat.shade && !s.lit.some(Boolean) && !s.gold && !s.heat.over');
   assert.equal(await omt('o.state.proof'), null);
@@ -199,6 +225,8 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.state.primed'), false);
   await prop('card');
   await wait('s.proof?.pick');
+  const pair = (await marks()).routes;
+  assert.equal(pair[1].x > pair[0].x, await omt('o.saved.springRight'));
   await shot('09-plant-routes');
   await tap((await marks()).routes[0]);
   await wait('s.proof.attempts===1 && s.proof.pick');
@@ -261,11 +289,16 @@ export async function plant({ page, root, shot, phase, omt }) {
   await phase('wrap');
   assert.deepEqual(await omt('o.log'), log);
   assert.equal(await page.locator('.contact-prints img,.newspaper img').count(), 6);
+  const album = await page.evaluate(() => localStorage.getItem('omt.photos.plant.v1')?.length);
+  assert.ok(album > 0 && album < 600000);
+  console.log('Plant album', album, 'characters including six JPEGs');
   await page.waitForFunction(() => getComputedStyle(document.body, '::before').visibility === 'hidden');
   await page.locator('.contact-prints img').first().waitFor();
   await shot('09-plant-wrap');
   await page.tap('#notebook summary');
   assert.equal(await page.locator('#notebook .answers li').count(), 3);
+  assert.match(await page.locator('.root-answer').innerText(), /干的那条|dry root/);
+  assert.match(await page.locator('.rolled-leaf').innerText(), /气孔|pores/);
   assert.equal(await page.locator('#notebook ol').first().locator('li').count(), 3);
   await page.tap('#btn-lang');
   assert.equal(await page.locator('#notebook[open]').count(), 1);
@@ -297,6 +330,7 @@ export async function plant({ page, root, shot, phase, omt }) {
   await page.tap('#again');
   await phase('live');
   assert.ok((await omt('o.saved.run')) > saved.run);
+  assert.equal(await omt('o.saved.springRight'), !saved.springRight);
   assert.equal(await omt('o.state.photos'), 0);
   await page.reload();
   await page.waitForSelector('#modal #go');

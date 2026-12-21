@@ -159,7 +159,8 @@ export function sap(
     const flag = mark ? soil(mark, 1.7) : new T.Vector3();
     const tagged = !!mark && c.day === 1 && c.time - mark.at < 6.25 && c.photo === undefined;
     // Put the text outside the root, leaving the paid route visible.
-    flag.y += 1.82;
+    flag.y += mark && mark.y > 100 ? 4.72 : 3.86;
+    flag.x += mark && mark.x < 0 ? -5.26 : 4.2;
     left(flag, tagged && mark.x >= 0);
     right(flag, tagged && mark.x < 0);
     pockets.forEach(({ pool }) => (pool.visible = false));
@@ -173,7 +174,8 @@ export function sap(
       const { pool, well, drop, pulse, steam } = pockets[index];
       const appear = c.heat && !c.testing && (index === 1 || index === 2) ? c.heat.revealed : 1;
       const drying = !!c.heat && !c.testing && (index === 0 || index === 3 || (index === 1 && !!w.route));
-      const fill = drying ? w.stock / w.seconds : Math.sqrt(w.stock / w.seconds);
+      // Area, rather than diameter, tracks the remaining water.
+      const fill = Math.sqrt(w.stock / w.seconds);
       steam.forEach((puff, j) => {
         puff.visible = drying && w.stock > 0;
         if (!puff.visible) return;

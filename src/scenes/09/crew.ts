@@ -7,11 +7,12 @@ import { clamp, smooth, type Leaf } from '../../sim/grow';
 import { node as part } from '../../kit/props/tabletop';
 import type { Props } from './props';
 import { arch, centre } from './space';
-import { exposure } from './days';
+import { exposure, nightPrice } from './days';
+import { moonCap, moonMark, sunlight } from './sky';
 import { coaching } from './coaching';
 import { faceTip, type CloseUp } from './take';
 
-export function crew(parent: T.Group, props: Props) {
+export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
   const stand = group(parent, 24.8, 0, 14);
   const stage = put(stand, props['plant-stage'], 0, 0, 0);
   stage.scale.set(1.18, 1.68, 1.24);
@@ -33,6 +34,7 @@ export function crew(parent: T.Group, props: Props) {
   const umbrella = put(spring, props['plant-parasol'], 0, -2.59, 0);
   umbrella.rotation.x = 0.12;
   const flyer = group(parent);
+  const launch = new T.Vector3(22, 27, 15);
   const shade = put(flyer, umbrella.clone(), 2.31, -1.13, -0.41);
   shade.rotation.x = 0.22;
   const face = group(base, 2.6, 12.7, 0);
@@ -64,6 +66,7 @@ export function crew(parent: T.Group, props: Props) {
   const lamp = put(flash, new T.PointLight(0xffebce, 0, 55, 1.7), 0, 0, 2);
   const bellows = part(box, 'Bellows');
   const lens = part(box, 'Barrel');
+  const coverLens = moonCap(lens);
   contactShadow(rig, 14, 11, 0);
 
   // A hand-painted insert offered in the duck's wing. The same fork
@@ -123,9 +126,15 @@ export function crew(parent: T.Group, props: Props) {
   hoop(dial, brass, 0, 0, -0.1, 2.78, 0.127);
   const iris = new T.RingGeometry(2.18, 2.59, 120, 1, Math.PI / 2);
   put(dial, new T.Mesh(iris, new T.MeshBasicMaterial({ color: 0xffd052, toneMapped: false })), 0, 0, 0.09);
-  const studs = [0, 1, 2, 3].map((j) => {
+  const studs = Array.from({ length: nightPrice }, (_, j) => {
     const a = (j * Math.PI) / 2;
-    return oval(dial, new T.MeshBasicMaterial(), -Math.sin(a) * 1.52, Math.cos(a) * 1.52, 0.24, 0.46, 0.46, 0.15);
+    const x = -Math.sin(a) * 1.47,
+      y = Math.cos(a) * 1.47;
+    const outline = new T.MeshBasicMaterial({ toneMapped: false });
+    const rim = hoop(dial, outline, x, y, 0.25, 0.55, 0.107);
+    const seed = new T.MeshBasicMaterial({ toneMapped: false });
+    oval(dial, seed, x, y, 0.24, 0.46, 0.46, 0.15);
+    return { seed, rim, outline };
   });
   return {
     card,
@@ -139,6 +148,7 @@ export function crew(parent: T.Group, props: Props) {
     update(c: CloseUp, reduced: boolean, vein: (leaf: Leaf, f: number) => T.Vector3) {
       const lesson = coach(c, reduced, vein);
       const t = c.time;
+      coverLens(c);
       trigger.visible = c.shootable;
       const tap = c.beckon;
       const cue = (c.cameraWait - 8) % 8;
@@ -146,7 +156,7 @@ export function crew(parent: T.Group, props: Props) {
       trigger.rotation.y = 0.74;
       trigger.scale.setScalar(1.61 + 0.15 * Math.sin(5 * t) - press * 0.28);
       const liftCard = c.predictionReady ? smooth((c.heat!.age - 6.04) / 0.95) : 0;
-      card.visible = liftCard > 0 && !lesson.busy && !c.heat?.overdrawn;
+      card.visible = liftCard > 0 && !c.heat?.detail && !lesson.busy && !c.heat?.overdrawn;
       card.position.set(16.6 - 6.47 * liftCard, 13.4 + 10.9 * liftCard + 0.29 * Math.sin(3 * t), 22.5);
       card.rotation.set(-0.13, -0.1, -0.12 - 0.39 * (1 - liftCard) + 0.04 * Math.sin(t * 2.8));
       card.scale.setScalar(0.19 + 0.81 * liftCard);
@@ -167,10 +177,15 @@ export function crew(parent: T.Group, props: Props) {
       const progress = f * (1 - flyBack);
       flyer.visible = trip && c.flight >= 0.64;
       const cabin = c.canopy;
-      const z = 14 + 15 * Math.sin(progress * Math.PI);
+      if (!trip || c.flight < 0.64) {
+        umbrella.getWorldPosition(launch);
+        launch.x -= 2.31;
+        launch.y += 1.13;
+      }
+      const z = launch.z + (14 - launch.z) * progress + 15 * Math.sin(progress * Math.PI);
       flyer.position.set(
-        32 - 56.55 * progress + progress * cabin.x,
-        21 + progress * (4.9 + cabin.y) + (reduced ? 0 : 20.3) * Math.sin(progress * Math.PI),
+        launch.x * (1 - progress) + progress * (-24.55 + cabin.x),
+        launch.y * (1 - progress) + progress * (25.9 + cabin.y) + (reduced ? 0 : 13.6) * Math.sin(progress * Math.PI),
         z
       );
       flyer.scale.setScalar(1.24 + 0.42 * progress + 0.68 * Math.sin(progress * Math.PI));
@@ -204,48 +219,79 @@ export function crew(parent: T.Group, props: Props) {
         'YXZ'
       );
       const impatience = c.impatient > 0 ? c.impatient % 20 : 99;
-      const glance = smooth(impatience / 0.47) * (1 - smooth((impatience - 2.3) / 0.7));
+      const rest =
+        c.nightCue === 'sit' ? smooth(((c.idle % 18) - 8.03) / 0.93) * (1 - smooth(((c.idle % 18) - 17.22) / 0.78)) : 0;
+      const glance = c.waitingMoon ? 0 : smooth(impatience / 0.47) * (1 - smooth((impatience - 3.57) / 0.7));
       const look = tap * smooth((((c.cameraWait - 8) % 8) - 0.84) / 0.55);
       const inspect = c.preview;
       base.rotation.y += 0.82 * look - 0.28 * glance + 0.32 * inspect;
-      base.rotation.z += 0.28 * lesson.frame - 0.41 * lesson.droop - 0.38 * inspect;
+      base.rotation.z += 0.17 * c.glare + 0.28 * lesson.frame - 0.41 * lesson.droop - 0.38 * inspect;
       base.rotation.z -= 0.44 * glance + 0.22 * (tap - look);
       base.position.x = 1 - 1.45 * glance - 0.89 * tap - 2.49 * inspect;
       const stretch = 0.043 * Math.sin(3.15 * t);
       base.position.y = 3.64 + (reduced ? 0 : 2.65 * jump + 1.05 * pose);
-      base.position.y += lesson.shrug * 1.31;
+      base.position.y += lesson.shrug * 1.31 - rest * 0.92;
+      base.rotation.z -= rest * 0.21;
       base.scale.set(1.249 - stretch * 0.42, 1.249 + stretch - 0.174 * lesson.droop - 0.14 * inspect, 1.249);
-      hat.position.y = 15.13 + 2.6 * jump;
+      base.scale.y -= rest * 0.14;
+      hat.position.y = 15.13 + 2.6 * jump - rest * 0.87;
       hat.rotation.z = 0.135 - 0.28 * jump + 0.038 * Math.sin(3 * t);
       rig.rotation.z = 0.041 * (jump + pose);
       pivot.rotation.x = -0.13 - 0.39 * action + 0.24 * jump + 0.11 * pose;
-      dial.visible = !!c.exposure?.staging;
+      const tally = c.tally;
+      dial.visible = !!tally || !!c.exposure?.staging;
       if (dial.visible) {
         dial.position.copy(trigger.getWorldPosition(thumb));
         dial.position.z += 2;
+        if (tally) {
+          dial.position.x += 7.4;
+          dial.position.y -= 4.4;
+          if (!reduced) {
+            base.rotation.z += tally.nod * 0.25;
+            base.position.y -= tally.nod * 0.81;
+            base.rotation.y += 0.52 * Math.sin(tally.shake * 7.94);
+          }
+        }
         iris.setDrawRange(0, 6 * Math.floor(120 * clamp(c.exposure!.pose / exposure)));
-        studs.forEach((stud, i) =>
-          (stud.material as T.MeshBasicMaterial).color.set(i < c.exposure!.spent ? 0xffca54 : 0x81513a)
-        );
+        studs.forEach(({ seed, rim, outline }, i) => {
+          const next = i === tally?.slot;
+          seed.color.set(!tally && i < c.exposure!.spent ? 0xffca54 : 0x341c22);
+          outline.color.set(next ? (tally.available ? 0xfffbd2 : 0xff8955) : 0xd99d52);
+          rim.scale.setScalar(next ? 1.25 : 1);
+        });
       }
       const cueTarget = c.pointAt;
-      const indicate = !!cueTarget && (t - c.duck < 2.9 || t % 5 < 2.9 || c.dark > 0.7);
+      const sky = cueTarget === 'sun' || cueTarget === 'moon';
+      const indicate =
+        !!cueTarget && (sky || cueTarget === 'leaf' || t - c.duck < 3.48 || c.active % 6 < 3.68 || c.dark > 0.7);
       pointer.visible = elbow.visible = indicate;
       holder.visible = !lesson.busy && (indicate || card.visible || tap > 0.01);
       if (holder.visible) {
         if (indicate) {
           const target =
-            cueTarget === 'shade'
-              ? flyer.position
-              : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
+            cueTarget === 'sun'
+              ? sunlight(c)
+              : cueTarget === 'moon'
+                ? moonMark(c)
+                : cueTarget === 'shade'
+                  ? flyer.position
+                  : cueTarget === 'leaf'
+                    ? vein(c.plant.leaves.find((l) => l.lit && l.wet) ?? c.plant.leaves[0], 0.86)
+                    : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
           // Lift a wing towards the high mark, the spent ring or the
           // parasol. Keep the fingertip clear of the actor and the lens.
-          ray.subVectors(target, bend);
+          // Raise the pointing wing above the leaves. Sight along the
+          // fingertip to the distant rail and the moon in the same plane.
+          bend.set(sky ? 9 : 14, sky ? 17.7 : 13.6, 20.7);
+          if (sky) {
+            const k = (eye.z - bend.z - 3) / (eye.z - target.z);
+            ray.lerpVectors(eye, target, k).sub(bend);
+          } else ray.subVectors(target, bend);
           ray.z = 0;
           ray.normalize();
           // Raise the pointing finger beyond the prediction card, even
           // while the plant is bent towards the empty sockets.
-          const reach = (card.visible ? 20.3 : 10.8) + (reduced ? 0 : 1.35 * Math.sin(t * 5.4));
+          const reach = (card.visible ? 20.3 : sky ? 12.9 : 10.8) + (reduced ? 0 : 1.35 * Math.sin(t * 5.4));
           thumb.copy(bend).addScaledVector(ray, reach);
           thumb.z += 3;
           pointer.position.copy(thumb).addScaledVector(ray, 2.14);
