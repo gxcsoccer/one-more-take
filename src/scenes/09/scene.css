@@ -1,0 +1,39 @@
+body.plant[aria-busy] #hud,
+body.plant.shoot-paused .guide {
+  visibility: hidden;
+}
+body.plant .guide-target {
+  width: clamp(35px, min(6vh, 5vw), 62px);
+}
+body.plant .guide-hand {
+  width: clamp(48px, min(9.8vh, 8.2vw), 98px);
+}
+
+body.plant .plant-stroke {
+  position: absolute;
+  transform-origin: left center;
+  pointer-events: none;
+  border-top: 5px dashed #fff5bf;
+  filter: drop-shadow(0 1px 2px #572500);
+}
+body.plant .plant-stroke:not(.plant-lead)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -12px;
+  width: 14px;
+  height: 14px;
+  border: solid #fff5bf;
+  border-width: 5px 5px 0 0;
+  transform: rotate(45deg);
+}
+body.plant.shoot-paused .plant-stroke,
+body.plant:not(.shoot-live) .plant-stroke {
+  display: none;
+}
+
+body.plant .plant-matte {
+  position: absolute;
+  box-shadow: 0 0 0 120vmax #031014f7;
+  pointer-events: none;
+}

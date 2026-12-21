@@ -56,6 +56,14 @@ export interface Level {
   goals: Point[];
   fork?: number;
   starter?: boolean;
+  /** In a glass pot, roots can curl up towards a pocket above the tip. */
+  curlRoots?: boolean;
+  /** Optional calibration for the long-exposure set. A travelling
+   * drop still credits half a unit, and only upon arrival. */
+  secondsPerSeed?: number;
+  newLeafCost?: number;
+  /** Keep enough food for a new leaf unless the pot already supplies it. */
+  protectedFood?: number;
   span?: number;
   depth?: number;
   mark?: number;
@@ -322,7 +330,8 @@ export function begin(p: Plant, pos: Point, radius = 48, finger = pos) {
       if (q.s < part.start) continue;
       const display = shoot ? world(p, q) : q;
       const d = dist(display, pos);
-      if (d >= best) continue;
+      // Distinct prongs may cross exactly. An explicit handle wins that tie.
+      if (d > best || (d === best && (!p.level.curlRoots || q !== pos))) continue;
       best = d;
       closest = display;
       const anchor = shoot ? along(part.path, Math.max(41, q.s)) : dist(q, tip(part.path)) < 11 ? tip(part.path) : q;
@@ -372,7 +381,7 @@ export function move(p: Plant, pos: Point, finger = pos) {
     up = d.from.y - pos.y;
   if (dist(pos, d.from) < 8) return;
   if (d.root) {
-    if (up > dx * 0.65) return;
+    if (!p.level.curlRoots && up > dx * 0.65) return;
     d.kind = 'root';
   } else if (up > dx * (p.shoots.length > 1 && dist(d.anchor, tip(d.shoot!.path)) < 26 ? 0.47 : 0.83)) {
     if (d.shoot!.opened !== undefined) return;
@@ -396,7 +405,7 @@ export function release(p: Plant) {
 function spend(p: Plant, d: Drag, units: number) {
   // After bumping an empty store wait for a visible piece of growth. A
   // finger held down at zero must not swallow each arriving drop unseen.
-  const protect = d.kind !== 'leaf' && p.store + p.reserve - units < leafCost;
+  const protect = d.kind !== 'leaf' && p.store + p.reserve - units < (p.level.protectedFood ?? leafCost);
   if (protect || p.store + 1e-6 < Math.max(units, d.blocked === 'sugar' ? 2.2 : 0)) {
     d.refused = true;
     if (d.blocked !== 'sugar') {
@@ -416,7 +425,7 @@ function rootStep(p: Plant, d: Drag) {
   const a = d.anchor,
     b = { x: clamp(d.to.x, -414 * p.level.scale, 414 * p.level.scale), y: clamp(d.to.y, 20, 222 * p.level.scale) };
   const len = dist(a, b);
-  if (len < 1.4 || b.y < a.y - 0.6 * len) return;
+  if (len < 1.4 || (!p.level.curlRoots && b.y < a.y - 0.6 * len)) return;
   const distance = Math.min(len, 310 * dt);
   const q = { x: a.x + ((b.x - a.x) * distance) / len, y: a.y + ((b.y - a.y) * distance) / len };
   const index = a === tip(root.path) ? root.path.length - 1 : root.path.indexOf(a);
@@ -426,7 +435,8 @@ function rootStep(p: Plant, d: Drag) {
   const reverses =
     prev && (q.x - a.x) * (a.x - prev.x) + (q.y - a.y) * (a.y - prev.y) < -0.72 * distance * dist(a, prev);
   const rock = p.level.rocks.find((r) => inside(q, r, 6));
-  if (reverses || rock) {
+  const seeksWater = p.level.curlRoots && p.water.some(w => w.stock > 0 && dist(q, w) < dist(a, w));
+  if ((reverses && !seeksWater) || rock) {
     if (rock && d.blocked !== 'stone') p.flash = { at: p.age, rock };
     if (d.blocked !== 'stone') p.ripple = { ...a, at: p.age };
     p.need = { ...(d.finger ?? d.to), kind: rock ? 'rock' : 'handle', at: p.age };
@@ -449,11 +459,13 @@ function rootStep(p: Plant, d: Drag) {
   p.support = clamp(Math.max((span.right - span.left) / (p.level.span ?? 182), span.depth / (p.level.depth ?? 164)));
   for (const w of p.water)
     if (inside(q, w, 0)) {
-      if (!w.route) {
+      // A curling root can cross the same pocket many times. Keep its
+      // shortest intake, as at dawn, so a later loop cannot cut off water.
+      if (!w.route || (p.level.curlRoots && tip(root.path).s < tip(w.route).s)) {
         w.since = p.age;
         w.contact = { ...q };
-      }
-      if (!w.route || dist(w, q) < dist(w, tip(w.route))) w.route = root.path.slice();
+        w.route = root.path.slice();
+      } else if (!p.level.curlRoots && dist(w, q) < dist(w, tip(w.route))) w.route = root.path.slice();
     }
 }
 function fork(p: Plant, d: Drag) {
@@ -515,7 +527,7 @@ function leafStep(p: Plant, d: Drag) {
       d.blocked = 'occupied';
       return;
     }
-    if (!spend(p, d, leafCost)) return;
+    if (!spend(p, d, p.level.newLeafCost ?? leafCost)) return;
     d.leaf = {
       joint,
       shoot: d.shoot!,
@@ -581,7 +593,9 @@ function supply(p: Plant) {
     if (!leaf.wet || !leaf.lit || leaf.open < 1) continue;
     // A broader blade collects more light. The leaves share one water
     // supply. Drops credit the seed only when they finish the journey.
-    const rate = (1.49 + leaf.length * 0.0087) / (1 + 0.25 * (working - 1));
+    const rate = p.level.secondsPerSeed
+      ? 2 / p.level.secondsPerSeed
+      : (1.49 + leaf.length * 0.0087) / (1 + 0.25 * (working - 1));
     leaf.made += dt * rate;
     if (leaf.made >= 1) {
       leaf.made -= 1;
@@ -624,6 +638,15 @@ function observe(p: Plant) {
     p.stride *= 2;
   }
 }
+/** Follow an active stroke without charging another instant of sunshine
+ * or evaporation for each pointer event. Normal play calls this in step. */
+export function growSegment(p: Plant) {
+  const d = p.drag;
+  if (p.won || !d || p.age - d.moved >= 0.077) return;
+  if (d.kind === 'root') rootStep(p, d);
+  if (d.kind === 'stem') stemStep(p, d);
+  if (d.kind === 'leaf') leafStep(p, d);
+}
 export function step(p: Plant) {
   p.age += dt;
   if (p.won) return;
@@ -639,12 +662,7 @@ export function step(p: Plant) {
       w.stock = Math.max(0, w.stock - dt * (1 - seep));
     }
   gust(p);
-  const d = p.drag;
-  if (d && p.age - d.moved < 0.077) {
-    if (d.kind === 'root') rootStep(p, d);
-    if (d.kind === 'stem') stemStep(p, d);
-    if (d.kind === 'leaf') leafStep(p, d);
-  }
+  growSegment(p);
   supply(p);
   if (p.shoots.length === p.level.goals.length && p.wind < 0.05 && !p.flattened) {
     for (const s of p.shoots) {
