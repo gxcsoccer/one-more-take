@@ -19,12 +19,9 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
   };
   const decline = async selector => {
     const before = await omt('[o.saved.run, o.stats.shots, o.log.length, o.paused]');
-    let prompt = '';
-    page.once('dialog', async dialog => {
-      prompt = dialog.message();
-      await dialog.dismiss();
-    });
     await page.tap(selector);
+    const prompt = await page.locator('#restart-question').innerText();
+    await page.tap('#restart-back');
     assert.match(prompt, /从头开始/);
     assert.deepEqual(await omt('[o.saved.run, o.stats.shots, o.log.length, o.paused]'), before);
     assert(await page.isVisible(selector));
@@ -249,6 +246,13 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
   await page.tap('#again');
   await mode('demo');
   assert.deepEqual(await omt('[o.stats.shots,o.saved.wins.length,o.log.length]'), [0, 0, 0]);
+  const replay = await omt('o.saved.run');
+  await page.tap('.shoot-pause');
+  await page.tap('.shoot-restart');
+  await page.tap('#restart-accept');
+  await mode('demo');
+  assert.notEqual(await omt('o.saved.run'), replay);
+  assert.equal(await omt('o.paused'), false);
   assert.deepEqual(await otherBooks(), previous);
   console.log('Stunt ok: seven stunts, support, pulls, flow, shared supply, reshoot, own question and three interviews');
 }
