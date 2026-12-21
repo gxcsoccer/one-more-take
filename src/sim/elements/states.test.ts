@@ -106,27 +106,53 @@ describe('Three states of one batch', () => {
     expect(p.vapour).toBe(0);
     expect(p.angle).toBe(0);
   });
-  it('keeps the plate loose until dragged and pauses cooling on release', () => {
+  it('cools on the bench, chills on contact and freezes at zero on its own', () => {
     const p = new States(states);
     melt(p);
     boil(p);
-    move(p, p.mat, p.level.seat);
+    expect(p.observation).toEqual([0, 2]);
     move(p, p.plate);
-    play(p, 10);
+    play(p, 5);
     expect(p.mounted).toBe(false);
-    expect(p.reading()).toBe(100);
-    p.down(p.plate);
-    p.move(p.mount);
-    play(p, 2);
-    p.up();
-    expect(p.mounted).toBe(true);
-    const partial = p.reading();
-    expect(partial).toBeLessThan(80);
-    play(p, 7);
-    expect(p.reading()).toBeCloseTo(partial, -1);
+    expect(p.reading()).toBeLessThan(94);
+    expect(p.reading()).toBeGreaterThan(20);
+    move(p, p.plate, p.mount);
+    expect(p.onPlate).toBe(true);
+    play(p, 1.71);
     expect(p.cooling).toBe(false);
-    chill(p, 'bare');
+    expect(p.reading()).toBeLessThan(60);
+    play(p, 12);
+    expect(p.ice).toBe(1);
+    expect(p.reading()).toBe(0);
+    expect(p.compression).toBe(0);
+    expect(p.canFinish).toBe(true);
+    expect(p.observation).toEqual([1, 2]);
+    change(p, 2);
+    expect(p.canFinish).toBe(false);
+    chill(p, 'mat');
     expect(finish(p)).toEqual([true, true, true]);
+  });
+  it('keeps a short touch out of both comparisons and restarts only the mould', () => {
+    const times: number[] = [];
+    for (const hold of [false, true]) {
+      const p = new States(states);
+      melt(p);
+      boil(p);
+      move(p, p.plate, p.mount);
+      play(p, 0.41);
+      expect(p.observation).toEqual([0, 2]);
+      move(p, p.mat, p.level.seat);
+      if (hold) p.down(p.plate);
+      times.push(play(p, 10, () => p.enough).length);
+      if (hold) p.up();
+      p.step();
+      expect(p.ice).toBe(1);
+      expect(p.reading()).toBe(0);
+      expect(p.observation).toEqual([1, 2]);
+      expect(p.observedSites.has(1)).toBe(true);
+      expect(finish(p)).toEqual([true, true, false]);
+    }
+    expect(times[0] - times[1]).toBeGreaterThan(2 / dt);
   });
   it('shows both plateaus and the thermal cost of keeping bare copper in contact', () => {
     const times = [];
@@ -135,7 +161,8 @@ describe('Three states of one batch', () => {
       melt(p);
       boil(p);
       times.push(chill(p, option).length);
-      expect(finish(p)).toEqual([true, true, option === 'mat']);
+      expect(p.observation).toEqual([option === 'gap' ? 0 : 1, 2]);
+      expect(finish(p)).toEqual([true, true, false]);
       for (const t of [0, 100]) expect(p.runs[0].filter((k) => k === t).length).toBeGreaterThan(2);
     }
     expect(times[1] - times[0]).toBeGreaterThan(50);
@@ -150,7 +177,7 @@ describe('Three states of one batch', () => {
     expect(left).toBeGreaterThan(15);
     chill(p, 'mat');
     expect(p.comparison[0]).toBe(left);
-    expect(finish(p)).toEqual([true, false, true]);
+    expect(finish(p)).toEqual([true, false, false]);
   });
   it('rewinds only the failed stage after overheating, boiling dry or cracking the mould', () => {
     const p = new States(states);
@@ -169,7 +196,15 @@ describe('Three states of one batch', () => {
     move(p, p.mat, p.level.seat);
     p.down(p.plate);
     p.move(p.mount);
-    play(p, 16);
+    play(p, 9, () => p.enough);
+    expect(p.ice).toBe(1);
+    expect(p.reading()).toBe(0);
+    play(p, 1.27);
+    expect(p.failed).toBe(false);
+    expect(p.compression).toBeGreaterThan(0.7);
+    play(p, 0.52);
+    expect(p.compression).toBe(1);
+    expect(p.reading()).toBe(0);
     p.up();
     play(p, 1);
     expect(p.failed).toBe(true);
@@ -178,7 +213,7 @@ describe('Three states of one batch', () => {
     expect(p.ice).toBe(0);
     expect(p.vapour).toBeGreaterThan(0.14);
     expect(p.comparison).toEqual(reserve);
-    chill(p, 'gap');
+    chill(p, 'bare');
     expect(finish(p)).toEqual([true, true, true]);
   });
 });

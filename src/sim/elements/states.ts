@@ -31,6 +31,12 @@ export class States extends GridLab<StatesLevel> {
   ready = false;
   private pending = false;
   private fired = false;
+  private trial = -1;
+  private startHeat = 0;
+  private duration = 0;
+  // The mould has a spring-loaded base. At full ice the cooling
+  // valve closes. Pushing the base farther can still crack the mould.
+  compression = 0;
   private chilled = false;
   private saved?: number;
   private checkpoint: () => void;
@@ -63,6 +69,10 @@ export class States extends GridLab<StatesLevel> {
       this.power = this.angle = 0;
       this.failed = false;
       this.fired = this.chilled = false;
+      this.compression = 0;
+      this.trial = -1;
+      this.duration = 0;
+      this.ready = false;
       this.movedAt = this.age;
     };
   }
@@ -83,9 +93,10 @@ export class States extends GridLab<StatesLevel> {
     return this.saved !== undefined && this.saved >= this.reserve;
   }
   readonly reserve = 60;
-  readonly floatLimit = 35;
+  readonly floatLimit = 65;
   readonly dryAt = 0.04;
-  readonly crackAt = -16;
+  readonly flame = 213;
+  readonly travelTime = 1.6;
   get comparison(): [number, number] {
     return [this.saved ?? Math.floor(this.water * 100 + 1e-8), this.reserve];
   }
@@ -156,17 +167,20 @@ export class States extends GridLab<StatesLevel> {
   get cooling() {
     return !this.failed && this.grip?.part === 'cold' && rect(this.plate, this.mount, 10, 10);
   }
+  get onPlate() {
+    return (
+      this.stage === 2 && !this.failed && !this.ready && (this.grip?.part === 'cold' ? this.cooling : this.mounted)
+    );
+  }
   get hintIcon() {
     return this.stage === 2 ? 'cold-plate' : this.linked ? 'flame-1' : 'copper-cell';
   }
   guide() {
-    if (this.failed || this.ready) return [this.proceed];
-    if (this.stage < 2 && !this.linked) return [this.link, this.level.dock];
-    if (this.stage === 2) {
-      if (this.contact && !this.insulated) return [this.mat, this.level.seat];
-      return this.mounted ? [this.mount] : [this.loose, this.mount];
-    }
-    return [this.spark];
+    if (this.failed || (this.ready && this.stage < 2)) return [this.proceed];
+    if (this.ready) return [];
+    if (this.stage < 2 && !this.linked) return this.tried.has(1) ? [] : [this.link];
+    if (this.stage === 2) return this.tried.has(2) ? [] : [this.loose];
+    return this.tried.has(0) ? [] : [this.spark];
   }
   pick(p: Point): Handle | undefined {
     if (this.ready || this.failed) return near(p, this.proceed, 69) ? ['next', this.proceed] : undefined;
@@ -175,6 +189,11 @@ export class States extends GridLab<StatesLevel> {
       if (rect(p, this.mat, this.wrapped ? 95 : 223, this.wrapped ? 232 : 103)) return ['mat', this.mat];
     }
     if (rect(p, this.link, 455, 96)) return ['bar', this.link];
+  }
+  protected press(g: Grip) {
+    if (g.part === 'bar') this.tried.add(1);
+    if (g.part === 'cold') this.tried.add(2);
+    if (g.part === 'flame') this.tried.add(0);
   }
   drag(g: Grip) {
     g.point = { x: clamp(g.point.x, 110, 916), y: clamp(g.point.y, 156, 668) };
@@ -209,7 +228,8 @@ export class States extends GridLab<StatesLevel> {
     this.pending = false;
     this.boost = this.idle = 0;
     this.refusal = undefined;
-    if (this.failed) {
+    this.tried.clear();
+    if (this.failed || this.stage === 2) {
       this.checkpoint();
       return;
     }
@@ -224,9 +244,12 @@ export class States extends GridLab<StatesLevel> {
     // Residual stored heat can cross after a release. The flame itself
     // contributes exactly zero outside an active press.
     const fire = this.firing;
-    const bath = ambient + ((this.stage === 0 ? 66 : 213) - ambient) * (0.26 + 0.74 * this.boost);
+    const bath = ambient + (this.flame - ambient) * (0.26 + 0.74 * this.boost);
     for (let i = 0; i < f.size; i++) f.expose(i, 0.84);
-    this.batch.expose(0, 0.34);
+    if (this.stage === 2) {
+      // The exposed mould and condenser lose heat even on the bench.
+      this.batch.exchange(0, ambient, this.vapour > 0 ? 0.48 : 0.068);
+    } else this.batch.expose(0, 0.34);
     if (fire) {
       this.fired = true;
       for (let y = 0; y < f.height; y++) f.exchange(f.at(0, y), bath, conductance(M.Metal, M.Flame) * 0.18);
@@ -236,21 +259,38 @@ export class States extends GridLab<StatesLevel> {
     // liquid portion until the boiler runs dry.
     const material = this.ice > 0 ? M.Ice : M.Water;
     const edge = !this.contact ? M.Air : this.insulated ? M.Rubber : M.Metal;
-    const rate = conductance(edge, material) * 0.12;
+    // The ice rests on the perforated shelf. The water wets
+    // the entire contact face once the last piece has melted.
+    const rate = conductance(edge, material) * (this.stage === 0 && this.ice > 0 ? 0.032 : 0.12);
     for (let y = 0; y < f.height; y++) {
       const i = f.at(f.width - 1, y);
       const flow = (f.temperature[i] - this.reading()) * rate * dt;
       f.heat(i, -flow);
       this.batch.heat(0, flow / mass);
     }
-    if (this.cooling) {
+    if (this.onPlate) {
       this.chilled = true;
-      // Pressing the movable plate extracts energy through the base.
-      // Condensation precedes cooling the water, then freezing it.
-      this.batch.exchange(0, -32, conductance(material, M.Freezer) * 0.0042);
+      const rate = conductance(material, M.Freezer) * (this.cooling ? 0.0061 : 0.00335);
+      this.batch.exchange(0, -32, rate);
+      if (this.ice === 1) this.batch.assign(0, M.Ice, 1, 0);
     }
-    if (this.contact && (fire || this.cooling) && Math.abs(f.temperature[f.width - 1] - this.reading()) > 5)
-      this.observedSites.add(this.insulated ? 1 : 0);
+    if (this.stage === 2) this.compareCooling();
+  }
+  private compareCooling() {
+    // Compare the same cooling run with the hot conducting strip
+    // still in contact, with an insulating mat, or fully disconnected.
+    const movingContact = this.grip?.lifted && this.grip.part !== 'cold';
+    const site = this.onPlate && this.contact && !movingContact ? Number(this.insulated) : -1;
+    const e = this.batch.energy[0];
+    if (site !== this.trial) {
+      this.trial = site;
+      this.startHeat = e;
+      this.duration = 0;
+    }
+    if (site >= 0) {
+      this.duration += dt;
+      if (this.duration >= 0.95 && this.startHeat - e > 14) this.observedSites.add(site);
+    }
   }
   protected idleStep() {
     this.transfer();
@@ -264,7 +304,9 @@ export class States extends GridLab<StatesLevel> {
       return this.ready && this.stage === 2;
     }
     const before = this.vapour;
-    this.transfer();
+    if (this.stage === 2 && this.enough) {
+      if (this.cooling) this.compression = clamp(this.compression + dt / this.travelTime);
+    } else this.transfer();
     const steam = Math.max(0, (this.vapour - before) / dt);
     this.power += (steam * 190 - this.power) * dt * 4;
     this.angle += this.power * dt;
@@ -273,7 +315,7 @@ export class States extends GridLab<StatesLevel> {
         ? this.reading() >= this.floatLimit
         : this.stage === 1
           ? this.water <= this.dryAt
-          : this.reading() <= this.crackAt;
+          : this.compression >= 1;
     if (!this.failed && this.enough && !this.firing && !this.cooling && !this.grip) {
       this.ready = true;
       if (this.stage === 1) this.saved = this.comparison[0];

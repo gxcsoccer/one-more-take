@@ -221,22 +221,13 @@ export function changes(art: Art) {
     const { x, y } = mould;
     if (!p.mounted && !p.cooling) halo(c, x, y + 28, 323, 58, p.grip?.part === 'cold');
     const plate = p.plate;
-    if (p.cooling) glow(c, x, y + 32, 192, '63,236,255', 0.47, 0.41);
-    draw(c, 'cold-plate', plate.x, plate.y, 1.49, 0.92);
+    if (p.onPlate) glow(c, x, y + 32, 192, '63,236,255', p.cooling ? 0.6 : 0.28, 0.41);
+    draw(c, 'cold-plate', plate.x, plate.y - 17 * p.compression, 1.49, 0.92);
     glass(c, 'mould', x, y, 1, 72 - 60 * p.vapour, p.reading(), p.age);
     if (p.vapour > 0.001) {
       for (let i = 0; i < 6; i++) {
         const u = (p.age * 1.26 + i * 0.35) % 1;
-        if (p.cooling || (p.reading() >= 99 && p.contact && !p.insulated))
-          draw(
-            c,
-            'droplet',
-            x - 116 + i * 45,
-            y - 140 + 79 * u * u,
-            0.46,
-            0.46,
-            smooth(u * 4) * clamp(p.vapour * 18)
-          );
+        draw(c, 'droplet', x - 116 + i * 45, y - 140 + 79 * u * u, 0.46, 0.46, smooth(u * 4) * clamp(p.vapour * 18));
       }
     }
     growingIce(c, p, x, y);
@@ -249,7 +240,50 @@ export function changes(art: Art) {
     c.shadowBlur = 10;
     draw(c, 'rubber-mat', 0, 0, 1, 1.27);
     c.restore();
-    if (p.cooling) heatLeaves(c, p, x, y);
+    if (p.onPlate && !p.enough) heatLeaves(c, p, x, y);
+    // The ice point and the mould's mechanical stop are separate.
+    // The base rises with a continued press after the water has frozen.
+    c.save();
+    c.translate(x + 187, y);
+    c.lineCap = 'round';
+    c.strokeStyle = '#1b364cee';
+    c.lineWidth = 18;
+    c.beginPath();
+    c.moveTo(0, -67);
+    c.lineTo(0, 46);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, 46);
+    c.lineTo(0, 46 - 91 * p.compression);
+    c.strokeStyle = p.failed ? '#ff8569' : '#90eafa';
+    c.lineWidth = 9;
+    c.stroke();
+    c.fillStyle = '#ff7e68';
+    c.fillRect(-17, -53, 34, 7);
+    c.strokeStyle = '#ffaf86';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(-9, -84);
+    c.lineTo(4, -79);
+    c.lineTo(-6, -72);
+    c.lineTo(10, -64);
+    c.stroke();
+    c.fillStyle = '#fffcd7';
+    c.fillRect(-12, 43 - 91 * p.compression, 24, 5);
+    c.restore();
+    c.save();
+    c.translate(x - 23, 322);
+    c.fillStyle = '#102a40ec';
+    c.beginPath();
+    c.roundRect(-76, -23, 152, 46, 20);
+    c.fill();
+    draw(c, 'ice-bridge', -45, 6, 0.14);
+    number(c, 20, 0, 0, 24, p.ice ? '#aeffd1' : '#b9edff', '°C');
+    if (p.ice > 0) {
+      c.fillStyle = '#9be8fd';
+      c.fillRect(-71, 25, 142 * p.ice, 4);
+    }
+    c.restore();
     degrees(c, 871, 324, p.reading());
     if (p.failed) {
       c.save();
@@ -283,7 +317,7 @@ export function changes(art: Art) {
             ? 0
             : p.ice === 0
               ? 0.32 * (1 - reading / 100)
-              : 0.32 + 0.37 * p.ice + (0.31 * reading) / p.crackAt;
+              : 0.32 + 0.37 * p.ice + 0.31 * p.compression;
     const low = [0.44, p.level.boilFraction, 0.69][stage],
       high = stage === 1 ? 1 - p.reserve / 100 : 1,
       danger = stage === 1 ? 1 - p.dryAt : 1;
@@ -312,7 +346,9 @@ export function changes(art: Art) {
     c.fillRect(144 * clamp(v) - 3, -15, 6, 30);
     c.restore();
     const pos = p.proceed;
-    if (p.failed) {
+    if (stage === 0) number(c, 347, 296, p.floatLimit, 20, '#ffbb94', '°C');
+    if (stage === 2 && p.ready && !p.won) draw(c, 'replay', pos.x, pos.y, 1.01);
+    else if (p.failed) {
       glow(c, pos.x, pos.y, 104, '255,86,42', 0.54);
       dot(c, '#ff957b', pos.x, pos.y, 53);
       draw(c, 'replay', pos.x, pos.y, 1.2);
@@ -323,7 +359,7 @@ export function changes(art: Art) {
     c.save();
     c.translate(-435, 49);
     c.scale(1.6, 1.76);
-    logger(c, art, p, -17, 111);
+    logger(c, art, p, -7, 111);
     c.restore();
     sequence(c, art, ['float', 'wheel', 'ice-bridge'], p.won ? 3 : p.stage, 707);
     conductor(c, p);

@@ -294,19 +294,33 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(7);
     await level(8);
     await capture('8-a');
+    await hold(146, 481, 1280, '8-no-bar');
     await sw([278, 606], [360, 401], 708);
-    await hold(146, 481, 1320, '8-melt', 1260, '8-float');
+    await hold(146, 481, 1320, '8-melt', 1100, '8-float');
     await wait(450);
     await capture('8-advance');
     await hold(502, 255, 132);
     await wait(217);
-    await hold(146, 481, 2260, '8-rising', 1470, '8-boiled');
+    await hold(146, 481, 1820, '8-rising', 1230, '8-boiled');
     await wait(460);
     await hold(502, 255, 117);
+    await wait(219);
     await capture('8-loose');
+    await wait(3740);
+    await capture('8-bench');
+    // First use the hot bare strip. Leave the tray in place to
+    // freeze the water without a hold, then try the insulating mat.
+    await sw([751, 611], [751, 482], 629);
+    await wait(1790);
+    await capture('8-leaving');
+    await wait(8420);
+    assert(await page.locator('#finish-experiment').isVisible());
+    await capture('8-bare');
+    await hold(502, 255, 119);
+    await wait(258);
     await sw([413, 520], [578, 401], 610);
     await sw([751, 611], [751, 482], 629);
-    await hold(751, 491, 1870, '8-leaving', 2980, '8-ice', 1110, '8-lift');
+    await hold(751, 491, 2010, '8-ice', 1920, '8-lift');
     await wait(1360);
     await state(8);
     await challenge(
