@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import heatKit from '../../../public/assets/heat/kit.json';
 import matterKit from '../../../public/assets/matter/kit.json';
 import ui from '../../../public/assets/ui/kit.json';
-import { heat, matter } from './world';
+import { create, heat, matter } from './world';
+import { resultScale } from './display';
 
 describe('Assets used in a world', () => {
   for (const [world, levels, kit] of [
@@ -12,6 +13,11 @@ describe('Assets used in a world', () => {
     it(world + ' shares the HUD sprites with the world kit', () => {
       expect(kit.sharedUI.manifest).toBe('../ui/kit.json');
       for (const id of kit.sharedUI.ids) expect(ui.assets).toHaveProperty(id);
+    });
+    it(world + ' keeps the measured units and tolerances on its result panel', () => {
+      const goals = levels.map((l) => resultScale(create(l, matterKit.assets)).label.split(' / ')[1]);
+      if (world === 'matter') expect(goals).toEqual(['3', '75±15 ml', '200 ml', '90%', '110 ml', '5 g', '105 ml']);
+      else expect(goals).toEqual(['25%', '88', '≤40°C', '75%', '24 ml', '90 ml', '≤55°C', '60%']);
     });
     for (const l of levels)
       it(world + ' ' + l.id + ' loads its experiment and reward pictures', () => {

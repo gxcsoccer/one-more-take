@@ -1,3 +1,8 @@
+import { Air } from '../../sim/elements/air';
+import { Balance } from '../../sim/elements/balance';
+import { Pour } from '../../sim/elements/pour';
+import { Pressure } from '../../sim/elements/pressure';
+import { Delivery } from '../../sim/elements/sort';
 import { States } from '../../sim/elements/states';
 import { Expand } from '../../sim/elements/expand';
 import { Bridge } from '../../sim/elements/bridge';
@@ -46,6 +51,28 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     }
   }
 }
+// Match the units on the apparatus. Only the shape presses and spare
+// copper cells are plain counts. The final pour accepts a range.
+export function resultScale(p: Lab) {
+  const [value, target] = p.comparison;
+  const reading = (unit = '', max = target, goal = String(target)) => ({
+    value,
+    target,
+    max,
+    label: value + ' / ' + goal + unit,
+  });
+  if (p instanceof Pour) return p.relay ? reading(' ml', p.level.target, target + '±' + p.allowance) : reading(' ml');
+  if (p instanceof Balance) return reading(' g');
+  if (p instanceof Pressure || p instanceof Delivery) return reading(' ml');
+  if (p instanceof Cups) return reading(' ml', p.supply);
+  if (p instanceof Mixing) return reading(' ml', p.capacity);
+  if (p instanceof States || p instanceof Sources || p instanceof Bridge || p instanceof Air)
+    return reading('%', 100);
+  if (p instanceof Expand || (p instanceof Forge && p.level.statue))
+    return reading('°C', p instanceof Expand ? 100 : 60, '≤' + target);
+  return reading();
+}
+
 export function controls(art: Art, world: 'heat' | 'matter', count: number, choose: Choose) {
   const book = worldBook(world, count);
   const hud = worldHud(art, {
@@ -65,12 +92,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
       hud.refresh();
     },
     draw(c: Brush, p: Lab, v: View, finds: WorldFind[]) {
-      const [value, target] = p.comparison;
-      const percent = p instanceof States || p instanceof Sources || p instanceof Bridge,
-        peak = p instanceof Expand || (p instanceof Forge && !!p.level.statue);
-      const label = peak
-        ? value + ' / ≤' + target + '°C'
-        : value + ' / ' + target + (percent ? '%' : p instanceof Cups || p instanceof Mixing ? ' ml' : '');
+      const { value, target, max, label } = resultScale(p);
       hud.draw(c, v, {
         finds,
         icon: (ctx, i) => icon(ctx, art, i, p),
@@ -81,24 +103,14 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
             ? {
                 value,
                 target,
-                max: percent
-                  ? 100
-                  : p instanceof Expand
-                    ? 100
-                    : peak
-                      ? 60
-                      : p instanceof Cups
-                        ? p.supply
-                        : p instanceof Mixing
-                          ? p.capacity
-                          : undefined,
+                max,
                 drawItem(ctx) {
                   icon(ctx, art, 1, p);
                   ctx.fillStyle = '#fff4cd';
                   ctx.font = '650 14px system-ui';
                   ctx.textAlign = 'center';
                   ctx.textBaseline = 'middle';
-                  ctx.fillText(label, 86, -30, 105);
+                  ctx.fillText(label, 88, -30, 136);
                 },
               }
             : undefined,
