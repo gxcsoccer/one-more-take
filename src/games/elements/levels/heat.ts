@@ -10,7 +10,7 @@ export const first: BridgeLevel = {
   goalIcon: 'key',
   bonusIcon: 'flame-0',
   fuel: 3.75,
-  save: 41,
+  save: 20,
   id: 1,
   burner: { x: 196, y: 392 },
   cliffs: [

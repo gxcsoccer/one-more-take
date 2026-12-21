@@ -132,6 +132,43 @@ export function painting(art: Art) {
         c.fillRect(-211 + i * dx, 18, dx + 0.24, 1.6);
       }
     }
+    if (index === p.bar && !wood && p.started && !p.won && !picked && (p.firing || !p.unlocked)) {
+      // A strip in the copper follows the actual melt. The lift mark
+      // lights only when the far end has also heated through.
+      c.save();
+      c.translate(0, 14);
+      const width = 254;
+      const mark = -width / 2 + width * p.liftMark;
+      c.lineCap = 'round';
+      c.strokeStyle = '#4c2a1c';
+      c.lineWidth = 10;
+      c.beginPath();
+      c.moveTo(-width / 2, 0);
+      c.lineTo(width / 2, 0);
+      c.stroke();
+      c.strokeStyle = p.liftCue ? '#8bffe0' : '#ffe98c';
+      c.lineWidth = 6;
+      c.beginPath();
+      c.moveTo(-width / 2, 0);
+      c.lineTo(-width / 2 + p.liquid * width, 0);
+      c.stroke();
+      dot(c, '#59321f', mark, 0, 10);
+      dot(c, p.liftCue ? '#9affdb' : '#fff6ba', mark, 0, 6);
+      if (p.liftCue) {
+        glow(c, mark, 0, 62, '127,254,211', 0.82);
+        const y = -98 + (reduced.matches ? 0 : 7 * Math.sin(6 * p.age));
+        dot(c, '#134344', mark, -98, 42);
+        art.draw(c, 'hand', mark - 7, y - 2, 0.8);
+        c.beginPath();
+        c.moveTo(mark - 19, -129);
+        c.lineTo(mark, -148);
+        c.lineTo(mark + 19, -129);
+        c.lineJoin = 'round';
+        c.strokeStyle = '#bcffe4';
+        c.stroke();
+      }
+      c.restore();
+    }
     if (picked) {
       c.beginPath();
       c.roundRect(-213, -22, 426, 44, 6);

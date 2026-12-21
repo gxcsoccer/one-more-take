@@ -102,6 +102,26 @@ describe('A finite candle', () => {
     expect(p.unlockedAt! - start).toBeLessThan(4);
     expect(p.won?.stars).toEqual([true, false, false]);
   });
+  it('leaves at least a full second to lift after the visible cue, including after the drop', () => {
+    const p = new Bridge(first);
+    move(p, 0);
+    p.down(p.spark);
+    let cue = 0;
+    while (!p.liftCue && cue < 4) {
+      p.step();
+      cue += dt;
+    }
+    expect(p.liftCue).toBe(true);
+    expect(p.unlocked).toBe(false);
+    const lasts = p.level.fuel * (1 - p.level.save / 100) - cue;
+    expect(lasts).toBeGreaterThanOrEqual(1);
+    pass(p, 1);
+    expect(p.unlocked).toBe(true);
+    expect(p.won).toBeUndefined();
+    p.up();
+    p.step();
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
   it.each([0.02, 0.53, 1.14, 2.8, first.fuel + 1])(
     'refunds any %f s wood trial and only counts a visible comparison',
     (s) => {

@@ -202,16 +202,32 @@ export class Bridge extends IceLab<BridgeLevel> {
     this.coastFrom = undefined;
   }
   get firing() {
-    return super.firing && this.bar >= 0 && this.fuel > 0;
+    // The candle still spends wax under a resting finger after the
+    // key drops. The child can lift at the bright mark or at the drop.
+    return (
+      !this.won &&
+      this.grip?.part === 'flame' &&
+      this.bar >= 0 &&
+      this.fuel > 0 &&
+      this.onBurner(this.grip.touch, this.level.burner)
+    );
   }
   get burnerOn() {
-    return super.burnerOn && this.fuel > 0;
+    return this.fuel > 0 && this.firing;
   }
   get left() {
     return this.endpoint(this.level.slot, false);
   }
   get right() {
     return this.endpoint(this.level.slot, true);
+  }
+  readonly liftMark = 0.5;
+  get liftCue() {
+    return (
+      this.firing &&
+      this.level.bars[this.bar]?.material === M.Metal &&
+      (this.unlocked || (this.liquid >= this.liftMark && this.right >= 60))
+    );
   }
   get comparison(): [number, number] {
     return [Math.floor(100 * this.fuel), this.level.save];
@@ -244,7 +260,6 @@ export class Bridge extends IceLab<BridgeLevel> {
     this.started = true;
   }
   advance() {
-    if (this.unlocked) return super.advance();
     const lit = this.firing,
       released = super.advance();
     if (lit) {
@@ -254,10 +269,11 @@ export class Bridge extends IceLab<BridgeLevel> {
         this.scorch = clamp(this.scorch + dt * clamp((this.left - 55) / 110) * 0.48);
       if (this.bar === 1 && this.scorch > 0.2 && this.fuel <= 0.74 && this.right < ambient) this.observedSites.add(1);
       this.coastFrom = undefined;
-    } else if (this.bar === 0 && this.right > ambient && !this.relight) {
+    } else if (!this.unlocked && this.bar === 0 && this.right > ambient && !this.relight) {
       this.coastFrom ??= this.liquid;
       if (this.liquid - this.coastFrom > 0.045) this.observedSites.add(0);
     }
+    if (this.unlocked) return true;
     if (this.level.bars[this.bar]?.material !== M.Metal) return false;
     // Retain the evidence even if the last few drops melt on
     // stored energy and the tip has cooled by the time the key falls.
