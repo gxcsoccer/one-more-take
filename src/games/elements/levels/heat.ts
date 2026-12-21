@@ -9,7 +9,6 @@ export const first: BridgeLevel = {
   kind: 'bridge',
   goalIcon: 'key',
   bonusIcon: 'flame-0',
-  observationIcon: 'both',
   fuel: 14,
   save: 25,
   id: 1,
@@ -46,7 +45,6 @@ export const path: ForgeLevel = {
   kind: 'forge',
   hot: 455,
   bonusIcon: 'copper-cell',
-  observationIcon: 'stone-block',
   cliffs: [
     { x: 188, y: 386 },
     { x: 753, y: 386 },
@@ -60,7 +58,6 @@ export const guard: ForgeLevel = {
   id: 3,
   kind: 'forge',
   bonusIcon: 'wax-figure',
-  observationIcon: 'both',
   stock: 0,
   statue: { x: 50, y: 36, w: 18, h: 18 },
   mats: [
@@ -74,7 +71,6 @@ export const sources: SourceLevel = {
   kind: 'sources',
   goalIcon: 'droplet',
   bonusIcon: 'ice',
-  observationIcon: 'hot-plate',
   blocks: [
     { x: 268, y: 386 },
     { x: 756, y: 386 },

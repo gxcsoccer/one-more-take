@@ -1,3 +1,7 @@
+import { Bridge } from '../../sim/elements/bridge';
+import { Forge } from '../../sim/elements/forge';
+import { Sources } from '../../sim/elements/compare';
+import type { WorldFind } from '../../kit/world-finds';
 import { challenge } from '../../kit/challenge';
 import { worldHud } from '../../kit/world-hud';
 import type { Choose, View } from '../../kit/world-scene';
@@ -7,24 +11,18 @@ import { arc, dot, type Brush, type Art } from './art';
 import { questions, picture } from './challenge';
 
 function icon(c: Brush, art: Art, i: number, p: Lab) {
-  const id = [p.level.goalIcon, p.level.bonusIcon, p.level.observationIcon ?? 'probe'][i];
+  const id = i === 0 ? p.level.goalIcon : p.level.bonusIcon;
   const [n, max] = p.progressForStars[i];
   c.save();
-  if (id === 'both') {
-    c.rotate(-0.34);
-    for (let j = 0; j < 2; j++) {
-      const filled = p.tried.has(j);
-      const color = j ? '#7ad9f4' : '#ffca68';
-      c.beginPath();
-      c.roundRect(-12, j * 10 - 8, 24, 6, 2);
-      c.lineWidth = 1.6;
-      c.strokeStyle = filled ? color : '#d2e2e8';
-      if (filled) {
-        c.fillStyle = color;
-        c.fill();
-      }
-      c.stroke();
-    }
+  if (i === 2) {
+    c.strokeStyle = '#dffeff';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-14, 0);
+    c.quadraticCurveTo(0, -19, 14, 0);
+    c.quadraticCurveTo(0, 19, -14, 0);
+    c.stroke();
+    dot(c, n === max ? '#a4ffe0' : '#ffe398', 0, 0, 5);
   } else if (id === 'rubber-mat') {
     c.save();
     c.fillStyle = '#ff9958';
@@ -41,19 +39,6 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     arc(c, 0, 0, 10, '#ffe994', 2);
     arc(c, 0, 0, 6, '#ffe994', 1.6);
     dot(c, '#ffe994', 0, 0, 3);
-  } else if (id === 'probe') {
-    c.rotate(0.38);
-    c.lineWidth = 5;
-    c.lineCap = 'round';
-    c.strokeStyle = '#dae9ee';
-    c.beginPath();
-    c.moveTo(0, -7);
-    c.lineTo(0, 10);
-    c.stroke();
-    dot(c, '#ffe694', 0, 10, 3);
-    dot(c, '#183b4d', 0, -6, 9);
-    arc(c, 0, -6, 8, '#e6edf9', 1.9);
-    arc(c, 0, -6, 5, '#ffda58', 3, n / max);
   } else {
     const a = art.assets[id];
     if (id === 'key') c.rotate(-0.53);
@@ -61,7 +46,7 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     art.draw(c, id, (a.ax - a.w / 2) * k, (a.ay - a.h / 2) * k, k);
   }
   c.restore();
-  if (i > 0 && !p.won && id !== 'both') {
+  if (i === 1 && !p.won) {
     const count = Math.min(5, max);
     for (let j = 0; j < count; j++) {
       const x = (j - (count - 1) / 2) * 5.5;
@@ -81,18 +66,40 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
     challenge: challenge(world, questions[world], picture, () => choose(1, true)),
   });
   return {
+    input: hud.input,
+    step: hud.step,
     reset: hud.reset,
     height: hud.height,
     remember(p: Lab) {
       book.save(p.level.id, p.won!.stars.filter(Boolean).length);
       hud.refresh();
     },
-    draw(c: Brush, p: Lab, v: View) {
+    draw(c: Brush, p: Lab, v: View, finds: WorldFind[]) {
+      const [value, target] = p.comparison;
+      const percent = p instanceof Sources || p instanceof Bridge,
+        peak = p instanceof Forge && !!p.level.statue;
+      const label = peak ? value + ' / ≤' + target + '°C' : value + ' / ' + target + (percent ? '%' : '');
       hud.draw(c, v, {
+        finds,
         icon: (ctx, i) => icon(ctx, art, i, p),
         result: p.won && {
           time: p.age - p.won.at,
           stars: p.won.stars,
+          margin: finds.length
+            ? {
+                value,
+                target,
+                max: percent ? 100 : peak ? 60 : undefined,
+                drawItem(ctx) {
+                  icon(ctx, art, 1, p);
+                  ctx.fillStyle = '#fff4cd';
+                  ctx.font = '650 14px system-ui';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillText(label, 86, -30, 105);
+                },
+              }
+            : undefined,
           shortfall: (i) => p.progressForStars[i].join(' / '),
         },
       });

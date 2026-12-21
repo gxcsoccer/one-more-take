@@ -9,7 +9,6 @@ export interface Gauge extends Point {
 }
 export interface Level {
   id: number;
-  observationIcon?: string;
   goalIcon: string;
   bonusIcon: string;
   probe?: Point;

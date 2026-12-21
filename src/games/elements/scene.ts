@@ -1,3 +1,7 @@
+import { discoveries } from './finds';
+import type { WorldFind } from '../../kit/world-finds';
+import type { View } from '../../kit/world-scene';
+import type { Brush } from './art';
 import { worldScene } from '../../kit/world-scene';
 import type { Lab } from '../../sim/elements/lab';
 import { dt } from '../../sim/elements';
@@ -48,6 +52,38 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     pours = liquidBench(art, glass),
     diving = divingBell(art, glass),
     sorting = sortBench(art, glass);
+  let finds: WorldFind[] = [];
+  let ghost: Demonstration | undefined;
+  let view: View;
+  function paint(c: Brush, v: View, visible: Lab) {
+    ground(c, visible, v);
+    if (visible instanceof Bridge) objects.bridge(c, visible);
+    else if (visible instanceof Forge) {
+      forge(c, art, visible);
+      objects.frozen(c, visible);
+    } else if (visible instanceof Sources) tests.sources(c, visible);
+    else if (visible instanceof Cups) tests.cups(c, visible);
+    else if (visible instanceof Mixing) tests.mixing(c, visible);
+    else if (visible instanceof Expand) expand(c, art, visible, objects.beam);
+    else if (visible instanceof States) phases(c, visible);
+    else if (visible instanceof Solids) shapes(c, art, visible);
+    else if (visible instanceof Pour) pours(c, visible);
+    else if (visible instanceof Air) diving(c, visible);
+    else if (visible instanceof Pressure) pistons(c, art, visible);
+    else if (visible instanceof Balance) balance(c, art, visible);
+    else if (visible instanceof Delivery) sorting(c, visible);
+    if (visible.level.probe) instrument(c, art, visible);
+  }
+  function preview(i: number) {
+    const demo = new Demonstration(levels[game.level.id - 1], art.kit.assets, i);
+    ghost = demo;
+    return (c: Brush) => {
+      paint(c, view, demo.lab);
+      c.fillStyle = '#0d304b35';
+      c.fillRect(-view.left / view.scale, -view.top / view.scale, view.width / view.scale, view.height / view.scale);
+      tutorial(c, art, demo.lab, demo);
+    };
+  }
   return {
     select: art.select,
     frame: () => ({ width: 1024, height: 768, inset: hud.height() }),
@@ -55,11 +91,16 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       const level = levels[id - 1];
       game = create(level, art.kit.assets);
       guide = intro && level.kind !== 'states' ? new Demonstration(level, art.kit.assets) : undefined;
+      ghost = undefined;
+      finds = discoveries(art, game, preview);
       hud.reset(id);
     },
-    input: {
+    input: hud.input({
       pressed(held) {
-        if (held) guide = undefined;
+        if (held) {
+          guide = undefined;
+          ghost = undefined;
+        }
         game.pressed = held;
       },
       down(p) {
@@ -71,8 +112,13 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       up(cancel) {
         game.up(cancel);
       },
-    },
+    }),
     step() {
+      if (hud.step(dt)) {
+        ghost?.step();
+        return;
+      }
+      ghost = undefined;
       if (guide) {
         guide.step();
         if (guide.done) guide = undefined;
@@ -83,26 +129,10 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       if (!before && game.won) hud.remember(game);
     },
     draw(c, v) {
-      const visible = guide?.lab ?? game;
-      ground(c, visible, v);
-      if (visible instanceof Bridge) objects.bridge(c, visible);
-      else if (visible instanceof Forge) {
-        forge(c, art, visible);
-        objects.frozen(c, visible);
-      } else if (visible instanceof Sources) tests.sources(c, visible);
-      else if (visible instanceof Cups) tests.cups(c, visible);
-      else if (visible instanceof Mixing) tests.mixing(c, visible);
-      else if (visible instanceof Expand) expand(c, art, visible, objects.beam);
-      else if (visible instanceof States) phases(c, visible);
-      else if (visible instanceof Solids) shapes(c, art, visible);
-      else if (visible instanceof Pour) pours(c, visible);
-      else if (visible instanceof Air) diving(c, visible);
-      else if (visible instanceof Pressure) pistons(c, art, visible);
-      else if (visible instanceof Balance) balance(c, art, visible);
-      else if (visible instanceof Delivery) sorting(c, visible);
-      if (visible.level.probe) instrument(c, art, visible);
-      hud.draw(c, game, v);
+      view = v;
+      paint(c, v, guide?.lab ?? game);
       tutorial(c, art, game, guide);
+      hud.draw(c, game, v, finds);
     },
     settled: () => game.settled,
   };

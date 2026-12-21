@@ -10,7 +10,6 @@ export const solids: SolidsLevel = {
   kind: 'solids',
   goalIcon: 'plate-down',
   bonusIcon: 'tile',
-  observationIcon: 'gap-hex',
   water: { x: 936, y: 154 },
   blocks: [
     { id: 'tile', at: { x: 231, y: 151 } },
@@ -35,7 +34,6 @@ export const relay: PourLevel = {
   receiver: { x: 713, y: 636 },
   goalIcon: 'cylinder',
   bonusIcon: 'volume-mark',
-  observationIcon: 'volume-mark',
 };
 export const measure: PourLevel = {
   id: 3,
@@ -52,14 +50,12 @@ export const measure: PourLevel = {
   receiver: { x: 697, y: 681 },
   goalIcon: 'stone',
   bonusIcon: 'stone',
-  observationIcon: 'volume-mark',
 };
 export const diving: AirLevel = {
   id: 4,
   kind: 'air',
   goalIcon: 'paper-boat',
   bonusIcon: 'bubble',
-  observationIcon: 'bottle',
   outside: 270,
   start: { x: 512, y: 422 },
   landing: { x: 512, y: 663 },
@@ -71,7 +67,6 @@ export const squeeze: PressureLevel = {
   kind: 'pressure',
   goalIcon: 'weight',
   bonusIcon: 'piston',
-  observationIcon: 'volume-mark',
   chambers: [158, 467, 856],
   base: 663,
   stroke: 11,
@@ -82,7 +77,6 @@ export const mass: BalanceLevel = {
   kind: 'balance',
   goalIcon: 'fulcrum',
   bonusIcon: 'weight',
-  observationIcon: 'balance-readout',
   axle: { x: 512, y: 325 },
   pump: { x: 87, y: 640 },
   shell: 149,
@@ -94,7 +88,6 @@ export const delivery: DeliveryLevel = {
   kind: 'delivery',
   goalIcon: 'belt',
   bonusIcon: 'cup',
-  observationIcon: 'stone',
   supplies: [
     { x: 793, y: 169 },
     { x: 207, y: 169 },
