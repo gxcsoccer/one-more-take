@@ -1,4 +1,5 @@
 import type { Brush, Sprites } from './sprites';
+import { worldFinds, type WorldFind } from './world-finds';
 import type { Choose, View } from './world-scene';
 
 interface Navigation {
@@ -10,13 +11,15 @@ interface Navigation {
   edge?: boolean;
 }
 interface Goals {
+  finds?: readonly WorldFind[];
   icon(c: Brush, i: number): void;
   result?: {
     time: number;
     stars: readonly boolean[];
     shortfall(i: number): string;
     detail?(c: Brush): void;
-    y?: number;
+    // The second star can compare a protected item to a threshold.
+    margin?: { drawItem(c: Brush): void; value: number; target: number; max?: number };
   };
 }
 function ease(t: number) {
@@ -53,7 +56,11 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     buttons = document.createElement('div');
   const replay = button('Replay'),
     next = button('Next');
-  let selected = 0;
+  const strip = worldFinds();
+  let selected = 0,
+    space = 336,
+    offset = 0,
+    interactive = false;
   replay.id = 'again';
   next.id = 'next';
   replay.append(art.images.replay.cloneNode());
@@ -89,6 +96,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     });
   }
   function reset(id: number) {
+    strip.reset();
     selected = id;
     buttons.hidden = true;
     document.body.append(replay);
@@ -97,6 +105,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
   }
   function draw(c: Brush, v: View, goals: Goals) {
     // All three stars stay empty in play. Only the adjacent icon changes.
+    const list = goals.finds ?? [];
     const r = goals.result;
     const t = r?.time ?? 0;
     const size = Math.min(1.35, Math.max(0.93, 1 / v.unit));
@@ -116,7 +125,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
         art.draw(c, 'star-full', 14, 0, 0.73 * (k + 0.24 * Math.sin(k * Math.PI)));
       } else {
         art.draw(c, 'star-empty', 14, 0, 0.64);
-        if (end && r) {
+        if (end && r && !(i === 2 && list.length) && !(i === 1 && r.margin)) {
           c.fillStyle = '#ffe99a';
           c.font = '700 13px system-ui';
           c.textAlign = 'center';
@@ -126,33 +135,82 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
       }
       c.restore();
     }
+    // Use CSS pixels for the touch targets, including on a small board.
+    const unit = 1 / v.unit;
+    const pitch = Math.min(53, Math.max(44, (space - 168) / 3));
+    const badgeWidth = Math.min(55, (space - 12 - list.length * pitch) / 3);
+    const start = 14 + 3 * badgeWidth + pitch / 2;
+    strip.update(list, !!r, left + start * unit, top + (offset + 34) * unit, pitch * unit);
+    strip.effects(c);
     if (t < 0.85) {
       c.save();
       c.translate(left, top);
-      c.scale(size, size);
       c.globalAlpha *= 1 - ease((t - 0.63) / 0.22);
-      c.fillStyle = '#11354168';
-      c.beginPath();
-      c.roundRect(12, 13, 175, 44, 22);
-      c.fill();
-      for (let i = 0; i < 3; i++) badge(i, 40 + i * 57, 35);
+      if (list.length) {
+        c.scale(unit, unit);
+        c.translate(0, offset + 34);
+        c.fillStyle = '#102f41ec';
+        c.beginPath();
+        c.roundRect(7, -25, 12 + 3 * badgeWidth + pitch * list.length, 50, 25);
+        c.fill();
+        for (let i = 0; i < 3; i++) {
+          c.save();
+          c.translate(13 + badgeWidth * (i + 0.5), 0);
+          const k = badgeWidth / 56;
+          c.scale(k, k);
+          badge(i, 0, 0);
+          c.restore();
+        }
+        strip.draw(c, list, start, 0, pitch);
+      } else {
+        c.scale(size, size);
+        c.fillStyle = '#11354168';
+        c.beginPath();
+        c.roundRect(12, 13, 175, 44, 22);
+        c.fill();
+        for (let i = 0; i < 3; i++) badge(i, 40 + i * 57, 35);
+      }
       c.restore();
     }
     if (!r || t < 0.52) return;
-    const x = left + v.width / v.scale - 142 * size;
-    // The extra row is reserved only when the world has a visible trace.
-    const y = r.y ?? top + v.playBottom / v.scale - 214 * size;
-    const rowY = r.detail ? -73 : 0;
+    // Bottom right, measured from the visible play area on every level.
+    // The button row stays at the same height with or without evidence.
+    const k = Math.min(unit * 1.1, v.width / v.scale / 276, v.playBottom / v.scale / 264);
+    const x = left + v.width / v.scale - 138 * k;
+    const y = top + v.playBottom / v.scale - 140 * k;
+    const rowY = r.detail || list.length || r.margin ? -76 : 0;
     c.save();
     c.translate(x, y);
-    c.scale(size, size);
+    c.scale(k, k);
     c.globalAlpha *= ease((t - 0.52) / 0.24);
-    c.fillStyle = '#102c3bdf';
+    c.fillStyle = '#102c3bf5';
     c.beginPath();
     c.roundRect(-124, rowY - 34, 248, 167 - rowY, 28);
     c.fill();
-    for (let i = 0; i < 3; i++) badge(i, 68 * (i - 1), rowY, true);
-    r.detail?.(c);
+    for (let i = 0; i < 3; i++) badge(i, 73 * (i - 1), rowY, true);
+    if (r.margin) {
+      const m = r.margin;
+      const n = Math.max(1e-8, m.max ?? 0, m.value, m.target);
+      const tick = -58 + (Math.max(0, m.target) * 140) / n;
+      c.save();
+      c.translate(-86, -18);
+      m.drawItem(c);
+      c.restore();
+      c.fillStyle = '#486674';
+      c.fillRect(-58, -23, 140, 10);
+      c.fillStyle = r.stars[1] ? '#8fffe3' : '#ffb58f';
+      c.fillRect(-58, -23, (140 * Math.max(0, m.value)) / n, 10);
+      c.fillStyle = '#ffed99';
+      c.fillRect(tick - 1.5, -29, 3, 22);
+    }
+    if (list.length) {
+      c.save();
+      c.translate(-89, 24);
+      goals.icon(c, 2);
+      c.restore();
+      strip.draw(c, list, 22 - 27 * (list.length - 1), 24, 54);
+    }
+    if (!r.margin && !list.length) r.detail?.(c);
     c.restore();
     if (t >= 1.17) {
       if (buttons.hidden) {
@@ -160,7 +218,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
         buttons.hidden = false;
       }
       buttons.style.left = ((x * v.scale + v.left) / v.width) * 100 + '%';
-      buttons.style.top = (((y + 86 * size) * v.scale + v.top) / v.height) * 100 + '%';
+      buttons.style.top = (((y + 86 * k) * v.scale + v.top) / v.height) * 100 + '%';
     }
   }
   // Include the gap at the occupied edge. Read during frame(), when
@@ -168,7 +226,20 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
   function height() {
     const r = row.getBoundingClientRect();
     const h = document.body.clientHeight;
-    return r.top < h - r.bottom ? { top: r.bottom, bottom: 0 } : { top: 0, bottom: Math.max(0, h - r.top) };
+    const onTop = r.top < h - r.bottom;
+    let top = onTop ? r.bottom : 0;
+    if (interactive) {
+      const w = document.body.clientWidth;
+      const free = onTop ? r.left - 14 : w - 80;
+      offset = free < 234 && onTop ? top : 0;
+      space = Math.min(336, offset ? w - 14 : free);
+      top = Math.max(top, offset + 62);
+    }
+    return { top, bottom: onTop ? 0 : Math.max(0, h - r.top) };
   }
-  return { reset, refresh, draw, height };
+  function input(game: Parameters<typeof strip.input>[0]) {
+    interactive = true;
+    return strip.input(game);
+  }
+  return { reset, refresh, draw, height, input, step: strip.step };
 }
