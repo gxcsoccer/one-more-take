@@ -95,7 +95,7 @@ export async function plant({ page, root, shot, phase, omt }) {
   await prop('root');
   await wait('s.hint==="root" && !!s.hand.via');
   await prop('camera');
-  await wait('s.inspectingSeeds && s.direction==="leaf" && s.hint==="leaf"');
+  await wait('s.inspectingSeeds && s.cameraAnswer==="leaf" && s.direction==="leaf" && s.hint==="leaf"');
   await shot('09-plant-camera-leaf');
   await prop('stem');
   assert.ok((await omt('o.state.cry')) > 0);
@@ -145,7 +145,11 @@ export async function plant({ page, root, shot, phase, omt }) {
   await page.tap('#btn-lang');
   await page.tap('.slate-card.plant');
   await ready();
+  await page.waitForFunction(() => getComputedStyle(document.body, '::before').visibility === 'hidden');
+  await wait('s.day===2 && !s.transition && s.ringCloseUp===1 && s.clock===0 && s.sockets===0');
+  await shot('09-plant-four-rings');
   await wait('s.day===2 && s.clip');
+  assert.equal(await omt('o.state.ringCloseUp'), 0);
   assert.ok(await omt('o.state.clock>2.9'));
   assert.equal(await omt('o.state.income'), -1);
   async function unclip() {
@@ -197,6 +201,7 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.ok(Math.hypot(centre.x - slate.x, centre.y - slate.y) < 4, JSON.stringify({ centre, slate }));
   await tap(centre);
   await wait('s.day===2 && s.clock<3');
+  assert.equal(await omt('o.state.ringCloseUp'), 0);
   assert.equal(await omt('o.saved.retakes'), 2);
   assert.ok(await omt('o.state.sockets===0 && !o.state.receipt && o.state.photos===1'));
   await wait('s.clip');
@@ -208,12 +213,12 @@ export async function plant({ page, root, shot, phase, omt }) {
   await leaf();
   await wait('s.sockets>0 && s.sockets<4 && !s.moon');
   await shot('09-plant-collect');
-  await wait('s.store===8 && s.nightCue && s.target?.ready', 47);
-  assert.ok(await omt('!o.state.moon && o.state.low && o.state.hint!=="stem"'));
+  await wait('s.store===8 && s.nightCue && s.target?.ready && !s.moon && s.low && s.hint!=="stem"', 47);
   await shot('09-plant-wait-for-moon');
-  await wait('s.target?.dusk && s.target.moonLit && !s.target.warning', 62);
+  // Inspect the lit frame even if capturing the previous still spans dusk.
+  await wait('s.target?.moonLit && !s.target.warning && s.target.filled===4', 5);
   await shot('09-plant-frame-lit');
-  await wait('s.moon && s.dark>.99 && s.hint==="stem"', 15);
+  await wait('s.moon && s.dark>.99 && s.hint==="stem"', 8);
   assert.equal(await omt('o.state.shootable'), false);
   await prop('camera');
   await wait('s.preview>.9 && s.corner===0xff8b3c');

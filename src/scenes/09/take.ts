@@ -327,11 +327,16 @@ export class CloseUp {
     return !!this.night && !this.night.moonUp && this.active - this.railAt < 3.92;
   }
   private inspectSeeds = false;
+  private missing?: 'root' | 'leaf' | 'frame';
+  get cameraAnswer() {
+    if (this.active - this.checkedAt < 3 && !this.shootable && this.photo === undefined) return this.missing;
+  }
   get hungryPreview() {
     return this.inspectSeeds && this.active - this.checkedAt < 4.3 && this.photo === undefined;
   }
   get preview() {
-    if (this.photo !== undefined || this.exposure?.staging || this.grip || (this.first && this.hungryPreview)) return 0;
+    // The photographer and the missing prop must both stay in view.
+    if (this.first || this.photo !== undefined || this.exposure?.staging || this.grip) return 0;
     const age = this.active - this.checkedAt;
     return smooth((age - 0.28) / 0.4) * (1 - smooth((age - 3.87) / 0.47));
   }
@@ -413,7 +418,7 @@ export class CloseUp {
     if (this.heat && busy) return;
     if (this.night) {
       if (busy) return;
-      if (this.photo === undefined) this.night.update(seconds);
+      if (this.photo === undefined) this.night.update(seconds, !!this.flowerGoal?.ready);
       this.night.meter.update(this);
     }
     if (this.first) this.first.lamp(this, seconds);
@@ -542,6 +547,7 @@ export class CloseUp {
     this.checkedAt = this.railAt = -100;
     this.visit = this.tapped = undefined;
     this.inspectSeeds = false;
+    this.missing = undefined;
     // A real finger takes the plant away from the demo. A toy tap doesn't
     // stop an already paid-for pull from finishing as sap comes up.
     if (
@@ -677,8 +683,10 @@ export class CloseUp {
       return;
     }
     if (up < 8) return;
-    // A tall shot can still be composed after sunset with stored food.
-    if (this.night?.afterDark && !this.belowFrame && !this.night.missed && !p.drag) return;
+    // Once all four sockets light, even a pull during the short
+    // sunset has to leave enough for the whole portrait.
+    const lunarLift = this.night && (this.night.afterDark || this.flowerGoal?.ready) ? this.night : undefined;
+    if (lunarLift && !this.belowFrame && !lunarLift.missed && !p.drag) return;
     if (this.night?.afterDark && (this.night.missed || p.store < 0.07)) {
       this.refuse('empty');
       return;
@@ -701,11 +709,11 @@ export class CloseUp {
     const d = p.drag;
     if (!d) return;
     const to = { x: clamp(local.x, -80, 80), y: Math.max(this.night ? -this.night.ceiling : -185, local.y) };
-    if (this.night?.afterDark) {
+    if (lunarLift) {
       // Lift straight into the nearest part of the wide frame. A child
       // aiming for the moon should not pay extra for sideways motion.
       to.x = tip(p.shoots[0].path).x;
-      to.y = Math.max(to.y, -this.night.nightStop);
+      to.y = Math.max(to.y, -lunarLift.nightStop);
     } else if (this.night && -to.y > this.night.height - 14) to.y = Math.min(to.y, -this.night.height - 12);
     if (d.kind === 'ready') move(p, { x: g.anchor.x, y: to.y });
     move(p, to);
@@ -852,6 +860,15 @@ export class CloseUp {
             : this.night
               ? fullSeeds(p.store) < nightPrice
               : !!this.heat && p.store < 1;
+          if (this.first) {
+            this.missing =
+              this.needsWater || (!drinking(p) && !this.needsLight)
+                ? 'root'
+                : this.needsLight || !this.canPose || this.inspectSeeds || !this.belowFrame
+                  ? 'leaf'
+                  : 'frame';
+            this.activity();
+          }
           if (this.needsWater) this.refuse('water');
           else if (!this.night && (!inSun(p) || this.heat?.shaded)) this.refuse('light');
           else if (this.heat && p.store < 1) this.refuse('empty');

@@ -187,7 +187,11 @@ describe('Night shoot', () => {
     expect(c.plant.leaves).toEqual(blades);
     expect(c.plant.store).toBeLessThan(store - 5.65);
     expect(-faceTip(c.plant).y).toBeCloseTo(c.night!.ceiling);
-    wait(c, daylight + 5 - clock);
+    // The first count now starts at the actual sunset, which may
+    // arrive early. Return five seconds into the first count.
+    while (!c.night!.afterDark && c.time < daylight + 1) c.update(dt, false);
+    expect(c.night!.afterDark).toBe(true);
+    wait(c, 5);
     return c;
   }
   it.each([0, 3, 3.999, 4, 8])('counts all four sockets against %s seeds before charging', (food) => {
@@ -455,7 +459,10 @@ describe('Night shoot', () => {
   it('holds a full-height two-blade moon portrait for twelve seconds at one seed per three seconds', () => {
     const c = tall(true);
     expect(c.plant.leaves).toHaveLength(3);
-    expect(c.night!.bank).toBe(larder);
+    const balance = c.night!.bank;
+    expect(balance).toBeGreaterThanOrEqual(nightPrice);
+    expect(balance).toBeLessThanOrEqual(larder);
+    expect(c.plant.store).toBe(balance);
     expect(c.ready).toBe(true);
     expect(inSun(c.plant)).toBeUndefined();
     wait(c, 5.5);
@@ -467,7 +474,7 @@ describe('Night shoot', () => {
     expect(c.night!.pose).toBeCloseTo(1);
     for (let slot = 1; slot <= nightPrice; slot++) {
       if (slot > 1) wait(c, 3);
-      expect(c.plant.store).toBe(larder - slot);
+      expect(c.plant.store).toBeCloseTo(balance - slot);
       expect(c.night!.spent).toBe(slot);
       expect(c.photo).toBeUndefined();
     }

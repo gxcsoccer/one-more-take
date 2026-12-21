@@ -373,6 +373,35 @@ describe('One take in the greenhouse', () => {
     expect(c.photo).toBeUndefined();
   });
 
+  it.each(['leaf', 'root', 'frame'] as const)(
+    'answers a day-one camera tap by pointing to the %s for three seconds',
+    (part) => {
+      const c = part === 'frame' ? prepared({ ...portrait, y: -151 }) : enter(14);
+      if (part === 'root') {
+        leaf(c);
+        wait(c, 2);
+      }
+      const ask = () => {
+        c.down('camera', seed);
+        c.up();
+      };
+      ask();
+      for (let i = 0; i < 30; i++) {
+        expect(c.photo).toBeUndefined();
+        expect(c.cameraAnswer).toBe(part);
+        expect(c.pointAt).toBe(part);
+        expect(c.preview).toBe(0);
+        wait(c, 0.1);
+      }
+      wait(c, 0.1);
+      expect(c.cameraAnswer).toBeUndefined();
+      ask();
+      expect(c.cameraAnswer).toBe(part);
+      c.down('duck', seed);
+      expect(c.cameraAnswer).toBeUndefined();
+      c.up(true);
+    }
+  );
   it('points at the frame when a funded pull falls just short', () => {
     const c = prepared({ ...portrait, y: -151 });
     expect(inFrame(c.plant)).toBe(false);

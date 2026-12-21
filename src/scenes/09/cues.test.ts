@@ -147,6 +147,11 @@ describe('Aiming by moonlight', () => {
     pull(c, 0, 5, -64, 'kink');
     wait(c, 6);
     const shown = new Set<number>();
+    let litAtDusk = false;
+    function observeDusk() {
+      const goal = c.flowerGoal!;
+      if (goal.dusk && goal.moonLit && !goal.warning && goal.filled === 4) litAtDusk = true;
+    }
     for (let stroke = 0; stroke < 3; stroke++) {
       const before = p.store;
       const filled = c.flowerGoal!.filled;
@@ -158,6 +163,7 @@ describe('Aiming by moonlight', () => {
       let flights = 0;
       for (let i = 0; i < 60; i++) {
         shown.add(c.flowerGoal!.filled);
+        observeDusk();
         if (p.gold.some((g) => g.leaf.wet && g.leaf.lit)) flights++;
         wait(c, 0.1);
       }
@@ -166,21 +172,64 @@ describe('Aiming by moonlight', () => {
     }
     expect([...shown]).toEqual([0, 1, 2, 3, 4]);
     expect(p.store).toBe(larder);
-    wait(c, 28);
-    expect(c.flowerGoal).toMatchObject({ filled: 4, ready: true, dusk: true, warning: false });
-    wait(c, 6);
+    for (let i = 0; i < 180 && !c.night!.moonUp; i++) {
+      observeDusk();
+      wait(c, dt);
+    }
+    expect(litAtDusk).toBe(true);
+    expect(c.night!.moonUp).toBe(true);
+    expect(c.flowerGoal).toMatchObject({ filled: 4, ready: true, dusk: false, warning: false });
     pull(c, -236);
     expect(c.tally!.filled).toBe(nightPrice);
     expect(c.covered).toBe(false);
     shutter(c);
     expect(c.flowerGoal).toBeUndefined();
   });
+  it.each([false, true])(
+    'brings the moon up in two to three seconds after filling the last socket, early lift %s',
+    (early) => {
+      const c = dawn();
+      const n = c.night!;
+      while (!c.flowerGoal!.ready && c.time < 60) wait(c, dt);
+      expect(c.flowerGoal!.filled).toBe(4);
+      expect(n.clock).toBeCloseTo(n.rig);
+      expect(n.clock).toBeLessThan(55);
+      const full = n.rig;
+      wait(c, 0.5);
+      expect(n.clock).toBeGreaterThan(n.rig + 1);
+      const paused = n.clock;
+      c.down('duck', zero);
+      wait(c, 4);
+      expect(n.clock).toBe(paused);
+      c.up();
+      if (early) {
+        pull(c, -275, 8, 60);
+        expect(c.flowerGoal!.filled).toBe(4);
+      }
+      while (!n.moonUp && n.rig - full < 3) wait(c, dt);
+      expect(n.moonUp).toBe(true);
+      expect(n.rig - full).toBeGreaterThanOrEqual(2);
+      expect(n.rig - full).toBeLessThanOrEqual(3);
+      if (!early) {
+        expect(c.demo?.part).toBe('stem');
+        pull(c, -234);
+      }
+      expect(c.tally?.filled).toBe(4);
+      expect(c.shootable).toBe(true);
+      shutter(c);
+      wait(c, 11.92);
+      expect(c.photo).toBeUndefined();
+      wait(c, 0.12);
+      expect(c.photo).toBeDefined();
+      expect(n.litSockets).toBe(4);
+    }
+  );
   it.each([2, 4, 6, 8])('keeps every lit socket when the first leaf stroke comes at %i seeds', (food) => {
     const c = dawn();
-    wait(c, 51);
     const p = c.plant;
-    expect(p.store).toBe(larder);
-    p.store = food;
+    while (p.store < food && c.time < 60) wait(c, dt);
+    expect(p.store).toBe(food);
+    expect(c.night!.afterDark).toBe(false);
     const before = c.flowerGoal!.filled;
     const blade = p.leaves[0];
     const length = blade.length;

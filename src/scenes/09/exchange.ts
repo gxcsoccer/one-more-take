@@ -122,13 +122,20 @@ export function exchange(parent: T.Group, vein: (l: Leaf, f: number) => T.Vector
     const since = c.time - c.firstAir;
     const show = !!first && c.day === 1 && c.firstAir >= 0 && c.photo === undefined;
     label(mark, show && since < 3.5);
+    // The air label belongs beside a visible leaf. Keep it outside
+    // the opening close-up and start its time when the rail moves.
+    const wide = !c.night || c.night.rig > 0;
     const dawn =
-      c.day === 2 && !c.night?.afterDark && c.photo === undefined && (c.firstTouch === undefined || c.active < 3.8);
+      !!c.night &&
+      wide &&
+      !c.night.afterDark &&
+      c.photo === undefined &&
+      (c.firstTouch === undefined || c.night.rig < 3.8);
     carbon(mark, dawn || (show && since > 4.2 && since < 9.4));
     for (const [i, leaves] of clusters.entries())
       for (const [j, { bubble, mist }] of leaves.entries()) {
         const l = c.plant.leaves[i];
-        const active = !!l && !c.testing && l.open >= 1;
+        const active = wide && !!l && !c.testing && l.open >= 1;
         const loss = heat?.loss(i) ?? 0;
         bubble.visible = active && !c.night?.afterDark && l.lit && l.wet && j < 2 && !heat?.shaded;
         mist.visible = active && loss > 0 && c.photo === undefined;

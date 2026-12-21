@@ -17,7 +17,7 @@ import { handleDay, firstFrame, moonFrame, type Day } from './days';
 import { elbow, focusProps } from './focus';
 import { settings } from '../../kit/save';
 import { clamp, dist, smooth, tip, type Point } from '../../sim/grow';
-import { type CloseUp, bud, drinking, type Role } from './take';
+import { type CloseUp, bud, drinking, faceTip, type Role } from './take';
 import { centre, interviewView, intoAir, intoGlass, scale, screen, shot, soil, stem } from './space';
 import { loadProps } from './props';
 import { greenhouse } from './set';
@@ -315,7 +315,7 @@ async function start() {
     if (phase !== 'live' || paused || e.button !== 0) return;
     board.setPointerCapture(e.pointerId);
     fingers.add(e.pointerId);
-    if (owner !== undefined || shoot.change || c.exposure?.staging) return;
+    if (owner !== undefined || shoot.change || shoot.ringCloseUp || c.exposure?.staging) return;
     owner = e.pointerId;
     const q = at(e);
     const hit = pick(q);
@@ -409,8 +409,10 @@ async function start() {
     const push = reduced.matches ? 0 : smooth(c.shot / 0.97) * (1 - smooth((c.shot - 2.1) / 1.31));
     const extra = c.day === 1 ? 0 : Math.max(6, focus.y - 31);
     const peek = reduced.matches ? Number(c.preview > 0.5) : c.preview;
+    const opening = live ? shoot.ringCloseUp : 0;
+    const rings = reduced.matches ? Number(opening > 0.5) : opening;
     const seeds = c.hungryPreview && peek > 0;
-    const lens = seeds ? flower.root.position.clone() : focus;
+    const lens = rings ? centre(faceTip(p)) : seeds ? flower.root.position.clone() : focus;
     // Hold the whole glass in frame while the new intake answers.
     const curl = live && !c.testing && !seeds && !c.preview && !c.poolCue ? (c.heat?.detail ?? 0) : 0;
     const close = reduced.matches ? Number(curl > 0.51) : curl;
@@ -425,7 +427,7 @@ async function start() {
         ? interviewView(a, centre(tip(c.plant.shoots[0].path)))
         : blade
           ? shot(a, close, blade, extra * (1 - close))
-          : shot(a, Math.max(peek, push * (c.night ? 0.85 : 1)), lens, extra)
+          : shot(a, Math.max(rings, peek, push * (c.night ? 0.85 : 1)), lens, extra * (1 - rings))
     );
     crewStand.visible = !interviewing;
     const look = c.grip?.at;
@@ -508,7 +510,7 @@ async function start() {
       replayBoard = badge;
     }
     const called = c.time - c.clap < 0.95 || next || c.demonstrationTarget === 'slate';
-    slate.update(dt, c.time, live, called);
+    slate.update(dt, c.time, live && !opening, called);
     boardCentre = slate.lay(0.16 + 0.23 * (1 - smooth((c.shot - 3.6) / 0.64)));
     // The board rises when the retry hand appears. Project the grip
     // after moving it, so even the very first ring follows this frame.
@@ -520,6 +522,7 @@ async function start() {
     finder.frame.visible =
       live &&
       !seeds &&
+      rings < 0.3 &&
       !c.testing &&
       (!c.night?.missed || peek > 0) &&
       (!c.heat || c.ready || peek > 0) &&
@@ -562,12 +565,19 @@ async function start() {
         (reduced.matches ? 0.41 : 0.94) * smooth(shoot.change.age / 1.08) * (1 - smooth((shoot.change.age - 1.21) / 1));
     stage.render(dt);
   }
+  let curtainUp = false;
   function frame(now: number) {
     const dt = then ? clamp((now - then) / 1000, 0, 0.12) : 0;
     then = now;
     if (!paused && !document.hidden) {
       elapsed += dt;
-      const next = shoot.update(phase, c, dt, fingers.size > 0);
+      // Continue can be tapped through a rising curtain. Count the
+      // insert only while all four sockets can actually be seen.
+      if (!curtainUp && phase === 'live') {
+        const cloth = getComputedStyle(document.body, '::before');
+        curtainUp = cloth.content === 'none' || cloth.visibility === 'hidden';
+      }
+      const next = shoot.update(phase, c, dt, fingers.size > 0, !curtainUp);
       if (next === 'quiz') reporters().intro();
       else if (next) {
         take(next);
@@ -623,7 +633,9 @@ async function start() {
           beckon: c.beckon,
           frameHeight: c.night?.height ?? -c.frame.y,
           direction: c.pointAt,
+          cameraAnswer: cast.wand.visible && cast.wand.parent?.visible ? c.cameraAnswer : undefined,
           preview: c.preview,
+          ringCloseUp: shoot.ringCloseUp,
           inspectingSeeds: c.hungryPreview,
           count: c.tally?.slot,
           short: !!c.tally?.shake,

@@ -14,6 +14,47 @@ function night(run: number) {
   return { shoot, c, film, add };
 }
 
+it('holds on the empty flower after the fade, then gives the full minute and skips the insert on a retake', () => {
+  const { shoot } = night(201);
+  const c = shoot.actor(2);
+  let active = 0;
+  c.guide = {
+    get time() {
+      return active;
+    },
+    get idle() {
+      return active;
+    },
+    progress() {},
+  };
+  const pass = (delta: number) => {
+    active += delta;
+    shoot.update('live', c, Math.min(0.12, delta), false);
+  };
+  shoot.change = { from: 1, age: 1.14 };
+  while (shoot.change) pass(0.25);
+  active += 0.85;
+  shoot.update('live', c, 0.12, false, true);
+  pass(1.99);
+  expect(shoot.ringCloseUp).toBe(1);
+  expect(c.flowerGoal?.filled).toBe(0);
+  expect(c.night!.clock).toBe(0);
+  pass(0.43);
+  expect(shoot.ringCloseUp).toBeCloseTo(0.5, 1);
+  pass(0);
+  expect(shoot.ringCloseUp).toBeCloseTo(0.5, 1);
+  pass(0.44);
+  expect(shoot.ringCloseUp).toBe(0);
+  expect(c.night!.clock).toBe(0);
+  pass(2.94);
+  expect(c.night!.attached).toBe(false);
+  pass(0.04);
+  expect(c.night!.clock).toBeCloseTo(2.98);
+  expect(c.night!.attached).toBe(true);
+  expect(shoot.clap(c, true)).toBeInstanceOf(CloseUp);
+  expect(shoot.ringCloseUp).toBe(0);
+});
+
 it.each([1 / 30, 0.25, 0.73])('uses one minute of running time with %s s paints and a held hand', (step) => {
   const { c, shoot } = night(200);
   let active = 0;

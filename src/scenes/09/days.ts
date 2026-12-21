@@ -92,6 +92,11 @@ export class NightCall extends Exposure {
   readonly meter = new NightMeter();
   sky = 0;
   rig = 0;
+  private run?: { from: number; at: number };
+  private risen?: number;
+  get moonAge() {
+    return this.rig - (this.risen ?? this.rig);
+  }
   bend = 0;
   straight = false;
   bank = 0;
@@ -113,7 +118,7 @@ export class NightCall extends Exposure {
   get lowerEdge() {
     return this.height + moonFrame.lift - moonFrame.halfHeight;
   }
-  // Once the sun has set, stop the lift as soon as the face is safely
+  // For the lunar portrait stop the lift as soon as the face is safely
   // inside. Continuing to the ceiling would spend six of the eight seeds
   // and turn even a perfect day into a guaranteed miss.
   get nightStop() {
@@ -152,9 +157,22 @@ export class NightCall extends Exposure {
   get sunset() {
     return smooth((this.sky - daylight + 7) / 4) * (1 - this.dusk);
   }
-  update(seconds: number) {
+  update(seconds: number, full: boolean) {
+    // Only the carriage hurries. Hold it under a finger as before and
+    // leave the clip, Grow and the twelve-second exposure on real time.
+    if (!full) this.run = undefined;
+    else if (!this.afterDark) this.run ??= { from: this.sky, at: this.rig };
     this.rig += seconds;
-    this.sky = Math.min(daylight + 2, this.sky + seconds);
+    const end = daylight + 2;
+    this.sky = Math.min(end, this.sky + seconds);
+    if (this.run && !this.moonUp) {
+      const { from, at } = this.run;
+      // Cover the long bright stretch first. Ease into the last few
+      // marks so that dusk and the moon coming down remain visible.
+      const left = Math.max(0, 1 - (this.rig - at) / 2.75);
+      this.sky = Math.max(this.sky, end - (end - from) * left ** 1.7);
+    }
+    if (this.moonUp) this.risen ??= this.rig;
     if (!this.attached) {
       this.bend = smooth((this.rig - 2.08) / 0.86);
       return;

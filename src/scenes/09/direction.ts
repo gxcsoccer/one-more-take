@@ -1,7 +1,7 @@
 import { clamp, dist, tip, type Oval, type Point } from '../../sim/grow';
 import type { CloseUp } from './take';
 import { bud, drinking } from './portrait';
-import { daylight, nightPrice } from './exposure';
+import { nightPrice } from './exposure';
 import { fullSeeds } from './meter';
 import { firstFrame, chin } from './days';
 
@@ -19,6 +19,7 @@ export function savingForLift(c: CloseUp) {
 export function nightCue(c: CloseUp) {
   if (c.showRail || c.flowerGoal?.warning) return 'sun';
   if (!c.waitingMoon) return;
+  if (c.flowerGoal?.ready) return c.flowerGoal.moonLit ? 'moon' : 'sun';
   const t = c.idle % 18;
   return t < 3.94 ? 'sun' : t < 8.03 ? 'moon' : 'sit';
 }
@@ -26,6 +27,7 @@ export function nightCue(c: CloseUp) {
 export function pointAt(c: CloseUp) {
   if (c.photo !== undefined || c.testing || c.exposure?.staging || c.night?.missed) return;
   if (c.heat && c.poolCue && c.poolCue.age < 3.45) return;
+  if (c.cameraAnswer) return c.cameraAnswer;
   if (c.hungryPreview && !c.night?.afterDark) return 'leaf';
   if (c.showSeedCost) return c.liftAge < 1 ? 'seeds' : 'leaf';
   if (!c.needsWater && !c.needsLight && savingForLift(c)) return 'seeds';
@@ -64,6 +66,7 @@ export function demonstrationTarget(c: CloseUp) {
     if (!c.waitingMoon) return 'leaf';
     return;
   }
+  if (c.cameraAnswer) return c.cameraAnswer === 'frame' ? 'stem' : c.cameraAnswer;
   if (c.tappedRoot) return 'root';
   if (c.showSeedCost || c.hungryPreview) return 'leaf';
   if (!drinking(c.plant)) return 'root';
@@ -128,11 +131,11 @@ export function demo(c: CloseUp) {
     if (elapsed < 0) return;
     return { from: c.frame, via: undefined, to: c.frame, age: elapsed % 3.6, part };
   }
-  const stalled = part === 'kink' ? c.active : c.idle;
+  const stalled = part === 'kink' ? c.night!.rig : c.idle;
   const period = part === 'kink' ? 4 : c.night ? 5.9 : 7.4;
   const invitation = c.heat?.invitation ?? -1;
   let age = stalled % period;
-  if (c.night?.moonUp && part === 'stem') age = Math.min(c.idle, c.night.rig - daylight - 1.45) % period;
+  if (c.night?.moonUp && part === 'stem') age = Math.min(c.idle, c.night.moonAge) % period;
   else if (invitation >= 0) age = invitation;
   else if (stalled < period) return;
   if (age < 0 || age > 3.85) return;

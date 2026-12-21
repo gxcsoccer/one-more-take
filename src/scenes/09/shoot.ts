@@ -1,4 +1,5 @@
 import { daylight } from './exposure';
+import { smooth } from '../../sim/grow';
 import { type Album } from '../../kit/album';
 import { cutting, morning, type Cutting } from './continuity';
 import { handleDay, type Day } from './days';
@@ -57,7 +58,12 @@ export class ShootDays {
       this.watch = undefined;
     }
   }
-  actor(day: Day) {
+  private dawn?: number;
+  get ringCloseUp() {
+    return this.dawn === undefined ? 0 : 1 - smooth((this.dawn - 2) / 0.85);
+  }
+  actor(day: Day, retake = false) {
+    this.dawn = day === 2 && !retake ? 0 : undefined;
     return new CloseUp(day, this.film.plant, this.film.springRight);
   }
 
@@ -69,7 +75,7 @@ export class ShootDays {
     }
     if (!confirmed && !c.night?.missed && !c.stranded) return 'confirm' as const;
     recordRetake(this.film, c.day, c.active, this.duration);
-    const next = this.actor(c.day);
+    const next = this.actor(c.day, true);
     next.clap = 0;
     return next;
   }
@@ -102,8 +108,19 @@ export class ShootDays {
     }
   }
 
-  update(phase: Phase, c: CloseUp, dt: number, held: boolean) {
+  update(phase: Phase, c: CloseUp, dt: number, held: boolean, curtain = false) {
     if (phase !== 'live') return;
+    // Start counting only after the fade. Hold the four empty sockets
+    // before the clip arrives, without spending any of the daylight.
+    if (this.dawn !== undefined && c.night) {
+      const delta = c.guide ? c.night.advanceTo(c.active, false) : dt;
+      if (!this.change) {
+        if (curtain) return;
+        this.dawn += delta;
+        if (this.dawn >= 2.85) this.dawn = undefined;
+        return;
+      }
+    }
     if (!this.change) {
       const sun = c.exposure;
       const elapsed = sun && c.guide ? sun.advanceTo(c.active, held) : dt;

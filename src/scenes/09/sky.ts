@@ -180,7 +180,7 @@ export function skies(parent: T.Group) {
     day.visible = c.day === 3 || !!c.night;
     rail.visible = !!c.night;
     if (c.night) clock(c.night.clock);
-    trail.visible = c.showRail || !!c.flowerGoal?.warning;
+    trail.visible = c.showRail || !!c.flowerGoal?.warning || (!!c.flowerGoal?.ready && !c.night?.moonUp);
     blind.visible = !!c.heat && !c.testing;
     if (c.heat && blind.visible) {
       const f = reduced ? 1 : smooth((c.time - c.heat.switched) / 0.68);

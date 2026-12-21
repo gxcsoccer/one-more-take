@@ -15,7 +15,7 @@ const lastArrival = firstDebit + (nightPrice - 1) * interval + journey;
 export class Exposure {
   private lastFrame = 0;
   braked = false;
-  // The rail covers the same distance in a minute of active play.
+  // Daylight and the shutter share an active-time clock.
   // Use the kit clock instead of accumulating clipped render deltas.
   advanceTo(active: number, held: boolean) {
     const elapsed = Math.max(0, active - this.lastFrame);

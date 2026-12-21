@@ -6,7 +6,8 @@ import { glow, group, put, box as block, hoop, oval, brass, plaque, spool } from
 import { clamp, smooth, type Leaf } from '../../sim/grow';
 import { node as part } from '../../kit/props/tabletop';
 import type { Props } from './props';
-import { arch, centre } from './space';
+import { arch, centre, soil } from './space';
+import { rootHint } from './direction';
 import { exposure, nightPrice } from './days';
 import { moonCap, moonMark, sunlight } from './sky';
 import { coaching, stopWing } from './coaching';
@@ -168,6 +169,7 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
     flash,
     lens,
     trigger,
+    wand,
     update(c: CloseUp, reduced: boolean, vein: (leaf: Leaf, f: number) => T.Vector3, kernel: (i: number) => T.Vector3) {
       const lesson = coach(c, reduced, vein);
       const quiet = !!c.night?.staging && c.night.failedAt < 0;
@@ -287,12 +289,14 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
       }
       const cueTarget = c.pointAt;
       const sky = cueTarget === 'sun' || cueTarget === 'moon';
+      const answer = !!c.cameraAnswer;
+      const pointing = sky || answer;
       joint.set(23.8, 11.5, 20);
       const indicate =
-        !!cueTarget && (sky || cueTarget === 'leaf' || t - c.duck < 3.48 || c.active % 6 < 3.68 || c.dark > 0.7);
-      wand.visible = sky && indicate;
-      pointer.visible = (indicate && !sky) || quiet;
-      elbow.visible = indicate && !sky;
+        !!cueTarget && (pointing || cueTarget === 'leaf' || t - c.duck < 3.48 || c.active % 6 < 3.68 || c.dark > 0.7);
+      wand.visible = pointing && indicate;
+      pointer.visible = (indicate && !pointing) || quiet;
+      elbow.visible = indicate && !pointing;
       holder.visible = quiet || guard.visible || (!lesson.busy && (indicate || card.visible || tap > 0.01));
       if (holder.visible) {
         if (!quiet) pointer.scale.set(0.65, 2.33, 0.69);
@@ -311,28 +315,41 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
           thumb.x += 1.14;
         } else if (indicate) {
           const target =
-            cueTarget === 'sun'
-              ? sunlight(c)
-              : cueTarget === 'moon'
-                ? moonMark(c)
-                : cueTarget === 'shade'
-                  ? sunlight(c)
-                  : cueTarget === 'leaf'
-                    ? vein(c.plant.leaves.find((l) => l.lit && l.wet) ?? c.plant.leaves[0], 0.86)
-                    : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
+            cueTarget === 'root'
+              ? soil(rootHint(c).from, 0.32)
+              : cueTarget === 'sun'
+                ? sunlight(c)
+                : cueTarget === 'moon'
+                  ? moonMark(c)
+                  : cueTarget === 'shade'
+                    ? sunlight(c)
+                    : cueTarget === 'leaf'
+                      ? vein(
+                          (answer ? undefined : c.plant.leaves.find((l) => l.lit && l.wet)) ?? c.plant.leaves[0],
+                          0.86
+                        )
+                      : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
           // Sight above a low flower. Once its head is in the frame,
           // point below it instead of crossing the lit sockets.
           const elbowY = c.belowFrame ? 49.2 : 31.8;
           bend.set(sky ? 10.06 : 14, sky ? elbowY : cueTarget === 'leaf' ? 21.2 : 13.6, sky ? 23.7 : 20.7);
-          if (sky) {
+          if (pointing) {
+            // Bring the tip right up to the missing prop. Sight along
+            // the camera ray so it also lines up with the glass below.
+            if (answer) bend.z = 33;
             const k = (eye.z - bend.z) / (eye.z - target.z);
-            ray.lerpVectors(eye, target, k).sub(bend);
+            ray.lerpVectors(eye, target, k);
+            if (answer) {
+              bend.x = ray.x + (cueTarget === 'frame' ? 13.8 : 9.6);
+              bend.y = ray.y + (cueTarget === 'root' ? 2.4 : cueTarget === 'frame' ? -2.4 : -3.5);
+            }
+            ray.sub(bend);
           } else ray.subVectors(target, bend);
           ray.z = 0;
           ray.normalize();
           // Raise the pointing finger beyond the prediction card, even
           // while the plant is bent towards the empty sockets.
-          if (sky) {
+          if (pointing) {
             arrow.position.copy(bend);
             arrow.quaternion.setFromUnitVectors(axis, ray);
             arrow.scale.setScalar(reduced ? 1.29 : 1.31 + 0.11 * Math.sin(t * 5.4));
@@ -348,7 +365,7 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
             pointer.position.copy(thumb).addScaledVector(ray, 2.14);
             pointer.quaternion.setFromUnitVectors(axis, ray);
           }
-          base.rotation.z += sky ? 0.19 : -0.25;
+          base.rotation.z += pointing ? 0.19 : -0.25;
         } else if (card.visible) card.localToWorld(thumb.set(3.37, -2.44, 0.54));
         else {
           trigger.getWorldPosition(thumb);
