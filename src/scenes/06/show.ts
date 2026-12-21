@@ -1,4 +1,4 @@
-import { leapTime, recoil, returnTime, pointTime } from './rules';
+import { leapTime, recoil, returnTime, pointTime, showReason } from './rules';
 import { jugDuration, rim, travel, type Direction } from '../../sim/hat';
 import { clamp, ease, initial, lerp } from './pose';
 import type { Trick } from './rules';
@@ -11,8 +11,9 @@ export class Show {
   private spun = -100;
   private clapped = -100;
   private reminder = -100;
-  remind() {
-    this.reminder = this.pose.time;
+  private offered?: number;
+  remind(now: number) {
+    this.reminder = now;
   }
   private rolling = false;
   private backwards = 1;
@@ -71,9 +72,10 @@ export class Show {
             ? 1 - ease((p.slate - 0.16) / 0.49)
             : 0.29 * beat(p.slate / 0.63)
           : 0;
-    p.flight = miss ? ease((age - 0.23) / 0.67) * (1 - ease((age - 2.52) / 0.59)) : 0;
-    p.curtain = miss ? ease((age - 0.69) / 0.43) * (1 - ease((age - 2.37) / 0.5)) : 0;
-    p.bow = miss ? pulse((age - 1.37) / 0.73) : bow ? ease((age - 2.81) / 0.62) : 0;
+    const finish = mode === 'miss' ? game.postMiss : age;
+    p.flight = miss ? ease((finish - 0.23) / 0.67) * (1 - ease((finish - 2.52) / 0.59)) : 0;
+    p.curtain = miss ? ease((finish - 0.69) / 0.43) * (1 - ease((finish - 2.37) / 0.5)) : 0;
+    p.bow = miss ? pulse((finish - 1.37) / 0.73) : bow ? ease((age - 2.81) / 0.62) : 0;
     p.reach = mode === 'flop' ? ease((age - 0.28) / 0.74) * (1 - ease((age - 2.45) / 0.63)) : 0;
     p.sink = bow ? ease((age - 0.26) / 0.86) * (1 - ease((age - 1.75) / 0.81)) : 0;
     p.prize = bow
@@ -127,7 +129,7 @@ export class Show {
     p.gate += (gate * (1 - rewind) - p.gate) * (1 - Math.exp(-10 * dt));
     p.fan = back ? ease((age - 0.18) / 0.58) * (1 - ease((age - 2.6) / 0.58)) : 0;
     const hit = time - game.impact;
-    const asking = game.showingNeed ? time - game.askAt : 100;
+    const asking = game.showingNeed ? game.now - game.askAt : 100;
     const lock = game.cue === 'lock',
       bell = game.cue === 'bell';
     const rattle = (type: 'lock' | 'bell', need: boolean) =>
@@ -198,18 +200,25 @@ export class Show {
     this.winding += (back ? 11 : crossing ? 8 : game.toy ? 1.75 : 0.76) * dt;
     p.wind = this.winding + 2.2 * peek + Math.PI * 2 * ease(spin);
     if (game.returning) this.returnAct(game);
-    p.slateTap = p.ready ? pulse((time - this.reminder) / 0.78) : 0;
-    const look = pulse(game.lookAgain / 2.36);
+    // Keep the wing on the failed mechanism before the curtain falls.
+    if (mode === 'miss' && finish < 0) {
+      const a = finish + showReason;
+      p.point = ease((a - 0.22) / 0.36) * ease(-finish / 0.36);
+      p.dip = game.stoppedAt === 'air' ? 1 : game.stoppedAt === 'key' ? -0.38 : 0.22;
+      p.look = game.returning || game.stoppedAt === 'bell' ? 1 : 0;
+      p.peck += p.point * (0.65 + 0.23 * Math.sin(a * 6));
+    }
+    if (p.arrow || p.ready) this.offered ??= game.now - (p.ready ? game.idle : 0);
+    else this.offered = undefined;
+    p.tapAge = this.offered === undefined ? -1 : (game.now - Math.max(this.offered, this.reminder)) % 4.4;
+    p.slateTap = p.tapAge < 0 ? 0 : ease(p.tapAge / 0.24) * ease((4.4 - p.tapAge) / 0.36);
+    const look = ease(game.lookAgain / 0.42) * ease((4.32 - game.lookAgain) / 0.39);
     if (look || p.slateTap) {
       const prompt = Math.max(look, p.slateTap);
       p.point = Math.max(p.point, prompt);
       p.dip = 1;
-      p.peck += prompt * 0.92;
+      p.peck += prompt * (0.66 + 0.33 * Math.cos(6 * game.now));
       p.moustache += prompt * Math.sin(24 * time) * 0.73;
-    }
-    if (game.arrow && game.toy) {
-      p.point = ease((time % 3.5) / 0.35) * (1 - ease(((time % 3.5) - 1.12) / 0.46));
-      p.dip = 1;
     }
     if (s.jug >= 0) {
       // Reach over the brim, steady the wing during the pour, then
@@ -269,8 +278,8 @@ export class Show {
     p.fall = 0;
     p.fan = 0;
     p.dip = leg === 'lower' ? 1 : leg === 'grip' ? -0.43 : 0.46;
-    const wave = age % 4.6;
-    p.point = game.active && !game.final ? ease((wave - 0.23) / 0.36) * (1 - ease((wave - 1.27) / 0.41)) : 0;
+    const wave = game.idle % 8;
+    p.point = game.active && !game.final ? ease((wave - 0.23) / 0.36) * (1 - ease((wave - 4.18) / 0.41)) : 0;
     p.peck += p.point * 0.62;
     if (leg === 'home') {
       p.hidden = ease((age - 0.21) / 1.05) * (1 - ease((age - 1.71) / 0.93));
@@ -287,9 +296,9 @@ export class Show {
     const p = this.pose;
     const { mode, age, time, cue } = game;
     const intro = mode === 'want';
-    const ageOfAsk = game.showingNeed ? time - game.askAt : 100;
-    const wave = intro && game.jumpAge < 0 ? age : p.ready ? age % 3.18 : ageOfAsk;
-    const hand = ease((wave - 0.27) / 0.36) * (1 - ease((wave - 1.36) / 0.42));
+    const ageOfAsk = game.showingNeed ? game.now - game.askAt : 100;
+    const wave = intro && game.jumpAge < 0 ? age : ageOfAsk;
+    const hand = ease((wave - 0.27) / 0.36) * (1 - ease((wave - 4.38) / 0.42));
     const behind = game.showingNeed && (cue === 'lock' || cue === 'bell');
     const look = behind ? ease((wave - 0.96) / 0.71) * (1 - ease((wave - 2.98) / 0.77)) : 0;
     // Gaze follows a spark from the obstruction back to its release.

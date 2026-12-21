@@ -203,7 +203,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
       atX: e.clientX,
       atY: e.clientY,
       moved: false,
-      since: game.time,
+      since: game.now,
       ticket: ticket === undefined ? (existing < 0 ? undefined : existing) : Number(ticket),
     };
     b.setPointerCapture(e.pointerId);
@@ -220,7 +220,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     const part = subject === undefined ? undefined : (Number(subject) as Subject);
     if (d.part !== part || Math.hypot(x - d.atX, y - d.atY) > 6) {
       d.part = part;
-      d.since = game.time;
+      d.since = game.now;
       d.atX = x;
       d.atY = y;
     }
@@ -252,7 +252,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
         !paper.querySelector('.hat-order')!.contains(document.elementFromPoint(e.clientX, e.clientY))
       )
         edit(() => game.board.remove(from));
-    } else if (d.part !== undefined && b?.dataset.part === String(d.part) && game.time - d.since >= 1 / 3)
+    } else if (d.part !== undefined && b?.dataset.part === String(d.part) && game.now - d.since >= 1 / 3)
       mark(d.part);
     else {
       render();
@@ -316,7 +316,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     },
     step() {
       if (drag && drag.moved && drag.ticket === undefined) {
-        const q = drag.part === undefined ? 0 : Math.min(1, (game.time - drag.since) * 3);
+        const q = drag.part === undefined ? 0 : Math.min(1, (game.now - drag.since) * 3);
         token.style.setProperty('--rest', q + 'turn');
       }
       if (strip.hidden) return;

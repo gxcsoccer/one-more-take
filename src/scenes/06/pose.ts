@@ -27,6 +27,7 @@ export const initial = () => ({
   claw: 0,
   jacket: 0,
   slateTap: 0,
+  tapAge: -1,
   hanging: false,
   shake: 0,
   arrow: false,

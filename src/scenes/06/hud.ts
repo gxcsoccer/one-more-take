@@ -2,7 +2,7 @@ import { engravings, transfer } from './plates';
 import { guidance } from '../../kit/guidance';
 import { temperatures, type Direction, parts } from '../../sim/hat';
 import { clamp, ease, lerp } from './pose';
-import { takeDuration, type Trick, type Part } from './rules';
+import { takeDuration, showReason, type Trick, type Part } from './rules';
 
 import type { Positions } from './set';
 import { type Feedback, type Hands, type Point, scale, distance, nameplates } from './hands';
@@ -160,7 +160,7 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
   }
   function guideStroke(from: Point, to: Point, dir: Direction, u: number, age: number) {
     const t = ease((age - 0.22) / 1.03),
-      alpha = ease(age / 0.22) * (1 - ease((age - 1.68) / 0.24));
+      alpha = ease(age / 0.22) * (1 - ease((age - 3.94) / 0.42));
     if (alpha <= 0) return;
     const x = lerp(from.x, to.x, t),
       y = lerp(from.y, to.y, t);
@@ -172,6 +172,10 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
       c.setLineDash([]);
     }
     power({ x, y }, dir, age, u);
+    if (t === 1) {
+      arc(x, y, 44 * u, white, 5 * u, clamp((age - 1.25) * 1.5));
+      if (age > 1.9) spotlight(to, 0.36 + Math.sin(age * 8) * 0.092, 1.39 * u, colour(dir));
+    }
     c.restore();
     guide.point(from, to, t, alpha);
   }
@@ -486,17 +490,17 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
                 ? air
                 : tray;
         if (!game.final && j.active && j.leg !== 'drop' && j.leg !== 'slip') {
-          const k = a % 4.6;
+          const k = game.idle % 8;
           const tint = j.leg === 'melt' || j.leg === 'boil' ? hot : cold;
           trail(q.tip, target, (k - 0.38) / 0.93, u * 1.58);
-          spotlight(target, (k - 0.97) / 1.73, 1.64 * u, tint);
+          spotlight(target, (k - 0.28) / 4.56, 1.64 * u, tint);
           if (j.leg === 'grip') chase(r.gripPath, (k - 1.78) / 1.58, u * 1.11, gold);
         }
         if (j.leg === 'melt') sparks(r.receiver, a / 0.79, u * 1.47, gold);
         if (j.leg === 'release') {
           sparks(r.key, (a % 2.1) / 0.92, u * 1.27, gold);
-          if (!game.final && a % 3.6 < 1.55) {
-            const k = Math.sin((Math.PI * (a % 3.6)) / 1.55);
+          if (!game.final && game.idle % 8 < 4.3) {
+            const k = Math.sin((Math.PI * (game.idle % 8)) / 4.3);
             guide.point({ x: r.key.x, y: r.key.y - 25 * u }, r.key, k, k);
           }
         }
@@ -587,10 +591,26 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
       trail(q.tip, q.star, (game.age - 0.42) / 0.81, u * 1.45);
       spotlight(q.star, (game.age - 0.38) / 1.64, u * 1.43, gold);
     }
-    if (p.ready || (game.toy && game.arrow)) {
-      const w = game.age % 3.18;
-      trail(q.tip, q.clap, (w - 0.55) / 0.78, u * 1.47);
-      spotlight(q.clap, (w - 0.77) / 1.79, u * 1.61, gold);
+    if (game.mode === 'miss' && game.postMiss < 0) {
+      const reason = game.stoppedAt;
+      const target =
+        reason === 'lake'
+          ? q.parts[3]
+          : reason === 'air'
+            ? air
+            : reason === 'key' && q.reverse
+              ? q.reverse.key
+              : reason === 'bell'
+                ? q.gate
+                : q.reverse
+                  ? q.parts[0]
+                  : q.lock;
+      const a = game.postMiss + showReason;
+      const tint = reason === 'lake' ? cold : gold;
+      trail(q.tip, target, ((a - 0.22) % 1.58) / 1.05, u * 1.72);
+      spotlight(target, 0.08 + 0.73 * ease(a / showReason), u * 1.94, tint);
+      if (!q.reverse && reason === 'lock') chase(q.gold, (a - 0.59) / 2.8, u * 1.4, tint);
+      if (reason === 'bell') chase(q.red, (a - 0.59) / 2.8, u * 1.4, red);
     }
     const hit = t - game.impact;
     if (game.obstacle === 'lake') {
@@ -645,18 +665,24 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
       }
     } else if (game.obstacle) sparks(game.obstacle === 'lock' ? q.lock : q.gate, hit / 0.51, u * 1.25, gold);
     if (game.showingNeed) {
-      const age = t - game.askAt;
+      const age = game.now - game.askAt;
       const target =
         game.cue === 'lock' ? q.lock : game.cue === 'bell' ? q.gate : game.cue === 'lake' ? q.surface : air;
       const tint = game.cue === 'bell' ? red : game.cue === 'lake' ? cold : gold;
-      if (game.playing) trail(q.tip, target, (age - 0.36) / 0.53, u * 1.23);
-      spotlight(target, (age - 0.36) / 1.25, 1.17 * u, tint);
+      if (game.playing && age < 4.75) trail(q.tip, target, ((age - 0.25) % 1.65) / 1.19, u * 1.57);
+      spotlight(target, (age - 0.16) / 4.63, 1.49 * u, tint);
+      // Show a full drag after a stall, never in a filmed take.
+      if (game.mode === 'live' && game.idle >= 8 && age >= 0 && age < 4.5) {
+        const chill = game.cue === 'lake' || game.cue === 'lock';
+        const dest = game.cue === 'lake' ? tray : game.cue === 'lock' ? ball : game.cue === 'bell' ? liquid : air;
+        guideStroke(chill ? q.cold : q.heat, dest, chill ? -1 : 1, Math.max(0.68, u), age);
+      }
       if (game.cue === 'lock' || game.cue === 'bell') {
         const lock = game.cue === 'lock';
         chase(lock ? q.gold : q.red, (age - 0.91) / 1.17, u, tint);
         if (lock) trail(q.plate, ball, (age - 2.05) / 0.37, u * 1.25);
         else trail(q.bell, liquid, (age - 2.05) / 0.37, u * 1.25);
-        spotlight(lock ? ball : liquid, (age - 2.12) / 1.48, u * 1.15, tint);
+        spotlight(lock ? ball : liquid, (age - 1.52) / 3.68, u * 1.25, tint);
       }
     }
     const closing = t - game.closing;
@@ -910,6 +936,23 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
           line(4 * u, white, x + d * dx, y + 8 * u, x + d * (dx + 17 * u), y + 13 * u);
         }
       }
+      if (Math.abs(p.s.gas - 20) > 0.49 && game.time - game.lastContact[2] > 0.88 && !game.resetting) {
+        // Once the source leaves, the chamber exchanges heat with
+        // the room. Show the direction while its thermometer returns.
+        const out = p.s.gas > 20;
+        c.save();
+        for (const side of [-1, 1])
+          for (let i = 0; i < 5; i++) {
+            const n = (t * 0.68 + i * 0.2) % 1,
+              f = out ? n : 1 - n;
+            const x = air.x + side * (64 + 77 * f) * u,
+              y = air.y + u * (22 * Math.sin(5 * n + i) - 35 * n);
+            c.globalAlpha = Math.sin(Math.PI * n);
+            dot(x, y, 6 * u, '#fea745');
+            dot(x, y, 3 * u, white);
+          }
+        c.restore();
+      }
       if (p.s.gas > 20) {
         const pressure = clamp((p.s.gas - 20) / 21);
         for (let j = 0; j < 9; j++) {
@@ -980,11 +1023,21 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
       clock(q, game, p, u);
       plates.award(q, p, u);
       if (game.obstacle === 'lake' && p.fracture) closeUp(q, u, game, t - game.impact);
-      if (game.demo >= 0 && game.demo <= 1.95) guideStroke(q.heat, air, 1, size, game.demo);
-      if (game.toy && game.lookAgain >= 0 && !game.playCount) guideStroke(q.heat, air, 1, size, game.lookAgain);
+      if (game.demo >= 0) guideStroke(q.heat, air, 1, size, game.demo);
+      if (game.lookAgain >= 0) {
+        const tried = game.discoveries;
+        if (!tried[2]) guideStroke(q.heat, air, 1, size, game.lookAgain);
+        else if (!tried[3]) guideStroke(q.cold, tray, -1, size, game.lookAgain);
+        else guideStroke(q.heat, q.vial, 1, size, game.lookAgain);
+      }
       if (p.slateTap) {
-        trail(q.tip, q.clap, p.slateTap, u * 1.26);
-        spotlight(q.clap, p.slateTap, 1.55 * u, gold);
+        const wave = p.tapAge % 1.31;
+        trail(q.tip, q.clap, wave / 0.92, u * 1.62);
+        spotlight(q.clap, 0.33 + 0.12 * Math.sin(6 * wave), 1.49 * u, gold);
+        const up = { x: q.clap.x - 18 * u, y: q.clap.y - 86 * u };
+        const push = ease((wave - 0.19) / 0.46) * ease((1.31 - wave) / 0.29);
+        guide.point(q.clap, up, 1 - push, p.slateTap);
+        if (wave > 0.67) sparks(q.clap, (wave - 0.67) / 0.64, u * 1.71, gold, 14);
       }
       if (game.active && game.demo < 0) {
         const dir = h.show.selected,
@@ -993,8 +1046,7 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
         arc(at.x, at.y, r, '#331821bf', Math.max(7, 10 * u));
         arc(at.x, at.y, r, colour(dir), Math.max(4.2, 6.3 * u));
         glint(at.x + r * Math.sin(t * 2), at.y + r * Math.cos(t * 2), u * 11);
-        // The other pad answers in the toy. No arrows, target outlines
-        // or repeated demonstration once the child has the controls.
+        // The other pad answers the child's last experiment.
         if (game.counterweight && motion) {
           const b = game.counterweight > 0 ? q.heat : q.cold;
           const pulse = (game.idle - 1.1) % 2.15;
@@ -1024,6 +1076,10 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
           if (!nearSign(e)) dot(e.x, e.y, size * (i + 1) * 0.6, colour(f.dir) + '83');
         });
       if (!f.spent) power(finger, f.dir, t, size);
+      else if (f.carried && (p.ready || game.celebrating)) {
+        power(finger, f.dir, t, size);
+        if (p.slateTap) trail(f.at, q.clap, (p.tapAge % 0.97) / 0.84, size * 1.46);
+      }
       if (f.carried && !f.spent && f.on === undefined && (typeof f.hover === 'number' || f.hover === 'key'))
         arc(finger.x, finger.y, 44 * size, white, 5 * size, h.dwell(f));
     }

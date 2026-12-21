@@ -160,9 +160,9 @@ export class Hands {
       return;
     }
     if (!this.game.active) {
-      if (this.game.mode === 'ready' && h.carried) {
-        this.show.remind();
-        this.sound.play('tick');
+      if ((this.game.mode === 'ready' || this.game.celebrating) && h.carried) {
+        this.show.remind(this.game.now);
+        this.sound.play('clap');
       }
       h.spent = true;
       this.reject(h, 'moving');

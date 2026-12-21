@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Trick, takeDuration } from './rules';
+import { Trick, takeDuration, showReason } from './rules';
 import { type Direction, type Part, pourStart, pourEnd, temperatures } from '../../sim/hat';
 import { Show } from './show';
 import { Hands, aim } from './hands';
@@ -581,7 +581,8 @@ describe('The clapper and the take', () => {
     pass(g, 0.66);
     expect(g.mode).toBe('miss');
     expect(g.unlocked).toBeDefined();
-    pass(g, 3.6);
+    expect(g.stoppedAt).toBe('lake');
+    pass(g, showReason + 3.6);
     expect(g.mode).toBe('reset');
     expect(new Show().draw(g, 1 / 60, () => false).fan).toBeGreaterThan(0);
     pass(g, 3.5);
@@ -595,7 +596,13 @@ describe('The clapper and the take', () => {
     pass(g, 3.42);
     expect(g.lamps).toBe(11);
     pass(g, 56.46);
-    const p = new Show().draw(g, 1 / 60, () => false);
+    const show = new Show();
+    const reason = show.draw(g, 1 / 60, () => false);
+    expect(reason.curtain).toBe(0);
+    expect(reason.point).toBe(1);
+    expect(g.stoppedAt).toBe('lake');
+    pass(g, showReason);
+    const p = show.draw(g, 1 / 60, () => false);
     expect(g.mode).toBe('miss');
     expect(p.curtain).toBe(1);
     expect(p.flight).toBe(1);

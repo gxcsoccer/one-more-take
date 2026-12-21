@@ -83,6 +83,7 @@ export async function build(stage: Stage) {
     const pos = silver.localToWorld(v(0, 4.14, 0));
     return stage.toClient(pos.x, pos.y, pos.z);
   };
+  let tapped = false;
   const targets = [node(machine.ring, 'Face'), node(machine.column, 'Meniscus'), node(machine.chamber, 'Tag')];
   const company = new Group();
   company.add(...scene.children.slice(firstProp));
@@ -140,7 +141,9 @@ export async function build(stage: Stage) {
         if (w.visible)
           align(w, 'Rail', v(lerp(i ? 47.586 : -47.586, 27.55 + (i ? 5.948 : -5.948), p.curtain), -20.609, 30.67));
       }
-      if (lastSlate < 0 && p.slate >= 0) clap.clap();
+      const tap = p.tapAge >= 0.69 && p.tapAge < 3.92 && (p.tapAge - 0.69) % 1.31 < 0.54;
+      if ((tap && !tapped) || (lastSlate < 0 && p.slate >= 0)) clap.clap();
+      tapped = tap;
       raised = p.raised > 0.34;
       slate = p.boardVisible;
       const slateX = lerp(0.38, 6.6, p.raised);

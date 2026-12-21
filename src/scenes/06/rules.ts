@@ -45,7 +45,8 @@ export type Beat =
   | 'squeak'
   | 'whistle'
   | 'splash';
-export const takeDuration = 60;
+export const takeDuration = 60,
+  showReason = 4.15;
 export const demoStart = 1.05,
   demoContact = demoStart + 1.25;
 export const leapTime = 0.82,
@@ -72,9 +73,28 @@ export class Trick {
   s = this.machine.read();
   time = 0;
   age = 0;
-  idle = 0;
+  private usefulAt = 0;
+  private attempted = false;
+  private started = 0;
+  private bestIce = 0;
+  private nextAsk = 8;
+  stoppedAt?: Need | 'key';
+  private stoppedWhen = 0;
+  get postMiss() {
+    return this.mode === 'miss' ? this.now - this.stoppedWhen - showReason : 0;
+  }
+  get now() {
+    return this.guidance?.time ?? this.time;
+  }
+  get idle() {
+    return this.guidance?.idle ?? this.time - this.usefulAt;
+  }
+  private progress() {
+    this.guidance?.progress();
+    this.usefulAt = this.time;
+    this.nextAsk = 8;
+  }
   private readonly explored = parts.map(() => 0);
-  private first = false;
   private demonstrated = false;
   private beatIndex = 0;
   readonly struck = parts.map(() => -100);
@@ -105,7 +125,12 @@ export class Trick {
   thinIce = false;
   askAt = -100;
   frozen = -100;
-  constructor(private sound: (event: Beat, power?: number) => void = () => {}) {
+  constructor(
+    private sound: (event: Beat, power?: number) => void = () => {},
+    private guidance?: { readonly time: number; readonly idle: number; progress(): void }
+  ) {
+    this.started = this.now;
+    this.progress();
     this.journey = new Journey(sound);
   }
   get toy() {
@@ -137,10 +162,11 @@ export class Trick {
     return this.mode === 'reset' || this.mode === 'clear';
   }
   get demo() {
-    return this.toy && !this.first ? this.time - demoStart : -1;
+    const age = this.now - this.started - demoStart;
+    return this.toy && !this.playCount && age >= 0 && age < 4.4 ? age : -1;
   }
   get lookAgain() {
-    if (((this.toy && !this.offered) || this.mode === 'live') && this.idle >= 12) return (this.idle - 12) % 12;
+    if (this.toy && !this.offered && this.idle >= 12) return (this.idle - 12) % 12;
     return -1;
   }
   get counterweight() {
@@ -203,6 +229,8 @@ export class Trick {
     return this.age - (this.mode === 'want' ? pointTime : this.mode === 'attempt' && this.checksGap ? 0.96 : 0);
   }
   private clearSet() {
+    this.bestIce = 0;
+    this.stoppedAt = undefined;
     this.machine.reset();
     this.s = this.machine.read();
     this.landed = this.reverse = this.spilling = this.offered = false;
@@ -259,18 +287,20 @@ export class Trick {
   }
   private enter(mode: Mode) {
     this.mode = mode;
-    this.age = this.idle = this.beatIndex = 0;
+    this.age = this.beatIndex = 0;
+    if (mode !== 'attempt') this.progress();
     this.focus = undefined;
     this.airPressed = false;
   }
   touch() {
-    this.first = true;
-    this.idle = 0;
+    // A pointer cancels the automatic heat pulse, never the help clock.
+    this.attempted = true;
   }
   // Lifting offers the clapper. A fresh tap is the only way out.
   lift() {
     if (this.toy && this.playCount >= 3 && !this.offered) {
       this.offered = true;
+      this.progress();
       this.sound('laugh');
     }
   }
@@ -303,8 +333,10 @@ export class Trick {
   }
   ask() {
     if (!this.playing || this.final) return;
+    if (this.cue === this.focus && this.now - this.askAt < 4.6) return;
     this.focus = this.cue;
-    this.askAt = Math.max(this.time, (this.unlocked ?? -100) + 1.19, (this.rang ?? -100) + 1.03);
+    this.askAt =
+      this.now + Math.max(0, (this.unlocked ?? -100) + 1.19 - this.time, (this.rang ?? -100) + 1.03 - this.time);
   }
   get underSteam() {
     return this.mode === 'return' && this.journey.leg === 'sail';
@@ -343,6 +375,7 @@ export class Trick {
       if (this.toy) {
         const before = this.explored[part];
         this.explored[part] |= dir > 0 ? 1 : 2;
+        if (this.explored[part] !== before) this.progress();
         this.opposite = this.explored[part] === 3 ? 0 : -dir;
         if (before !== 3 && this.explored[part] === 3) {
           this.paired = this.time;
@@ -396,7 +429,21 @@ export class Trick {
       this.sound('laugh');
     }
     if (!this.playing) return;
-    if (this.cue !== this.focus || (this.time - this.askAt >= 12 && this.idle >= 12)) this.ask();
+    if (!this.final) {
+      if (
+        this.dropped === this.time ||
+        this.unlocked === this.time ||
+        this.rang === this.time ||
+        this.s.ice > this.bestIce
+      )
+        this.progress();
+      this.bestIce = Math.max(this.bestIce, this.s.ice);
+      if (this.cue !== this.focus) this.ask();
+      else if (this.idle >= this.nextAsk) {
+        this.ask();
+        this.nextAsk = this.idle + 12;
+      }
+    }
     if (this.s.jug >= 0 || !this.airPressed || this.s.lift < rim - 0.001) return;
     this.vent = this.time;
     this.sound('puff', -1);
@@ -432,7 +479,7 @@ export class Trick {
       }
       this.thinIce = this.obstacle === 'lake' && this.s.ice > 0;
       this.impact = this.time;
-      if (this.obstacle && this.obstacle !== 'lake') this.askAt = this.time;
+      if (this.obstacle && this.obstacle !== 'lake') this.askAt = this.now;
       this.sound(this.obstacle === 'lake' ? 'splash' : this.obstacle ? 'bump' : 'hop');
     }
     if (t >= leapTime + recoil + returnTime + 0.39) {
@@ -480,6 +527,17 @@ export class Trick {
     this.remaining = Math.max(0, this.remaining - dt);
     if (this.lamps < lights && this.remaining > 0) this.sound('tick', this.lamps);
     if (this.remaining <= 0) {
+      this.stoppedWhen = this.now;
+      const leg = this.journey.leg;
+      this.stoppedAt = !this.returning
+        ? this.cue
+        : leg === 'grip'
+          ? 'lock'
+          : leg === 'lower'
+            ? 'air'
+            : leg === 'boil' || leg === 'sail'
+              ? 'lake'
+              : 'key';
       this.misses++;
       this.sound('miss');
       this.enter('miss');
@@ -488,8 +546,7 @@ export class Trick {
   step(dt: number, held: boolean) {
     this.time += dt;
     this.age += dt;
-    this.idle = held ? 0 : this.idle + dt;
-    if (this.demo >= demoContact - demoStart && !this.demonstrated) {
+    if (this.demo >= demoContact - demoStart && !this.attempted && !this.demonstrated) {
       this.demonstrated = true;
       this.machine.touch(2, 1);
       this.struck[2] = this.lastContact[2] = this.time;
@@ -589,7 +646,9 @@ export class Trick {
         }
         break;
       case 'return':
+        const leg = this.journey.leg;
         this.journey.step(dt, this.machine, this.s);
+        if (this.journey.leg !== leg) this.progress();
         if (this.journey.leg === 'home' && !this.beatIndex && this.journey.age >= 3.13) {
           this.beatIndex++;
           this.sound('bow');
@@ -603,11 +662,11 @@ export class Trick {
         if (this.age >= 3.53) this.restart(3);
         break;
       case 'miss':
-        if (!this.beatIndex && this.age > 0.44) {
+        if (!this.beatIndex && this.postMiss > 0.44) {
           this.beatIndex++;
           this.sound('laugh');
         }
-        if (this.age >= 3.28) {
+        if (this.postMiss >= 3.28) {
           if (this.returning) this.homeSet(true);
           else {
             this.queued = false;

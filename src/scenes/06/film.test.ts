@@ -247,7 +247,9 @@ describe('Return trick', () => {
     expect(g.journey.ice).toBe(1);
     tick(g, 55.5);
     expect(g.mode).toBe('miss');
-    tick(g, 7);
+    expect(g.stoppedAt).toBe('lock');
+    expect(new Show().draw(g, 0, () => false).point).toBeGreaterThan(0.6);
+    tick(g, 11.3);
     expect(g.mode).toBe('ready');
     expect(g.s.ice).toBe(1);
     expect(g.journey.leg).toBe('grip');
