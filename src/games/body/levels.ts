@@ -1,3 +1,4 @@
+import type { RunLevel } from '../../sim/body/circuit';
 import type { IntestineLevel } from '../../sim/body/absorption';
 import type { StomachLevel } from '../../sim/body/stomach';
 import type { GulletLevel } from '../../sim/body/gullet';
@@ -65,4 +66,19 @@ export const water: IntestineLevel = {
   high: 4,
 };
 export const meal = { nutrients, water, soft: chewing.soft, pockets: churning.pockets.length, high: 9 };
+export const running: RunLevel = {
+  id: 6,
+  region: 'runner',
+  objectives: ['H01'],
+  goal: 'pace',
+  circuit: { x: 282, y: 364 },
+  scale: 1.17,
+  chest: { x: 282, y: 205 },
+  heart: { x: 282, y: 356 },
+  gut: { x: 254, y: 464 },
+  reach: 131,
+  line: (51 + 112) / 224,
+  distance: 40,
+  reserve: 3,
+};
 export const levels = [chewing, squeezing, churning, nutrients, water];
