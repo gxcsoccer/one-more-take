@@ -17,7 +17,8 @@ else if (want === 'light' || (want && ['01', '02', '03', 'monster', 'blackout', 
   }
   void import('./games/light/scene');
 } else if (active) void active.open();
-else void lot();
+else if (new URLSearchParams(location.search).has('lot')) void lot();
+else void import('./hub/home').then(({ home }) => home());
 
 async function lot() {
   const rows = await slate(scenes);

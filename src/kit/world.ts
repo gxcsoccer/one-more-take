@@ -1,5 +1,13 @@
 import type { Question } from './quiz';
 
+export function returnHome() {
+  const url = new URL(location.href);
+  const scene = url.searchParams.get('scene');
+  url.search = '';
+  if (scene) url.searchParams.set('from', scene);
+  location.assign(url);
+}
+
 // Each world's best stars and its last observations survive independently
 // of the numbered film scenes. A blocked or full device keeps a session copy.
 export type Result<T> = { best: number; last?: T; bestRun?: T };

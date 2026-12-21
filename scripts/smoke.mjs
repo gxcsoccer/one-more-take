@@ -68,7 +68,7 @@ async function drag(from, to, steps = 12) {
 try {
   for (const id of only ? [only] : ids) {
     console.time(id);
-    await plays[id]({ page, root, shot, phase, omt, drag });
+    await plays[id]({ page, root: root + '?lot', shot, phase, omt, drag });
     console.timeEnd(id);
   }
   if (errors.length) fail(`page errors:\n${errors.join('\n')}`);

@@ -28,6 +28,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx vite build
+      - run: node scripts/hub.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hub-playthrough
+          path: qa-out/hub/
 
   scene:
     name: Play ${{ matrix.scene }}

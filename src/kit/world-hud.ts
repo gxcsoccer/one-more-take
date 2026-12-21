@@ -1,4 +1,5 @@
 import type { Brush, Sprites } from './sprites';
+import { returnHome } from './world';
 import { worldFinds, type WorldFind } from './world-finds';
 import type { Choose, View } from './world-scene';
 
@@ -54,25 +55,30 @@ function button(label: string) {
 export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation) {
   const row = document.createElement('nav'),
     buttons = document.createElement('div');
-  const replay = button('Replay'),
+  const home = button('Home'),
+    replay = button('Replay'),
     next = button('Next');
   const strip = worldFinds();
   let selected = 0,
     space = 336,
     offset = 0,
     interactive = false;
+  home.id = 'home';
+  home.innerHTML =
+    '<svg viewBox="0 0 52 52" fill="none"><circle cx="26" cy="27" r="21" fill="#1b5654"/><circle cx="26" cy="25" r="21" fill="#fff7d6"/><path d="M13 24L26 13L39 24M16 22V36H23V28H29V36H36V22" stroke="#23726a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  home.onclick = returnHome;
   replay.id = 'again';
   next.id = 'next';
   replay.append(art.images.replay.cloneNode());
   next.innerHTML =
     '<svg viewBox="0 0 76 76"><circle cx="38" cy="39" r="31" fill="#224b47"/><circle cx="38" cy="36" r="31" fill="#ffdb70"/><path stroke="#235755" stroke-width="6" stroke-linecap="round" fill="none" d="M22 36H53M40 23L53 36L40 49"/></svg>';
-  replay.className = next.className = 'action';
+  home.className = replay.className = next.className = 'action';
   buttons.className = 'finish';
   if (nav.edge) row.className = 'edge';
   buttons.hidden = true;
   replay.onclick = () => nav.choose(selected);
   next.onclick = () => (selected === nav.count ? nav.challenge() : nav.choose(selected + 1));
-  document.body.append(row, replay, buttons);
+  document.body.append(row, home, replay, buttons);
   const tabs = Array.from({ length: nav.count }, (_, i) => {
     const id = i + 1;
     const el = button(String(id));
@@ -230,8 +236,8 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     let top = onTop ? r.bottom : 0;
     if (interactive) {
       const w = document.body.clientWidth;
-      const free = onTop ? r.left - 14 : w - 80;
-      offset = free < 234 && onTop ? top : 0;
+      const free = onTop ? r.left - 14 : w - 136;
+      offset = free < 234 ? top || 62 : 0;
       space = Math.min(336, offset ? w - 14 : free);
       top = Math.max(top, offset + 62);
     }
