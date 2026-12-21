@@ -400,7 +400,26 @@ await worldPlay(
     assert(await page.locator('.finish').isVisible());
     await resize(1024, 768);
     await retry('**/assets/light/cut-disc.webp', 4, 2);
+    // On short screens the tabs can sit beside the room only if the
+    // whole left grip remains available, including the end of its rail.
+    await press('nav button:nth-child(2)');
+    for (const [w, h] of [
+      [520, 379],
+      [520, 325],
+      [568, 320],
+    ]) {
+      await resize(w, h);
+      await ready();
+      for (const x of [30, 60, 90]) {
+        const free = await page.evaluate(
+          ([x, y]) => document.elementFromPoint(x, y) === document.querySelector('body>canvas'),
+          map([x, 639])
+        );
+        assert(free, 'Lamp grip under a tab at ' + w + ' × ' + h);
+      }
+    }
     await tabs([
+      [520, 379],
       [568, 320],
       [320, 700],
     ]);

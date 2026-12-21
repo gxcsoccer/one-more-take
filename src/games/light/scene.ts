@@ -53,7 +53,7 @@ worldScene('light', levels.length, dt, async (initial, choose) => {
       version
     ),
   });
-  const sideTabs = matchMedia('(min-width: 520px) and (max-height: 379px)');
+  const sideTabs = matchMedia('(min-width: 520px) and (max-height: 379px) and (min-aspect-ratio: 8/5)');
   let control: Control | SightControl;
   let pressed = false,
     pulse = -100,
