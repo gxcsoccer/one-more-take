@@ -83,7 +83,7 @@ body.hat.hat-take.shoot-live #caption::before {
   vertical-align: 0.12em;
 }
 body.hat #hud .guide-line,
-.hat.shoot-paused .hat-particles,
+.hat:not(.shoot-live) .hat-particles,
 .hat.shoot-paused .guide {
   display: none;
 }

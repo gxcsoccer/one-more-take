@@ -180,8 +180,18 @@ export async function hat({ page, root, shot, phase, omt }) {
   await leg('boil');
   await leg('sail');
   await leg('home');
+  // On a slow GPU the first interview may already be in the DOM when
+  // Chrome sends the compatibility click for the last canvas touch.
+  // Force that ordering once. The clapper sits over answer B on a 4:3 iPad.
+  if (sampled) {
+    await page.evaluate(() => {
+      window.addEventListener('pointerup', () => window.__omt.stepFilm(), { once: true });
+    });
+  }
   await next();
   await phase('quiz');
+  assert.equal(await omt('o.interview.state'), 'asking', 'the clapper must never answer a reporter');
+  assert.equal(await omt('o.interview.attempts'), 0);
   assert.equal(await omt('o.stats.done'), 3);
   assert.equal(await omt('o.stage.takes'), 2);
   for (let n = 0; n < 3; n++) {

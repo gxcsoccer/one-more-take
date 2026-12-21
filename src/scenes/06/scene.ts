@@ -215,6 +215,16 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
   canvas.addEventListener(event, (e) => hands.up(e.pointerId, event !== 'pointerup'));
+// The clapper advances on pointerup. When the next sheet is already
+// under that finger, a touch-generated click would stamp the drawing or
+// answer a reporter. Only consume the tail of a touch begun on this canvas.
+canvas.addEventListener(
+  'touchend',
+  (event) => {
+    if ((game.mode === 'plan' || game.mode === 'press') && event.cancelable) event.preventDefault();
+  },
+  { passive: false }
+);
 window.addEventListener('blur', () => hands.clear());
 window.addEventListener('keydown', (e) => {
   if (!e.repeat && e.code === 'Escape') pause(!run.paused);
