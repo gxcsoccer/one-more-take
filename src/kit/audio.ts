@@ -5,7 +5,7 @@ import { base, manifest } from './manifest';
 export function audioBus() {
   const files = new Map<string, Promise<ArrayBuffer | null>>();
   const clips = new Map<string, Promise<AudioBuffer | null>>();
-  const playing = new Set<AudioBufferSourceNode>();
+  const playing = new Set<AudioScheduledSourceNode>();
   let ctx: AudioContext | undefined, off = false, generation = 0;
   let resumed: Promise<void> | undefined;
   const ready = manifest.then(filesByType => {
@@ -49,12 +49,32 @@ export function audioBus() {
     node.buffer = buffer;
     node.playbackRate.value = rate;
     node.connect(ctx.destination);
-    node.onended = () => { playing.delete(node); node.disconnect(); };
-    playing.add(node);
+    track(node);
     node.start();
   }
+  function track(node: AudioScheduledSourceNode) {
+    node.onended = () => { playing.delete(node); node.disconnect(); };
+    playing.add(node);
+  }
+  function tone(hz: number, end: number, length: number, volume = 0.05, delay = 0, shape: OscillatorType = 'sine') {
+    if (!ctx || ctx.state === 'closed' || off || document.hidden) return;
+    const o = ctx.createOscillator(),
+      gain = ctx.createGain(),
+      at = ctx.currentTime + delay;
+    o.type = shape;
+    o.frequency.setValueAtTime(hz, at);
+    o.frequency.exponentialRampToValueAtTime(end, at + length);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(volume, at + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    o.connect(gain).connect(ctx.destination);
+    track(o);
+    o.start(at);
+    o.stop(at + length + 0.02);
+  }
   return {
-    play,
+    play, tone,
+    get context() { return off || document.hidden ? undefined : ctx; },
     mute(on: boolean) { if (on && !off) stop(); off = on; },
     get active() { return playing.size; },
   };

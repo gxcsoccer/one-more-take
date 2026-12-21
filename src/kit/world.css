@@ -6,18 +6,18 @@
   cursor: grab;
   -webkit-touch-callout: none;
 }
-.world :is(nav button, .action, .retry) {
+.world :is(nav button, .action) {
   appearance: none;
   color: #fffce1;
   background: transparent;
   padding: 0;
   line-height: 1;
 }
-.world :is(nav button, .action, .retry):focus-visible {
+.world :is(nav button, .action):focus-visible {
   outline: 3px solid #ffdd63;
   outline-offset: -2px;
 }
-.world :is(nav button, .action, .retry):active {
+.world :is(nav button, .action):active {
   scale: 0.93;
 }
 .world nav {
@@ -75,14 +75,6 @@
   width: 14px;
   height: 14px;
   margin-inline: -1px;
-}
-.world .retry {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 80px;
-  height: 80px;
-  font-size: 52px;
 }
 .world .action {
   position: absolute;

@@ -63,6 +63,24 @@ export function answerMarks(answers: ReturnType<typeof firstAnswers>) {
       <ol class="answers">${asked.map(a => `<li>${a.caption}<b>${a.marks} / 2</b></li>`).join('')}</ol>`;
 }
 
+// In a two-page spread, leave the newspaper and actions in place.
+function scrollNotebook(details: HTMLDetailsElement) {
+  let drag: { id: number; y: number; top: number } | undefined;
+  details.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || !details.open || e.button !== 0 || (e.target as Element).closest('summary,button')) return;
+    drag = { id: e.pointerId, y: e.clientY, top: details.scrollTop };
+    details.setPointerCapture(e.pointerId);
+  });
+  details.addEventListener('pointermove', e => {
+    if (drag?.id === e.pointerId) details.scrollTop = drag.top + drag.y - e.clientY;
+  });
+  details.addEventListener('lostpointercapture', () => { drag = undefined; });
+  details.ontoggle = () => {
+    if (!details.open) details.scrollTop = 0;
+    else if (!matchMedia('(min-aspect-ratio:6/5)').matches) details.scrollIntoView({ block: 'nearest' });
+  };
+}
+
 export function wrap(id: string, complete: boolean, album: Album, answers: ReturnType<typeof firstAnswers>,
   html: string, again: () => void, press: () => void, expanded: boolean) {
   const reading = !!document.querySelector('#modal:not([hidden]) .newspaper.reading');
@@ -78,7 +96,8 @@ export function wrap(id: string, complete: boolean, album: Album, answers: Retur
   el.querySelector<HTMLElement>('#again')!.onclick = () => { closeCard(); again(); };
   const details = el.querySelector<HTMLDetailsElement>('#notebook');
   if (details) {
-    details.ontoggle = () => { if (details.open) details.scrollIntoView({ block: 'start' }); };
+    if (el.closest('.tabletop') && el.classList.contains('front-page')) scrollNotebook(details);
+    else details.ontoggle = () => { if (details.open) details.scrollIntoView({ block: 'start' }); };
     details.open = expanded;
   }
   const button = el.querySelector<HTMLElement>('#press');

@@ -319,4 +319,4 @@ async function open() {
   last = performance.now();
   requestAnimationFrame(frame);
 }
-void open();
+await open();
