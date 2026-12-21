@@ -1,0 +1,177 @@
+@import '../../kit/tabletop.css';
+body.hat.tabletop.shoot-live .shoot-pause {
+  font-size: 0;
+  min-width: 64px;
+  min-height: 60px;
+  top: max(24px, calc(var(--table-edge) - var(--table-bar) / 2));
+  display: grid;
+  place-items: center;
+}
+body.hat.tabletop .shoot-pause::before {
+  content: '';
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(
+    90deg,
+    transparent 19%,
+    currentColor 19% 43%,
+    transparent 43% 57%,
+    currentColor 57% 81%,
+    transparent 81%
+  );
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background-size: 74% 57%;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+body.hat #hud .guide-line,
+.hat:not(.shoot-live) .hat-particles,
+.hat:has(> .hat-planner:not([hidden])) .hat-particles,
+.hat.shoot-paused .guide {
+  display: none;
+}
+.hat-particles {
+  clip-path: inset(var(--table-edge) 0 0);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hat-bulbs {
+  display: flex;
+  gap: 0.39em;
+  padding: 0.56em 0.75em;
+  width: max-content;
+  border-radius: 2em;
+  margin: 0 auto 4vh;
+  background: #361f2b;
+  box-shadow: 0 3px 0 #b08444;
+  font-size: min(1.45vw, 2.12vh);
+}
+.hat-bulbs i {
+  display: block;
+  width: 1em;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  background: #5a4540;
+  border: 0.12em solid #cba362;
+}
+.hat-bulbs .lit {
+  background: #fff6c7;
+  box-shadow: 0 0 0.67em #fec44a;
+}
+.hat #notebook p {
+  font-size: 1em;
+}
+body.hat.shoot-live:not(.hat-first) .shoot-pips {
+  display: flex;
+}
+body.hat.hat-first #caption {
+  display: none;
+}
+body.hat.hat-first .guide-hand {
+  transform-origin: 27% 11%;
+  transform: translate(-27%, -11%) rotate(-105deg);
+}
+@media (max-aspect-ratio: 1/1) {
+  /* The stage fits the short edge. Keep the pointing hand below the duck's face. */
+  body.hat.hat-first .guide-hand {
+    width: max(32px, 6.8vw);
+  }
+  body.hat.hat-first .guide-target {
+    width: max(30px, 6.3vw);
+  }
+  body.hat .opts {
+    inset-inline: 2.5vw;
+    height: 25%;
+    gap: 1.8vw;
+  }
+  body.hat .opts button {
+    font-size: clamp(12px, 3.1vw, 2.05vh);
+    padding: 0.45em 0.53em;
+    gap: 0.46em;
+  }
+  body.hat .opts i {
+    width: 1.63em;
+    height: 1.63em;
+  }
+  body.hat .speech {
+    bottom: 59%;
+    min-height: 11vh;
+    width: 45vw;
+    right: 2vw;
+    padding: 1.45vh 2.5vw;
+  }
+  body.hat .speech h2 {
+    font-size: clamp(13px, 3.55vw, 2.25vh);
+  }
+  body.hat .speech .observation {
+    font-size: clamp(12px, 3.21vw, 2.1vh);
+  }
+  body.hat #why,
+  body.hat .press-result .big {
+    font-size: clamp(12px, 3.34vw, 2.1vh);
+  }
+  body.hat .press-back {
+    font-size: 3.1vw;
+  }
+}
+.hat #interview[data-state='acting'] .speech b {
+  display: none;
+}
+.hat .hat-bulbs {
+  align-items: center;
+  margin: 0.58em auto;
+  font-size: min(1.34vw, 2.03vh);
+}
+.hat .hat-bulbs b {
+  color: var(--ink);
+  font-size: 1.04em;
+  margin-right: 0.26em;
+}
+.hat .hat-ledger {
+  margin: 0.3em 0 0.69em;
+  display: grid;
+  gap: 0.45em;
+  text-align: left;
+}
+.hat .hat-ledger span {
+  display: flex;
+  gap: 0.47em;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.hat .hat-ledger strong {
+  color: #774728;
+}
+.hat .hat-ledger i {
+  font-style: normal;
+  background: #f0e2c1;
+  border-radius: 0.4em;
+  padding: 0 0.33em;
+  font-variant-numeric: tabular-nums;
+}
+.hat .hat-marks {
+  display: grid;
+  list-style-position: inside;
+  margin: 0.57em 0 1em;
+  padding: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4em;
+}
+.hat .hat-marks li {
+  padding: 0.26em 0.47em;
+  border-radius: 0.36em;
+  background: #eed7a1;
+}
+.hat .hat-marks .cool {
+  color: #175985;
+  background: #d1e7ea;
+}
+.hat .hat-marks .warm {
+  color: #923c17;
+  background: #f0d8b0;
+}
