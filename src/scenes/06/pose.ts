@@ -1,4 +1,4 @@
-import { empty, read, type Cue, type Reading } from '../../sim/hat';
+import { Machine } from '../../sim/hat';
 
 export const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export const ease = (x: number) => {
@@ -7,47 +7,29 @@ export const ease = (x: number) => {
 };
 export const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 
-// A frame of the set. Contact is tested on the real pin and water
-// readings. Anticipation, recoil and the duck's acting are visual.
-export interface Pose {
-  s: Reading;
-  cue: Cue;
-  time: number;
-  slate: number;
-  lights: number;
-  lit: number;
-  heat: number;
-  chill: number;
-  fall: number;
-  fork: number;
-  ring: number;
-  column: number;
-  puff: number;
-  bounce: number;
-  peck: number;
-  stride: number;
-  turn: number;
-  bow: number;
-  moustache: number;
-  flight: number;
-  curtain: number;
-  clock: number;
-  wind: number;
-}
-export const initial = (): Pose => ({
-  s: read(empty()),
-  cue: 0,
+export const initial = () => ({
+  s: new Machine().read(),
   time: 0,
   slate: -1,
-  lights: 12,
-  lit: -1,
+  lights: 0,
+  timer: 0,
+  clock: 0,
+  hoist: 0,
   heat: 0,
   chill: 0,
   fall: 0,
-  fork: 1.584,
+  fork: 2,
+  catch: 0,
+  forkSet: 0,
+  jack: 0,
+  deck: 9.57,
   ring: 0,
-  column: 0,
+  ball: 0,
+  jam: 0,
   puff: 0,
+  spray: 0,
+  blow: 0,
+  shiver: 0,
   bounce: 0,
   peck: 0,
   stride: 0,
@@ -56,6 +38,14 @@ export const initial = (): Pose => ({
   moustache: 0,
   flight: 0,
   curtain: 0,
-  clock: 0,
   wind: 0,
+  star: 0,
+  twirl: 0,
+  applause: 0,
+  spin: 0,
+  burst: 0,
+  loose: 0,
+  rattle: 0,
+  returnLift: 0,
 });
+export type Pose = ReturnType<typeof initial>;

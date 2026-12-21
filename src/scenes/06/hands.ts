@@ -1,56 +1,54 @@
-import type { Direction, Track } from '../../sim/hat';
+import { type Direction, type Part } from '../../sim/hat';
 import type { Positions } from './set';
-import { Trick, repeat, type Part, type Refusal } from './rules';
+import type { Trick } from './rules';
 import type { Show } from './show';
 import type { Soundtrack } from './sounds';
-
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const scale = (q: Positions) => distance(q.heat, q.cold) / 705;
-export type Hit = Part | 'heat' | 'cold' | 'stars' | 'quack' | 'mark' | 'desk';
+export type Hit = Part | 'heat' | 'cold' | 'stars' | 'quack' | 'slate' | 'desk';
+export type Refusal = 'moving' | 'empty' | 'taken';
 type Finger = {
   id: number;
   at: Point;
   from: Point;
   dir: Direction;
-  start: Hit;
-  since: number;
   hover: Hit;
-  on?: Part;
-  next: number;
+  since: number;
+  on?: Hit;
+  spent: boolean;
   block?: Refusal;
-  fired: boolean;
-  toy: boolean;
 };
-export type Feedback = { at: Point; why: Refusal; until: number; part?: Part; id: number };
+export type Feedback = { at: Point; why: Refusal; until: number; id: number };
 
-export function aim(at: Point, q: Positions, dragging: boolean): Hit {
+export function aim(at: Point, q: Positions): Hit {
   const u = scale(q);
-  const near = (p: Point, n: number) => distance(at, p) < Math.max(23, n * u);
-  const area = (p: Point, w: number, h: number, dy = 0) =>
-    Math.abs(p.x - at.x) < Math.max(23, w * u) && Math.abs(p.y + dy * u - at.y) < Math.max(23, h * u);
-  if (near(q.heat, 77)) return 'heat';
-  if (near(q.cold, 77)) return 'cold';
-  if (q.icons.some((p) => near(p, 46))) return 'mark';
-  if (!dragging && (near(q.duck, 72) || near(q.head, 84) || area(q.belly, 136, 74))) return 'quack';
-  if (near(q.clock, 104) || near(q.star, 91)) return 'stars';
-  const [ring, liquid, air, tray] = q.parts;
-  if (near(q.fork, 40) && !near(q.pin, 34)) return 1;
-  if (area(ring, 94, 205, 2)) return 0;
-  if (area({ x: liquid.x, y: ring.y + 178 * u }, 68, 237)) return 1;
-  if (area(tray, 122, 128, 8) || near(q.sign, 80)) return 3;
-  if (area(air, 106, 111) || area(q.hat, 252, 173, 24) || area(q.hat, 174, 180, -138)) return 2;
+  const near = (p: Point, n: number) => distance(at, p) < Math.max(21, n * u);
+  const box = (p: Point, w: number, h: number, dy = 0) =>
+    Math.abs(p.x - at.x) < Math.max(21, w * u) && Math.abs(p.y + dy * u - at.y) < Math.max(21, h * u);
+  if (near(q.heat, 92)) return 'heat';
+  if (near(q.cold, 92)) return 'cold';
+  if (box(q.clap, 106, 74)) return 'slate';
+  // A duck is a toy, including when a powered finger lands on it.
+  // No part of its silhouette ever heats the hidden cylinder.
+  if (near(q.duck, 67) || near(q.head, 84) || box(q.belly, 138, 75)) return 'quack';
+  if (near(q.star, 103) || box(q.carpet, 112, 56)) return 'stars';
+  const [ring, , air, tray, ball] = q.parts;
+  const dBall = distance(at, ball),
+    dRing = distance(at, ring);
+  if ((near(ball, 66) || near(q.globe, 45)) && dBall < dRing) return 4;
+  if (box(ring, 96, 72)) return 0;
+  if (near(q.fork, 42) && !near(q.pin, 36)) return 1;
+  if (box(q.vial, 77, 218)) return 1;
+  if (box(tray, 116, 99, 12) || near(q.sign, 88)) return 3;
+  if (box(air, 110, 110) || box(q.brim, 238, 152, 100)) return 2;
+  if (box(q.pin, 59, 102)) return 4;
   return 'desk';
 }
 
-// Each pointer owns its colour until lifted. Crossing an unrelated
-// part during a stroke must never heat it on the way to the target.
 export class Hands {
   readonly active = new Map<number, Finger>();
   readonly feedback: Feedback[] = [];
-  private before?: Track;
-  private operated = false;
-  private cancelled = false;
   constructor(
     readonly game: Trick,
     readonly show: Show,
@@ -60,102 +58,82 @@ export class Hands {
     return this.active.size > 0;
   }
   has(dir: Direction) {
-    return [...this.active.values()].some((h) => h.dir === dir && !h.toy);
+    return [...this.active.values()].some((h) => h.dir === dir);
   }
   private dismiss(id: number) {
     for (let i = this.feedback.length - 1; i >= 0; i--) if (this.feedback[i].id === id) this.feedback.splice(i, 1);
   }
-  private reject(h: Finger, why: Refusal, part?: Part) {
+  private reject(h: Finger, why: Refusal) {
     if (h.block === why) return;
+    this.dismiss(h.id);
     h.block = why;
-    this.feedback.push({ id: h.id, at: h.at, why, part, until: this.game.time + 0.98 });
+    this.feedback.push({ at: h.at, id: h.id, why, until: this.game.time + 0.86 });
   }
-  private apply(h: Finger, i: Part) {
-    const taken = [...this.active.values()].some((f) => f !== h && f.on === i);
-    const refused = taken ? 'taken' : this.game.impulse(i, h.dir);
-    if (refused) {
-      this.reject(h, refused, this.game.part);
-      return;
-    }
-    h.fired = this.operated = true;
-    h.on = i;
-    h.block = undefined;
-    h.next = this.game.time + repeat;
+  private apply(h: Finger) {
+    const key = h.hover;
+    if (!this.game.active || h.spent) return;
+    if (typeof key === 'number') {
+      const other = [...this.active.values()].find((f) => f !== h && f.on === key && !f.spent);
+      if (other) {
+        this.reject(h, 'taken');
+        return;
+      }
+      this.game.contact(key, h.dir);
+    } else if (key === 'quack' || key === 'stars' || key === 'slate') {
+      this.show.toy(key, h.dir);
+      this.sound.play(key === 'quack' ? 'laugh' : key === 'slate' ? 'clap' : 'trill', h.dir);
+    } else return;
+    h.on = key;
   }
   down(id: number, at: Point, q: Positions) {
     if (this.active.has(id)) return;
     this.dismiss(id);
-    const hit = aim(at, q, false);
+    const hit = aim(at, q);
     const first = this.active.values().next().value;
     const dir = hit === 'heat' ? 1 : hit === 'cold' ? -1 : first ? (first.dir === 1 ? -1 : 1) : this.show.selected;
-    const h: Finger = {
-      id,
-      at,
-      from: at,
-      dir,
-      start: hit,
-      hover: hit,
-      since: this.game.time,
-      next: Infinity,
-      fired: false,
-      toy: false,
-    };
-    if (!this.held) {
-      this.before = [...this.game.track];
-      this.operated = this.cancelled = false;
-    }
+    const h: Finger = { id, at, from: at, dir, hover: hit, since: this.game.time, spent: false };
     this.active.set(id, h);
     this.game.touch();
     if (!this.game.active) {
+      h.spent = true;
       this.reject(h, 'moving');
-      return;
-    }
-    if (hit === 'stars' || hit === 'quack') {
-      h.toy = true;
-      this.show.toy(hit);
-      this.sound.play(hit === 'quack' ? 'laugh' : 'ring');
-      return;
-    }
-    if (hit === 'mark') {
-      this.reject(h, 'other', this.game.toy ? indexOfIcon(q, at) : this.game.part);
       return;
     }
     if (hit === 'heat' || hit === 'cold') {
       this.show.pick(dir);
       this.sound.pluck(dir);
-    } else if (typeof hit === 'number') this.apply(h, hit);
+    } else this.apply(h);
   }
   move(id: number, at: Point, q: Positions) {
     const h = this.active.get(id);
-    if (!h || h.toy) return;
+    if (!h) return;
     h.at = at;
-    const hit = aim(at, q, true);
-    // Rest on the target or lift there. Crossing a wide part, even
-    // slowly, is still a stroke. Ignore small contact jitter.
-    if (!h.fired && distance(h.from, at) > Math.max(5, 8 * scale(q))) {
-      h.from = at;
-      h.since = this.game.time;
-    }
+    if (h.spent) return;
+    const moved = distance(h.from, at) > Math.max(5, 8 * scale(q));
+    if (!moved) return;
+    h.from = at;
+    h.since = this.game.time;
+    const hit = aim(at, q);
     if (hit === h.hover) return;
     h.hover = hit;
-    h.since = this.game.time;
-    if (hit !== h.on) h.next = Infinity;
-    if (!h.fired && h.start !== 'mark' && this.game.active) {
-      if (h.block) this.dismiss(id);
-      h.block = undefined;
-    }
+    h.on = undefined;
+    h.block = undefined;
+    this.dismiss(id);
   }
   tick() {
     for (const h of this.active.values()) {
-      if (h.toy) continue;
-      if (!h.block && typeof h.hover === 'number') {
-        if (!h.fired && this.game.time - h.since >= 0.12) this.apply(h, h.hover);
-        else if (h.on === h.hover && this.game.time >= h.next) this.apply(h, h.hover);
+      if (!this.game.active) {
+        h.spent = true;
+        h.on = undefined;
+      }
+      if (!h.spent && !h.block) {
+        if (typeof h.on === 'number') this.game.contact(h.on, h.dir, true);
+        else if (h.on === undefined && this.game.time - h.since >= 0.115) this.apply(h);
       }
       const badge = this.feedback.find((f) => f.id === h.id);
-      if (badge && h.block) {
+      if (badge) {
         badge.at = h.at;
-        badge.until = this.game.time + 0.82;
+        badge.until = this.game.time + 0.8;
       }
     }
     for (let i = this.feedback.length - 1; i >= 0; i--)
@@ -164,24 +142,15 @@ export class Hands {
   up(id: number, cancel = false) {
     const h = this.active.get(id);
     if (!h) return;
-    if (!cancel && !h.toy && !h.fired && !h.block) {
-      if (typeof h.hover === 'number') this.apply(h, h.hover);
-      else if (h.hover !== 'cold' && h.hover !== 'heat')
-        this.reject(h, 'empty', this.game.toy ? undefined : this.game.part);
+    if (!cancel && !h.spent && h.on === undefined && !h.block) {
+      if (h.hover === 'desk') this.reject(h, 'empty');
+      else this.apply(h);
     }
+    if (cancel && typeof h.on === 'number') this.game.machine.stop(h.on);
     this.active.delete(id);
-    if (cancel && h.fired) this.cancelled = true;
-    if (this.held) return;
-    if (this.cancelled && this.before) this.game.cancel(this.before);
-    else if (this.operated) this.game.lift();
   }
   clear() {
     for (const id of this.active.keys()) this.up(id, true);
     this.feedback.length = 0;
   }
-}
-
-function indexOfIcon(q: Positions, p: Point): Part {
-  const ds = q.icons.map((a) => distance(a, p));
-  return Math.min(3, ds.indexOf(Math.min(...ds))) as Part;
 }

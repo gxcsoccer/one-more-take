@@ -52,6 +52,12 @@ export function soundtrack(enabled: () => boolean) {
         tone(1180, 227, 0.115, 0.095, 0, 'triangle');
         tone(480, 141, 0.14, 0.075, 0.064);
         break;
+      case 'trill':
+        [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.025, 0.34, 0.045, i * 0.068));
+        break;
+      case 'tick':
+        tone(power > 2 ? 824 : 594, 218, 0.11, 0.044, 0, 'triangle');
+        break;
       case 'laugh':
         void bus.play('quack', 1.22);
         break;

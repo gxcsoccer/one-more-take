@@ -68,11 +68,19 @@ body.hat.shoot-live .shoot-pause {
   }
 }
 body.hat.shoot-live .shoot-pips,
-body.hat.hat-toy .shoot-count {
+body.hat.shoot-live .shoot-count {
   display: none;
 }
-body.hat.shoot-live .shoot-count {
-  right: max(72px, calc(var(--u) * 8.6));
+body.hat.hat-take.shoot-live #caption::before {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: #ff6054;
+  margin-right: 0.56em;
+  box-shadow: 0 0 0.5em #f43e28c2;
+  vertical-align: 0.12em;
 }
 body.hat #hud .guide-line,
 .hat.shoot-paused .hat-particles,

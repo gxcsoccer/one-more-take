@@ -18,7 +18,7 @@ const waves = [{ targets: [{}] }],
   run = new Run(waves, 0.1);
 const prefs = settings();
 const music = soundtrack(() => prefs.sound && !run.paused);
-const hud = playHud(waves, 5, pause, start);
+const hud = playHud(waves, 1, pause, start);
 const fx = effects($('hud'));
 const canvas = stage.renderer.domElement;
 const again = document.createElement('button');
@@ -26,7 +26,13 @@ again.className = 'hat-again';
 again.hidden = true;
 again.innerHTML =
   '<svg viewBox="0 0 56 56"><path d="M13 23a17 17 0 1 1 0 12M13 10v14h14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-again.onclick = start;
+again.onclick = () => {
+  if (game.mode !== 'wrap' || run.paused) return;
+  hands.clear();
+  run.open(0, 0);
+  game.reshoot();
+  label();
+};
 $('hud').append(again);
 
 let game: Trick, show: Show, hands: Hands;
@@ -40,11 +46,13 @@ function pause(on: boolean) {
 }
 function label() {
   hud.label();
-  document.body.classList.toggle('hat-toy', game.toy || game.mode === 'wind');
+  document.body.classList.toggle('hat-take', game.final && !game.resetting && game.mode !== 'wrap');
   const completed = game.mode === 'wrap';
   again.hidden = !completed || run.paused;
   again.setAttribute('aria-label', t('again'));
-  hud.update(true, run.paused, run.waveIx, game.cue + 1, t(game.toy || completed ? 'hat.name' : 'hat.trick'));
+  const caption =
+    game.toy || completed ? 'hat.name' : game.mode === 'retake' || game.final ? 'hat.take' : 'hat.trick';
+  hud.update(true, run.paused, run.waveIx, 0, t(caption));
 }
 function start() {
   run.open(0, 0);
@@ -75,11 +83,13 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause(true);
 });
-let last = performance.now();
+let last = performance.now(),
+  unveiled = false;
 function frame(now: number) {
-  const dt = Math.min(0.075, Math.max(0, (now - last) / 1000));
+  const dt = run.paused ? 0 : Math.min(0.075, Math.max(0, (now - last) / 1000));
   last = now;
-  if (!run.paused) {
+  // A tab hidden during loading must reveal its pause menu on return.
+  if (!run.paused || !unveiled) {
     const before = game.mode;
     hands.tick();
     game.step(dt, hands.held);
@@ -89,10 +99,15 @@ function frame(now: number) {
     production.draw(p, dt);
     stage.render(dt);
     fx.draw(game, hands, production.points());
+    if (!unveiled) {
+      unveiled = true;
+      document.documentElement.classList.add('hat-up');
+      setTimeout(() => document.documentElement.classList.remove('hat-opening', 'hat-up'), 1100);
+      stage.art.ready = true;
+    }
   }
   requestAnimationFrame(frame);
 }
-stage.art.ready = true;
 Object.assign(window, {
   __omt: {
     id: 'hat',
@@ -114,7 +129,14 @@ Object.assign(window, {
         cue: game.cue,
         time: game.time,
         age: game.age,
-        track: [...game.track],
+        final: game.final,
+        running: game.running,
+        remaining: game.remaining,
+        explored: game.discoveries,
+        landed: game.landed,
+        ballDown: game.fall === 1,
+        coupled: game.coupled !== undefined,
+        lifted: game.lifted !== undefined,
         lamps: game.lamps,
         misses: game.misses,
         held: hands.active.size,

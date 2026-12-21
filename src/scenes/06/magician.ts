@@ -76,19 +76,27 @@ export function magician(stage: Stage, load: Load) {
       const f = 7 * p.stride,
         n = Math.floor(f),
         u = f - n;
-      const e = ease(f < 6 ? 0 : f < 7 ? 0.47 * (f - 6) : 0.47 + 0.53 * p.turn);
+      const e = p.returnLift > 0 ? p.turn : ease(f < 6 ? 0 : f < 7 ? 0.47 * (f - 6) : 0.47 + 0.53 * p.turn);
       const turnLift = Math.sin(Math.PI * e);
       const step = Math.sin(Math.PI * u);
       const distance = (33.182 * (n + ease(u))) / 7 - 0.534 * e;
       const bow = p.flight ? 0 : p.bow,
         duck = p.peck + bow;
-      const deck = f > 0 ? rim : p.s.lift + 1.6 * p.puff;
+      const deck = f > 0 ? rim : p.deck;
       const rise = 0.409 * step ** 2 + 1.131 * turnLift ** 2 + p.bounce;
-      body.position.set(hat.x + distance, deck + rise + 0.95 * Math.abs(duck), hat.z + 0.693 * turnLift);
+      const splash = Math.sin(Math.PI * p.blow);
+      const excursion = Math.sin(Math.PI * p.blow) ** 2;
+      const stumble = 7.31 * splash - 4.78 * excursion;
+      const shudder = p.shiver * 0.096 * Math.sin(p.time * 41);
+      body.position.set(
+        hat.x + distance + 20.47 * excursion + shudder,
+        deck + rise + 0.95 * Math.abs(duck) + 3.1 * p.returnLift + stumble,
+        hat.z + 0.693 * turnLift
+      );
       body.rotation.set(
         0,
-        -0.316 + e * (-Math.PI + 0.52 + 0.316),
-        -0.19 * duck + 0.034 * Math.sin(f * Math.PI * 2),
+        -0.316 + e * (-Math.PI + 0.52 + 0.316) + p.spin,
+        -0.19 * duck + 0.034 * Math.sin(f * Math.PI * 2) - 0.68 * Math.sin(2 * Math.PI * p.blow) + shudder * 0.25,
         'YXZ'
       );
       const blink = Math.max(0.04, 1 - 12 * Math.max(0, 0.08 - Math.abs(((p.time + 1.36) % 3.72) - 0.82)));
