@@ -77,6 +77,13 @@ body.hat.hat-first .guide-hand {
   transform: translate(-27%, -11%) rotate(-105deg);
 }
 @media (max-aspect-ratio: 1/1) {
+  /* The stage fits the short edge. Keep the pointing hand below the duck's face. */
+  body.hat.hat-first .guide-hand {
+    width: max(32px, 6.8vw);
+  }
+  body.hat.hat-first .guide-target {
+    width: max(30px, 6.3vw);
+  }
   body.hat .opts {
     inset-inline: 2.5vw;
     height: 25%;
