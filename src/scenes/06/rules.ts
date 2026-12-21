@@ -1,3 +1,4 @@
+import type { guidanceClock } from '../../kit/guidance';
 import { Machine, parts, rim, bellHeight, whistleCharge, type Part, type Direction } from '../../sim/hat';
 import { clamp, ease, secondsPerLamp } from './pose';
 import { Journey } from './journey';
@@ -48,7 +49,7 @@ export type Beat =
 export const takeDuration = 60,
   showReason = 4.15;
 export const demoStart = 1.05,
-  demoContact = demoStart + 1.25;
+  demoContact = demoStart + 1.92;
 export const leapTime = 0.82,
   recoil = 0.31,
   returnTime = 0.92,
@@ -75,14 +76,12 @@ export class Trick {
   age = 0;
   private usefulAt = 0;
   private attempted = false;
-  private started = 0;
+  private readonly started: number;
   private bestIce = 0;
   private nextAsk = 8;
   stoppedAt?: Need | 'key';
   private stoppedWhen = 0;
-  get postMiss() {
-    return this.mode === 'miss' ? this.now - this.stoppedWhen - showReason : 0;
-  }
+  postMiss = 0;
   get now() {
     return this.guidance?.time ?? this.time;
   }
@@ -127,7 +126,7 @@ export class Trick {
   frozen = -100;
   constructor(
     private sound: (event: Beat, power?: number) => void = () => {},
-    private guidance?: { readonly time: number; readonly idle: number; progress(): void }
+    private guidance?: ReturnType<typeof guidanceClock>
   ) {
     this.started = this.now;
     this.progress();
@@ -288,7 +287,7 @@ export class Trick {
   private enter(mode: Mode) {
     this.mode = mode;
     this.age = this.beatIndex = 0;
-    if (mode !== 'attempt') this.progress();
+    if (mode !== 'attempt' && mode !== 'live') this.progress();
     this.focus = undefined;
     this.airPressed = false;
   }
@@ -528,6 +527,7 @@ export class Trick {
     if (this.lamps < lights && this.remaining > 0) this.sound('tick', this.lamps);
     if (this.remaining <= 0) {
       this.stoppedWhen = this.now;
+      this.postMiss = -showReason;
       const leg = this.journey.leg;
       this.stoppedAt = !this.returning
         ? this.cue
@@ -662,6 +662,10 @@ export class Trick {
         if (this.age >= 3.53) this.restart(3);
         break;
       case 'miss':
+        // Only the held explanation uses real time. Give the subsequent
+        // curtain, tumble and fan their full animation, even on a slow GPU.
+        this.postMiss =
+          this.postMiss < 0 ? Math.min(0, this.now - this.stoppedWhen - showReason) : this.postMiss + dt;
         if (!this.beatIndex && this.postMiss > 0.44) {
           this.beatIndex++;
           this.sound('laugh');

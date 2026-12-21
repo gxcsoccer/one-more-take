@@ -100,7 +100,7 @@ export class Hands {
     if (!this.game.toy || h.block === why) return;
     this.dismiss(h.id);
     h.block = why;
-    this.feedback.push({ at: h.at, id: h.id, why, until: this.game.time + 0.86 });
+    this.feedback.push({ at: h.at, id: h.id, why, until: this.game.now + 3.5 });
   }
   // One delayed pointer event can look like a hold. Sample the same
   // resting position twice, one dwell apart, before a dragged token
@@ -134,7 +134,8 @@ export class Hands {
   }
   down(id: number, at: Point, q: Positions) {
     if (this.active.has(id)) return;
-    this.dismiss(id);
+    if (!this.held) this.feedback.length = 0;
+    else this.dismiss(id);
     const hit = aim(at, q);
     const first = this.active.values().next().value;
     const dir = hit === 'heat' ? 1 : hit === 'cold' ? -1 : first ? (first.dir === 1 ? -1 : 1) : this.show.selected;
@@ -225,11 +226,11 @@ export class Hands {
       const badge = this.feedback.find((f) => f.id === h.id);
       if (badge) {
         badge.at = h.at;
-        badge.until = this.game.time + 0.8;
+        badge.until = this.game.now + 3.5;
       }
     }
     for (let i = this.feedback.length - 1; i >= 0; i--)
-      if (this.feedback[i].until < this.game.time) this.feedback.splice(i, 1);
+      if (this.feedback[i].until < this.game.now) this.feedback.splice(i, 1);
   }
   up(id: number, cancel = false) {
     const h = this.active.get(id);

@@ -607,7 +607,14 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
                   : q.lock;
       const a = game.postMiss + showReason;
       const tint = reason === 'lake' ? cold : gold;
-      trail(q.tip, target, ((a - 0.22) % 1.58) / 1.05, u * 1.72);
+      c.save();
+      c.globalAlpha = 0.87 * p.point;
+      c.lineCap = 'round';
+      c.setLineDash([1, 13 * u]);
+      c.lineDashOffset = -32 * a * u;
+      line(5 * u, gold, q.tip.x, q.tip.y, target.x, target.y);
+      c.restore();
+      trail(q.tip, target, ((a - 0.22) % 1.35) / 1.2, u * 1.72);
       spotlight(target, 0.08 + 0.73 * ease(a / showReason), u * 1.94, tint);
       if (!q.reverse && reason === 'lock') chase(q.gold, (a - 0.59) / 2.8, u * 1.4, tint);
       if (reason === 'bell') chase(q.red, (a - 0.59) / 2.8, u * 1.4, red);
@@ -750,18 +757,18 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
     }
   }
   function clock(q: Positions, game: Trick, gamePose: Hands['show']['pose'], u: number) {
-    const { timer } = gamePose;
-    if (timer <= 0) return;
+    const { timer, expired } = gamePose;
+    if (timer <= 0 && !expired) return;
     const { x, y } = q.clock,
       r = 52 * u;
     const hue = timer > 12 ? gold : '#ff935d';
     dot(x, y, r * 0.93, '#2a1920');
-    arc(x, y, r, hue, 4 * u, game.remaining / takeDuration);
+    arc(x, y, r, hue, expired ? 8 * u : 4 * u, expired ? 1 : game.remaining / takeDuration);
     c.font = '850 ' + Math.max(15, 52 * u) + 'px ui-rounded,system-ui';
     c.fillStyle = white;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(String(timer), x, y + 2 * u);
+    c.fillText(expired ? '0' : timer < 1 ? '<1' : String(timer), x, y + 2 * u);
   }
   function launchLine(at: Point, u: number, temp: number) {
     c.save();
@@ -1083,7 +1090,7 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
       if (f.carried && !f.spent && f.on === undefined && (typeof f.hover === 'number' || f.hover === 'key'))
         arc(finger.x, finger.y, 44 * size, white, 5 * size, h.dwell(f));
     }
-    if (game.toy) for (const f of h.feedback) badge(f, size, t);
+    if (game.toy) for (const f of h.feedback) badge(f, size, game.now);
   }
   return {
     draw,

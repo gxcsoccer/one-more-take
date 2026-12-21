@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { $, chrome, playHud } from '../../kit/hud';
 import { Run } from '../../kit/run';
 import { settings } from '../../kit/save';
+import { guidanceClock } from '../../kit/guidance';
 import { Stage } from '../../kit/stage';
 import { view } from './lighting';
 import { build } from './set';
@@ -30,8 +31,9 @@ const music = soundtrack(() => prefs.sound && !run.paused);
 const hud = playHud(waves, 3, pause, start);
 const fx = effects($('hud'), stage.renderer.domElement);
 const canvas = stage.renderer.domElement;
+const guidance = guidanceClock();
 
-let game = new Trick(music.play);
+let game = new Trick(music.play, guidance);
 let show = new Show();
 let hands = new Hands(game, show, music);
 let s = fresh(0);
@@ -66,6 +68,7 @@ function pause(on: boolean) {
   if (!run.playing) return;
   hands.clear();
   run.paused = on;
+  guidance.pause(on);
   hud.paused(on);
   music.mute();
   fx.clear();
@@ -151,7 +154,8 @@ function start(saved?: Save) {
   quiz = undefined;
   insert?.hide();
   production.company.visible = true;
-  game = new Trick(music.play);
+  guidance.pause(false);
+  game = new Trick(music.play, guidance);
   show = new Show();
   hands = new Hands(game, show, music);
   if (saved) restore(s, game);
@@ -357,6 +361,11 @@ Object.assign(window, {
         obstacle: game.obstacle,
         impact: game.impact,
         askAt: game.askAt,
+        cueTime: game.now,
+        idle: game.idle,
+        demo: game.demo,
+        again: game.lookAgain,
+        stoppedAt: game.stoppedAt,
         lamps: game.lamps,
         misses: game.misses,
         held: hands.active.size,

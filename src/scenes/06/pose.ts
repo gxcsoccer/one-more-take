@@ -38,6 +38,7 @@ export const initial = () => ({
   hidden: 0,
   lights: 0,
   timer: 0,
+  expired: false,
   hoist: 0,
   heat: 0,
   chill: 0,

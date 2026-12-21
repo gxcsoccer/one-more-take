@@ -194,6 +194,40 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     await page.locator('.hat-ink[data-dir="' + dir + '"]').tap();
     await page.locator('.hat-subject[data-part="' + part + '"]').tap();
   };
+  const questions = page.locator('.hat-subject.empty:not(.alternative) .hat-stamp');
+  assert(
+    await questions.evaluateAll(
+      (stamps) =>
+        stamps.length === 9 &&
+        stamps.every((s) => {
+          const box = s.getBoundingClientRect();
+          return (
+            box.width >= 64 && box.height >= 64 && box.bottom <= s.nextElementSibling.getBoundingClientRect().top
+          );
+        })
+    )
+  );
+  const pencil = await page.locator('.hat-ink[data-dir="1"]').boundingBox();
+  const board = await page.locator('.hat-paper').boundingBox();
+  await page.mouse.move(pencil.x + pencil.width / 2, pencil.y + pencil.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(board.x + board.width * 0.6, board.y + board.height * 0.378, { steps: 3 });
+  const spring = await page.evaluateHandle(() => {
+    const feedback = { returned: false, pulsed: false };
+    document.addEventListener(
+      'pointerup',
+      () => {
+        feedback.returned = !!document.querySelector('.hat-pencil.spring:not([hidden])');
+        feedback.pulsed = document.querySelectorAll('.hat-stamp.missing').length === 1;
+      },
+      { once: true }
+    );
+    return feedback;
+  });
+  await page.mouse.up();
+  assert.deepEqual(await spring.jsonValue(), { returned: true, pulsed: true });
+  await spring.dispose();
+  assert.deepEqual(await omt('o.stage.plan'), []);
   await stamp(2, 1);
   await page.reload();
   await ready();
@@ -223,6 +257,8 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await mode('plan');
   assert.deepEqual(await feedback.jsonValue(), { roll: true, blink: true });
   await feedback.dispose();
+  assert.equal(await page.locator('.hat-slip.empty.first-gap').innerText(), '4');
+  assert((await page.locator('.hat-stamp.missing').count()) > 0);
   await stamp(4, -1);
   await stamp(0, 1);
   await stamp(0, 1);

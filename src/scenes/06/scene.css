@@ -3,6 +3,7 @@ body.hat.tabletop.shoot-live .shoot-pause {
   font-size: 0;
   min-width: 64px;
   min-height: 60px;
+  top: max(24px, calc(var(--table-edge) - var(--table-bar) / 2));
   display: grid;
   place-items: center;
 }
@@ -19,7 +20,11 @@ body.hat.tabletop .shoot-pause::before {
     currentColor 57% 81%,
     transparent 81%
   );
-  border-radius: 8px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background-size: 74% 57%;
+  background-repeat: no-repeat;
+  background-position: center;
 }
 body.hat #hud .guide-line,
 .hat:not(.shoot-live) .hat-particles,

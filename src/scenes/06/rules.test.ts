@@ -1,5 +1,6 @@
+import { guidanceClock } from '../../kit/guidance';
 import { describe, expect, it } from 'vitest';
-import { Trick, takeDuration, showReason } from './rules';
+import { Trick, takeDuration, showReason, leapTime } from './rules';
 import { type Direction, type Part, pourStart, pourEnd, temperatures } from '../../sim/hat';
 import { Show } from './show';
 import { Hands, aim } from './hands';
@@ -106,6 +107,8 @@ describe('Free play and fingers', () => {
   it('shows a working gesture exactly once without counting it or advancing on idle', () => {
     const g = new Trick();
     pass(g, 2.91);
+    expect(g.s.gas).toBe(20);
+    pass(g, 0.7);
     expect(g.s.gas).toBeGreaterThan(35);
     pass(g, 53);
     expect(g.mode).toBe('toy');
@@ -114,6 +117,56 @@ describe('Free play and fingers', () => {
     for (const t of temperatures(g.s)) expect(t).toBeCloseTo(20);
     g.touch();
     expect(g.demo).toBe(-1);
+  });
+  it('keeps the hand visible and asks again by active wall time on a slow screen, even through unhelpful touches', () => {
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    let ms = 0;
+    const guide = guidanceClock(() => ms, page);
+    const g = new Trick(undefined, guide);
+    const beat = (seconds: number) => {
+      ms += seconds * 1000;
+      g.step(0.075, true);
+    };
+    g.touch();
+    beat(1.4);
+    expect(g.demo).toBeGreaterThan(0);
+    beat(3.5);
+    expect(g.demo).toBeGreaterThan(3);
+    expect(g.s.gas).toBe(20);
+    beat(7.2);
+    expect(g.lookAgain).toBeCloseTo(0.1);
+    expect(g.time).toBeCloseTo(0.225);
+    page.hidden = true;
+    page.dispatchEvent(new Event('visibilitychange'));
+    ms += 30000;
+    page.hidden = false;
+    page.dispatchEvent(new Event('visibilitychange'));
+    expect(g.lookAgain).toBeCloseTo(0.1);
+    g.contact(1, 1);
+    beat(6);
+    g.contact(1, 1);
+    beat(6.1);
+    expect(g.lookAgain).toBeCloseTo(0.1);
+    g.rehearse();
+    pass(g, 4.8);
+    const before = g.askAt;
+    beat(7.8);
+    g.touch();
+    expect(g.askAt).toBe(before);
+    beat(0.32);
+    expect(g.askAt - before).toBeCloseTo(8.12);
+    guide.pause(true);
+    ms += 39000;
+    guide.pause(false);
+    expect(g.now - g.askAt).toBeCloseTo(0);
+    beat(12.15);
+    expect(g.now - g.askAt).toBeCloseTo(0);
+    g.restart(1);
+    g.roll();
+    beat(29);
+    expect(g.remaining).toBeCloseTo(59.925);
+    expect(g.showingNeed).toBe(false);
+    guide.dispose();
   });
   it('looks down again after twelve quiet seconds but gives no free heat or timed hints', () => {
     const g = new Trick(),
@@ -326,6 +379,17 @@ describe('Free play and fingers', () => {
     expect(g.rang).toBeUndefined();
     expect(g.mode).toBe('toy');
   });
+  it('keeps the explanation for a missed token until the child tries another move', () => {
+    const g = new Trick(),
+      h = input(g);
+    h.down(1, q.cold, q);
+    h.move(1, { x: 14, y: 26 }, q);
+    h.up(1);
+    pass(g, 3.09, h);
+    expect(h.feedback[0].why).toBe('empty');
+    h.down(2, q.heat, q);
+    expect(h.feedback).toHaveLength(0);
+  });
   it('shows a conflict and allows the blocked hand to move elsewhere', () => {
     const g = new Trick(),
       h = input(g);
@@ -526,6 +590,25 @@ describe('The clapper and the take', () => {
     pass(g, 1.63);
     expect(g.obstacle).toBe('lake');
   });
+  it.each([false, true])('holds the broken edge and reaction on a partial sheet (filming %s)', (filming) => {
+    const g = filming ? ready() : rehearse();
+    if (filming) g.roll();
+    finger(g, 3, -1, 2.6);
+    expect(g.s.water).toBe(0);
+    expect(g.s.ice).toBeGreaterThan(0);
+    expect(g.s.ice).toBeLessThan(1);
+    finger(g, 2, 1, 1.4);
+    expect(g.jumpAge).toBeLessThan(0);
+    pass(g, leapTime + 0.21 - g.jumpAge);
+    const show = new Show();
+    expect(g.thinIce).toBe(true);
+    expect(show.draw(g, 0.02, () => false).fracture).toBe(1);
+    pass(g, 3.22);
+    const after = show.draw(g, 0.02, () => false);
+    expect(after.shiver).toBe(1);
+    expect(after.fracture).toBe(1);
+    if (filming) expect(after.point).toBe(0);
+  });
   it('waits for a clap on a restored take, with no timer before the tap', () => {
     const g = new Trick();
     g.restart(1);
@@ -570,6 +653,27 @@ describe('The clapper and the take', () => {
     g.remaining = 4.999;
     expect(g.lamps).toBe(0);
   });
+  it.each(['lake', 'lock', 'bell', 'air'] as const)(
+    'holds the correct timeout cause on %s before resetting',
+    (cue) => {
+      const g = ready();
+      g.roll();
+      if (cue !== 'lake') finger(g, 3, -1, 4.74);
+      if (cue === 'bell' || cue === 'air') finger(g, 4, -1, 1.93);
+      if (cue === 'air') finger(g, 1, 1, 1.19);
+      g.remaining = 0.08;
+      pass(g, 3.36);
+      expect(g.stoppedAt).toBe(cue);
+      expect(g.running).toBe(false);
+      const p = new Show().draw(g, 0.01, () => false);
+      expect(p.point).toBe(1);
+      expect(p.curtain).toBe(0);
+      expect(p.expired).toBe(true);
+      pass(g, 8.17);
+      expect(g.mode).toBe('ready');
+      expect(g.remaining).toBe(60);
+    }
+  );
   it('lets the weight finish falling even when the last lamp goes out mid-drop', () => {
     const g = ready();
     g.roll();
@@ -598,6 +702,7 @@ describe('The clapper and the take', () => {
     pass(g, 56.46);
     const show = new Show();
     const reason = show.draw(g, 1 / 60, () => false);
+    expect(reason.expired).toBe(true);
     expect(reason.curtain).toBe(0);
     expect(reason.point).toBe(1);
     expect(g.stoppedAt).toBe('lake');

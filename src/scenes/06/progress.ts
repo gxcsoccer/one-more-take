@@ -31,8 +31,9 @@ export function decode(raw: unknown): Save | null {
   const n = done(s);
   if (a.first > n || a.right > a.asked || a.asked > 3 || (n < 3 && a.asked)) return null;
   if (
-    n > 0 !== s.score > 0 ||
-    n >= 2 !== s.homeScore > 0 ||
+    // A finished take with under five seconds left saves no lamps.
+    (n === 0 && s.score > 0) ||
+    (n < 2 && s.homeScore > 0) ||
     (n < 2 && (s.takes || s.plan.length)) ||
     (n === 3 && (!s.takes || s.plan.length !== 8))
   )

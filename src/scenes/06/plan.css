@@ -108,11 +108,12 @@
   margin-left: 0.39cqw;
 }
 .hat-subject.empty .hat-stamp {
+  top: min(var(--spot), calc(100% - max(64px, 5.3cqw) - 5.8cqw));
   width: max(64px, 5.3cqw);
   height: max(64px, 5.3cqw);
   font-size: max(36px, 3.38cqw);
   transform: none;
-  --ink: #082334;
+  --ink: #082334ed;
   border-style: dashed;
   color: var(--amber);
 }

@@ -416,7 +416,7 @@ describe('Only resumable reels enter the lot', () => {
     for (const invalid of [
       { reel: 'bogus' },
       { score: 13 },
-      { homeScore: 0 },
+      { reel: 'return', plan: [], takes: 0, homeScore: 1 },
       { homeScore: undefined },
       { homeScore: 13 },
       { reel: 'press', plan: tape.slice(0, 4) },
@@ -434,6 +434,14 @@ describe('Only resumable reels enter the lot', () => {
       },
     ])
       expect(decode({ ...s, ...invalid })).toBeNull();
+  });
+  it('keeps a completed take resumable with under five seconds saved', () => {
+    const late = { ...fresh(17), reel: 'plan' as const, score: 0, homeScore: 0 };
+    expect(decode(late)).toEqual(late);
+    const g = new Trick();
+    restore(late, g);
+    expect(g.mode).toBe('plan');
+    expect(decode({ ...fresh(18), score: 1 })).toBeNull();
   });
   it('rejects non-finite and inherited progress', () => {
     for (const raw of [

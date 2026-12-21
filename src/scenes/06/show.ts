@@ -151,9 +151,14 @@ export class Show {
     p.shiver = wet ? ease((hit - 0.22) / 0.3) * (1 - ease((hit - 3.56) / 0.45)) : 0;
     p.fracture = wet && game.thinIce && s.ice < 1 ? ease(hit / 0.11) * (1 - ease((hit - 3.6) / 0.47)) : 0;
     p.lights = game.lamps;
+    p.expired = mode === 'miss' && finish < 0;
     p.timer =
       p.ready || game.running || (game.wave !== 3 && game.final && (crossing || game.celebrating))
-        ? Math.ceil(game.remaining)
+        ? game.celebrating || crossing
+          ? game.remaining < 1
+            ? game.remaining
+            : Math.floor(game.remaining + 1e-9)
+          : Math.ceil(game.remaining)
         : 0;
     p.hoist = game.returning
       ? 1
@@ -204,8 +209,15 @@ export class Show {
     if (mode === 'miss' && finish < 0) {
       const a = finish + showReason;
       p.point = ease((a - 0.22) / 0.36) * ease(-finish / 0.36);
-      p.dip = game.stoppedAt === 'air' ? 1 : game.stoppedAt === 'key' ? -0.38 : 0.22;
-      p.look = game.returning || game.stoppedAt === 'bell' ? 1 : 0;
+      p.dip =
+        game.stoppedAt === 'air'
+          ? 1
+          : game.stoppedAt === 'key' || game.stoppedAt === 'bell'
+            ? -0.38
+            : game.returning
+              ? 0.24
+              : -0.14;
+      p.look = game.returning ? 1 : 0;
       p.peck += p.point * (0.65 + 0.23 * Math.sin(a * 6));
     }
     if (p.arrow || p.ready) this.offered ??= game.now - (p.ready ? game.idle : 0);

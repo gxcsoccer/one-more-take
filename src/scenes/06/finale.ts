@@ -54,9 +54,11 @@ export function frontPage(s: Save, album: Album, again: () => void, ask: () => v
       const tries = entries.filter((e) => e.shot === shot && e.kind === 'take');
       const win = entries.find((e) => e.shot === shot && e.kind === 'got-shot')?.data;
       const score = i ? s.homeScore : s.score;
-      if (!tries.length || !score) return '';
+      if (!tries.length) return '';
       const time =
-        typeof win?.seconds === 'number' && Number.isFinite(win.seconds) ? Math.ceil(win.seconds) + ' s · ' : '';
+        typeof win?.seconds === 'number' && Number.isFinite(win.seconds)
+          ? Math.floor(win.seconds + 1e-9) + ' s · '
+          : '';
       const record = tries
         .map(
           (_, j) =>

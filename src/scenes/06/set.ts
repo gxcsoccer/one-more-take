@@ -153,7 +153,7 @@ export async function build(stage: Stage) {
       clap.update(dt, p.time, slate, p.ready || p.arrow || (p.slate >= 0 && p.slate < 0.18));
       slatePoint = clap.lay(lerp(Math.PI / 2, 0.176, p.raised));
       lastSlate = p.slate;
-      clock.visible = p.timer > 0;
+      clock.visible = p.timer > 0 || p.expired;
       clock.position.y = 20.942 + 0.91 * p.hoist + 1.82 * Math.max(0, p.hoist - 1);
       clock.position.x = 26.211078 - 32.74 * p.hoist;
       lamps.forEach((l, i) => (l.visible = i < p.lights && p.earned <= i * lampDelay));
