@@ -25,7 +25,10 @@ export function burst(big: string, sub: string) {
   $('burst-sub').textContent = sub;
   el.hidden = false;
 }
-export const showScenes = () => { location.search = ''; };
+export const showScenes = () => {
+  const scene = new URLSearchParams(location.search).get('scene');
+  location.search = scene ? '?from=' + encodeURIComponent(scene) : '';
+};
 
 export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
   const render = () => {

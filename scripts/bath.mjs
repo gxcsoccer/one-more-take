@@ -163,8 +163,11 @@ export async function bath({ page, root, shot, phase, omt, drag }) {
       await choose((answer + 1) % 4);
       await game(() => window.__omt.interview.pair.every(p => p.spout));
       assert.equal(await omt('o.interview.state'), 'acting');
+      assert.equal(await page.locator('#interview .opts button:enabled').count(), 0);
+      assert.equal(await page.locator('#interview .opts button:not(.selected) i').first().textContent(), '…');
       await shot('93-bath-pair-zh');
       await page.waitForSelector('[data-state="retry"] .observation');
+      assert(await page.locator('#interview button.wrong').isDisabled());
       assert.deepEqual((await omt('o.interview.pair')).map(p => p.temperature), [36, 40]);
     }
     await choose(answer);

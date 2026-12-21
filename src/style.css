@@ -73,6 +73,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .opts button.selected, .opts button:active { transform: translateY(.37vh); background: #ffdd87; box-shadow: 0 .27vh #ae7438; }
 .opts button.wrong { background: #ffd6c8; }
 .opts .wrong i { background: #ae412e; }
+#interview .opts .wrong:disabled { cursor: default; }
+#interview[data-state="acting"] .opts button:not(.selected) { opacity: .56; filter: saturate(.35); }
 .opts button:disabled { cursor: wait; opacity: 1; -webkit-text-fill-color: currentColor; }
 .press-result { grid-template-columns: 1fr 26%; align-items: center; border-radius: 2.4vw; background: var(--paper); padding: 2vh 2.2vw; color: var(--print); box-shadow: 0 .66vh #a67b4e; }
 #why { font-size: min(2vw, 2.76vh); font-weight: 680; line-height: 1.35; margin: 0; }
@@ -130,7 +132,7 @@ body.lot .sheet { --u: min(1vw, 1.18vh); max-height: 88vh; }
 #slate { cursor: pointer; pointer-events: auto; }
 
 
-.slate-card.monster { background: #3a2a1a; }
+.slate-card[aria-current] { background: #3a2a1a; box-shadow: inset 0 0 0 2px #c99747, 0 .2em 0 #0c1011; }
 .sheet p.controls { font-size: calc(var(--u) * 1.75); color: #725840; }
 /* The same quiet HUD in every scene. */
 body.shoot #caption, .shoot-count { font-family: 'Chalkboard SE', 'PingFang SC', ui-rounded, system-ui, sans-serif; }
