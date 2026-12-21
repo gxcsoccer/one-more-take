@@ -19,6 +19,15 @@ function reporter(stage: Stage, load: Load) {
   spring.add(bird.body);
   bird.body.scale.setScalar(1.018);
   bird.body.rotation.y = -0.185;
+  // Hinge the two existing lacquer wings, each with its painted rim.
+  const wings = [-1, 1].map((side) => {
+    const hinge = joint(bird.body, v(0.67, 6.04, side * 4.67));
+    for (const piece of [...bird.body.children]) {
+      const { x, y, z } = piece.position;
+      if (x === -2.2 && y === 5.4 && side * z > 4) hinge.attach(piece);
+    }
+    return hinge;
+  });
   const hat = pivot(spring, load('cap'), 'Head');
   const band = document.createElement('canvas');
   band.width = 500;
@@ -39,18 +48,31 @@ function reporter(stage: Stage, load: Load) {
       lift = f.hat,
       flinch = f.flash;
     const lean = f.wind;
-    spring.position.y = feet.y + 0.5 * lift + 0.29 * flinch;
-    spring.rotation.z = 0.018 * Math.sin(t * 2.23) + 0.086 * lean - 0.045 * f.wobble('cap');
-    bird.body.rotation.y = -0.185 + 0.035 * Math.sin(1.47 * t) - 0.17 * lift;
+    const no = f.shrug;
+    const feed = Math.sin(Math.PI * f.newBite);
+    const hop = ease((f.slateDrop - 0.06) / 0.73) * (1 - ease((f.slateDrop - 1.24) / 0.94));
+    const slap = ease((f.slateDrop - 0.48) / 0.46) * (1 - ease((f.slateDrop - 1.18) / 0.6));
+    const shake = no * Math.sin(t * 8.72);
+    wings.forEach((hinge, i) => {
+      hinge.rotation.z = -no * 1.13 - 0.17 * shake - 0.61 * lean - 0.63 * feed + (i ? 0.83 : -0.42) * slap;
+      hinge.rotation.y = (i ? 1 : -1) * (0.57 * no + 0.72 * slap + 0.28 * feed);
+    });
+    spring.position.x = feet.x + 1.93 * feed - 1.04 * hop;
+    spring.position.z = feet.z + 18.27 * hop;
+    spring.position.y = feet.y + 0.5 * lift + 0.29 * flinch + 1.17 * no + 0.69 * feed;
+    spring.position.y += (0.54 - feet.y) * hop + 4.7 * Math.sin(Math.PI * hop);
+    spring.rotation.z =
+      0.018 * Math.sin(t * 2.23) + 0.086 * lean - 0.045 * f.wobble('cap') - 0.19 * feed + 0.12 * no - 0.28 * slap;
+    bird.body.rotation.y = -0.185 + 0.035 * Math.sin(1.47 * t) - 0.17 * lift - 0.36 * no + 0.35 * shake - 0.23 * slap;
     bird.body.scale.y = 1.018 + 0.009 * Math.sin(3.49 * t) - 0.045 * flinch;
     bird.key.rotation.y = 0.72 * Math.sin(t * 1.6) + 3.44 * lift;
     hat.scale.setScalar(1.018);
     hat.position.set(
-      2.83 * 1.018 - 2.854 * lift,
+      2.83 * 1.018 - 2.854 * lift + 1.68 * slap - 0.48 * no,
       15.392 * 1.018 + 0.133 * Math.sin(3.49 * t) + 8.41 * lift,
-      0.475 + 0.82 * lift
+      0.475 + 0.82 * lift + 1.17 * no + 1.44 * slap
     );
-    hat.rotation.set(0.073 + lift * 0.116, -0.185 + 0.241 * lift, 0.19 + 0.57 * lift);
+    hat.rotation.set(0.073 + lift * 0.116, -0.185 + 0.241 * lift, 0.19 + 0.57 * lift - 0.39 * no + 0.04 * shake);
   }
   return { pose, hat, beak, middle };
 }
@@ -133,12 +155,15 @@ export function press(stage: Stage, load: Load, p: Puppet) {
     duck.pose(f);
     box.aim(f);
     const ready = f.slate;
-    if (raised && !ready) slate.clap();
+    if ((raised && !ready) || (f.slateDrop >= 1.22 && f.slateDrop - dt < 1.22)) slate.clap();
     if (ready !== raised) slate.paint(ready ? t('cookie.take') : '');
     raised = ready;
     slate.update(dt, f.time, true, ready);
     if (!raised) rest = slate.lay(1.52 - 1.08 * f.wobble('clapper', 0.72));
-    else slate.place(-26.923239, 49.688);
+    else if (f.slateDrop >= 0 && f.slateDrop < 1.49) {
+      const lower = ease(f.slateDrop / 0.52) * (1 - ease((f.slateDrop - 0.94) / 0.42));
+      slate.lay(0.14 + 1.36 * lower);
+    }
     button.position.z = -0.336 * Math.max(Number(f.press), f.flash);
     film.position.y =
       2.888 +

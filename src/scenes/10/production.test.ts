@@ -85,6 +85,8 @@ describe('The working inserts and the two negatives', () => {
       f = resume(s, f, [first]);
       expect(f.mode).toBe('second');
       expect(f.food.small.total).toBe(chews + 1);
+      expect(f.food.chain.gold).toBe(1);
+      expect(f.food.loose).toBe(chews);
       expect(f.need).toBe('large');
       expect(s.prints[0].grains).toBe(1);
       expect(s.prints[0].image).toBe(image);
@@ -100,6 +102,8 @@ describe('The working inserts and the two negatives', () => {
       f.dismiss();
       expect([f.mode, f.wave, f.need, f.exposures]).toEqual(['second', 2, 'large', 1]);
       f = resume(s, f, [first]);
+      expect(f.food.loose).toBe(chews);
+      expect(f.food.chain.gold).toBe(1);
       expect([s.bites, s.wave, done(s), f.food.left, f.food.chain.wet]).toEqual([1, 2, 1, 5, chews]);
       expect(f.action()).toBe(true);
       expect(f.food.part).toBe('large');
@@ -112,7 +116,8 @@ describe('The working inserts and the two negatives', () => {
     let f = new Film();
     f.enter('rolling');
     const waste = expose(f);
-    for (let i = 0; i < 4 / dt; i++) f.step(dt);
+    f.openPrint();
+    for (let i = 0; i < 6 / dt; i++) f.step(dt);
     f.keepShooting();
     f.food = closeUp('small', undefined, 6, 2);
     f.choose('small');
@@ -205,6 +210,7 @@ describe('The working inserts and the two negatives', () => {
     expect(decode(one)).toEqual(one);
     for (const change of [
       { grains: 0 },
+      { slot: 2 },
       { part: 'mouth' },
       { part: 'end' },
       { hit: false },
@@ -224,6 +230,8 @@ describe('The working inserts and the two negatives', () => {
       { reel: 'wrap' },
       { prints: [null] },
       { chews: 1e9 },
+      { tilted: { gold: 'small' } },
+      { crossed: 12 },
     ]) {
       expect(decode({ ...base, ...change })).toBeNull();
     }

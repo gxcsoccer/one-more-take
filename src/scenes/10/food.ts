@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { clamp, ease } from '../../sim/body';
+import { cores } from './crumbs';
 import { meshes } from '../../kit/assets';
 import { joint, pivot, type Load, v } from './props';
 
@@ -59,6 +60,7 @@ const phi = Math.PI * (3 - Math.sqrt(5));
 export function bite(parent: T.Object3D, load: Load) {
   const base = joint(parent);
   const cookie = bit(base, load, 'biscuit');
+  const lumps = cores(base);
   const crumbs = Array.from({ length: 13 }, () => bit(base, load, 'crumb'));
   const drops = Array.from({ length: 5 }, () => liquid(base, load, 'saliva'));
   function draw(n: number, wet: number, t: number, amount = 1, pop = 0) {
@@ -76,6 +78,13 @@ export function bite(parent: T.Object3D, load: Load) {
       o.scale.setScalar((1.42 / Math.sqrt(count) + 0.01 * (i % 3)) * amount);
       o.rotation.set(i * 2.3, i * 1.55, a + pop * 0.49);
     });
+    lumps.forEach((l, i) => {
+      l.visible = n > 0 && n + i < 6;
+      if (!l.visible) return;
+      l.position.set((i ? 0.65 : -0.61) * r, 0.14 * (i ? 1 : -1) + pop * 0.25, 0.52);
+      l.scale.setScalar(0.81 * amount);
+      l.rotation.z = (i ? 1 : -1) * 0.46 + pop * 0.2;
+    });
     drops.forEach((o, i) => {
       const w = ease((wet - i) * 1.4);
       o.visible = w > 0 && n > 0;
@@ -86,7 +95,7 @@ export function bite(parent: T.Object3D, load: Load) {
       o.rotation.z = Math.sin(i * 2.3) * 0.39;
     });
   }
-  return { base, draw };
+  return { base, draw, saliva: drops[0] };
 }
 
 export function remnant(parent: T.Object3D, load: Load) {

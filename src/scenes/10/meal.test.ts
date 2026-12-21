@@ -198,6 +198,40 @@ describe('The biscuit on a string', () => {
     wait(m, 4);
     expect(m.ended).toBe(true);
   });
+  it.each([4, 5, 6])('keeps the dull cores and all uncrossed grains after %i chews', (chews) => {
+    const m = new Meal();
+    through(m, 'small', chews - 4);
+    expect(m.cores).toBe(6 - chews);
+    expect(m.cores + m.small.total).toBe(7);
+    m.brush(1);
+    wait(m, 20);
+    expect(m.small.count).toBe(1);
+    expect(m.loose).toBe(chews);
+    expect(m.continue()).toBe(true);
+    wait(m, 3.1);
+    expect([m.part, m.chain.gold, m.loose, m.cores]).toEqual(['large', 1, chews, 6 - chews]);
+  });
+  it('carries missed drops with a fast parcel without resetting or counting them as absorbed', () => {
+    const m = new Meal();
+    through(m, 'large');
+    for (let i = 0; i < 5; i++) {
+      expect(m.wring(false)).toBe(true);
+      wait(m, i === 1 ? 2.2 : 0.55);
+    }
+    expect(m.waterProof).toBe(false);
+    wait(m, 24);
+    expect(m.pressing).toBe(5);
+    expect(m.large.count).toBe(2);
+    expect(m.soggy).toBe(true);
+    expect(m.large.particles.map((p) => m.transit(p))).toEqual([0, 1, 0, 0, 1]);
+    expect(m.fraction).toBeCloseTo(0.4);
+    expect(m.flow).toBeCloseTo(0.815);
+    expect(m.ended).toBe(false);
+    expect(m.wrap()).toBe(true);
+    wait(m, 4);
+    expect(m.ended).toBe(true);
+    expect(m.inTransit).toBe(false);
+  });
   it('the fine bite carries its own extra supply across all five organs', () => {
     const m = new Meal();
     through(m, 'large', 2);

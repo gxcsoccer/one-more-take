@@ -7,7 +7,7 @@ import type { Film } from './film';
 import { v, node, prop, joint, pivot, shadow, type Load } from './props';
 import { mechanism } from './parcel';
 import { delivery, bubbles } from './delivery';
-import { bulbs, outlet } from './fittings';
+import { droppers, outlet } from './fittings';
 import { bite, bit, remnant, cream, liquid } from './food';
 
 export const mounts = ['Bite', 'Push', 'Mix', 'Gain', 'Dry'];
@@ -52,7 +52,7 @@ export function puppet(stage: Stage, load: Load) {
   const carry = delivery(actor, load, sleeves[1]);
   const burp = bubbles(actor, path);
   const valve = outlet(actor, path(2, 0.84).add(v(0, 0, 1.05)), 0.93);
-  const squeeze = bulbs(actor, 2.91, 22.63, 4.13, 0.66, 3.12);
+  const squeeze = droppers(actor, 2.91, 22.63, 4.13, 0.66, 3.12);
   const offer = between(actor, node(parts[0], 'Offer'));
   const bolus = bite(actor, load);
   const debris = Array.from({ length: 7 }, () => bit(actor, load, 'crumb'));
@@ -70,7 +70,7 @@ export function puppet(stage: Stage, load: Load) {
     const p = actor.localToWorld(path(i, f));
     return stage.toClient(p.x, p.y, p.z);
   };
-  function pose(f: Film) {
+  function pose(f: Film, beak: T.Vector3) {
     const m = f.food,
       t = f.time,
       w = f.wind;
@@ -84,7 +84,7 @@ export function puppet(stage: Stage, load: Load) {
     const motion = f.wobble('arm', 0.84);
     sleeves[0].rotation.z = 0.055 - Math.sin(t * 1.57) * 0.028 - motion * 0.7 - f.wind * 0.35;
     sleeves[1].rotation.z = -0.055 + Math.sin(t * 1.71) * 0.026 + motion * 0.94 + f.wind * 0.48;
-    carry(f);
+    carry.draw(f);
     burp(f);
     eye.scale.y = (1 - 0.93 * Math.pow(Math.max(0, Math.cos(2.13 * t)), 84)) * (1 - 0.72 * w);
     eye.scale.x = 1 + 0.3 * w;
@@ -113,11 +113,11 @@ export function puppet(stage: Stage, load: Load) {
     });
     const mix = active === 'stomach',
       rock = mix ? m.lean : 0;
-    const jig = f.wobble('stomach', 0.89) * Math.sin(19 * t) + m.juice * 0.71;
+    const jig = f.wobble('stomach', 0.98) * Math.sin(18 * t) + m.juice * 0.84;
     sac.rotation.z = rock * 0.22 + (mix ? m.tilt : 0) + 0.05 * Math.sin(t * 1.7) + 0.13 * jig;
     sac.scale.set(1 + 0.053 * jig - 0.068 * rock, 1 - 0.13 * jig + 0.059 * rock, 1);
     valve(m, t);
-    squeeze(mix, Math.max(m.juice, 0.5 + 0.5 * Math.cos(5 * t)));
+    squeeze(mix, Math.max(m.juice, m.stomach.strain));
     const rumble = active === 'small' ? Math.exp(-m.spent * 2) : 0;
     coils.position.y = -4.628 + 0.12 * f.wobble('small') + 0.102 * rumble;
     rim.position.y = -1.404 + 0.17 * f.wobble('large');
@@ -131,7 +131,10 @@ export function puppet(stage: Stage, load: Load) {
       const at = offer.clone().lerp(path(0, 0), ease(Math.min(m.eaten, 1) + jaw));
       at.y += welcome * 0.1;
       at.x += tease * 0.88;
-      at.x -= 5 * (1 - f.newBite);
+      if (f.newBite < 1) {
+        at.lerp(actor.worldToLocal(beak), 1 - f.newBite);
+        at.y += 2.83 * Math.sin(f.newBite * Math.PI);
+      }
       if (m.swallowing) at.copy(path(0, m.swallowing));
       if (m.hiccup > 1e-4) {
         const u = (m.time - m.jam) / 1.45;
@@ -150,7 +153,9 @@ export function puppet(stage: Stage, load: Load) {
       bolus.base.position.copy(marker.position);
       bolus.base.position.z += 0.26;
       bolus.base.scale.setScalar(chew ? 1 - 0.18 * jaw - 0.19 * m.swallowing : 0.68);
-      bolus.base.rotation.z = throat ? -0.78 + 0.24 * Math.sin(t * 6) : 0.18 * jaw + 0.35 * m.hiccup;
+      bolus.base.rotation.z = throat
+        ? -0.78 + 0.24 * Math.sin(t * 6)
+        : (f.newBite - 1) * 2.93 + 0.18 * jaw + 0.35 * m.hiccup;
       bolus.draw(m.eaten, m.mouth.wet, t, 1, jaw);
     }
     debris.forEach((b, i) => {
@@ -158,8 +163,8 @@ export function puppet(stage: Stage, load: Load) {
       if (!b.visible) return;
       const a = i * 2.39 + m.stomach.flow;
       b.position.copy(marker.position);
-      b.position.x += Math.cos(a) * 1.38 * flow;
-      b.position.y += Math.sin(a) * 0.87 * flow;
+      b.position.x += Math.cos(a + jig * 0.9) * (1.38 + 0.59 * jig) * flow;
+      b.position.y += Math.sin(a + jig) * 0.87 * flow + jig * Math.sin(i * 2.8 + t * 13) * 1.24;
       b.position.z += 0.51;
       b.scale.setScalar((0.51 - 0.39 * m.stomach.progress) * Math.min(1, (1 - m.stomach.progress) * 6));
       b.rotation.z = a;
@@ -198,24 +203,35 @@ export function puppet(stage: Stage, load: Load) {
       dry.food.position.z += 0.29;
       dry.food.position.y -= m.ended ? ease(m.since / 0.51) * 2.21 : 0;
       dry.food.rotation.z = thick && m.flow < 0.21 ? 1.49 : Math.sin(m.flow * 25) * 0.17;
-      dry.draw(thick ? m.fraction : 1, t);
+      dry.draw(thick ? m.fraction : 0, t);
       dry.food.scale.multiplyScalar(
         (thin ? 0.77 * ease((m.split - 0.18) / 0.72) : 0.79) * (m.ended ? 1 - ease(m.since / 0.26) : 1)
       );
     }
     specks.forEach((b, i) => {
-      const particle = thin ? m.small.particles[i] : undefined;
+      const particle = thin || thick ? m.small.particles[i] : undefined;
+      if (thick && particle && !particle.pass) {
+        b.visible = dry.food.visible && !m.ended;
+        b.position.copy(dry.food.position).add(v((i - 3) * 0.52, -0.62 + 0.15 * Math.cos(i * 3), 1.23));
+        b.scale.setScalar(0.35);
+        return;
+      }
       b.visible = !!particle && m.split > 0.23;
       if (!particle || !b.visible) return;
       const degree = m.transit(particle);
       b.position.copy(path(3, m.flow + 0.029 * (i - 2)));
       b.position.z += 0.83;
+      if (!particle.pass && m.flush > 0) {
+        b.position.lerp(marker.position.clone().add(v((i - 3) * 0.52, -0.62, 1.23)), ease(m.flush * 2));
+      }
       if (particle.pass) {
         b.position.x += Math.cos(i * 4) * degree * 1.18;
         b.position.y += degree * 1.57;
       }
       b.scale.setScalar(
-        (0.63 + 0.038 * Math.cos(t * 4 + i)) * ease((m.split - 0.23) / 0.73) * clamp((1 - degree) * 7)
+        (0.67 + 0.038 * Math.cos(t * 4 + i) - 0.32 * m.flush) *
+          ease((m.split - 0.23) / 0.73) *
+          clamp((1 - degree) * 7)
       );
     });
     drips.forEach((b, i) => {
@@ -230,6 +246,6 @@ export function puppet(stage: Stage, load: Load) {
       b.scale.setScalar(0.47 * (1 - 0.64 * d));
     });
   }
-  return { actor, board, marks, aim, walk, marker, note, head, glimmer, sleeves, pose };
+  return { actor, board, marks, aim, walk, marker, note, head, glimmer, sleeves, tips: carry.tips, pose };
 }
 export type Puppet = ReturnType<typeof puppet>;

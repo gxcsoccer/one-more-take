@@ -9,6 +9,7 @@ import { Film } from './film';
 import { Hands } from './hands';
 import { soundtrack } from './sounds';
 import { effects } from './hud';
+import { keyRadius } from './rim';
 import { darkroom } from './photo';
 
 import './layout.css';
@@ -96,7 +97,8 @@ function finish() {
 }
 function control() {
   return new Hands(film, {
-    note: (part) => void room.note(part),
+    note: (part, preview) => void room.note(part, preview),
+    practice: () => void room.practice(),
     photo: () => void room.print(),
     clap: () => {
       const mode = film.mode;
@@ -118,7 +120,8 @@ function control() {
       label();
     },
     peek: () => {
-      if (room.count) room.peek();
+      if (film.bench) void room.practice(true);
+      else if (room.count) room.peek();
       else {
         film.sound('wind');
         if (film.slate) film.reject(set.points().film[0], 'wait');
@@ -142,7 +145,7 @@ function start(saved?: Save) {
   insert?.hide();
   set.company.visible = true;
   room.begin(s.run);
-  album = new Album(id, s.run);
+  album = new Album(id, s.run, 'cookie.toWrap');
   film = new Film(audio.play);
   hands = control();
   if (saved) {
@@ -156,14 +159,16 @@ function label() {
   current = film.mode;
   document.body.classList.toggle('filming', film.filming);
   const key =
-    film.mode === 'plan'
-      ? 'plan'
-      : film.mode === 'auto'
-        ? 'automatic'
+    film.mode === 'auto'
+      ? 'automatic'
+      : film.wave === 3
+        ? 'plan'
         : film.bench
-          ? 'name'
+          ? film.mode === 'toy'
+            ? 'name'
+            : 'practice'
           : film.wave === 2
-            ? 'strike'
+            ? 'secondTitle'
             : 'assign';
   if (film.mode === 'press') quiz?.redraw();
   else if (film.mode === 'wrap')
@@ -185,7 +190,7 @@ $('btn-sound').addEventListener('click', audio.mute);
 const canvas = stage.renderer.domElement;
 const pos = (event: PointerEvent) => ({ x: event.clientX, y: event.clientY });
 canvas.addEventListener('pointerdown', (event) => {
-  if (paused || room.open || !film.play || event.button !== 0) return;
+  if (paused || room.open || (!film.play && !film.waitingPrint) || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   hands.down(event.pointerId, pos(event), set.points());
 });
@@ -233,10 +238,11 @@ function updatePlate(q: ReturnType<typeof set.points>) {
   const label = t('cookie.' + f.lens);
   if (label !== plate.textContent) plate.textContent = label;
   plate.style.left = q.glass.x + 'px';
-  plate.style.top = q.glass.y + q.radius * 1.11 + 'px';
+  const rim = f.play && f.lens === 'large' && f.need === 'large' && !f.borrowed && !f.food.inTransit && !f.food.ended;
+  plate.style.top = (rim ? q.pressure[2].y + keyRadius(q.radius) + 5 : q.glass.y + q.radius * 1.11) + 'px';
 }
 let last = performance.now();
-function advance(delta: number) {
+function advance(delta: number, elapsed = delta) {
   clock += delta;
   if (film.mode === 'press') {
     insert?.step(clock, delta);
@@ -245,7 +251,7 @@ function advance(delta: number) {
   if (film.mode !== 'wrap') {
     s.stats.time += delta;
     if (hands.held) hands.tick(set.points());
-    film.step(delta, hands.held);
+    film.step(delta, hands.held, elapsed);
     if (film.pending && !film.frozen) void room.print();
     if (current !== film.mode) {
       // A page can already be restored during this flash, before the paper rises.
@@ -270,10 +276,11 @@ function advance(delta: number) {
   set.draw(film, delta);
 }
 function frame(now: number) {
-  const delta = paused ? 0 : Math.min(0.075, Math.max(0, (now - last) * 0.001));
+  const elapsed = paused || room.open || !stage.art.ready ? 0 : Math.max(0, (now - last) * 0.001);
+  const delta = Math.min(0.075, elapsed);
   last = now;
   if ((!paused && !room.open) || !stage.art.ready) {
-    advance(delta);
+    advance(delta, elapsed);
     stage.render(delta);
     const props = set.points();
     room.locate(film, props);
@@ -336,6 +343,16 @@ Object.assign(window, {
       const m = film.food;
       return {
         mode: film.mode,
+        waitingPrint: film.waitingPrint,
+        printReady: film.printReady,
+        slot: film.slot,
+        tilted: film.tilted,
+        waste: film.waste,
+        delivery: film.deliveryAge,
+        soggy: m.soggy,
+        loose: m.loose,
+        cores: m.cores,
+        movingDrop: m.movingDrop,
         wave: film.wave,
         pins: film.pins,
         first: film.first,
@@ -349,7 +366,6 @@ Object.assign(window, {
         smooth: m.stomach.smooth,
         split: m.split,
         swallowing: m.swallowing,
-        carried: m.carried,
         waterProof: m.waterProof,
         pressing: m.pressing,
         ready: m.ready,

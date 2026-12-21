@@ -32,6 +32,9 @@ export function frontPage(s: Save, album: Album, notes: Part[], again: () => voi
   const pins = notes.length
     ? '<p><b>' + t('cookie.bookNote') + '</b> · ' + notes.map(caption).join(' · ') + '</p>'
     : '';
+  // Keep the two live negatives in the scene checkpoint. Use the
+  // shared viewer without writing another copy to the optional album.
+  if (s.pair) album.takes.splice(0, 2, ...s.pair);
   wrap(
     id,
     s.stats.asked === 3,
@@ -51,18 +54,7 @@ export function frontPage(s: Save, album: Album, notes: Part[], again: () => voi
     </details>`,
     again,
     back,
-    !!document.querySelector<HTMLDetailsElement>('#notebook')?.open
+    !!document.querySelector<HTMLDetailsElement>('#notebook')?.open,
+    [caption('small'), caption('large')]
   );
-  const lead = document.querySelector('#modal .wrap-lead > div');
-  if (s.pair && lead) {
-    const strip = document.createElement('div');
-    strip.className = 'cookie-contact';
-    for (const [i, src] of s.pair.entries()) {
-      const image = new Image();
-      image.alt = t('cookie.plate', { n: i + 1 }) + ' · ' + t(i ? 'cookie.large' : 'cookie.small');
-      image.src = src;
-      strip.append(image);
-    }
-    lead.insertBefore(strip, lead.querySelector('p'));
-  }
 }

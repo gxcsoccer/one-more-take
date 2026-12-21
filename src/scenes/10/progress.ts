@@ -14,6 +14,9 @@ export interface Save {
   bites: number;
   takes: number;
   pins: Pins;
+  tilted?: Pins;
+  // Crossings started by hand before the shutter can finish during the flash.
+  crossed?: number;
   first?: Pins;
   burped: boolean;
   // The actual first negative and its bite travel together into wave 2.
@@ -51,6 +54,7 @@ function validPrint(p: Print, i: number) {
   if (
     !p ||
     p.number !== i + 1 ||
+    (p.slot !== undefined && p.slot !== 0 && p.slot !== 1) ||
     !organs.includes(p.part) ||
     !briefs.includes(p.brief) ||
     typeof p.hit !== 'boolean' ||
@@ -78,6 +82,9 @@ export function decode(raw: unknown): Save | null {
   )
     return null;
   if (!isPins(s.pins) || (s.first !== undefined && (!isPins(s.first) || !complete(s.first)))) return null;
+  if (s.tilted !== undefined && (!isPins(s.tilted) || briefs.some((b) => s.tilted?.[b] && s.pins[b] !== s.tilted[b])))
+    return null;
+  if (s.crossed !== undefined && (!count(s.crossed) || s.crossed < 1 || s.crossed > s.chews + 1)) return null;
   if (!Array.isArray(s.prints) || s.prints.length > 2 || !s.prints.every(validPrint)) return null;
   if (
     s.pair !== undefined &&
@@ -88,6 +95,9 @@ export function decode(raw: unknown): Save | null {
   if (s.wave > 1 && !s.bites) return null;
   if (s.wave === 3 && !!s.takes !== !!s.first) return null;
   const [x, y] = s.prints;
+  if (y && x.slot !== undefined && y.slot === x.slot) return null;
+  const filed = s.prints.find((p) => p.brief === 'gold' && p.hit);
+  if (s.wave !== 3 && filed && filed.grains > (s.crossed ?? s.chews + 1)) return null;
   if (s.reel === 'page') {
     if (!x || !s.bites) return null;
     if (s.wave === 1 && (x.brief !== 'gold' || (y && (x.hit || y.brief !== 'gold')))) return null;
@@ -116,6 +126,7 @@ export function save(s: Save, f: Film, prints: Print[]) {
   s.wave = f.wave;
   s.first = f.first && { ...f.first };
   s.pins = { ...f.pins };
+  s.tilted = { ...f.tilted };
   s.burped = f.burped;
   switch (f.mode) {
     case 'rolling':
@@ -131,20 +142,26 @@ export function save(s: Save, f: Film, prints: Print[]) {
       s.reel = f.mode;
   }
   s.prints = s.reel === 'page' || s.reel === 'second' ? prints.slice() : [];
-  if (s.wave === 1 && s.reel === 'page' && f.firstPhoto) s.chews = f.food.chain.wet;
+  if (s.wave === 1 && s.reel === 'page' && f.firstPhoto) {
+    s.chews = f.food.chain.wet;
+    s.crossed = f.need === 'small' ? f.food.pressing : f.food.chain.gold;
+  }
   book.write(structuredClone(s));
 }
 export function restore(s: Save, f: Film) {
   f.wave = s.wave;
   f.first = s.first && { ...s.first };
   f.pins = { ...s.pins };
+  f.tilted = { ...s.tilted };
   f.burped = s.burped;
   f.roll = s.prints.map(({ image: _, ...item }) => item);
   if (s.reel === 'page') f.shot = f.lastPrint;
   if (s.reel === 'plan') f.selected = briefs.find((b) => !f.pins[b]);
   if (s.wave === 2 || f.firstPhoto) {
     // Both a reload during the good flash and a water retake park here.
-    f.food = closeUp('large', f.sound, s.chews);
+    const gold = f.roll.find((p) => p.brief === 'gold' && p.hit)!;
+    f.slot = gold.slot === 1 ? 0 : 1;
+    f.food = closeUp('large', f.sound, s.chews, s.crossed ?? gold.grains);
     f.choose('large', false);
   }
   if (s.reel !== 'toy') f.touch();

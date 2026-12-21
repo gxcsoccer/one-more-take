@@ -1,6 +1,7 @@
 import { Group } from 'three';
+import { keyPositions } from './rim';
 import type { Stage } from '../../kit/stage';
-import { stockroom } from '../../kit/props/rig';
+import { point, stockroom } from '../../kit/props/rig';
 import { project, node } from './props';
 import { light } from './light';
 import { puppet } from './puppet';
@@ -74,13 +75,17 @@ export async function build(stage: Stage) {
       outlet: [p.walk(2, 0.84), glass.pixel(-6.48, -2.25)],
       edge: Array.from({ length: 27 }, (_, i) => p.walk(4, i / 26)),
       arms: p.sleeves.map(at),
+      arrivals: p.tips.map(at),
       glass: glass.pixel(),
+      labels: glass.labels(),
       lead: at(glass.lead),
       radius,
       pin: at(p.note),
       letters: order.centres(),
       pumps: Array.from({ length: 5 }, (_, i) => p.walk(4, 0.025 + (0.79 * i) / 5)),
-      pressure: Array.from({ length: 5 }, (_, i) => glass.pixel(-4.74 + (7.71 * i) / 5 - 1.17, 1.19)),
+      pressure: keyPositions(glass.pixel(), radius),
+      throat: glass.pixel(5.27, -0.25),
+      exit: glass.pixel(5.58, 3.21),
       hat: at(duck.hat),
       duck: at(duck.middle),
       beak: at(duck.beak),
@@ -95,8 +100,8 @@ export async function build(stage: Stage) {
     };
   };
   function draw(f: Film, dt: number) {
-    p.pose(f);
     camera.draw(f, dt);
+    p.pose(f, point(duck.beak));
     glass.draw(f);
     frame.draw(f);
     order.draw(f);

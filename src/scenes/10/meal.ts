@@ -8,6 +8,8 @@ import { chewing, squeezing, churning, meal } from '../../sim/body/meal';
 
 export const organs = ['mouth', 'gullet', 'stomach', 'small', 'large'] as const;
 export type Part = (typeof organs)[number];
+// Return exactly zero outside the gesture, including the far endpoint.
+export const pulse = (x: number) => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x));
 export const order = (part: Part) => organs.indexOf(part);
 export type Beat =
   | 'chomp'
@@ -49,8 +51,8 @@ const lane = (y: number): Pair[] => [
 const routes = { lumen: lane(0), colon: lane(0), lower: lane(124), upper: lane(-250) };
 const ticket = {
   ...meal,
-  nutrients: { ...meal.nutrients, flow: 0, fractions: [0.12, 0.25, 0.38, 0.51, 0.64, 0.77, 0.89] },
-  water: { ...meal.water, origin: { x: 0, y: 0 }, zoom: 1, flow: 0 },
+  nutrients: { ...meal.nutrients, needed: 1, flow: 0, fractions: [0.12, 0.25, 0.38, 0.51, 0.64, 0.77, 0.89] },
+  water: { ...meal.water, needed: 1, origin: { x: 0, y: 0 }, zoom: 1, flow: 0 },
 };
 const sweep = Math.PI * 2;
 
@@ -72,10 +74,6 @@ export class Meal {
   private retreat = 0;
   private pourAt = -1;
   private openAt = -1;
-  private carriedAt = -1;
-  get carried() {
-    return this.carriedAt < 0 ? 0 : ease((this.time - this.carriedAt) / 2.15);
-  }
   private throatAt = -1;
   private leaveAt = -1;
   private squeezeAt = -12;
@@ -90,6 +88,9 @@ export class Meal {
   private stroke = 0;
   private pedal = 0;
   private lastRock = -10;
+  // A hurried squeeze can carry several partially drawn drops onward.
+  // Keep a separate return arc for each one, including consecutive misses.
+  private swept = new Map<Particle, { from: number; at: number }>();
   private returning?: { drop: Particle; from: number };
   lean = 0;
   // Only the shutter can hold a photograph. The live set holds the
@@ -108,10 +109,10 @@ export class Meal {
     return this.mouth.ready && this.mouth.swallowing < 0;
   }
   get hiccup() {
-    return Math.sin(Math.PI * clamp((this.time - this.jam) / 1.45));
+    return pulse((this.time - this.jam) / 1.45);
   }
   get back() {
-    return Math.sin(Math.PI * clamp((this.time - this.reverse) / 0.84));
+    return pulse((this.time - this.reverse) / 0.84);
   }
   get down() {
     return (this.gullet.distance - squeezing.start) / (squeezing.exit - squeezing.start);
@@ -141,7 +142,7 @@ export class Meal {
     return this.reserve;
   }
   get juice() {
-    return Math.sin(Math.PI * clamp((this.time - this.squeezeAt) / 1.29));
+    return pulse((this.time - this.squeezeAt) / 1.29);
   }
   slosh() {
     if (this.part !== 'stomach' || this.pourAt >= 0) return;
@@ -164,11 +165,24 @@ export class Meal {
       this.swallowingNow ||
       (this.part === 'gullet' && this.throatAt >= 0) ||
       (this.part === 'stomach' && this.pourAt >= 0) ||
-      this.leaving
+      (this.leaving && !this.ended)
     );
   }
   get readyToWrap() {
-    return this.part === 'large' && this.large.count === this.large.total && !this.leaving && !this.ended;
+    return this.part === 'large' && !this.left && !this.movingDrop && !this.leaving && !this.ended;
+  }
+  get soggy() {
+    return this.readyToWrap && this.large.count < this.large.total;
+  }
+  get cores() {
+    // A dull centre stays with each piece the juices have not reached.
+    return (
+      ticket.nutrients.fractions.length -
+      this.chain.supply(this.part === 'mouth' ? Math.max(4, Math.floor(this.mouth.wet)) : this.chain.wet)
+    );
+  }
+  get loose() {
+    return this.small ? this.small.total - this.small.count : 0;
   }
   get waterProof() {
     return (
@@ -191,7 +205,7 @@ export class Meal {
     return this.mouth.chews;
   }
   get readyToPass() {
-    return this.part === 'small' && this.small.count === this.small.total && !this.leaving;
+    return this.proof && this.small.count === this.reserve;
   }
   get spent() {
     return this.time - this.dripAt;
@@ -213,7 +227,14 @@ export class Meal {
       const at = 0.084 * ease(this.since / 0.59) + 0.54 * this.fraction;
       return at + (1 - at) * this.flush;
     }
-    if (this.part === 'large') return 0.025 * ease(this.since / 0.46) + 0.79 * this.fraction + 0.185 * this.flush;
+    if (this.part === 'large') {
+      // A wet parcel can reach the end too. Its position follows the
+      // sections travelled, while its size follows the water actually lost.
+      const n = this.reserve;
+      const last = n ? this.large.particles[n - 1] : undefined;
+      const steps = last?.pass ? n - 1 + ease(this.transit(last)) : n;
+      return 0.025 * ease(this.since / 0.46) + (0.79 * steps) / this.large.total + 0.185 * this.flush;
+    }
     return 0;
   }
   get swallowing() {
@@ -307,30 +328,44 @@ export class Meal {
     this.lean = clamp(this.lean + dx * 0.55 + dy * 0.14, -1, 1);
   }
   get movingDrop() {
-    return this.part === 'large' && (this.reserve > this.large.count || !!this.returning);
+    return (
+      this.part === 'large' &&
+      (this.stroke > 0 || !!this.returning || this.large.particles.some((q) => q.pass && !q.pass.entered))
+    );
   }
   get returningDrop() {
     return this.returning?.drop;
   }
-  // On the sleeping wall the hand can work just one segment at a time.
-  // It may reverse even the last stroke until the shutter is pressed.
-  wring(ahead: boolean) {
+  // Press the next segment once. Moving on before the crossing completes
+  // leaves that drop in the parcel. A backward drag unwinds one segment.
+  wring(backwards: boolean) {
     if (this.part !== 'large' || this.leaving || this.ended || this.returning || this.time - this.reverse < 0.84)
       return false;
-    if (ahead) {
-      if (this.reserve > 0) {
-        const drop = this.large.particles[this.reserve - 1];
-        const from = this.transit(drop);
-        if (!this.large.returnWater(drop)) return false;
+    const tube = this.large;
+    const previous = tube.particles[this.reserve - 1];
+    if (backwards) {
+      if (previous) {
+        if (previous.pass) {
+          const from = this.transit(previous);
+          if (!tube.returnWater(previous)) return false;
+          this.returning = { drop: previous, from };
+        }
         this.reserve--;
-        this.returning = { drop, from };
       }
       this.reverse = this.time;
       this.sound('back');
-    } else {
-      if (this.movingDrop || !this.left) return false;
-      this.brush(1);
+      return true;
     }
+    if (!this.left || this.stroke || this.time === this.dripAt) return false;
+    if (previous?.pass && !previous.pass.entered) {
+      const from = this.transit(previous);
+      if (!tube.returnWater(previous)) return false;
+      this.swept.set(previous, { from, at: this.time });
+      this.sound('rumble');
+    }
+    const next = tube.particles[this.reserve];
+    if (!this.drawParticle(tube, next)) return false;
+    this.reserve++;
     return true;
   }
   // A stroke rolls the wall over a particle. A press on the thick
@@ -353,19 +388,25 @@ export class Meal {
   private releaseDot(tube: Intestine) {
     if (this.time < this.nextParticle || this.stroke < 1 || tube.ending || this.leaving) return;
     const particle = tube.available[0];
-    if (!particle || !tube.down(particle.pos)) return;
+    if (particle && this.drawParticle(tube, particle)) this.stroke--;
+  }
+  private drawParticle(tube: Intestine, particle: Particle) {
+    if (!tube.down(particle.pos)) return false;
     tube.move(particle.goal.point);
     tube.up();
-    if (!particle.pass) return;
+    if (!particle.pass) return false;
+    this.swept.delete(particle);
     this.dripAt = this.time;
     this.nextParticle = this.time + 0.47;
-    this.stroke--;
     this.sound(tube.water ? 'drop' : 'gold', 1 - tube.available.length / tube.total);
+    return true;
   }
   transit(q: Particle) {
+    const back = this.swept.get(q);
+    if (back) return back.from * (1 - ease((this.time - back.at) / 0.55));
     if (this.returning?.drop === q) return this.returning.from * (1 - ease((this.time - this.reverse) / 0.84));
     if (!q.pass) return 0;
-    const tube = this.part === 'large' ? this.large : this.small;
+    const tube = this.large?.particles.includes(q) ? this.large : this.small;
     return clamp((tube.age + this.filterClock * dt - q.pass.at) / 0.16);
   }
   continue() {
@@ -392,9 +433,9 @@ export class Meal {
     return this.leaving;
   }
   private filter(p: Intestine, held: boolean) {
+    for (const [q, b] of this.swept) if (this.time - b.at >= 0.55) this.swept.delete(q);
     if (this.returning && this.time - this.reverse >= 0.84) this.returning = undefined;
     this.releaseDot(p);
-    if (!p.water && this.carriedAt < 0 && this.transit(p.particles[0]) >= 0.94) this.carriedAt = this.time;
     // Lengthen the .16 second crossing for the macro lens. Once
     // the nutrients arrive, leave the last few on the blood side
     // in view until a deliberate press further along the tract.

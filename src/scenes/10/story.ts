@@ -1,70 +1,63 @@
-import type { Film } from './film';
-import type { Part } from './meal';
+import { order, type Part } from './meal';
+import { closeUp } from './insert';
+import type { Film, Brief } from './film';
 
-// Each camera trips where it was pinned. A wrong location still produces
-// a real photograph, even with both negatives pinned to the same part.
-// This puppeteer uses exactly the jaw, muscle, bag and wall of the live take.
+// In the edit, cut straight to each camera. The silent lead-in to a
+// close-up uses the same biscuit and contacts as the rest of the film.
+// Even two cameras at the same organ get their own exposure and hold.
 export class Show {
-  private last?: Part;
-  private beat = 0;
-  private next = 0;
-  private dwelling = false;
+  private stations: { brief: Brief; part: Part }[];
+  private index = -1;
+  private start = 0;
+  private action = 0;
+
+  constructor(gold: Part, water: Part) {
+    this.stations = [
+      { brief: 'gold', part: gold },
+      { brief: 'water', part: water },
+    ];
+    this.stations.sort((a, b) => order(a.part) - order(b.part));
+  }
+
   step(f: Film) {
+    if (this.index < f.roll.length) {
+      if (this.index >= 0 && f.time - f.snap < 2.58) return false;
+      this.index++;
+      if (this.index === this.stations.length) return true;
+      const { part } = this.stations[this.index];
+      f.food = closeUp(part, f.sound, 6);
+      f.choose(part, false);
+      this.start = f.time;
+      this.action = 0;
+    }
+    const { brief, part } = this.stations[this.index];
+    const age = f.time - this.start;
     const m = f.food;
-    if (m.ended || m.inTransit) return;
-    if (this.last !== m.part) {
-      this.last = m.part;
-      this.beat = 0;
-      this.next = f.time + 0.72;
-      this.dwelling = false;
-      f.choose(m.part, false);
-    }
-    if (this.dwelling) {
-      const target = (['gold', 'water'] as const).find(
-        (b) => f.pins[b] === m.part && !f.roll.some((n) => n.brief === b)
-      );
-      if (target) {
-        f.pending = target;
-        this.next = f.time + 1.08;
-        return;
+    if (age >= 0.26 + 0.48 * this.action && this.action < 5) {
+      const beat = this.action++;
+      f.tap(part);
+      switch (part) {
+        case 'mouth':
+          m.chew();
+          break;
+        case 'gullet':
+          if (!beat) m.squeeze(false, 0.64);
+          break;
+        case 'stomach':
+          m.rock(beat % 2 ? -1.07 : 1.07, 0.23);
+          break;
+        case 'small':
+          if (!beat) m.brush(4);
+          break;
+        case 'large':
+          m.brush(1);
+          break;
       }
-      this.dwelling = false;
     }
-    if (f.time < this.next) return;
-    f.tap(m.part);
-    this.next = f.time + 0.5;
-    switch (m.part) {
-      case 'mouth':
-        if (m.ready) m.swallow();
-        else {
-          if (m.eaten === 2 && this.beat === 2) this.dwelling = true;
-          else m.chew();
-        }
-        break;
-      case 'gullet':
-        if (m.down >= 0.31 && this.beat === 1) this.dwelling = true;
-        else m.squeeze(false);
-        this.next = f.time + 0.79;
-        break;
-      case 'stomach':
-        if (m.stomach.smooth) m.pour();
-        else if (this.beat === 3) this.dwelling = true;
-        else m.rock(this.beat % 2 ? 1.43 : -1.43, 0.31);
-        break;
-      case 'small':
-        if (!m.pressing) m.brush(7);
-        else if (m.proof && !f.roll.some((n) => n.part === 'small') && Object.values(f.pins).includes('small'))
-          this.dwelling = true;
-        else if (m.readyToPass) m.continue();
-        break;
-      case 'large':
-        if (m.left) m.brush(1);
-        else if (m.waterProof && !f.roll.some((n) => n.part === 'large') && Object.values(f.pins).includes('large'))
-          this.dwelling = true;
-        else if (m.readyToWrap) m.wrap();
-        this.next = f.time + 0.65;
-        break;
+    m.step();
+    if (age >= 4.41 && (part !== 'large' || m.waterProof) && (part !== 'small' || m.proof)) {
+      f.pending = brief;
     }
-    this.beat++;
+    return false;
   }
 }

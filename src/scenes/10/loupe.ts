@@ -1,12 +1,15 @@
 import * as T from 'three';
 import { point } from '../../kit/props/rig';
 import type { Stage } from '../../kit/stage';
-import { clamp, ease, mix } from '../../sim/body';
+import { clamp, ease, mix, type Point } from '../../sim/body';
 import type { Film } from './film';
 import { organs } from './meal';
-import { bulbs, jaws, outlet } from './fittings';
+import { cores } from './crumbs';
+import { droppers, outlet } from './fittings';
 import { bit, bite, remnant, liquid, cream } from './food';
-import { node, prop, shadow, v, type Load } from './props';
+import { joint, node, prop, project, shadow, v, type Load } from './props';
+
+type Mark = (name: string, target: T.Object3D) => void;
 
 // The glass is a second, working miniature of the selected organ.
 // Both sets take their poses from one bite. Changing the lens is free.
@@ -18,7 +21,7 @@ function teeth(root: T.Object3D, load: Load) {
   const morsel = bite(model, load);
   const at = node(model, 'Bite').position.clone();
   const y = [top.position.y, jaw.position.y, tongue.position.y];
-  return (f: Film) => {
+  return (f: Film, mark: Mark) => {
     const m = f.food;
     const occupied = m.part === 'mouth';
     const contact = Math.max(f.wobble('mouth', 0.32) * 0.66, occupied ? m.mouth.contact : 0, f.invitation * 0.57);
@@ -37,6 +40,8 @@ function teeth(root: T.Object3D, load: Load) {
     const scale = (1.92 - 0.38 * contact) * (1 - ease((slide - 0.53) / 0.34)) * f.newBite;
     morsel.base.scale.set(scale, scale * (1 - 0.51 * contact), scale);
     morsel.draw(m.eaten, m.mouth.wet, f.time, 1.08, contact);
+    if (!m.swallowingNow && m.mouth.wet > 0.18) mark('saliva', morsel.saliva);
+    if (m.ready) mark('lump', morsel.base);
   };
 }
 
@@ -52,7 +57,7 @@ function squeeze(root: T.Object3D, load: Load) {
   const lump = bite(part, load);
   const top = node(part, 'From').position,
     foot = node(part, 'To').position;
-  return (f: Film) => {
+  return (f: Film, mark: Mark) => {
     const m = f.food,
       inTube = m.part === 'gullet' || m.swallowingNow;
     const near = m.hiccup;
@@ -79,6 +84,10 @@ function squeeze(root: T.Object3D, load: Load) {
       lump.base.rotation.z = Math.sin(f.time * 5.7) * 0.09 + m.back * 0.64;
       lump.base.scale.setScalar(inTube ? 1.23 : 1.67);
       lump.draw(m.eaten, m.mouth.wet, f.time, 1, near);
+      if (inTube) {
+        mark('lump', lump.base);
+        if (m.pushing || m.down > 0) mark('muscle', wave);
+      }
     }
   };
 }
@@ -90,11 +99,13 @@ function churn(root: T.Object3D, load: Load) {
     batch = node(model, 'Batch');
   const axis = node(model, 'Stir').position,
     start = node(model, 'Entry').position;
+  const centres = cores(model);
   const pieces = Array.from({ length: 11 }, () => bit(model, load, 'crumb'));
   const drops = Array.from({ length: 5 }, () => liquid(model, load, 'juice'));
   const valve = outlet(root, v(-6.48, -2.25, 2.76), 1.13);
-  const squeeze = bulbs(model, 4.36, 11.11, 2.95, 0.99, 0.97);
-  return (f: Film) => {
+  const pipette = joint(model, v(-3.39, 11.68, 3.15));
+  const squeeze = droppers(model, 4.36, 11.11, 2.95, 0.99, 0.97);
+  return (f: Film, mark: Mark) => {
     const m = f.food,
       p = m.stomach;
     const occupied = m.part === 'stomach';
@@ -105,7 +116,7 @@ function churn(root: T.Object3D, load: Load) {
     wall.scale.y = 1 - 0.075 * squash;
     const blended = occupied ? p.progress : 0;
     valve(m, f.time);
-    squeeze(occupied, Math.max(m.juice, (1 - blended) * (0.5 + 0.5 * Math.cos(5 * f.time))));
+    squeeze(occupied, Math.max(m.juice, p.strain));
     const arrive = ease(m.since / 1.03);
     pool.visible = occupied;
     if (occupied) {
@@ -118,15 +129,29 @@ function churn(root: T.Object3D, load: Load) {
     pieces.forEach((b, i) => {
       b.visible = occupied && blended < 1;
       if (!b.visible) return;
-      const theta = p.flow + i * 2.397;
+      const bump = m.juice * Math.sin((m.time + i) * 12.5) + 0.48 * squash;
+      const theta = p.flow + i * 2.397 + bump * 0.77;
       const fly = ease((m.since - i * 0.033) / 0.71);
       const radius = (0.51 + 0.4 * (i % 4)) * (1 + 0.32 * p.strain);
       b.position.copy(start).lerp(axis, fly);
       b.position.x += Math.cos(theta) * radius * (1.08 * fly + 0.13) + m.lean;
       b.position.y += Math.sin(theta) * radius * (fly + 0.09) + 0.89 * (1 - fly) * Math.sin(i * 2.81);
+      b.position.x += 0.83 * bump;
+      b.position.y += 1.71 * bump * Math.cos(1.69 * i);
       b.position.z += 0.62 + 0.034 * i;
       b.rotation.set(0.6 * i, p.flow * 0.59, theta);
       b.scale.setScalar(0.55 * (1 - 0.79 * blended) * clamp((1 - blended) * 6));
+    });
+    centres.forEach((core, i) => {
+      core.visible = occupied && i < m.cores;
+      const a = p.flow + 0.18 + i * Math.PI;
+      core.position.copy(axis);
+      core.position.x += Math.cos(a) * 1.16 + m.lean + 0.46 * squash;
+      core.position.y += Math.sin(a) * 1.06 + 0.79 * squash;
+      core.position.z += 1.47;
+      core.position.lerp(v(-6.48, 4.48, 3.37), m.hold);
+      core.rotation.z = a + 0.33 * squash;
+      core.scale.setScalar(0.83 * (1 - ease((m.hold - 0.77) / 0.23)));
     });
     drops.forEach((b, i) => {
       b.visible = occupied && (blended < 1 || m.juice > 0.04);
@@ -137,11 +162,15 @@ function churn(root: T.Object3D, load: Load) {
       b.position.y += Math.sin(a) * 2.28 + 1.12 + 0.51 * Math.sin(i + f.time * 6) + m.juice * (i % 2 ? 1.9 : -0.9);
       b.position.z += 0.93;
       const side = i % 2 ? 1 : -1;
-      const fall = (m.since * 0.81 + i * 0.23) % 1;
+      const fall = m.juice > 0.02 || p.strain > 0.02 ? (m.time * 0.97 + i * 0.23) % 1 : 1;
       b.position.lerp(v(0.97 + side * 3.68, 10.28, 3.41), 1 - ease(fall * 1.6));
       b.scale.setScalar(0.41 * Math.max(m.juice, 1 - blended));
       b.rotation.z = -Math.cos(a) * 0.41;
     });
+    if (occupied) {
+      mark('dropper', pipette);
+      if (drops[0].visible) mark('juice', drops[0]);
+    }
   };
 }
 
@@ -152,24 +181,25 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
   const origins = Array.from({ length: 4 }, (_, i) => node(vessel, 'Cell' + (i + 1)));
   const xs = origins.map((c) => c.position.x);
   const leftovers = remnant(model, load);
+  const centres = cores(model);
+  const riding = Array.from({ length: water ? 7 : 0 }, () => bit(model, load, 'grain'));
   const inside = node(model, water ? 'Entry' : 'Inside').position;
   const through = node(model, 'Through').position,
     blood = node(model, 'Blood').position;
+  const vesselMark = joint(model, blood.clone().add(v(1.51, 0, 0)));
   const dots = Array.from({ length: water ? 5 : 7 }, () => bit(model, load, water ? 'drop' : 'grain'));
   const juice = Array.from({ length: water ? 0 : 4 }, () => liquid(model, load, 'juice'));
   const folds = Array.from({ length: water ? 0 : 9 }, (_, i) => node(model, 'Fold' + (i + 1)));
   const dollops = Array.from({ length: water ? 0 : 7 }, () => cream(model));
-  const squeeze = !water ? bulbs(model, 5.71, 8.21, 2.91, 0.92) : undefined;
-  const pads = water ? jaws(model) : undefined;
+  const squeeze = !water ? droppers(model, 5.71, 8.21, 2.91, 0.92) : undefined;
   const rinses = Array.from({ length: water ? 0 : 2 }, () => bit(model, load, 'drop'));
 
-  return (f: Film) => {
+  return (f: Film, mark: Mark) => {
     const m = f.food,
       t = f.time;
     const on = m.part === (water ? 'large' : 'small') && !m.ended;
     const tube = on ? (water ? m.large : m.small) : undefined;
     const dry = tube ? m.fraction : 0;
-    pads?.(m, f.bench, t);
     squeeze?.(on, Math.sin(m.split * Math.PI));
     const at = water ? 'large' : 'small';
     const pulse = on ? Math.sin(clamp(m.spent / 0.76) * Math.PI) : 0;
@@ -186,16 +216,42 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
     const split = water ? 1 : m.split;
     leftovers.food.visible = on && (water || split > 0.19);
     if (leftovers.food.visible) {
-      leftovers.draw(1, t);
+      leftovers.draw(water ? 1 : 0, t);
       leftovers.food.position.copy(inside);
-      leftovers.food.position.x += 7.71 * dry + 2.9 * going - (water ? 0.74 * m.back : 0);
+      const travelled = water ? clamp((m.flow - 0.025) / 0.79) : 0;
+      leftovers.food.position.x += 7.71 * travelled + 2.9 * going - (water ? 0.74 * m.back : 0);
       leftovers.food.position.y += 0.51 + 0.3 * pulse + 0.18 * Math.sin(t * 3.2);
       leftovers.food.scale.setScalar((1.58 - 0.74 * dry) * (1 - going));
       if (!water) {
-        leftovers.food.position.set(-1.1 + Math.sin(t) * 0.21 + 2.1 * going, inside.y + 0.99, inside.z - 0.14);
+        leftovers.food.position.set(
+          -0.31 + Math.sin(t) * 0.21 + 5.55 * going,
+          inside.y + 1.34 - 2.05 * going,
+          inside.z - 0.18
+        );
         leftovers.food.scale.setScalar(0.97 * ease((split - 0.2) / 0.66) * (1 - going));
       }
     }
+    // The dry centres survive the juice. Grains that never crossed
+    // the thin wall ride on the same remnant into the wider tube.
+    centres.forEach((piece, i) => {
+      piece.visible = on && i < m.cores;
+      if (!piece.visible) return;
+      const side = i === 0 ? -1 : 1;
+      piece.position.copy(leftovers.food.position);
+      piece.position.z += water ? 1.07 : 1.21;
+      piece.position.x += side * (water ? 1.05 - 0.31 * dry : 1.61);
+      if (!water) piece.position.lerp(v(side * 1.84, inside.y + 0.44, inside.z + 1.33), 1 - ease(split));
+      piece.position.y += water ? -0.23 : 0.22;
+      piece.rotation.z = side * 0.38 + 0.18 * Math.sin(3 * t + i);
+      piece.scale.setScalar((1 - going) * (water ? 0.74 - 0.29 * dry : 0.89 - 0.22 * split));
+    });
+    riding.forEach((dot, i) => {
+      dot.visible = on && i < m.loose;
+      if (!dot.visible) return;
+      const centre = i - (m.loose - 1) / 2;
+      dot.position.copy(leftovers.food.position).add(v(centre * 0.74, -0.69 + 0.05 * Math.cos(t * 4 + i), 1.38));
+      dot.scale.setScalar(0.352 * (1 - going));
+    });
     dots.forEach((dot, i) => {
       const q = tube?.particles[i];
       dot.visible = !!q;
@@ -211,26 +267,23 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
       const x = mix(cx, middle, ease(d / 0.84));
       const y = d < 0.61 ? mix(sy, through.y, ease(d / 0.61)) : mix(through.y, blood.y, ease((d - 0.61) / 0.39));
       dot.position.set(
-        mix(x + 0.18 * Math.sin(i + t * 2.2) + 0.75 * d, 6.17, !water && i === 0 ? m.carried : 0),
+        x + 0.18 * Math.sin(i + t * 2.2) + 0.75 * d,
         y + 0.071 * Math.sin(i + t * 4.2),
         through.z + (water ? 1.75 : 0.36)
       );
       dot.rotation.z = Math.sin(i + t * 3) * 0.24;
-      const leaving = !water && i === 0 ? ease((m.carried - 0.9) / 0.1) : 0;
-      dot.scale.setScalar(
-        (water ? 0.49 : 0.58 + (i % 3) * 0.021) * ease((split - 0.24) / 0.71) * (1 - going) * (1 - leaving)
-      );
-      // Keep the first crossing visible even if it is the only stroke.
-      // A second gold bead above the stream comes in with the next stroke.
-      if (!water && i === 0 && tube.count < 2) {
-        dot.position.x = mix(x + 0.74 * d, 5.39, m.carried);
-        dot.scale.setScalar(0.59 * ease((split - 0.24) / 0.71) * (1 - going));
+      dot.scale.setScalar((water ? 0.49 : 0.58 + (i % 3) * 0.021) * ease((split - 0.24) / 0.71) * (1 - going));
+      if (!water && !q.pass && going > 0) {
+        const centre = i - m.small.count - (m.loose - 1) / 2;
+        const spot = leftovers.food.position.clone().add(v(centre * 0.74, -0.69, 1.38));
+        dot.position.lerp(spot, ease(going * 2.42));
+        dot.scale.setScalar((0.58 - 0.23 * ease(going * 2.42)) * (1 - ease((going - 0.87) / 0.13)));
       }
     });
     if (!water && tube && f.deliveryAge > 0) {
       dots.forEach((dot, i) => {
         if (!tube.particles[i]?.pass?.entered) return;
-        const travel = ease((f.deliveryAge - 0.09 * i) / 1.32);
+        const travel = ease((f.deliveryAge - 0.085 * i) / 1.65);
         dot.position.x = mix(dot.position.x, 6.32, travel);
         dot.scale.multiplyScalar(1 - ease((travel - 0.88) / 0.12));
       });
@@ -248,6 +301,15 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
       drop.position.set(dx * (2.34 + 0.73 * d + 0.09 * Math.cos(4 * t)), y + 0.26, through.z + 0.95);
       drop.scale.setScalar(0.49 * ease((split - 0.29) / 0.64) * (1 - going));
     });
+    if (on && !m.onWayOut) {
+      mark('blood', vesselMark);
+      if (water || split > 0.58) mark('remains', leftovers.food);
+      if (!water && split > 0.48) {
+        const first = dots.find((d) => d.visible && d.scale.x > 0.2);
+        if (first) mark('digested', first);
+        if (rinses[0].visible) mark('water', rinses[0]);
+      } else if (water && dots[0].visible) mark('water', dots[0]);
+    }
     dollops.forEach((b, i) => {
       b.visible = on && split < 1;
       if (!b.visible) return;
@@ -290,10 +352,14 @@ export function loupe(stage: Stage, load: Load, at = v(23.728493, 0, 20.732), si
     absorb(parts[3], load, false),
     absorb(parts[4], load, true),
   ];
+  let labels: Record<string, Point> = {};
   function draw(f: Film) {
+    labels = {};
     const current = organs.indexOf(f.lens);
     parts.forEach((p, i) => (p.visible = i === current));
-    drawings[current](f);
+    drawings[current](f, (name, target) => {
+      labels[name] = project(stage, target);
+    });
   }
   const focus = node(glass, 'Focus');
   const centre = () => point(focus);
@@ -306,5 +372,5 @@ export function loupe(stage: Stage, load: Load, at = v(23.728493, 0, 20.732), si
     parts.forEach((p) => {
       p.visible = false;
     });
-  return { draw, centre, pixel, lead, glass, source, base, shade, blank };
+  return { draw, labels: () => labels, centre, pixel, lead, glass, source, base, shade, blank };
 }

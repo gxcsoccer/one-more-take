@@ -9,7 +9,7 @@ export function request(stage: Stage, load: Load) {
     const side = i ? -1 : 1;
     const brief = pivot(stage.scene, load('brief'), 'Back', v(side * 23.53, 31.75, 20.3));
     const target = node(brief, 'Icon');
-    const grains = Array.from({ length: 3 }, () => bit(target, load, i ? 'drop' : 'grain'));
+    const grains = i ? [bit(target, load, 'remnant')] : Array.from({ length: 3 }, () => bit(target, load, 'grain'));
     print(node(brief, 'Caption'), sample(b));
     return { brief, grains, b, side };
   });
@@ -23,9 +23,15 @@ export function request(stage: Stage, load: Load) {
       brief.scale.set(featured ? 1.19 : 1.07, featured ? 1.04 : 0.94, 1);
       brief.rotation.set(-0.08, -0.116 * side, side * (0.036 + 0.044 * f.wobble('paper')));
       grains.forEach((item, i) => {
+        if (b === 'water') {
+          item.position.set(0, 0, 0.28);
+          item.scale.setScalar(1.44);
+          item.rotation.z = 0.17 + 0.096 * Math.sin(t * 2.4);
+          return;
+        }
         const a = (i * 2 * Math.PI) / 3 + 0.16 * t;
         item.position.set(1.22 * Math.cos(a), 1.17 * Math.sin(a), 0.27);
-        item.scale.setScalar((b === 'gold' ? 0.69 : 0.52) + 0.05 * Math.sin(i + t * 3));
+        item.scale.setScalar(0.69 + 0.05 * Math.sin(i + t * 3));
       });
     }
   }

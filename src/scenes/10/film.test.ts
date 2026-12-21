@@ -31,6 +31,20 @@ function snack(f: Film) {
   expect(f.food.part).toBe('small');
 }
 describe('Two briefs, two plates and one bite', () => {
+  it('brings the next biscuit from the duck after the clap, without delaying a bite', () => {
+    const f = roll();
+    expect(f.food.hiccup).toBe(0);
+    expect(f.newBite).toBe(0);
+    advance(f, 1.15);
+    expect(f.newBite).toBeCloseTo(0.43, 1);
+    advance(f, 1.25);
+    expect(f.newBite).toBe(1);
+    const early = roll();
+    early.food.chew();
+    advance(early, 0.34);
+    expect(early.food.eaten).toBe(1);
+    expect(early.newBite).toBe(1);
+  });
   it.each([14, 30, 60, 120])('only offers Action after three actual discoveries and a lift at %i Hz', (hz) => {
     const f = new Film();
     advance(f, 2.5, false, hz);
@@ -71,19 +85,39 @@ describe('Two briefs, two plates and one bite', () => {
     advance(f, 0.36);
     expect(f.stalled).toBeLessThan(0.36);
   });
-  it('ripples the parcel by itself in free play and waits in the second shoot', () => {
+  it('waits for the child before the hand-offs in rehearsal, including the last exit', () => {
     const f = new Film();
     snack(f);
-    f.food.brush(7);
-    advance(f, 9);
+    f.food.brush(2);
+    advance(f, 26);
+    expect(f.need).toBe('small');
+    expect(f.food.small.count).toBe(2);
+    f.food.continue();
+    advance(f, 24);
     expect(f.need).toBe('large');
-    advance(f, 23);
+    expect(f.food.large.count).toBe(0);
+    for (let i = 0; i < 5; i++) {
+      f.food.wring(false);
+      advance(f, 2.2);
+    }
+    advance(f, 18);
+    expect(f.food.ended).toBe(false);
+    f.food.wrap();
+    advance(f, 18);
     expect(f.food.ended).toBe(true);
-    const g = roll();
-    snack(g);
-    g.food.brush(7);
-    advance(g, 9);
-    expect(g.need).toBe('small');
+    expect(f.food.inTransit).toBe(false);
+    expect(f.stalled).toBeGreaterThan(12);
+  });
+  it('tracks real foreground time through wrong taps even at six frames per second', () => {
+    const f = roll();
+    for (let i = 0; i < 66; i++) {
+      f.touch();
+      f.step(0.075, false, 1 / 6);
+    }
+    expect(f.stalled).toBeGreaterThan(10.7);
+    f.food.chew();
+    advance(f, 0.34);
+    expect(f.stalled).toBeLessThan(0.34);
   });
   it('does not shorten play for a quick explorer or switch while holding', () => {
     const f = new Film();
@@ -114,11 +148,14 @@ describe('Two briefs, two plates and one bite', () => {
       // gust at the lips can lift the cap.
       expect(f.wind).toBeCloseTo(0, 8);
       expect(f.hat).toBe(0);
-      advance(f, 1.35, true);
+      advance(f, 3.45, true);
       expect(f.wind > 0.7).toBe(n === 0);
       expect(f.hat > 0.7).toBe(n === 0);
       advance(f, 5, true);
       expect(f.mode).toBe('flash');
+      advance(f, 24);
+      expect(f.mode).toBe('flash');
+      f.openPrint();
       advance(f, 0.1);
       expect(f.mode).toBe('page');
       f.dismiss();
@@ -132,14 +169,16 @@ describe('Two briefs, two plates and one bite', () => {
     const f = roll();
     f.expose();
     f.develop();
-    advance(f, 4);
+    f.openPrint();
+    advance(f, 6);
     f.keepShooting();
     snack(f);
     f.food.brush(6);
     advance(f, 7);
     expect(f.expose()?.hit).toBe(true);
     f.develop();
-    advance(f, 8);
+    f.openPrint();
+    advance(f, 9);
     f.keepShooting();
     expect(f.mode).toBe('page');
     expect(f.firstPhoto).toBe(true);
@@ -163,7 +202,13 @@ describe('Two briefs, two plates and one bite', () => {
     const m = f.food;
     expect(f.expose()).toMatchObject({ hit: true, brief: 'gold', number: 1 });
     f.develop();
-    advance(f, 13);
+    advance(f, 23);
+    expect(f.mode).toBe('flash');
+    expect(f.food.part).toBe('small');
+    expect(f.food.small.count).toBe(1);
+    f.openPrint();
+    advance(f, 3);
+    expect(f.food.loose).toBe(4);
     expect(f.mode).toBe('page');
     f.dismiss();
     expect(f.mode).toBe('second');
@@ -187,6 +232,9 @@ describe('Two briefs, two plates and one bite', () => {
     advance(f, 8);
     expect(f.won).toBe(true);
     expect(f.food.ended).toBe(true);
+    expect(f.mode).toBe('flash');
+    f.openPrint();
+    advance(f, 0.12);
     f.dismiss();
     expect(f.mode).toBe('plan');
     expect(f.action()).toBe(false);
@@ -209,17 +257,32 @@ describe('Two briefs, two plates and one bite', () => {
         expect(f.action()).toBe(false);
         f.place('water', water);
         expect(f.action()).toBe(true);
-        for (let i = 0; i < 70 * 30 && f.mode !== 'page'; i++) {
+        let previous = -10;
+        for (let i = 0; i < 15 * 30 && f.mode !== 'flash'; i++) {
           f.step(1 / 30);
           if (f.pending) {
             const n = f.expose()!;
             expect(n.part).toBe(f.pins[n.brief]);
+            expect(f.time - previous).toBeGreaterThan(2.5);
+            previous = f.time;
+            if (n.part === 'small' && n.brief === 'water') {
+              expect(f.food.small.count).toBeGreaterThan(0);
+              expect(n.hit).toBe(false);
+            }
             f.develop();
           }
         }
+        expect(f.mode).toBe('flash');
+        expect(f.time).toBeLessThan(15);
+        expect(f.time - previous).toBeGreaterThan(2.5);
+        advance(f, 15);
+        expect(f.mode).toBe('flash');
+        f.openPrint();
+        advance(f, 0.1);
         const expected = gold === 'small' && water === 'large';
         expect([f.mode, f.exposures, f.won], gold + ' / ' + water).toEqual(['page', 2, expected]);
-        expect(f.food.ended).toBe(true);
+        expect(f.tilted.gold).toBe(gold === 'small' ? undefined : gold);
+        expect(f.tilted.water).toBe(water === 'large' ? undefined : water);
         f.dismiss();
         expect(f.mode).toBe(expected ? 'press' : 'plan');
         f.place('water', 'large');

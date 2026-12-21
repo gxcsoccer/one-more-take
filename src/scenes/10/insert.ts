@@ -31,7 +31,7 @@ export function closeUp(part: Part, sound?: Play, chews = 4, gold = 0) {
     m.pour();
     wait(2.65);
     if (gold || part === 'large') {
-      m.brush(part === 'large' ? m.small.total : gold);
+      m.brush(gold || m.small.total);
       wait(7.8);
     }
   }
