@@ -48,6 +48,28 @@ describe('World finds', () => {
     expect(ghost).toHaveBeenCalledTimes(120);
     expect(strip.step(1 / 60)).toBe(false);
   });
+  it('locks previews while asking without passing the tap to the game or pausing setup', () => {
+    const { strip, down, tap, input, items, game, snapshot, ghost, c } = setup();
+    tap(148);
+    strip.update(items, false, 100, 40, 48, true);
+    expect(down()).toBe(false);
+    expect(down(148)).toBe(false);
+    expect(strip.step(0.04)).toBe(false);
+    strip.effects(c);
+    expect(game.down).not.toHaveBeenCalled();
+    expect(snapshot).not.toHaveBeenCalled();
+    expect(items[1].onPreview).toHaveBeenCalledTimes(1);
+    strip.update(items, false, 100, 40, 48);
+    down();
+    strip.update(items, false, 100, 40, 48, true);
+    input.up(false);
+    strip.effects(c);
+    expect(ghost).not.toHaveBeenCalled();
+    strip.update(items, false, 100, 40, 48);
+    tap();
+    strip.effects(c);
+    expect(ghost).toHaveBeenCalledOnce();
+  });
   it('discards cancelled taps and drags between icons', () => {
     const { strip, input, down, ghost, at, c } = setup();
     down();
