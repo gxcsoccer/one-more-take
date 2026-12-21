@@ -302,7 +302,7 @@ export class Hands {
     }
     switch (h.part) {
       case 'mouth':
-        if (m.eaten < m.mouth.level.soft) m.chew();
+        if (m.eaten < m.mouth.soft) m.chew();
         break;
       case 'stomach':
         m.slosh();
@@ -412,7 +412,7 @@ export class Hands {
           if (!m.mouth.ready) f.reject(at, 'teeth');
           else if (m.swallowingNow) f.choose('gullet', false);
         } else if (!h.did) {
-          if (m.eaten < m.mouth.level.soft) m.chew();
+          if (m.eaten < m.mouth.soft) m.chew();
           else f.sound('chomp');
         }
         break;

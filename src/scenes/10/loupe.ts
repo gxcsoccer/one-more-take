@@ -182,7 +182,6 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
   const xs = origins.map((c) => c.position.x);
   const leftovers = remnant(model, load);
   const centres = cores(model);
-  const riding = Array.from({ length: water ? 7 : 0 }, () => bit(model, load, 'grain'));
   const inside = node(model, water ? 'Entry' : 'Inside').position;
   const through = node(model, 'Through').position,
     blood = node(model, 'Blood').position;
@@ -231,8 +230,7 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
         leftovers.food.scale.setScalar(0.97 * ease((split - 0.2) / 0.66) * (1 - going));
       }
     }
-    // The dry centres survive the juice. Grains that never crossed
-    // the thin wall ride on the same remnant into the wider tube.
+    // Only undigested centres travel on with the crumbs.
     centres.forEach((piece, i) => {
       piece.visible = on && i < m.cores;
       if (!piece.visible) return;
@@ -244,13 +242,6 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
       piece.position.y += water ? -0.23 : 0.22;
       piece.rotation.z = side * 0.38 + 0.18 * Math.sin(3 * t + i);
       piece.scale.setScalar((1 - going) * (water ? 0.74 - 0.29 * dry : 0.89 - 0.22 * split));
-    });
-    riding.forEach((dot, i) => {
-      dot.visible = on && i < m.loose;
-      if (!dot.visible) return;
-      const centre = i - (m.loose - 1) / 2;
-      dot.position.copy(leftovers.food.position).add(v(centre * 0.74, -0.69 + 0.05 * Math.cos(t * 4 + i), 1.38));
-      dot.scale.setScalar(0.352 * (1 - going));
     });
     dots.forEach((dot, i) => {
       const q = tube?.particles[i];
@@ -273,16 +264,12 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
       );
       dot.rotation.z = Math.sin(i + t * 3) * 0.24;
       dot.scale.setScalar((water ? 0.49 : 0.58 + (i % 3) * 0.021) * ease((split - 0.24) / 0.71) * (1 - going));
-      if (!water && !q.pass && going > 0) {
-        const centre = i - m.small.count - (m.loose - 1) / 2;
-        const spot = leftovers.food.position.clone().add(v(centre * 0.74, -0.69, 1.38));
-        dot.position.lerp(spot, ease(going * 2.42));
-        dot.scale.setScalar((0.58 - 0.23 * ease(going * 2.42)) * (1 - ease((going - 0.87) / 0.13)));
-      }
     });
     if (!water && tube && f.deliveryAge > 0) {
       dots.forEach((dot, i) => {
-        if (!tube.particles[i]?.pass?.entered) return;
+        // Follow the photographed grains. Later arrivals stay visible in
+        // the vessel until the remaining food moves on.
+        if (i >= (f.shot?.grains ?? 0) || !tube.particles[i]?.pass?.entered) return;
         const travel = ease((f.deliveryAge - 0.085 * i) / 1.65);
         dot.position.x = mix(dot.position.x, 6.32, travel);
         dot.scale.multiplyScalar(1 - ease((travel - 0.88) / 0.12));

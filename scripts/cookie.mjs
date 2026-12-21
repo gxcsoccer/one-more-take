@@ -174,13 +174,16 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await wait(() => window.__omt.stage.proof);
   assert.equal(await omt('o.pose.gold'), 1);
   assert.equal(await omt('o.stage.cores'), 2);
-  assert.equal(await omt('o.stage.loose'), 4);
+  // The shutter can capture the very first crossing.
   await picture('cookie-gold');
   await tap('shutter');
   await mode('flash');
   await after(6.15);
   assert.equal(await omt('o.stage.part'), 'small');
-  assert.equal(await omt('o.stage.loose'), 4);
+  assert.equal(await omt('o.stage.loose'), 0);
+  assert.equal(await omt('o.stage.cores'), 2);
+  assert.equal(await omt('o.stage.shot.grains'), 1);
+  assert.equal(await omt('o.pose.gold'), 5);
   assert(await omt('o.stage.waitingPrint'));
   await picture('cookie-delivery');
   await print();
@@ -197,7 +200,8 @@ export async function cookie({ page, root, shot, omt, drag }) {
   assert.equal(await omt('o.stage.photos'), 1);
   assert.equal(await omt('o.saved.prints[0].image'), gold);
   assert.equal(await omt('o.stage.slot'), 0);
-  assert.equal(await omt('o.stage.loose'), 4);
+  assert.equal(await omt('o.stage.loose'), 0);
+  assert.equal(await omt('o.stage.cores'), 2);
   await clapper();
   await part('large');
   await after(0.63);
@@ -213,7 +217,8 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await mode('second');
   assert.equal(await omt('o.saved.prints[0].image'), gold);
   assert.equal(await omt('o.stage.slot'), 0);
-  assert.equal(await omt('o.stage.loose'), 4);
+  assert.equal(await omt('o.stage.loose'), 0);
+  assert.equal(await omt('o.stage.cores'), 2);
   assert.equal(await omt('o.stage.photos'), 1);
   await clapper();
   await part('large');
@@ -236,6 +241,7 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await picture('cookie-dry');
   await tap('shutter');
   await wait(() => window.__omt.stage.done);
+  assert.equal(await omt('o.stage.loose'), 0);
   await print();
   assert.equal(await page.locator('.cookie-prints strong').count(), 0);
   assert.equal(await page.locator('.cookie-pair').count(), 2);

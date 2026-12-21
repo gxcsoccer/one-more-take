@@ -15,7 +15,7 @@ export interface Save {
   takes: number;
   pins: Pins;
   tilted?: Pins;
-  // Crossings started by hand before the shutter can finish during the flash.
+  // Older saves recorded a partial stroke. It cannot limit absorption.
   crossed?: number;
   first?: Pins;
   burped: boolean;
@@ -143,8 +143,8 @@ export function save(s: Save, f: Film, prints: Print[]) {
   }
   s.prints = s.reel === 'page' || s.reel === 'second' ? prints.slice() : [];
   if (s.wave === 1 && s.reel === 'page' && f.firstPhoto) {
-    s.chews = f.food.chain.wet;
-    s.crossed = f.need === 'small' ? f.food.pressing : f.food.chain.gold;
+    s.chews = f.food.eaten;
+    delete s.crossed;
   }
   book.write(structuredClone(s));
 }
@@ -161,7 +161,7 @@ export function restore(s: Save, f: Film) {
     // Both a reload during the good flash and a water retake park here.
     const gold = f.roll.find((p) => p.brief === 'gold' && p.hit)!;
     f.slot = gold.slot === 1 ? 0 : 1;
-    f.food = closeUp('large', f.sound, s.chews, s.crossed ?? gold.grains);
+    f.food = closeUp('large', f.sound, s.chews);
     f.choose('large', false);
   }
   if (s.reel !== 'toy') f.touch();

@@ -56,7 +56,7 @@ export function puppet(stage: Stage, load: Load) {
   const offer = between(actor, node(parts[0], 'Offer'));
   const bolus = bite(actor, load);
   const debris = Array.from({ length: 7 }, () => bit(actor, load, 'crumb'));
-  const specks = Array.from({ length: 8 }, () => bit(actor, load, 'grain'));
+  const specks = Array.from({ length: 7 }, () => bit(actor, load, 'grain'));
   const drips = Array.from({ length: 5 }, () => bit(actor, load, 'drop'));
   const dry = remnant(actor, load);
   const marker = joint(actor);
@@ -107,7 +107,7 @@ export function puppet(stage: Stage, load: Load) {
     const throat = active === 'gullet';
     pinches.forEach((p, i) => {
       const phase = [0.14, 0.311, 0.477][i];
-      const band = throat ? g.tightness(g.level.start + phase * (g.level.exit - g.level.start)) : 0;
+      const band = throat ? g.tightness(phase) : 0;
       p.scale.x = 1 - 0.39 * band - 0.2 * f.wobble('gullet') - 0.21 * m.back;
       p.scale.y = 1 + 0.19 * band + 0.12 * m.hiccup;
     });
@@ -209,21 +209,12 @@ export function puppet(stage: Stage, load: Load) {
       );
     }
     specks.forEach((b, i) => {
-      const particle = thin || thick ? m.small.particles[i] : undefined;
-      if (thick && particle && !particle.pass) {
-        b.visible = dry.food.visible && !m.ended;
-        b.position.copy(dry.food.position).add(v((i - 3) * 0.52, -0.62 + 0.15 * Math.cos(i * 3), 1.23));
-        b.scale.setScalar(0.35);
-        return;
-      }
+      const particle = thin ? m.small.particles[i] : undefined;
       b.visible = !!particle && m.split > 0.23;
       if (!particle || !b.visible) return;
       const degree = m.transit(particle);
       b.position.copy(path(3, m.flow + 0.029 * (i - 2)));
       b.position.z += 0.83;
-      if (!particle.pass && m.flush > 0) {
-        b.position.lerp(marker.position.clone().add(v((i - 3) * 0.52, -0.62, 1.23)), ease(m.flush * 2));
-      }
       if (particle.pass) {
         b.position.x += Math.cos(i * 4) * degree * 1.18;
         b.position.y += degree * 1.57;

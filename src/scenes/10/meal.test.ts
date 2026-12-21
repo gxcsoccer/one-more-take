@@ -198,7 +198,7 @@ describe('The biscuit on a string', () => {
     wait(m, 4);
     expect(m.ended).toBe(true);
   });
-  it.each([4, 5, 6])('keeps the dull cores and all uncrossed grains after %i chews', (chews) => {
+  it.each([4, 5, 6])('absorbs all the gold and passes only undigested cores and crumbs after %i chews', (chews) => {
     const m = new Meal();
     through(m, 'small', chews - 4);
     expect(m.cores).toBe(6 - chews);
@@ -208,8 +208,23 @@ describe('The biscuit on a string', () => {
     expect(m.small.count).toBe(1);
     expect(m.loose).toBe(chews);
     expect(m.continue()).toBe(true);
-    wait(m, 3.1);
-    expect([m.part, m.chain.gold, m.loose, m.cores]).toEqual(['large', 1, chews, 6 - chews]);
+    expect(m.continue()).toBe(false);
+    expect(m.inTransit).toBe(true);
+    wait(m, 1);
+    expect(m.loose).toBeGreaterThan(0);
+    expect(m.flush).toBe(0);
+    for (let i = 0; i < 8 / dt && m.part === 'small'; i++) {
+      m.step();
+      if (m.loose) expect(m.flush).toBe(0);
+    }
+    expect([m.part, m.small.count, m.loose, m.cores]).toEqual(['large', chews + 1, 0, 6 - chews]);
+    expect(m.small.particles.every((q) => q.pass?.entered)).toBe(true);
+    m.brush(5);
+    wait(m, 5);
+    expect(m.wrap()).toBe(true);
+    wait(m, 4);
+    expect(m.ended).toBe(true);
+    expect([m.loose, m.cores]).toEqual([0, 6 - chews]);
   });
   it('carries missed drops with a fast parcel without resetting or counting them as absorbed', () => {
     const m = new Meal();
@@ -236,8 +251,8 @@ describe('The biscuit on a string', () => {
     const m = new Meal();
     through(m, 'large', 2);
     expect(m.small.total).toBe(7);
-    expect(m.chain.wet).toBe(6);
-    expect(m.chain.gold).toBe(7);
+    expect(m.mouth.wet).toBe(6);
+    expect(m.small.count).toBe(7);
     expect(m.large.count).toBe(0);
     wait(m, 11);
     expect(m.large.count).toBe(0);

@@ -30,8 +30,8 @@ export function closeUp(part: Part, sound?: Play, chews = 4, gold = 0) {
     }
     m.pour();
     wait(2.65);
-    if (gold || part === 'large') {
-      m.brush(gold || m.small.total);
+    if (part === 'large' || gold) {
+      m.brush(part === 'large' ? m.small.total : gold);
       wait(7.8);
     }
   }

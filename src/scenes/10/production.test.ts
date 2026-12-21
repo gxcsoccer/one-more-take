@@ -85,8 +85,9 @@ describe('The working inserts and the two negatives', () => {
       f = resume(s, f, [first]);
       expect(f.mode).toBe('second');
       expect(f.food.small.total).toBe(chews + 1);
-      expect(f.food.chain.gold).toBe(1);
-      expect(f.food.loose).toBe(chews);
+      expect(f.food.small.count).toBe(chews + 1);
+      expect(f.food.loose).toBe(0);
+      expect(f.food.cores).toBe(6 - chews);
       expect(f.need).toBe('large');
       expect(s.prints[0].grains).toBe(1);
       expect(s.prints[0].image).toBe(image);
@@ -102,9 +103,10 @@ describe('The working inserts and the two negatives', () => {
       f.dismiss();
       expect([f.mode, f.wave, f.need, f.exposures]).toEqual(['second', 2, 'large', 1]);
       f = resume(s, f, [first]);
-      expect(f.food.loose).toBe(chews);
-      expect(f.food.chain.gold).toBe(1);
-      expect([s.bites, s.wave, done(s), f.food.left, f.food.chain.wet]).toEqual([1, 2, 1, 5, chews]);
+      expect(f.food.loose).toBe(0);
+      expect(f.food.cores).toBe(6 - chews);
+      expect(f.food.small.count).toBe(chews + 1);
+      expect([s.bites, s.wave, done(s), f.food.left, f.food.eaten]).toEqual([1, 2, 1, 5, chews]);
       expect(f.action()).toBe(true);
       expect(f.food.part).toBe('large');
       expect(f.roll[0]).toMatchObject({ grains: 1, hit: true });

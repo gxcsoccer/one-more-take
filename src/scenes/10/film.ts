@@ -188,7 +188,10 @@ export class Film {
     if (this.mode !== 'flash') return false;
     if (this.waste) return this.age >= 5.62;
     if (this.firstPhoto)
-      return this.age >= 5.44 && (this.need === 'large' || this.food.readyToPass || this.food.onWayOut);
+      return (
+        this.age >= 5.44 &&
+        (this.need === 'large' || (this.food.readyToPass && !this.food.loose) || this.food.onWayOut)
+      );
     if (this.wave === 2 && this.won) return this.food.ended && this.food.since >= 1.94;
     return this.age >= 0.88;
   }
@@ -290,7 +293,7 @@ export class Film {
       const gold = this.roll.find((p) => p.brief === 'gold' && p.hit)!;
       this.roll = [{ ...gold, number: 1 }];
       this.slot = gold.slot === 1 ? 0 : 1;
-      if (this.wave === 2) this.food = closeUp('large', this.sound, this.food.chain.wet, this.food.chain.gold);
+      if (this.wave === 2) this.food = closeUp('large', this.sound, this.food.eaten);
       this.choose('large', false);
       this.wave = 2;
       this.shot = undefined;
@@ -355,6 +358,9 @@ export class Film {
     if (!this.frozen || !this.shot) return;
     this.frozen = false;
     this.snap = this.time;
+    // Expose first. The negative records only the grains already in
+    // the blood. The live bite keeps digesting while the duck delivers it.
+    if (this.firstPhoto) this.food.brush(this.food.loose);
     if (this.mode !== 'auto') this.finishShot();
     else if (!this.shot.hit) this.sound('quack');
   }
@@ -395,8 +401,7 @@ export class Film {
           this.duck = this.time;
         } else this.sound('wind');
       }
-      // A picture never sweeps up the rest of the food. Finish only
-      // strokes the child made. Tapping the print sends the wet parcel on.
+      // The child still decides when to carry the undigested food on.
       if (this.firstPhoto && this.need === 'small') {
         if (this.askedForPrint && this.printReady && this.food.readyToPass) this.food.continue();
         this.food.step();

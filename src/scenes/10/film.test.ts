@@ -223,10 +223,11 @@ describe('Two briefs, two plates and one bite', () => {
     advance(f, 23);
     expect(f.mode).toBe('flash');
     expect(f.food.part).toBe('small');
-    expect(f.food.small.count).toBe(1);
+    expect(f.shot?.grains).toBe(1);
+    expect(f.food.small.count).toBe(5);
     f.openPrint();
     advance(f, 3);
-    expect(f.food.loose).toBe(4);
+    expect(f.food.loose).toBe(0);
     expect(f.mode).toBe('page');
     f.dismiss();
     expect(f.mode).toBe('second');
