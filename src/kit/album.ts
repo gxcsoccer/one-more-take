@@ -1,27 +1,56 @@
 import { lang, t } from '../i18n';
 import { base, manifest } from './manifest';
 import { photoKey } from './save';
+import { gallery } from './gallery';
 
-/** Keep at most three small local prints, outside the progress/evidence budget.
- * A previous shoot can never lend a print to the current one. */
+function restore(images: string[], saved: unknown) {
+  if (!Array.isArray(saved)) return;
+  saved.slice(0, images.length).forEach((s: unknown, i: number) => {
+    if (typeof s === 'string' && s.length < 120000 && /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(s)) images[i] = s;
+  });
+}
+
+/** Three interview prints and up to three stills from the shoot share one
+ * optional storage key. Dropping the album frees both for a checkpoint. */
 export class Album {
   readonly prints = ['', '', ''];
+  readonly takes = ['', '', ''];
   private key: string;
   constructor(level: string, private run: number, readonly backLabel = 'press.back') {
     this.key = photoKey(level);
     try {
       const saved = JSON.parse(localStorage.getItem(this.key) ?? 'null');
-      if (saved?.run !== run || !Array.isArray(saved.prints)) return;
-      saved.prints.slice(0, 3).forEach((s: unknown, i: number) => {
-        if (typeof s === 'string' && s.length < 120000 && /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(s)) this.prints[i] = s;
-      });
+      if (saved?.run !== run) return;
+      restore(this.prints, saved.prints);
+      restore(this.takes, saved.takes);
     } catch { /* The current tab can still collect prints. */ }
   }
 
-  add(i: number, image: string) {
-    this.prints[i] = image;
-    try { localStorage.setItem(this.key, JSON.stringify({ run: this.run, prints: this.prints })); }
+  add(i: number, image: string, strip: 'prints' | 'takes' = 'prints') {
+    if (!Number.isInteger(i) || i < 0 || i >= this[strip].length) return;
+    this[strip][i] = image;
+    const takes = this.takes.some(Boolean) ? this.takes : undefined;
+    try { localStorage.setItem(this.key, JSON.stringify({ run: this.run, prints: this.prints, takes })); }
     catch { /* Photos are optional and never block a checkpoint. */ }
+  }
+
+  mount(sheet: HTMLElement, captions: readonly string[]) {
+    if (this.takes.some(Boolean)) {
+      const row = document.createElement('div');
+      row.className = 'contact-prints';
+      this.takes.forEach((src, i) => {
+        if (!src) return;
+        const figure = document.createElement('figure'), picture = new Image();
+        picture.src = src;
+        picture.alt = captions[i] || t('press.photo', { n: i + 1 });
+        const caption = document.createElement('figcaption');
+        caption.textContent = picture.alt;
+        figure.append(picture, caption);
+        row.append(figure);
+      });
+      sheet.querySelector('.wrap-lead > div')!.append(row);
+    }
+    gallery(sheet);
   }
 
   /** Both stock and fallback use the artist's 1536 × 1152 template. */
@@ -36,7 +65,7 @@ export class Album {
       if (!src) return;
       const img = new Image();
       img.src = src;
-      img.alt = t('press.photo', { n: i + 1 });
+      img.alt = captions[i] || t('press.photo', { n: i + 1 });
       img.style.left = (64 + 480 * i) / 1536 * 100 + '%';
       const fact = document.createElement('span');
       fact.className = 'photo-fact';
@@ -54,7 +83,9 @@ export class Album {
       zoom.setAttribute('aria-label', t(on ? this.backLabel : 'press.read'));
       zoom.textContent = on ? '×' : '↗';
     };
-    zoom.onclick = () => enlarge(!page.classList.contains('reading'));
+    page.onclick = e => {
+      if (!(e.target instanceof HTMLImageElement)) enlarge(!page.classList.contains('reading'));
+    };
     enlarge(reading);
     page.append(line, zoom);
     const key = 'newspaper-' + lang;
