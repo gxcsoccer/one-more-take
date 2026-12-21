@@ -77,6 +77,16 @@ export function focusProps(parent: T.Group, glass: T.Group) {
     new T.Vector3(0.91, -1.11, 0.47)
   );
   frown.add(new T.Mesh(new T.TubeGeometry(mouth, 16, 0.156, 7), ink));
+  const tick = group(parent);
+  oval(tick, brass, 0, 0, 0, 2.28, 2.28, 0.24);
+  const green = new T.MeshBasicMaterial({ color: 0x086456, toneMapped: false });
+  const ivory = new T.MeshBasicMaterial({ color: 0xfff9cc, toneMapped: false });
+  oval(tick, green, 0, 0, 0.22, 2.07, 2.07, 0.19);
+  const check = [new T.Vector3(-1.14, 0, 0.48), new T.Vector3(-0.34, -0.84, 0.48), new T.Vector3(1.19, 0.99, 0.48)];
+  for (const [i, q] of check.entries()) {
+    oval(tick, ivory, q.x, q.y, q.z, 0.24, 0.24, 0.24);
+    if (i > 0) tick.add(new T.Mesh(new T.TubeGeometry(new T.LineCurve3(check[i - 1], q), 1, 0.24, 10), ivory));
+  }
   const picks = [1, 2].map((index) => {
     const rim = group(parent);
     const edge = hoop(rim, brass, 0, 0, 0, 2.92, 0.112);
@@ -124,12 +134,19 @@ export function focusProps(parent: T.Group, glass: T.Group) {
       frown.position.x += dry.x > 0 ? 3.85 : -3.85;
       frown.position.y += 3.72;
     }
+    tick.visible = replay && !!proof?.showingWin;
+    if (tick.visible) {
+      const wet = c.plant.water[2];
+      tick.position.copy(soil(wet, 8.6));
+      tick.position.x += wet.x > 0 ? 3.85 : -3.85;
+      tick.position.y += 3.72;
+    }
     lens.visible = !!inspect || !!replay;
     if (lens.visible) {
       let focus = inspect ?? stem({ x: 0, y: -38 }, 3);
       if (!inspect && proof) {
-        const w = c.plant.water[proof.current ?? 2];
-        const age = proof.current ? proof.elapsed : proof.correct ? Math.max(0, c.time - c.drank) : 0;
+        const w = c.plant.water[proof.showing ?? 2];
+        const age = proof.elapsed;
         const p = c.plant;
         const through = stem(world(p, along(p.shoots[0].path, 45)), 3);
         const tip = stem(world(p, p.leaves[0].joint), 3);
@@ -154,7 +171,7 @@ export function focusProps(parent: T.Group, glass: T.Group) {
       lens.scale.setScalar((inspect ? 0.84 : 0.94) * (c.shot >= 0 && !inspect ? 1 - smooth(c.shot / 0.2) : 1));
     }
     for (const { rim, index, light } of picks) {
-      rim.visible = c.testing && (proof?.choosing || proof?.current === index || proof?.queued === index);
+      rim.visible = c.testing && (proof?.choosing || proof?.showing === index || proof?.queued === index);
       if (!rim.visible) continue;
       rim.position.copy(soil(c.plant.water[index], 0.73));
       const f = 1 + 0.066 * Math.cos(t * 4.3);
@@ -164,7 +181,7 @@ export function focusProps(parent: T.Group, glass: T.Group) {
           ? 0xff7137
           : proof?.queued === index
             ? 0xff9728
-            : proof?.current
+            : proof?.showing
               ? 0x78e6ff
               : 0xfff5af
       );

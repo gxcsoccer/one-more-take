@@ -123,9 +123,14 @@ describe('The same actor from one scene change to the next', () => {
     expect(c.plant.leaves[1].open).toBe(0);
     expect(h.demand).toBe(1);
     run(c, 3.17);
+    expect(c.plant.water[3].stock).toBe(0);
+    expect(h.dryAge(3)).toBeGreaterThan(2.35);
     expect(h.detail).toBe(1);
     expect(h.loss(1)).toBe(0);
-    run(c, 2.07);
+    run(c, 0.7);
+    expect(h.dryAge(3)).toBeGreaterThan(3);
+    expect(h.detail).toBe(1);
+    run(c, 1.37);
     expect(h.detail).toBe(0);
     expect(h.fan).toBeGreaterThan(0);
     expect(c.demo?.part).toBe('fold');

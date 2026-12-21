@@ -182,7 +182,12 @@ export function sap(
     }
     left(flag, tagged && mark.well.x >= 0);
     right(flag, tagged && mark.well.x < 0);
-    pockets.forEach(({ pool }) => (pool.visible = false));
+    // The comparison uses three pockets. Clear the fourth pocket's
+    // airborne drops as well when the camera cuts to the fork.
+    pockets.forEach(({ pool, steam }) => {
+      pool.visible = false;
+      for (const bead of steam) bead.visible = false;
+    });
     breathe(c);
     const sun = sunlight(c);
     const shoot = p.shoots[0].path;

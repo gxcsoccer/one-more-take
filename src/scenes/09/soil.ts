@@ -103,6 +103,12 @@ export function earth(parent: T.Group) {
   );
   const map = clay();
   const patches = Array.from({ length: 4 }, () => plaque(parent, 0, 0, 0, 2.46, 2.46, map));
+  const ring = new T.TorusGeometry(1, 0.044, 6, 48);
+  const rims = Array.from({ length: 4 }, () => {
+    const rim = new T.Mesh(ring, new T.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false }));
+    parent.add(rim);
+    return rim;
+  });
   return (c: CloseUp, reduced: boolean) => {
     const p = c.plant;
     p.level.rocks.forEach((r, i) => {
@@ -114,6 +120,22 @@ export function earth(parent: T.Group) {
       (rocks[i] ??= quarry(parent, r, i))(r, jiggle, reduced, stopped);
     });
     for (let i = p.level.rocks.length; i < rocks.length; i++) rocks[i]({ ...c.clay, rx: 0 }, 0, reduced);
+    // Show the last blue rim turning to warm cracked clay. On the
+    // refill, keep the remaining deep spring beside it for comparison.
+    rims.forEach((rim, i) => {
+      const w = p.water[i];
+      rim.visible = false;
+      if (!c.heat || c.testing || c.exposure?.staging || c.photo !== undefined || !w) return;
+      const age = c.heat.dryAge(i);
+      if (age < -1.23 || age > 3.85 || (i === 2 && !w.route)) return;
+      const wet = w.stock > 0;
+      rim.visible = true;
+      rim.position.copy(soil(w, 1.42));
+      const pulse = reduced ? 1 : 1 + 0.08 * Math.sin(7 * age);
+      rim.scale.set(Math.max(2.32, w.rx * scale * 1.22) * pulse, Math.max(1.67, w.ry * 0.083) * pulse, 1);
+      rim.material.color.set(wet ? 0x85efff : 0xffbe63);
+      rim.material.opacity = smooth((age + 1.23) / 0.4) * (1 - smooth((age - 3.37) / 0.48));
+    });
     [c.clay, p.water[0], p.water[1], p.water[3]].forEach((q, i) => {
       const patch = patches[i];
       patch.visible = !!q && (!c.testing || i === 2);
@@ -123,8 +145,10 @@ export function earth(parent: T.Group) {
       const pool = p.water[i === 3 ? 3 : i - 1];
       patch.material.opacity = i === 0 ? 0.99 : 0.13 + 0.59 * (1 - pool.stock / pool.seconds);
       const visit = c.poolCue;
-      if (visit?.dry && q === visit.well) {
-        const f = reduced ? 1 : smooth(visit.age / 0.52);
+      const age = pool && c.heat && !c.testing ? c.heat.dryAge(i === 3 ? 3 : i - 1) : -1;
+      const touched = visit?.dry && q === visit.well;
+      if (touched || (age >= 0 && age < 3.85)) {
+        const f = reduced ? 1 : smooth((touched ? visit.age : age) / 0.52);
         patch.scale.multiplyScalar(0.67 + 0.65 * f);
         patch.material.opacity = 1;
         patch.position.z += 0.52;

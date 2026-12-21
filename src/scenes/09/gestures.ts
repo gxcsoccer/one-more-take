@@ -71,6 +71,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
       leaves: Point[];
       sun: Point;
       card: Point;
+      routes: Point[];
       kink: Point;
       slate: Point;
     }
@@ -84,7 +85,16 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
     const demo = c.demo;
     guide.clear();
     lead.hidden = trail.hidden = true;
-    if (demo) {
+    const pick = c.routeHint;
+    const tap = pick?.time ?? c.boardTap;
+    if (tap !== undefined) {
+      const t = tap;
+      const on = smooth((t - 0.19) / 0.51) * (1 - smooth((t - 1.08) / 0.4));
+      const alpha = smooth(t / 0.15) * (1 - smooth((t - 1.42) / 0.23));
+      const tip = pick ? marks.routes[pick.route - 1] : marks.slate;
+      const lift = reduced ? 0 : 0.049 * stage.renderer.domElement.clientHeight;
+      guide.point(tip, { x: tip.x, y: tip.y - lift }, 1 - on, alpha);
+    } else if (demo) {
       const a = reduced ? 1 : 0.78 + 0.22 * smooth(demo.age / 0.13) * (1 - smooth((demo.age - 3.58) / 0.23));
       const h = stage.renderer.domElement.clientHeight;
       const f = smooth((demo.age - 0.49) / 2.42);

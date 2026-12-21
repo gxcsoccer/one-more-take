@@ -45,7 +45,7 @@ export function pointAt(c: CloseUp) {
 export function demonstrationTarget(c: CloseUp) {
   if (c.heat) {
     if (c.heat.shaded) return 'shade';
-    if (c.heat.detail > 0) return;
+    if (c.cameraAnswer || c.heat.detail > 0 || c.heat.drained < 3.5) return;
     if (c.heat.invitation >= 0) return 'fold';
     if (!c.heat.plan && !c.heat.overdrawn && (c.heat.firstWilt < 4.72 || Math.floor(c.heat.age / 7.4) % 2 === 0))
       return 'root';

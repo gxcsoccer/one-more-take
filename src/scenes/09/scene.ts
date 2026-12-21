@@ -180,7 +180,7 @@ async function start() {
           if (i === 0) return soil(c.plant.water[1].contact ?? c.plant.water[1], 0.55);
           if (i === 1) return stem({ x: 2, y: -65 }, 1.1);
           if (i === 2) return leaves.vein(c.plant.leaves[0], 0.82);
-          return flower.root.position.clone();
+          return flower.petal();
         },
       });
     return press;
@@ -414,19 +414,18 @@ async function start() {
     const seeds = c.hungryPreview && peek > 0;
     const lens = rings ? centre(faceTip(p)) : seeds ? flower.root.position.clone() : focus;
     // Hold the whole glass in frame while the new intake answers.
-    const curl = live && !c.testing && !seeds && !c.preview && !c.poolCue ? (c.heat?.detail ?? 0) : 0;
+    const curl =
+      live && !c.testing && !c.cameraAnswer && !seeds && !c.preview && !c.poolCue ? (c.heat?.detail ?? 0) : 0;
     const close = reduced.matches ? Number(curl > 0.51) : curl;
-    const blade = close && c.heat ? stem(p.leaves[c.heat.example].joint) : undefined;
-    if (blade && c.heat) {
-      blade.x -= p.leaves[c.heat.example].side * 3.24;
-      blade.y += 0.91;
-    }
+    // Frame the change in the glass together with its effect on the
+    // leaves. In the tight leaf shot both old pools used to dry offscreen.
+    const glass = close ? soil({ x: 0, y: 42 }) : undefined;
     const interviewing = phase === 'quiz' || phase === 'wrap';
     stage.reframe((a) =>
       interviewing
         ? interviewView(a, centre(tip(c.plant.shoots[0].path)))
-        : blade
-          ? shot(a, close, blade, extra * (1 - close))
+        : glass
+          ? shot(a, 0.65 * close, glass, extra * (1 - close))
           : shot(a, Math.max(rings, peek, push * (c.night ? 0.85 : 1)), lens, extra * (1 - rings))
     );
     crewStand.visible = !interviewing;
@@ -660,6 +659,7 @@ async function start() {
             age: c.heat.age,
             detail: c.heat.detail,
             firstWilt: c.heat.firstWilt,
+            drained: Number.isFinite(c.heat.drained) ? c.heat.drained : undefined,
             example: c.heat.example,
             suggest: c.heat.suggest(p),
             shade: c.heat.shaded,
@@ -690,6 +690,8 @@ async function start() {
           proof: c.proof
             ? {
                 pick: c.proof.choosing,
+                hint: c.routeHint?.route,
+                verdict: c.proof.showingWin ? c.proof.verdict : undefined,
                 frown: c.proof.dryChoice,
                 elapsed: c.proof.elapsed,
                 current: c.proof.current,
@@ -739,6 +741,7 @@ async function start() {
           activeAudio: sound.active,
           print: print.rig.visible ? toScreen(print.rig) : null,
           printReady: print.settled,
+          boardTap: c.boardTap,
           marks: marks(),
         };
       },

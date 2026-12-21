@@ -62,8 +62,8 @@ export function coaching(parent: T.Group) {
     const droop = intro ? smooth((t - 1.71) / 0.86) * (1 - smooth((t - 3.2) / 0.67)) : 0;
     const check = c.active - c.checkedAt;
     const shrug =
-      c.day === 1 || c.hungryPreview ? 0 : smooth((check - 4.09) / 0.47) * (1 - smooth((check - 7.69) / 0.41));
-    const heat = c.testing || c.photo !== undefined ? -1 : (c.heat?.fan ?? -1);
+      c.day !== 2 || c.hungryPreview ? 0 : smooth((check - 4.09) / 0.47) * (1 - smooth((check - 7.69) / 0.41));
+    const heat = c.testing || c.cameraAnswer || c.photo !== undefined ? -1 : (c.heat?.fan ?? -1);
     const fan = smooth(heat / 0.29) * (1 - smooth((heat - 2.93) / 0.37));
     if (frame > 0) {
       wings[0](frame, at.set(9.85, 20.8 - 2.5 * droop, 23), 0.11, 0);

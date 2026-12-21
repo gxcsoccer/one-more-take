@@ -102,7 +102,9 @@ export class ShootDays {
     }
   }
   hang(c: CloseUp) {
+    if (c.heat && c.photo !== undefined && this.printed === c.day) c.printedAt ??= c.active;
     if (!this.change && this.advanceAfterPrint && this.printed === c.day) {
+      c.printedAt = undefined;
       this.advanceAfterPrint = false;
       this.change = { from: c.day, age: 0 };
     }

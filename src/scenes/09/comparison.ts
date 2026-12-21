@@ -42,7 +42,13 @@ export class MatchCut {
   correct = false;
   missed = false;
   private remaining = 0;
-  constructor(p: Plant, springRight = false) {
+  private chosenFrame?: Plant;
+  verdict = -1;
+  constructor(
+    p: Plant,
+    springRight = false,
+    private askedAt = 0
+  ) {
     this.live = structuredClone(p);
     release(this.live);
     this.negative = matchedProngs(negativeOf(p), springRight);
@@ -52,14 +58,32 @@ export class MatchCut {
   get dryChoice() {
     return this.choice === 1 && ((this.current === 1 && this.elapsed >= 1.29) || this.missed);
   }
+  get showingWin() {
+    return this.verdict >= 0 && !this.correct;
+  }
+  get showing() {
+    return this.showingWin ? this.choice : this.current;
+  }
   get choosing() {
-    return !this.current && !this.correct;
+    return !this.showing && !this.correct;
+  }
+  // A pair of taps in screen order, independent of where the spring
+  // was dealt. Alternate the leading side on successive demonstrations.
+  prompt(now: number, right: boolean) {
+    if (!this.choosing) return;
+    const age = now - this.askedAt;
+    const t = (age % 7.4) - (this.missed ? 3.15 : 1.87);
+    if (t < 0 || t >= (this.missed ? 1.72 : 3.44)) return;
+    const second = t >= 1.72;
+    const onRight = second !== (Math.floor(age / 7.4) % 2 === 1);
+    return { route: this.missed || onRight === right ? 2 : 1, time: t % 1.72 };
   }
   choose(route: Route) {
     if (!this.choosing) return;
     this.queued = undefined;
     this.choice = route;
     this.results = [];
+    this.chosenFrame = undefined;
     this.attempts++;
     this.missed = false;
     return this.start(route);
@@ -71,7 +95,13 @@ export class MatchCut {
     return fromNegative(this.negative, route);
   }
   // The lens runs each exposure for exactly the same 174 fixed steps.
-  tick(p: Plant, seconds: number) {
+  tick(p: Plant, seconds: number, now = 0) {
+    if (this.showingWin) {
+      this.verdict += seconds;
+      if (this.verdict < 3.2) return;
+      this.correct = true;
+      return structuredClone(this.live);
+    }
     if (!this.current) return;
     this.elapsed += seconds;
     this.remaining += seconds * 0.66;
@@ -87,13 +117,23 @@ export class MatchCut {
       fed: p.income >= 0,
       seconds: 174 * dt,
     });
-    if (this.results.length === 1) return this.start(this.current === 1 ? 2 : 1);
+    if (this.results.length === 1) {
+      // The second exposure has its own plant. Save the actual last
+      // frame of the prediction instead of running a third simulation.
+      this.chosenFrame = p;
+      return this.start(this.current === 1 ? 2 : 1);
+    }
     this.current = undefined;
     const [a, b] = this.results;
-    this.correct = a.reached && a.fed && !b.reached && !b.fed;
-    this.missed = !this.correct;
-    if (this.correct) this.queued = undefined;
-    return structuredClone(this.correct ? this.live : this.negative);
+    if (a.reached && a.fed && !b.reached && !b.fed) {
+      this.queued = undefined;
+      this.verdict = 0;
+      return this.chosenFrame;
+    }
+    this.chosenFrame = undefined;
+    this.missed = true;
+    this.askedAt = now;
+    return structuredClone(this.negative);
   }
 }
 
@@ -107,7 +147,7 @@ export function compareRoots(c: CloseUp, seconds: number) {
     c.clap = c.time;
     return false;
   }
-  const next = proof.tick(c.plant, seconds);
+  const next = proof.tick(c.plant, seconds, c.active);
   if (!next) return false;
   c.plant = next;
   if (proof.correct) {
@@ -133,7 +173,7 @@ export function directHeat(c: CloseUp, g: NonNullable<CloseUp['grip']>, springRi
   const shade = g.role === 'sun';
   if (g.moved && !shade && !(g.role === 'leaf' && dist(g.start, g.at) > 28)) return false;
   if (g.role === 'card' && c.predictionReady) {
-    c.proof = new MatchCut(c.plant, springRight);
+    c.proof = new MatchCut(c.plant, springRight, c.active);
     c.plant = structuredClone(c.proof.negative);
     c.payments.length = 0;
     c.clap = c.time;

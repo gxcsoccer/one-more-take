@@ -48,7 +48,7 @@ export class Heat extends Exposure {
   // curled blade after the roll, then ease back before offering another.
   get detail() {
     if (this.touched || this.shaded || this.staging || (this.closed && !this.demonstrated)) return 0;
-    return smooth((this.firstWilt + 1.65) / 0.88) * (1 - smooth((this.firstWilt - 3.84) / 0.86));
+    return smooth((this.firstWilt + 1.65) / 0.88) * (1 - smooth((this.firstWilt - 4.05) / 0.62));
   }
   get example() {
     return this.lowest;
@@ -68,7 +68,7 @@ export class Heat extends Exposure {
     return others[Math.floor(Math.max(0, this.firstWilt - releaseAt) / 7.4) % others.length];
   }
   get fan() {
-    if (this.shaded || this.staging || this.demand === 0 || this.firstWilt < 0) return -1;
+    if (this.shaded || this.staging || this.demand === 0 || this.firstWilt < 0 || this.drained < 3.5) return -1;
     if (this.firstWilt < releaseAt) return -1;
     if (this.invitation >= 0) return this.invitation;
     if (!this.overdrawn || this.demand <= 1) return -1;
@@ -85,6 +85,15 @@ export class Heat extends Exposure {
   private firstBud = -1;
   private length = 0;
   private stock = 0;
+  private shallowDry = -Infinity;
+  get drained() {
+    return this.age - this.shallowDry;
+  }
+  // Compare the two old wells with the drying blade. The refill has
+  // its own clock because a player can reach it at any time.
+  dryAge(index: number) {
+    return index === 0 ? this.firstWilt : index === 3 ? this.age - drought : this.drained;
+  }
   private wall = { x: 0, y: 0 };
   private near?: Intake;
   private deep?: Intake;
@@ -221,6 +230,7 @@ export class Heat extends Exposure {
   after(p: Plant, held: boolean) {
     this.connect(p, 1);
     this.connect(p, 2);
+    if (this.near && this.stock === 0 && this.shallowDry === -Infinity) this.shallowDry = this.age;
     p.water[1].stock = this.stock;
     p.store = Math.min(larder, p.store);
     if (!held && !this.staging) {

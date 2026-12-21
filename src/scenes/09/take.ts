@@ -214,6 +214,9 @@ export class CloseUp {
   get testing() {
     return !!this.proof && !this.proof.correct;
   }
+  get routeHint() {
+    if (!this.grip) return this.proof?.prompt(this.active, this.springRight);
+  }
   get dark() {
     return this.night?.dusk ?? 0;
   }
@@ -258,7 +261,7 @@ export class CloseUp {
   // loss over fifteen seconds, then unrolls one blade at a time.
   limp(i: number) {
     if (this.testing)
-      return this.proof?.current && this.plant.leaves[i].wet
+      return this.proof?.showing && this.plant.leaves[i].wet
         ? 1 - smooth((this.proof.elapsed - 1.7 - i * 0.35) / 1.85)
         : 1;
     if (this.parched !== undefined) return this.fall(i);
@@ -268,7 +271,7 @@ export class CloseUp {
   get sag() {
     if (this.night?.slump) return this.night.slump;
     if (this.testing)
-      return this.proof?.current && this.plant.leaves[0].wet ? 1 - smooth((this.proof.elapsed - 2.2) / 2.2) : 1;
+      return this.proof?.showing && this.plant.leaves[0].wet ? 1 - smooth((this.proof.elapsed - 2.2) / 2.2) : 1;
     const thirst =
       this.parched !== undefined
         ? smooth((this.dryAge - 5.6) / 9.4)
@@ -327,7 +330,13 @@ export class CloseUp {
     return !!this.night && !this.night.moonUp && this.active - this.railAt < 3.92;
   }
   private inspectSeeds = false;
-  private missing?: 'root' | 'leaf' | 'frame';
+  private missing?: 'root' | 'leaf' | 'frame' | 'shade' | 'card';
+  printedAt?: number;
+  get boardTap() {
+    if (!this.heat || this.photo === undefined || this.printedAt === undefined || this.grip) return;
+    const t = (this.active - this.printedAt - 3.15) % 7.4;
+    if (t >= 0 && t < 1.72 && this.active - this.printedAt >= 3.15) return t;
+  }
   get cameraAnswer() {
     if (this.active - this.checkedAt < 3 && !this.shootable && this.photo === undefined) return this.missing;
   }
@@ -336,7 +345,7 @@ export class CloseUp {
   }
   get preview() {
     // The photographer and the missing prop must both stay in view.
-    if (this.first || this.photo !== undefined || this.exposure?.staging || this.grip) return 0;
+    if (this.first || this.heat || this.photo !== undefined || this.exposure?.staging || this.grip) return 0;
     const age = this.active - this.checkedAt;
     return smooth((age - 0.28) / 0.4) * (1 - smooth((age - 3.87) / 0.47));
   }
@@ -867,6 +876,20 @@ export class CloseUp {
                 : this.needsLight || !this.canPose || this.inspectSeeds || !this.belowFrame
                   ? 'leaf'
                   : 'frame';
+            this.activity();
+          } else if (this.heat) {
+            // A portrait through the finder reads as a print. Keep the
+            // missing prop and the photographer together in the wide shot.
+            this.inspectSeeds = false;
+            this.missing = this.heat.shaded
+              ? 'shade'
+              : !this.heat.plan
+                ? 'root'
+                : this.heat.overdrawn || !this.heat.demand
+                  ? 'leaf'
+                  : this.predictionReady
+                    ? 'card'
+                    : 'leaf';
             this.activity();
           }
           if (this.needsWater) this.refuse('water');

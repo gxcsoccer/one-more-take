@@ -183,7 +183,10 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
       trigger.rotation.y = 0.74;
       trigger.scale.setScalar(1.61 + 0.15 * Math.sin(5 * t) - press * 0.28);
       const liftCard = c.predictionReady ? smooth((c.heat!.age - 6.04) / 0.95) : 0;
-      card.visible = liftCard > 0 && !c.heat?.detail && !lesson.busy && !c.heat?.overdrawn;
+      card.visible =
+        liftCard > 0 &&
+        !lesson.busy &&
+        (c.cameraAnswer === 'card' || (!c.cameraAnswer && !c.heat?.detail && !c.heat?.overdrawn && !c.heat?.shaded));
       card.position.set(16.6 - 6.47 * liftCard, 13.4 + 10.9 * liftCard + 0.29 * Math.sin(3 * t), 22.5);
       card.rotation.set(-0.13, -0.1, -0.12 - 0.39 * (1 - liftCard) + 0.04 * Math.sin(t * 2.8));
       card.scale.setScalar(0.19 + 0.81 * liftCard);
@@ -208,6 +211,11 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
       base.rotation.y += 0.82 * look - 0.28 * glance + 0.32 * inspect;
       base.rotation.z += 0.28 * lesson.frame - 0.41 * lesson.droop - 0.38 * inspect;
       base.rotation.z -= 0.44 * glance + 0.22 * (tap - look);
+      if (c.boardTap !== undefined && !reduced) {
+        const nod = Math.sin((c.boardTap / 1.72) * Math.PI);
+        base.rotation.y -= nod * 0.24;
+        base.rotation.z += nod * 0.23;
+      }
       base.position.x = 1 - 1.45 * glance - 0.89 * tap - 2.49 * inspect;
       const stretch = 0.043 * Math.sin(3.15 * t);
       base.position.y = 3.64 + (reduced ? 0 : 2.65 * jump + 1.05 * pose);
@@ -316,19 +324,25 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
         } else if (indicate) {
           const target =
             cueTarget === 'root'
-              ? soil(rootHint(c).from, 0.32)
-              : cueTarget === 'sun'
-                ? sunlight(c)
-                : cueTarget === 'moon'
-                  ? moonMark(c)
-                  : cueTarget === 'shade'
-                    ? sunlight(c)
-                    : cueTarget === 'leaf'
-                      ? vein(
-                          (answer ? undefined : c.plant.leaves.find((l) => l.lit && l.wet)) ?? c.plant.leaves[0],
-                          0.86
-                        )
-                      : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
+              ? soil(c.heat ? (c.heat.next(c.plant) ?? { x: 0, y: 24 }) : rootHint(c).from, 0.32)
+              : cueTarget === 'card'
+                ? card.position
+                : cueTarget === 'sun'
+                  ? sunlight(c)
+                  : cueTarget === 'moon'
+                    ? moonMark(c)
+                    : cueTarget === 'shade'
+                      ? sunlight(c)
+                      : cueTarget === 'leaf'
+                        ? vein(
+                            (answer
+                              ? c.heat
+                                ? c.plant.leaves[c.heat.suggest(c.plant)]
+                                : undefined
+                              : c.plant.leaves.find((l) => l.lit && l.wet)) ?? c.plant.leaves[0],
+                            0.86
+                          )
+                        : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
           // Sight above a low flower. Once its head is in the frame,
           // point below it instead of crossing the lit sockets.
           const elbowY = c.belowFrame ? 49.2 : 31.8;

@@ -266,6 +266,10 @@ export function star(parent: T.Group, flower: T.Group) {
   const look = new T.Vector2();
   return {
     root,
+    petal() {
+      // The pale petal just above the right edge of the seed disc.
+      return head.localToWorld(new T.Vector3(4.61, 1.39, 1.39));
+    },
     kernel(i: number) {
       const a = -Math.PI * (0.56 + (2 * (lunar ? moonPods[i] : i)) / 8);
       return head.localToWorld(new T.Vector3(Math.cos(a) * 3.35, Math.sin(a) * 3.35, 3.56));

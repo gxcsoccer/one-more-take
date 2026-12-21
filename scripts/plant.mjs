@@ -286,6 +286,11 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.ok(!dry.reached && !dry.fed && wet.reached && wet.fed);
   assert.equal(await omt('o.state.done'), 2);
   await tap((await marks()).routes[1]);
+  await wait('s.proof.verdict >= 0.1');
+  const win = await omt('o.state.proof');
+  assert.ok(!win.pick && !win.pass);
+  assert.deepEqual(win.results, [wet, dry]);
+  await shot('09-plant-wet-root');
   await wait('s.proof.pass && s.primed');
   assert.equal(await omt('o.state.shot'), -1);
   await prop('red');

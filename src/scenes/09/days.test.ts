@@ -540,6 +540,27 @@ describe('Two paths, one controlled take', () => {
       wait(c, 10);
       expect(c.proof?.negative).toBe(negative);
     }
+    // The second exposure finished on dry earth. Stay on the actual
+    // wet frame, even when a player holds or taps the other tip again.
+    expect(c.proof!.showingWin).toBe(true);
+    expect(c.proof!.showing).toBe(2);
+    expect(c.sag).toBe(0);
+    expect(c.plant.leaves[0].wet).toBe(true);
+    expect(c.plant.income).toBeGreaterThanOrEqual(0);
+    expect(c.ready).toBe(false);
+    const held = c.proof!.verdict;
+    const ticks = c.plant.ticks;
+    wait(c, 3.5, true);
+    expect(c.proof!.verdict).toBe(held);
+    choose(c, 1);
+    wait(c, 2.67);
+    expect(c.proof!.showingWin).toBe(true);
+    expect(c.proof!.verdict).toBeGreaterThan(3);
+    expect(c.plant.ticks).toBe(ticks);
+    expect(c.routeHint).toBeUndefined();
+    expect(c.proof!.choice).toBe(2);
+    expect(c.proof!.queued).toBeUndefined();
+    wait(c, 0.3);
     expect(c.proof!.correct).toBe(true);
     expect(c.plant.water[2].since).toBe(c.proof!.live.water[2].since);
     expect(c.ready).toBe(true);
@@ -560,12 +581,88 @@ describe('Two paths, one controlled take', () => {
     expect(c.shot).toBeGreaterThan(0);
     expect(c.plant.income).toBeGreaterThan(0);
   });
+  it.each([true, false])('shows both taps equally, regardless of the wet side (%s)', (right) => {
+    const c = new CloseUp(3, previousDay(), right);
+    wait(c, 7);
+    tap(c, 'card');
+    const clock = { time: c.active, idle: 0, progress() {} };
+    c.guide = clock;
+    const set = c.plant;
+    const first = right ? 1 : 2;
+    for (const [second, route] of [
+      [2.6, first],
+      [4.32, 3 - first],
+      [10, 3 - first],
+      [11.72, first],
+    ]) {
+      clock.time = 7 + second;
+      expect(c.routeHint?.route).toBe(route);
+      expect(c.routeHint?.time).toBeCloseTo(0.73, 1);
+      expect(c.proof!.attempts).toBe(0);
+      expect(c.plant).toBe(set);
+    }
+    choose(c, 1);
+    wait(c, 10);
+    expect(c.proof!.missed).toBe(true);
+    expect(c.routeHint).toBeUndefined();
+    clock.time += 4;
+    expect(c.routeHint?.route).toBe(2);
+    expect(c.proof!.dryChoice).toBe(true);
+    expect(c.proof!.attempts).toBe(1);
+  });
+  it('shows the missing noon prop for three seconds instead of framing a false print', () => {
+    const c = new CloseUp(3, previousDay());
+    wait(c, 8);
+    const early = (part: string) => {
+      tap(c, 'camera');
+      for (const n of [0, 1.25, 1.62]) {
+        wait(c, n);
+        expect(c.cameraAnswer).toBe(part);
+        expect(c.pointAt).toBe(part);
+        expect(c.preview).toBe(0);
+        expect(c.photo).toBeUndefined();
+      }
+      wait(c, 0.24);
+      expect(c.cameraAnswer).toBeUndefined();
+    };
+    early('root');
+    tap(c, 'sun');
+    early('shade');
+    tap(c, 'sun');
+    prong(c, 0);
+    prong(c, 1);
+    wait(c, 27);
+    expect(c.heat?.overdrawn).toBe(true);
+    early('leaf');
+    tap(c, 'leaf', -1);
+    wait(c, 7);
+    early('card');
+  });
+  it('shows a single tap only once the last picture has settled', () => {
+    const c = new CloseUp(3, previousDay());
+    c.photo = 0;
+    wait(c, 6);
+    expect(c.boardTap).toBeUndefined();
+    c.printedAt = c.active;
+    wait(c, 4);
+    expect(c.boardTap).toBeCloseTo(0.85);
+    c.down('slate', zero);
+    expect(c.boardTap).toBeUndefined();
+    c.up(true);
+    wait(c, 2);
+    expect(c.boardTap).toBeUndefined();
+    wait(c, 5.4);
+    expect(c.boardTap).toBeCloseTo(0.85);
+  });
   it('returns to the real fork even when the prediction is taken first', () => {
     const c = new CloseUp(3, previousDay());
     wait(c, 7);
     tap(c, 'card');
     choose(c, 2);
     wait(c, 12);
+    expect(c.proof?.showingWin).toBe(true);
+    expect(c.heat?.plan).toBe(false);
+    wait(c, 1.1);
     expect(c.proof?.correct).toBe(true);
     expect(c.heat?.plan).toBe(false);
     expect(c.ready).toBe(false);
@@ -614,6 +711,8 @@ describe('Two paths, one controlled take', () => {
     expect(c.proof!.choice).toBe(2);
     expect(c.proof!.queued).toBeUndefined();
     wait(c, 10);
+    expect(c.proof!.showingWin).toBe(true);
+    wait(c, 3);
     expect(c.proof!.correct).toBe(true);
     expect(c.proof!.results.map((x) => x.seconds)).toEqual([174 * dt, 174 * dt]);
     expect(c.shootable).toBe(false);
