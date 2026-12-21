@@ -8,7 +8,9 @@ import { intestine } from './absorption';
 import { Stomach } from '../../sim/body/stomach';
 import { chamber } from './stomach';
 import { gullet } from './gullet';
-import { levels } from './levels';
+import { levels, meal } from './levels';
+import { Journey } from '../../sim/body/journey';
+import { journey, returning } from './journey';
 import { mouth } from './digest';
 import { controls } from './display';
 import { Demonstration, guidance } from './demonstrate';
@@ -19,44 +21,76 @@ worldScene('body', levels.length, dt, async (initial, choose) => {
     hud = controls(art, choose),
     stomach = chamber(art),
     gut = intestine(art);
-  function create(id: number): Organ {
+  function create(id: number, trip?: Journey): Organ {
     const l = levels[id - 1];
     switch (l.region) {
       case 'mouth':
         return new Mouth(l);
       case 'gullet':
-        return new Gullet(l);
+        return new Gullet(l, !!trip);
       case 'stomach':
         return new Stomach(l);
       case 'small':
       case 'large':
-        return new Intestine(l, art.kit.paths);
+        return new Intestine(l, art.kit.paths, trip && l.region === 'small' ? trip.supply() : undefined);
     }
   }
+  // Only an automatic handoff carries a snapshot. Tab presses, replay
+  // and a reload at ?level=5 always start with fresh water practice.
+  let trip: Journey | undefined, pending: Journey | undefined, ready: Journey | undefined;
+  let loading = false,
+    retry = false,
+    ticket = 0;
   let game: Organ, guide: Demonstration | undefined, overlay: Brush | undefined;
   function draw(c: Brush, v: View, p: Organ) {
     field(c, v, p.level.region, p instanceof Gullet ? p.turn : 0);
     if (p instanceof Gullet) gullet(c, art, p);
     if (p instanceof Mouth) mouth(c, art, p);
     if (p instanceof Stomach) stomach(c, p);
-    if (p instanceof Intestine) gut(c, p);
+    if (p instanceof Intestine) {
+      gut(c, p);
+      returning(c, p);
+    }
+    if (trip) journey(c, trip, p);
   }
   return {
-    select: art.select,
+    async select(id) {
+      const inside = pending,
+        revision = ++ticket;
+      pending = undefined;
+      loading = true;
+      try {
+        if (!(await art.select(inside?.organ ?? id)) || revision !== ticket) return false;
+        ready = inside;
+        return true;
+      } catch {
+        if (revision === ticket && inside) retry = true;
+        return false;
+      } finally {
+        if (revision === ticket) loading = false;
+      }
+    },
     start(id, intro) {
-      game = create(id);
-      guide = intro ? new Demonstration(create(id)) : undefined;
+      trip = id === 5 ? (ready ?? new Journey(meal)) : undefined;
+      ready = undefined;
+      retry = false;
+      game = create(trip?.organ ?? id, trip);
+      guide = intro && !trip?.stage ? new Demonstration(create(id)) : undefined;
       overlay = undefined;
       hud.reset(id);
     },
     frame: () => ({ width: 1024, height: 768, inset: hud.height() }),
-    input: {
+    input: hud.input({
       pressed(held) {
         game.pressed = held;
       },
       down(p) {
         guide = undefined;
         overlay = undefined;
+        if (retry) {
+          retry = false;
+          return false;
+        }
         return game.down(p);
       },
       move(p) {
@@ -65,8 +99,9 @@ worldScene('body', levels.length, dt, async (initial, choose) => {
       up(cancel) {
         game.up(cancel);
       },
-    },
+    }),
     step() {
+      if (loading || hud.step()) return;
       if (guide) {
         guide.step();
         if (guide.done) {
@@ -76,7 +111,9 @@ worldScene('body', levels.length, dt, async (initial, choose) => {
       } else {
         const won = game.won;
         game.step();
-        if (!won && game.won) hud.remember(game);
+        if (!won && game.won) hud.remember(game, trip);
+        if (game instanceof Intestine && game.retried === game.age) hud.reset(game.level.id);
+        if (trip && !retry && (pending = trip.next(game))) choose(5);
       }
     },
     draw(c, v) {
@@ -93,8 +130,9 @@ worldScene('body', levels.length, dt, async (initial, choose) => {
         c.restore();
       } else draw(c, v, guide?.model ?? game);
       guidance(c, art, game, guide);
-      hud.paint(c, game, v);
+      if (retry) art.draw(c, 'replay', 512, 384, 1.6);
+      hud.paint(c, game, v, trip);
     },
-    settled: () => !!game.won && game.age - game.won.at >= 2,
+    settled: () => (!trip || trip.last) && !!game.won && game.age - game.won.at >= 2,
   };
 });

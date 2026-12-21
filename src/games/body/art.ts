@@ -143,3 +143,43 @@ export function atlas(art: Art) {
     if (region === 'gullet') map(c, region, turn);
   };
 }
+
+export function droplet(c: Brush, x: number, y: number, size: number, ink: string) {
+  c.save();
+  c.translate(x, y);
+  c.scale(size / 10, size / 10);
+  c.beginPath();
+  c.moveTo(0, -11);
+  c.bezierCurveTo(-2, -7, -8, -2, -8, 3);
+  c.bezierCurveTo(-8, 12, 8, 12, 8, 3);
+  c.bezierCurveTo(8, -2, 2, -7, 0, -11);
+  c.fillStyle = ink;
+  c.fill();
+  arc(c, 0, 3, 5, '#fffce3b8', 1.6, 0.18, 0.29);
+  c.restore();
+}
+export function arrow(c: Brush, x: number, y: number, a: number, ink: string, span = 19) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  path(
+    c,
+    [
+      { x: -span / 2, y: 0 },
+      { x: span / 2, y: 0 },
+    ],
+    ink,
+    2.5
+  );
+  path(
+    c,
+    [
+      { x: span / 2 - 5, y: -5 },
+      { x: span / 2, y: 0 },
+      { x: span / 2 - 5, y: 5 },
+    ],
+    ink,
+    2.5
+  );
+  c.restore();
+}
