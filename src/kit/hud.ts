@@ -16,14 +16,6 @@ export function card(html: string) {
 }
 export const closeCard = () => { $('modal').hidden = true; };
 
-export function burst(big: string, sub: string) {
-  const el = $('burst');
-  el.hidden = true;
-  void el.offsetWidth;
-  $('burst-big').textContent = big;
-  $('burst-sub').textContent = sub;
-  el.hidden = false;
-}
 export const showScenes = () => { location.search = ''; };
 
 export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
