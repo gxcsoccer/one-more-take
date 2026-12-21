@@ -110,7 +110,6 @@ export interface Plant {
   idle: number;
   started: boolean;
   drag?: Drag;
-  wilted: boolean;
   wind: number;
   support: number;
   spread: { left: number; right: number; depth: number };
@@ -152,7 +151,6 @@ export function sprout(level: Level): Plant {
     age: 0,
     idle: 0,
     started: false,
-    wilted: false,
     wind: 0,
     support: 0.27,
     spread: { left: -11, right: 0, depth: 47 },
@@ -266,11 +264,23 @@ export function wetHeight(p: Plant) {
 export function free(p: Plant, joint: Node, side: number) {
   return !p.leaves.some((l) => l.side === side && dist(l.joint, joint) < 49);
 }
+// Count fully open, supplied leaves at the bloom. Losing one in a gust
+// or letting one droop is recoverable before the last flower opens.
+export function healthyLeaves(p: Plant) {
+  return p.leaves.filter((l) => l.open === 1 && l.wet && l.droop <= 0.76).length;
+}
+// Use the midpoint between the shallowest and deepest water on this hill.
+// The starter root has no contact gesture.
+export function deepWater(p: Plant) {
+  const depths = p.water.map((w) => w.y);
+  const middle = (Math.min(...depths) + Math.max(...depths)) / 2;
+  return p.water.find((w) => w.contact && w.y > middle);
+}
 export function scores(p: Plant): Stars {
   return [
     p.shoots.length === p.level.goals.length && p.shoots.every((s) => s.opened !== undefined),
-    !p.wilted,
-    p.store >= mark(p),
+    healthyLeaves(p) >= 2,
+    !!deepWater(p) && p.store >= mark(p),
   ];
 }
 
@@ -563,7 +573,6 @@ function supply(p: Plant) {
     leaf.open = Math.min(1, leaf.open + dt * 2.75);
     leaf.wet = wet >= leaf.joint.s;
     leaf.droop = clamp(leaf.droop + dt * (leaf.wet ? -1.8 : 0.48));
-    if (leaf.droop > 0.76) p.wilted = true;
     leaf.lit = lit(p, blade(p, leaf));
     leaf.shade = clamp(leaf.shade + ((leaf.lit ? -1 : 1) * dt) / 0.18);
     if (leaf.wet && leaf.lit && leaf.open >= 1) working++;

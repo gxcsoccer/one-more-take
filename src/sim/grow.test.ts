@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { example, finds } from '../games/grow/finds';
 import { demo } from '../games/grow/demo';
 import { levels } from '../games/grow/levels';
 import {
@@ -14,6 +15,8 @@ import {
   dist,
   dt,
   height,
+  healthyLeaves,
+  deepWater,
   inside,
   lit,
   move,
@@ -225,10 +228,13 @@ describe('pressure, light and recovery', () => {
     expect(p.store).toBeLessThan(balance);
     expect(p.leaves[0].made).toBe(made);
   });
-  it('dries, droops and recovers with a permanent record of the wilt', () => {
+  it('recovers both leaves and the leaf star after an earlier wilt', () => {
     const p = grow(2);
     drink(p);
     leaf(p);
+    leaf(p, 1);
+    wait(p, 0.8);
+    expect(scores(p)[1]).toBe(true);
     wait(p, 35);
     expect(p.water[0].stock).toBe(0);
     expect(p.leaves[0]).toMatchObject({ wet: false, droop: 1 });
@@ -240,7 +246,8 @@ describe('pressure, light and recovery', () => {
     drag(p, end(p), p.water[1]);
     wait(p, 3);
     expect(p.leaves[0]).toMatchObject({ wet: true, droop: 0 });
-    expect(scores(p)[1]).toBe(false);
+    expect(healthyLeaves(p)).toBe(2);
+    expect(scores(p)[1]).toBe(true);
   });
   it('warns for two and a half seconds and rehearses before the first costly gust', () => {
     const p = grow(4);
@@ -297,8 +304,13 @@ it.each(levels)('level $id can bloom with all three stars by dragging only', (le
   const n = level.id;
   if (n === 3) up(p, -170);
   leaf(p);
-  wait(p, 0.5);
-  if (n !== 3) leaf(p, 1);
+  wait(p, n === 3 ? 3.1 : 0.5);
+  leaf(p, 1);
+  if (n === 3) {
+    wait(p, 10);
+    drag(p, p.roots[0].path[10], { x: 153, y: 46 });
+    drag(p, tip(p.roots[1].path), p.water[1]);
+  }
   if ([2, 4, 5, 6].includes(n)) {
     wait(p, 9.45);
     if (n === 6) {
@@ -327,6 +339,7 @@ it.each(levels)('level $id can bloom with all three stars by dragging only', (le
     for (let j = 0; j < 80 && p.store < target; j++) wait(p, 0.5);
     up(p, Math.max(bud(p, s).y - 61, s.goal.y), s);
   }
+  expect(deepWater(p)?.contact).toBeDefined();
   expect(p.won?.stars).toEqual([true, true, true]);
   expect(p.time).toBeGreaterThan(55);
   expect(p.time).toBeLessThanOrEqual(120);
@@ -336,6 +349,64 @@ it.each(levels)('level $id can bloom with all three stars by dragging only', (le
   const at = p.time;
   wait(p, 10);
   expect(p.time).toBe(at);
+});
+
+describe('The two pictures and the live plant', () => {
+  it.each(levels)('shows both examples on separate plants in level $id', (l) => {
+    const p = sprout(l);
+    const original = structuredClone(p);
+    const pictures = finds(
+      p,
+      () => {},
+      () => () => {}
+    );
+    for (const sugar of [false, true]) {
+      const ghost = example(p, sugar);
+      for (let i = 0; i < 116; i++) ghost.tick();
+      const q = ghost.plant;
+      if (sugar) {
+        expect(q.income).toBeGreaterThan(0);
+        expect(q.store).toBeGreaterThanOrEqual(mark(p));
+      } else {
+        expect(deepWater(q)?.contact).toBeDefined();
+        expect(wetHeight(q)).toBeGreaterThan(0);
+      }
+      expect(pictures.map((f) => f.found)).toEqual([false, false]);
+      expect(p).toEqual(original);
+    }
+  });
+  it('can keep two healthy leaves and the sugar mark while missing the deeper water', () => {
+    const p = grow(1);
+    const pictures = finds(
+      p,
+      () => {},
+      () => () => {}
+    );
+    leaf(p);
+    for (const y of [-133, -191, -249, -307, -355]) {
+      wait(p, 20);
+      up(p, y);
+    }
+    expect(p.store).toBeGreaterThanOrEqual(mark(p));
+    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(pictures.map((x) => x.found)).toEqual([false, true]);
+  });
+  it('reaching a deep pocket is remembered, high initial sugar by itself earns no discovery', () => {
+    const p = grow(3),
+      pictures = finds(
+        p,
+        () => {},
+        () => () => {}
+      );
+    expect(pictures.map((f) => f.found)).toEqual([false, false]);
+    expect(pictures[1].progress).toBeGreaterThanOrEqual(1);
+    drag(p, end(p), { x: 153, y: 46 });
+    drag(p, end(p), p.water[1]);
+    expect(pictures[0].found).toBe(true);
+    wait(p, 90);
+    expect(p.water[1].stock).toBeLessThan(p.water[1].seconds * 0.2);
+    expect(pictures[0].found).toBe(true);
+  });
 });
 
 describe('Cold starts and recoveries', () => {
@@ -481,6 +552,7 @@ describe('Cold starts and recoveries', () => {
       expect(prev).toBeCloseTo(0);
       p.time = l.day + 1;
       expect(darkness(p)).toBe(1);
+      p.water.reduce((a, b) => (a.y > b.y ? a : b)).contact = { x: 0, y: 0 };
       p.store = mark(p) - 0.01;
       expect(scores(p)[2]).toBe(false);
       p.store = mark(p);
