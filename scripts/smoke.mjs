@@ -2,15 +2,12 @@
 // npm run smoke plays the whole lot. Pass one stable scene id to start with a fresh save.
 import { gameWait } from './game-time.mjs';
 import { chromium } from 'playwright-core';
-import { mail } from './mail.mjs';
-import { ice } from './ice.mjs';
 import { stunt } from './stunt.mjs';
-import { bath } from './bath.mjs';
 import { watchWords } from './words.mjs';
 import { createServer } from 'vite';
 import { mkdirSync } from 'node:fs';
 
-const plays = { bath, stunt, ice, mail };
+const plays = { stunt };
 const ids = Object.keys(plays);
 const [only, ...rest] = process.argv.slice(2);
 if (rest.length || (only !== undefined && !ids.includes(only))) throw new Error('Expected one of: ' + ids.join(', '));
@@ -26,9 +23,8 @@ const SOFT = !!process.env.CI || process.platform !== 'darwin', SLOW = SOFT ? 8 
 const gpu = SOFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu'];
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...gpu, '--ignore-gpu-blocklist'] });
 const root = server.resolvedUrls.local[0];
-// Each isolated job starts without its own save. Leave distinct entries in
-// earlier books so the existing cross-scene checks still catch a wipe.
-const earlier = only ? ids.slice(0, ids.indexOf(only)) : [];
+// Preserve the six retired saves when shooting the remaining stunt.
+const earlier = ['monster', 'blackout', 'wardrobe', 'bath', 'ice', 'mail'];
 const storageState = {
   cookies: [],
   origins: [{ origin: new URL(root).origin, localStorage: earlier.map(level => ({

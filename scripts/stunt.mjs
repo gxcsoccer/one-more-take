@@ -5,7 +5,7 @@ import { gameWait } from './game-time.mjs';
 // Never set the arrangement, the clock or the result through the probe.
 export async function stunt({ page, root, shot, phase, omt, drag }) {
   const game = gameWait(page);
-  const otherBooks = () => page.evaluate(() => ['bath', 'ice', 'mail']
+  const otherBooks = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath', 'ice', 'mail']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'stunt' && window.__omt.ready);
   const mode = want => game(name => window.__omt.mode === name, want);

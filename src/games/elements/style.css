@@ -1,0 +1,23 @@
+/* The final check belongs to the experiment. Keep a whole touch
+   target beside Home, outside the apparatus, on every level. */
+.world:is(.heat, .matter) #finish-experiment {
+  top: max(env(safe-area-inset-top), 10px);
+  right: calc(max(16px, env(safe-area-inset-right)) + 108px);
+}
+.world:is(.heat, .matter) #finish-experiment[hidden] {
+  display: none;
+}
+.world:is(.heat, .matter) #finish-experiment:active {
+  transform: scale(0.93);
+}
+@media (min-width: 976px) {
+  .world:is(.heat, .matter) nav.edge {
+    right: calc(max(16px, env(safe-area-inset-right)) + 166px);
+  }
+}
+@media (max-width: 520px) {
+  .world:is(.heat, .matter) #finish-experiment {
+    right: max(16px, env(safe-area-inset-right));
+    top: calc(max(env(safe-area-inset-top), 10px) + 54px);
+  }
+}

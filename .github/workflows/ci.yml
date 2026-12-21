@@ -44,10 +44,7 @@ jobs:
       matrix:
         # Twice the slowest successful job for each scene, rounded up to whole minutes.
         include:
-          - { scene: bath, minutes: 18 }
           - { scene: stunt, minutes: 35 }
-          - { scene: ice, minutes: 32 }
-          - { scene: mail, minutes: 19 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -94,6 +91,30 @@ jobs:
           path: qa-out/grow/
           if-no-files-found: error
 
+  elements:
+    name: Play ${{ matrix.world }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        world: [heat, matter]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - run: node scripts/elements.mjs ${{ matrix.world }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.world }}-playthrough
+          path: qa-out/${{ matrix.world }}/
+          if-no-files-found: error
+
   light:
     name: Play light
     runs-on: ubuntu-latest
@@ -117,7 +138,7 @@ jobs:
   # Keep the required check on failures and cancellations as well as success.
   smoke:
     name: Automated playthrough
-    needs: [scene, grow, light]
+    needs: [scene, grow, elements, light]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -126,6 +147,7 @@ jobs:
         run: |
           test "${{ needs.scene.result }}" = success
           test "${{ needs.grow.result }}" = success
+          test "${{ needs.elements.result }}" = success
           test "${{ needs.light.result }}" = success
 
   # Publishes main to GitHub Pages, so the latest build is always at one
