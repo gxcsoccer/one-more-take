@@ -30,7 +30,7 @@ export function interviewSet(stage: Stage, load: Load, music: Soundtrack) {
     foot = node(pin, 'Foot');
   const ring = mount(seat, load('gauge-ring'), 'Face'),
     bore = node(ring, 'Collar');
-  const tintPin = thermalTint(shaft),
+  const tintPin = thermalTint(shaft, true),
     tintRing = thermalTint(bore);
   const brasswork = brass(0xffc955, 0x793000);
   const plate = attach(metal, new T.Group(), 0, 4.65, 0.92);

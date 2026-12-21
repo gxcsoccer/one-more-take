@@ -267,12 +267,19 @@ export class Show {
     // concertina can deflate independently underneath the airborne duck.
     const t = game.jumpAge;
     p.excursion = p.pitch = p.jump = 0;
+    if (game.mode === 'attempt' && t < 0) {
+      const peek = beat(game.age / 0.96);
+      p.peck += 1.7 * peek;
+      p.look = 0.08 * peek;
+      p.dip = 1;
+    }
     if (game.jumping && t >= 0) {
       const out = clamp(t / leapTime),
         back = clamp((t - leapTime - recoil) / returnTime);
       const a = ease(out) * (1 - ease(back));
       const water = (t < leapTime ? game.blocker : game.obstacle) === 'lake';
-      p.excursion = a * (water ? 18.57 : 21.32);
+      const gap = 18.57 + game.s.ice * 6.13;
+      p.excursion = a * (water ? gap : 21.32);
       const arc = 4 * out * (1 - out) + 4 * back * (1 - back);
       p.jump = a * (rim - p.deck) + 4.27 * arc - (water ? 3.58 * a ** 6 : 0);
       p.pitch = (water ? 0.04 : -0.16) * a + 0.19 * Math.sin(out * Math.PI * 2) - 0.31 * Math.sin(back * Math.PI * 2);

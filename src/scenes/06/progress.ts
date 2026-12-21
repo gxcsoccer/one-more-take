@@ -1,5 +1,5 @@
 import { count, counts, inside, openBook } from '../../kit/save';
-import { isPlan, type Mark } from './storyboard';
+import { isPlan, type Mark, type Subject } from './storyboard';
 import type { Trick } from './rules';
 
 export const id = 'hat';
@@ -11,6 +11,7 @@ export interface Save {
   score: number;
   homeScore?: number;
   plan: Mark[];
+  failed?: Subject;
   takes: number;
   misses: number;
 }
@@ -23,6 +24,7 @@ export function decode(raw: unknown): Save | null {
   if (!s?.stats || typeof s.reel !== 'string' || !Object.hasOwn(progress, s.reel) || !count(s.run) || !s.run)
     return null;
   if (!isPlan(s.plan) || !count(s.score) || s.score > 12 || !count(s.takes) || !count(s.misses)) return null;
+  if (s.failed !== undefined && !s.plan.some((m) => m.part === s.failed)) return null;
   if (s.homeScore !== undefined && (!count(s.homeScore) || s.homeScore > 12)) return null;
   const a = s.stats;
   if (!inside(a.time, 0, 1e8) || ![a.shots, a.first, a.asked, a.right].every(count)) return null;
@@ -40,6 +42,7 @@ export const book = openBook(id, decode);
 export const status = () => book.checkpoint && { done: done(book.checkpoint), total: 3 };
 export function save(s: Save, g: Trick) {
   s.plan = g.board.marks.map((m) => ({ ...m }));
+  s.failed = g.board.failed;
   s.score = g.score;
   s.homeScore = g.homeScore;
   s.takes = g.takes;
@@ -51,6 +54,8 @@ export function restore(s: Save, g: Trick) {
   g.homeScore = s.homeScore ?? 0;
   g.takes = s.takes;
   g.misses = s.misses;
+
+  g.board.failed = s.failed;
   g.board.marks = s.plan.map((m) => ({ ...m }));
   switch (s.reel) {
     case 'toy':

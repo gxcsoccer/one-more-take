@@ -159,6 +159,7 @@ function transition() {
   if (mode === 'clear') s.reel = 'rehearsal';
   if (mode === 'ready') s.reel = game.wave === 2 ? 'homeTake' : 'take';
   if (game.running && shown === 'ready') {
+    show.roll();
     s.stats.shots++;
     const shot = game.wave === 2 ? 'return' : 'cross';
     const prior = book.forRun(s.run).filter((e) => e.shot === shot && e.kind === 'take').length;
@@ -306,6 +307,7 @@ Object.assign(window, {
         mode: game.mode,
         plan: game.board.marks.map((m) => ({ ...m })),
         entry: game.playback?.index,
+        failed: game.board.failed,
         takes: game.takes,
         wave: game.wave,
         leg: game.journey.leg,

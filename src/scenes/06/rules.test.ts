@@ -360,16 +360,57 @@ describe('The walk to the star box', () => {
       }
     }
     expect(intermediate).toBe(true);
-    expect(g.mode).toBe('ready');
+    expect(g.mode).toBe('take');
+    expect(g.running).toBe(true);
     expect(g.fall).toBe(0);
     expect(g.unlocked).toBeUndefined();
     expect(g.rang).toBeUndefined();
   });
 });
 describe('The clapper and the take', () => {
-  it('waits indefinitely and starts the clock on the clap alone', () => {
-    const g = ready(),
-      h = input(g);
+  it('accepts a sustained cold drag on the ring even while the claw fetches a bare key', () => {
+    const g = new Trick();
+    g.restart(2);
+    pass(g, 3.3);
+    const h = input(g);
+    g.contact('key', 1);
+    for (let k = 0; k < 278; k++) {
+      g.contact('key', 1, true);
+      g.step(1 / 60, true);
+    }
+    expect(g.journey.leg).toBe('slip');
+    h.down(15, q.cold, q);
+    h.move(15, q.parts[0], q);
+    pass(g, 1.88, h);
+    expect(g.s.ring).toBeLessThan(14);
+    expect(g.journey.ice).toBe(0);
+    h.up(15);
+    pass(g, 0.62);
+    expect(g.journey.leg).toBe('drop');
+  });
+  it('turns to the thawed edge before crossing it and keeps the gate reading live', () => {
+    const g = rehearse(),
+      show = new Show();
+    finger(g, 1, 1, 1.6);
+    finger(g, 0, 1, 1.5);
+    finger(g, 3, -1, 4.76);
+    pass(g, 76);
+    expect(g.s.ice).toBeGreaterThan(0);
+    expect(g.s.ice).toBeLessThan(1);
+    g.contact(2, 1);
+    pass(g, 1.03);
+    expect(g.mode).toBe('attempt');
+    const p = show.draw(g, 1 / 60, () => false);
+    expect(g.jumpAge).toBeLessThan(0);
+    expect(p.excursion).toBe(0);
+    expect(p.peck).toBeGreaterThan(0.75);
+    pass(g, 1.63);
+    expect(g.obstacle).toBe('lake');
+  });
+  it('waits for a clap on a restored take, with no timer before the tap', () => {
+    const g = new Trick();
+    g.restart(1);
+    const h = input(g);
     pass(g, 105, h);
     expect(g.remaining).toBe(takeDuration);
     expect(g.running).toBe(false);

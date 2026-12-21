@@ -128,7 +128,7 @@ export function magician(stage: Stage, load: Load) {
         wing.position.y = 5.4 + 2.01 * reach;
         wing.rotation.y = -0.36 * reach * Math.sign(wing.position.z);
         wing.scale.set(1 + 0.49 * reach, 1 - 0.35 * reach, 1);
-        wing.rotation.z = (0.23 - 0.72 * p.dip + 0.06 * Math.sin(p.time * 14)) * reach;
+        wing.rotation.z = (0.23 - 0.72 * p.dip + 0.06 * Math.sin(p.time * 14)) * reach + 0.39 * p.bow;
       }
       const turnLift = Math.sin(Math.PI * e);
       const step = Math.sin(Math.PI * u);
@@ -138,7 +138,7 @@ export function magician(stage: Stage, load: Load) {
       const deck = supportHeight(p);
       const rise = 0.409 * step ** 2 + 1.131 * turnLift ** 2 + p.bounce;
       const shudder = p.shiver * 0.096 * Math.sin(p.time * 41);
-      const pitch = -0.19 * duck - 0.55 * bow + 0.034 * Math.sin(u * Math.PI * 2) + p.pitch + shudder * 0.25;
+      const pitch = -0.19 * duck - 0.136 * bow + 0.034 * Math.sin(u * Math.PI * 2) + p.pitch + shudder * 0.25;
       body.position.set(
         hat.x + distance + p.excursion + shudder,
         deck + rise + footClearance(pitch) + 4.12 * p.returnLift + p.jump - 14.56 * p.sink - p.hidden * 19,
@@ -147,7 +147,7 @@ export function magician(stage: Stage, load: Load) {
       body.rotation.set(0, -0.316 + e * (-Math.PI + 0.52 + 0.316) + p.spin, pitch, 'YXZ');
       const blink = Math.max(0.04, 1 - 12 * Math.max(0, 0.08 - Math.abs(((p.time + 1.36) % 3.72) - 0.82)));
       for (const eye of eyes) {
-        eye.scale.y = blink;
+        eye.scale.y = blink * (1 - 0.89 * bow);
         eye.position.y = (eye.position.x > 5.4 ? 13.32 : 13.05) - 0.32 * p.point * p.dip;
       }
       key.rotation.y = p.wind;

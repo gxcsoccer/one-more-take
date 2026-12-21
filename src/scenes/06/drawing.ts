@@ -8,14 +8,14 @@ export const planDrawing = `<svg viewBox="0 0 1000 482" fill="none" stroke-linej
     <g id="hat-diamond"><path d="M0-12Q1 0 9 0Q0 1 0 12Q-1 0-9 0Q0-1 0-12" fill="#f8edc1" stroke-width="1"/></g>
   </defs>
   <path opacity=".55" stroke-width="2" stroke="#96cabb" stroke-dasharray="5 8" d="M22 243H978M641 19V464"/>
-  <path stroke="#ffdb92" stroke-width="5" d="M29 140H85L68 124M85 140L68 156M85 374H29L46 358M29 374L46 390"/>
+  <path stroke="#ffdb92" stroke-width="5" d="M22 140H63L46 124M63 140L46 156M85 374H29L46 358M29 374L46 390"/>
   <g transform="translate(92 1) scale(.55 .49)">
   <g stroke="#98ccc8" opacity=".5" stroke-width="1.6">
     <path d="M23 322H973M35 329H966M79 61V313M233 64V310M481 65V313M704 84V326M884 115V340" stroke-dasharray="7 8"/>
     <path d="M35 31h26m-13-13v26m901-13h26m-13-13v26M35 443h26m-13-13v26m901-13h26m-13-13v26"/>
   </g>
   <g stroke="#ffd473" stroke-width="6" stroke-dasharray="3 7"><path d="M108 293v64q0 16 16 16h700q16 0 16-16V248"/></g>
-  <path stroke="#ff8372" stroke-width="4" d="M244 74h33q15 0 15 14v244q0 17 17 17h616q21 0 21-21V202"/>
+  <path stroke="#ff8372" stroke-width="4" d="M300 74h33q15 0 15 14v244q0 17 17 17h560q21 0 21-21V202"/>
   <g fill="#153e50">
     <path d="M44 305h236v16H44zM55 155h10v150H55zM144 155h10v150h-10zM82 291h52v14H82z"/>
     <ellipse cx="105" cy="155" rx="54" ry="16" fill="url(#hat-hatch)"/>
@@ -27,6 +27,8 @@ export const planDrawing = `<svg viewBox="0 0 1000 482" fill="none" stroke-linej
     <path d="M86 106q4-15 21-16" stroke-width="6"/>
     <path d="M105 79V62"/><use href="#hat-star" x="105" y="50"/>
     <ellipse cx="107" cy="289" rx="26" ry="5"/>
+    <path d="M71 152H33v54m94-99 31-21h18" stroke="#ffda87" stroke-width="5"/>
+    <g transform="translate(56 0)">
     <path d="M219 296V119q0-13 12-13h7q12 0 12 13v177Z"/>
     <path d="M226 303V213h17v90Z" fill="#ff7463" stroke="#ff9386"/>
     <path d="M222 136h9m-9 18h14m-14 18h9m-9 18h14m-14 18h9m-9 18h14m-14 18h9m-9 18h14" stroke-width="2"/>
@@ -34,6 +36,7 @@ export const planDrawing = `<svg viewBox="0 0 1000 482" fill="none" stroke-linej
     <path d="M234 53v61"/><circle cx="234" cy="124" r="7" fill="#ff7861"/>
     <path d="M192 106c19-11 4-48 42-48s23 37 42 48Z" fill="#936825" stroke="#ffda87"/>
     <path d="M201 96h66M218 74q6-8 17-8"/>
+    </g>
   </g>
   <g id="hat-lift" fill="#153348">
     <path d="M355 218l16 91q107 28 217 0l15-91Z"/>

@@ -47,7 +47,7 @@ export function apparatus(stage: Stage, load: Load) {
   const sign = mount(node(span, 'Sign'), load('thermo'), 'Back');
   const degrees = readout(sign, 'Degrees');
   const colourRing = thermalTint(opening),
-    colourBall = thermalTint(shaft);
+    colourBall = thermalTint(shaft, true);
   const colourRed = thermalTint(red),
     colourGlass = thermalTint(node(column, 'Vial'));
   const colourWater = thermalTint(water),

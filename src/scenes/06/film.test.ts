@@ -86,22 +86,58 @@ describe('Return trick', () => {
     tick(g, 85);
     expect(g.journey.leg).toBe('grip');
     expect(g.s.ice).toBe(1);
-    finger(g, 'key', 1, 3.18);
+    finger(g, 'key', 1, 4.71);
     expect(g.journey.leg).toBe('slip');
     tick(g, 4.3);
-    expect(g.journey.ice).toBe(1);
+    expect(g.journey.ice).toBe(0);
     expect(g.journey.drop).toBe(0);
     expect(g.journey.leg).toBe('grip');
     finger(g, 0, -1, 1.72);
-    expect(g.journey.leg).toBe('melt');
-    finger(g, 0, 1, 1);
-    expect(g.journey.leg).toBe('grip');
+    expect(g.journey.leg).toBe('drop');
+    tick(g, 3.48);
+    expect(g.journey.leg).toBe('boil');
+  });
+  it('holds at 0 °C through the 4.5 second melt, including a pause without a cold source', () => {
+    const g = begin();
+    finger(g, 'key', 1, 2.25);
+    g.journey.stop();
+    expect(g.journey.ice).toBeCloseTo(0.5, 2);
+    tick(g, 29);
+    expect(g.journey.ice).toBeCloseTo(0.5, 2);
+    for (let i = 0; i < 134; i++) {
+      g.contact('key', 1, true);
+      g.step(1 / 60, true);
+      expect(g.journey.temperature).toBe(0);
+      expect(g.journey.ice).toBeGreaterThan(0);
+    }
+    tick(g, 0.1);
+    expect(g.journey.ice).toBe(0);
+    expect(g.journey.leg).toBe('slip');
+    finger(g, 0, -1, 2.7);
+    expect(g.journey.leg).toBe('drop');
+    expect(g.journey.ice).toBe(0);
+    expect(g.s.ring).toBeLessThan(14);
+  });
+  it('keeps evaporating at the same rate when the horn opens', () => {
+    const a = begin(),
+      b = begin();
+    finger(a, 0, -1, 1.79);
+    finger(a, 'key', 1, 9.45);
+    for (const g of [a, b]) finger(g, 3, 1, 10.26);
+    expect(a.journey.leg).toBe('sail');
+    expect(b.journey.leg).toBe('grip');
+    expect(a.s.steam).toBeCloseTo(b.s.steam, 4);
+    expect(130 * (1 - a.s.steam)).toBeLessThan(90);
+    for (const g of [a, b]) {
+      tick(g, 0.94);
+      expect(g.s.water).toBeLessThan(99);
+    }
   });
   function launch(g: Trick) {
     finger(g, 0, -1, 1.79);
     expect(g.journey.leg).toBe('melt');
     finger(g, 'key', 1, 1.57);
-    expect(g.journey.ice).toBeCloseTo(0.48, 1);
+    expect(g.journey.ice).toBeCloseTo(0.65, 1);
     expect(g.s.water).toBe(0);
     finger(g, 'key', 1, 9.45);
     expect(g.journey.leg).toBe('boil');
@@ -140,6 +176,7 @@ describe('Return trick', () => {
   });
   function sail(g: Trick) {
     launch(g);
+    g.machine.stop(3);
     const level = g.s.steam;
     tick(g, 3.2);
     expect(g.s.steam).toBeCloseTo(level);
@@ -163,10 +200,10 @@ describe('Return trick', () => {
     expect(p.arrow).toBe(true);
     expect(p.hidden).toBe(0);
     g.next();
-    tick(g, 102);
+    tick(g, 3.34);
     expect(g.mode).toBe('ready');
     expect(g.remaining).toBe(60);
-    g.roll();
+    tick(g, 1.24);
     expect(g.running).toBe(true);
     tick(g, 1.1);
     expect(show.draw(g, 0, () => false).point).toBe(0);
@@ -228,6 +265,17 @@ describe('The pencilled take', () => {
     ]);
     board.move(0, 1);
     board.mark(4, 1);
+    expect(board.marks).toEqual([
+      { part: 3, dir: 1 },
+      { part: 4, dir: 1 },
+    ]);
+    board.mark(0, 1);
+    board.mark(0, 1);
+    expect(board.marks).toEqual([
+      { part: 3, dir: 1 },
+      { part: 0, dir: 1 },
+    ]);
+    board.remove(1);
     expect(board.marks).toEqual([{ part: 3, dir: 1 }]);
     const g = new Trick();
     g.restart(3);
@@ -235,35 +283,42 @@ describe('The pencilled take', () => {
     g.record();
     expect(g.mode).toBe('plan');
   });
-  it('runs all 384 outbound scripts with a working return, including cues after an early launch. Exactly six physically work', () => {
+  it('runs 768 outbound scripts, stops at the first failure and accepts both physical releases', () => {
     let scripts = 0,
       wins = 0;
-    for (const order of permutations([...outward])) {
-      for (let bits = 0; bits < 16; bits++) {
-        const g = new Trick();
-        g.restart(3);
-        const marks = order.map((part, i): Mark => ({ part, dir: bits & (1 << i) ? 1 : -1 }));
-        g.board.marks = [...marks, ...tape.slice(4)];
-        g.record();
-        // A stray finger must not fix a predicted action.
-        g.contact(0, 1);
-        const seen: number[] = [];
-        for (let j = 0; j < 1380; j++) {
-          g.step(0.05, false);
-          const current = g.playback?.mark;
-          if (g.arrow) g.next();
-          if (current && current.part <= 4 && seen.at(-1) !== current.part) seen.push(current.part);
-          if (g.mode === 'plan' || g.mode === 'press') break;
+    for (const release of [0, 4] as const)
+      for (const order of permutations(outward.map((part) => (part === 4 ? release : part)))) {
+        for (let bits = 0; bits < 16; bits++) {
+          const g = new Trick();
+          g.restart(3);
+          const marks = order.map((part, i): Mark => ({ part, dir: bits & (1 << i) ? 1 : -1 }));
+          g.board.marks = [...marks, ...tape.slice(4)];
+          g.record();
+          // A stray finger must not fix a predicted action.
+          g.contact(0, 1);
+          const seen: number[] = [];
+          for (let j = 0; j < 1380; j++) {
+            g.step(0.05, false);
+            const current = g.playback?.mark;
+            if (g.arrow) g.next();
+            if (current && current.part <= 4 && seen.at(-1) !== current.part) seen.push(current.part);
+            if (g.mode === 'plan' || g.mode === 'press') break;
+          }
+          const fail = marks.findIndex((m, i) =>
+            m.part === 0
+              ? m.dir !== 1
+              : (m.part === 2 && i !== 3) || !tape.some((k) => m.part === k.part && m.dir === k.dir)
+          );
+          const ok = fail === -1;
+          expect(seen).toEqual(ok ? order : order.slice(0, fail + 1));
+          expect(g.board.failed).toBe(ok ? undefined : order[fail]);
+          expect(g.mode).toBe(ok ? 'press' : 'plan');
+          expect(g.board.marks).toEqual([...marks, ...tape.slice(4)]);
+          scripts++;
+          if (g.mode === 'press') wins++;
         }
-        const ok = order.at(-1) === 2 && marks.every((m) => tape.some((k) => m.part === k.part && m.dir === k.dir));
-        expect(seen).toEqual(order);
-        expect(g.mode).toBe(ok ? 'press' : 'plan');
-        expect(g.board.marks).toEqual([...marks, ...tape.slice(4)]);
-        scripts++;
-        if (g.mode === 'press') wins++;
       }
-    }
-    expect([scripts, wins]).toEqual([384, 6]);
+    expect([scripts, wins]).toEqual([768, 12]);
   });
   it('runs all 384 return scripts with a valid crossing, including heating the basin before the valve opens', () => {
     let scripts = 0,
@@ -307,6 +362,7 @@ describe('The pencilled take', () => {
       slipped ||= g.journey.leg === 'slip';
     }
     expect(slipped).toBe(true);
+    expect(g.board.failed).toBe(6);
     expect(g.mode).toBe('plan');
     expect(g.board.marks).toEqual(plan);
     g.board.move(5, 4);
@@ -350,6 +406,12 @@ describe('Only resumable reels enter the lot', () => {
       { reel: 'press', plan: [] },
       { stats: { ...s.stats, right: 4, asked: 4 } },
       { plan: [tape[0], tape[0]] },
+      {
+        plan: [
+          { part: 4, dir: -1 },
+          { part: 0, dir: 1 },
+        ],
+      },
     ])
       expect(decode({ ...s, ...invalid })).toBeNull();
   });

@@ -124,6 +124,20 @@ describe('The magician’s actual working parts', () => {
     expect(m.read().water).toBeLessThan(100);
     expect(apply(m, 3, -1, 10).ice).toBe(1);
   });
+  it('cools immediately below the condenser and returns water a little at a time', () => {
+    const m = new Machine();
+    const full = apply(m, 3, 1, 9.9);
+    m.stop(3);
+    m.step(0.9);
+    const cool = m.read();
+    expect(cool.water).toBeLessThan(99);
+    expect(cool.condensing).toBe(true);
+    expect(cool.steam).toBeGreaterThan(0);
+    expect(cool.steam).toBeLessThan(full.steam);
+    m.step(9);
+    expect(m.read().condensing).toBe(false);
+    expect(m.read().steam).toBe(0);
+  });
   it('uses the same two baths, with five thermal responses and no artificial cutoffs', () => {
     const m = new Machine();
     for (const i of parts) m.touch(i, 1);

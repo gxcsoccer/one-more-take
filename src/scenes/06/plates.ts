@@ -42,9 +42,24 @@ export function engravings(c: CanvasRenderingContext2D) {
     const x = at.x,
       y = q.vial.y + 222 * u;
     plaque(x, y, u, 127, t(q.reverse ? 'hat.part5' : 'hat.part4'));
+    if (!q.reverse) {
+      const ring = q.parts[0];
+      const px = Math.max(69 * u + 3, ring.x - 117 * u),
+        py = ring.y + 88 * u;
+      c.save();
+      c.lineWidth = 3.2 * u;
+      c.strokeStyle = brass;
+      c.beginPath();
+      c.moveTo(ring.x - 66 * u, ring.y + 9 * u);
+      c.lineTo(px, ring.y + 39 * u);
+      c.lineTo(px, py);
+      c.stroke();
+      c.restore();
+      plaque(px, py, u, 126, t('hat.part0'));
+    }
     if (!q.reverse) plaque(q.vial.x, y, u, 115, t('hat.part1'));
     else plaque(q.vial.x, y, u, 167, t('hat.hose'));
-    plaque(q.mark.x + 65 * u, q.mark.y + 59 * u, u, 98, t('hat.part2'));
+    plaque(q.mark.x - 219 * u, q.mark.y + 40 * u, u, 98, t('hat.part2'));
     const water = q.sign;
     const scaleX = water.x + 33 * u;
     const scaleY = water.y + 144 * u;
@@ -59,8 +74,10 @@ export function engravings(c: CanvasRenderingContext2D) {
     c.restore();
     plaque(scaleX, water.y + 92 * u, u, 106, t('hat.part3'));
     plaque(scaleX, scaleY, u, 123, Math.round(130 * (1 - g.s.steam)) + ' mL', '#bcfaff');
-    if (g.s.water === 100) plaque(water.x, water.y - 236 * u, u, 132, t('hat.boil'));
-    if (q.reverse?.iced) plaque(q.reverse.key.x, q.reverse.key.y - 85 * u, u, 114, '0°C', '#aff6ff');
+    if (g.s.water === 100 && !g.underSteam)
+      plaque(water.x, water.y - (q.reverse ? 236 : 326) * u, u, 132, t('hat.boil'));
+    if (q.reverse?.iced)
+      plaque(q.reverse.key.x, q.reverse.key.y - 85 * u, u, 114, Math.round(g.journey.temperature) + '°C', '#aff6ff');
     plaque(q.heat.x, q.heat.y + 96 * u, u, 193, t('hat.source') + ' 100°C', cream, '#ffaf70');
     plaque(q.cold.x, q.cold.y + 96 * u, u, 162, t('hat.sink') + ' 0°C', cream, '#73e7ff');
   }
@@ -99,10 +116,20 @@ export function engravings(c: CanvasRenderingContext2D) {
     }
     c.globalAlpha = alpha;
     const [x, y] = path(0.48, 0);
+    const short = Math.hypot(dx, dy) < 327 * u;
     // Reserve a clear view of the thermometer on the short path
     // between the tray and the cold source.
     const captionY = Math.abs(x - q.sign.x) < 160 * u ? Math.min(y - 23 * u, q.sign.y - 79 * u) : y - 23 * u;
-    plaque(x, captionY, u, 136, t(d > 0 ? 'hat.absorb' : 'hat.lose'), '#ffda8d', '#f68c4a');
+    const pushAway = short || (Math.abs(x - point.x) < 111 * u && Math.abs(captionY - point.y) < 89 * u);
+    plaque(
+      pushAway ? x + (x > innerWidth * 0.5 ? -143 : 143) * u : x,
+      captionY,
+      u,
+      136,
+      t(d > 0 ? 'hat.absorb' : 'hat.lose'),
+      '#ffda8d',
+      '#f68c4a'
+    );
     c.restore();
   }
   function heat(g: Trick, q: Positions, u: number) {

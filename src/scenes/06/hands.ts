@@ -31,6 +31,11 @@ export function aim(at: Point, q: Positions): Hit {
   if (near(q.heat, 92)) return 'heat';
   if (near(q.cold, 92)) return 'cold';
   if (q.slate && box(q.clap, 106, q.raised ? 146 : 64, q.raised ? -30 : 0)) return 'slate';
+  const ring = q.parts[0];
+  if (!q.reverse && box({ x: Math.max(69 * u + 3, ring.x - 117 * u), y: ring.y + 88 * u }, 64, 24)) return 0;
+  if (box({ x: q.plate.x, y: q.vial.y + 222 * u }, 64, 24)) return q.reverse ? 0 : 4;
+  if (box({ x: q.vial.x, y: q.vial.y + 222 * u }, 58, 24)) return 1;
+  if (box({ x: q.mark.x - 219 * u, y: q.mark.y + 40 * u }, 49, 24)) return 2;
   if (q.reverse) {
     if (box(q.parts[0], 113, 131) || near(q.pin, 67)) return 0;
     if (q.reverse.iced && box(q.reverse.key, 81, 116, 18)) return 'key';
@@ -41,7 +46,7 @@ export function aim(at: Point, q: Positions): Hit {
   // No part of its silhouette ever heats the hidden cylinder.
   if (near(q.duck, 67) || near(q.head, 84) || near(q.tip, 35) || box(q.belly, 138, 75)) return 'quack';
   if (near(q.star, 110) || near(q.lock, 49) || box(q.carpet, 122, 101)) return 'stars';
-  const [ring, , air, tray, ball] = q.parts;
+  const [, , air, tray, ball] = q.parts;
   const dBall = distance(at, ball),
     dRing = distance(at, ring);
   if ((near(ball, 66) || near(q.globe, 45)) && dBall < dRing) return 4;
@@ -154,7 +159,11 @@ export class Hands {
   }
   tick() {
     for (const h of this.active.values()) {
-      if (!this.game.active && !(this.game.holdingAir && h.on === 2 && h.dir === 1)) {
+      if (
+        !this.game.active &&
+        !(this.game.holdingAir && h.on === 2 && h.dir === 1) &&
+        !(this.game.underSteam && h.on === 3)
+      ) {
         h.spent = true;
         h.on = undefined;
       }
@@ -183,8 +192,9 @@ export class Hands {
       // already have settled, even on its last target.
       else if (!h.carried || this.game.time - h.since >= 1 / 3) this.apply(h);
     }
-    if (cancel && typeof h.on === 'number') this.game.machine.stop(h.on);
-    if (cancel && h.on === 'key') this.game.journey.stop();
+    if (typeof h.on === 'number' && (cancel || (h.on === 3 && this.game.time - h.since > 1 / 3)))
+      this.game.machine.stop(h.on);
+    if (h.on === 'key' && (cancel || this.game.time - h.since > 1 / 3)) this.game.journey.stop();
     this.active.delete(id);
     if (!cancel && !this.held) {
       if (h.advancing) this.game.next();

@@ -80,7 +80,6 @@ export async function hat({ page, root, shot, phase, omt }) {
   await after(0.69);
   assert.equal(await omt('o.stage.remaining'), 60);
   await frame('hat-slate');
-  await tap('clap');
   await mode('take');
   await after(0.63);
   assert.equal(await omt('o.pose.point'), 0);
@@ -99,10 +98,15 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.saved.reel'), 'return');
   await frame('hat-return');
   await apply('key', 1, () => window.__omt.stage.leg === 'slip');
-  await leg('grip');
-  async function returnHome() {
-    await apply(0, -1, () => window.__omt.stage.leg === 'melt');
-    await apply('key', 1, () => window.__omt.stage.leg === 'boil');
+  async function returnHome(slipped = false) {
+    if (slipped) {
+      await apply(0, -1, () => window.__omt.stage.leg === 'drop');
+      assert.equal(await omt('o.stage.jacket'), 0);
+      await leg('boil');
+    } else {
+      await apply(0, -1, () => window.__omt.stage.leg === 'melt');
+      await apply('key', 1, () => window.__omt.stage.leg === 'boil');
+    }
     assert.equal(await omt('o.pose.s.ice'), 1);
     await apply(3, 1, () => window.__omt.stage.leg === 'sail');
     assert.equal(await omt('o.pose.s.water'), 100);
@@ -113,11 +117,10 @@ export async function hat({ page, root, shot, phase, omt }) {
     assert.equal(await omt('o.pose.bow'), 1);
     await next();
   }
-  await returnHome();
+  await returnHome(true);
   await mode('ready');
   await after(0.71);
   assert.equal(await omt('o.saved.reel'), 'homeTake');
-  await tap('clap');
   await mode('return');
   await after(1.12);
   assert(await omt('o.stage.running && !o.pose.point'));
@@ -131,9 +134,31 @@ export async function hat({ page, root, shot, phase, omt }) {
   await stamp(2, 1);
   await stamp(3, -1);
   await stamp(1, 1);
-  assert(await page.locator('.hat-roll').isDisabled());
+  assert.equal(await page.locator('.hat-roll').getAttribute('data-incomplete'), 'true');
+  // Read both animations on the click itself, even if software rendering
+  // takes longer than the wobble before Playwright can poll the next frame.
+  const feedback = await page.evaluateHandle(() => {
+    const visible = { roll: false, blink: false };
+    document.addEventListener(
+      'click',
+      () => {
+        visible.roll = document.querySelector('.hat-roll').getAnimations().length > 0;
+        const empty = [...document.querySelectorAll('.hat-slip.empty')];
+        visible.blink = empty.length > 0 && empty.every((n) => n.getAnimations().length > 0);
+      },
+      { once: true }
+    );
+    return visible;
+  });
+  await page.locator('.hat-roll').tap();
+  await mode('plan');
+  assert.deepEqual(await feedback.jsonValue(), { roll: true, blink: true });
+  await feedback.dispose();
   await stamp(4, -1);
-  assert(await page.locator('.hat-roll').isDisabled());
+  await stamp(0, 1);
+  await stamp(0, 1);
+  assert.deepEqual(await omt('o.stage.plan.map(m=>m.part)'), [2, 3, 1, 0]);
+  assert.equal(await page.locator('.hat-roll').getAttribute('data-incomplete'), 'true');
   await stamp(5, -1);
   await stamp(6, 1);
   await stamp(7, 1);
@@ -143,8 +168,11 @@ export async function hat({ page, root, shot, phase, omt }) {
   await mode('flop');
   await mode('plan');
   assert.deepEqual(await omt('o.stage.plan'), marks);
-  await page.locator('[data-ticket="0"]').tap();
-  await stamp(2, 1);
+  assert.equal(await omt('o.stage.failed'), 2);
+  assert.equal(await page.locator('.hat-paper .failed').count(), 2);
+  const strip = page.locator('.hat-order');
+  await strip.locator('[data-ticket="0"]').dragTo(strip.locator('[data-ticket="3"]'));
+  assert.deepEqual(await omt('o.stage.plan.map(m=>m.part)'), [3, 1, 0, 2, 5, 6, 7, 8]);
   await frame('hat-plan');
   await page.locator('.hat-roll').tap();
   await mode('cross');
@@ -194,6 +222,10 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.deepEqual(await paper.boundingBox(), rect);
   assert.deepEqual(await replay.boundingBox(), replayRect);
   await frame('hat-notebook');
+  await page.locator('.read-paper').tap();
+  const enlarged = await page.locator('.newspaper.reading').boundingBox();
+  assert(enlarged.y > 0 && enlarged.y + enlarged.height < page.viewportSize().height);
+  await page.locator('.read-paper').tap();
   await page.locator('#again').tap();
   await mode('toy');
   assert.equal(await omt('o.stats.done'), 0);

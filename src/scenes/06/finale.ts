@@ -62,7 +62,7 @@ export function frontPage(s: Save, album: Album, again: () => void, ask: () => v
           (_, j) =>
             '<i>' +
             (tries.length > 1 ? '#' + (j + 1) + ' · ' : '') +
-            (j === tries.length - 1 ? time + score + ' / 12' : '—') +
+            (j === tries.length - 1 ? time + score + ' / 12' : t('hat.missed')) +
             '</i>'
         )
         .join('');
@@ -98,9 +98,30 @@ export function frontPage(s: Save, album: Album, again: () => void, ask: () => v
   // The newspaper and notebook share a spread on a landscape screen.
   // Keep both in place when the notebook opens.
   const details = document.querySelector<HTMLDetailsElement>('#notebook');
-  if (details && details.closest('.front-page'))
+  if (details && details.closest('.front-page')) {
+    // A mouse drag on paper also scrolls it on desktop. Touch, pen and
+    // trackpad keep their native scrolling and momentum.
+    let drag: { id: number; y: number; top: number } | undefined;
+    details.addEventListener('pointerdown', (e) => {
+      if (
+        e.pointerType !== 'mouse' ||
+        !details.open ||
+        e.button !== 0 ||
+        (e.target as Element).closest('summary,button')
+      )
+        return;
+      drag = { id: e.pointerId, y: e.clientY, top: details.scrollTop };
+      details.setPointerCapture(e.pointerId);
+    });
+    details.addEventListener('pointermove', (e) => {
+      if (drag?.id === e.pointerId) details.scrollTop = drag.top + drag.y - e.clientY;
+    });
+    details.addEventListener('lostpointercapture', () => {
+      drag = undefined;
+    });
     details.ontoggle = () => {
       if (!details.open) details.scrollTop = 0;
       else if (!matchMedia('(min-aspect-ratio:6/5)').matches) details.scrollIntoView({ block: 'nearest' });
     };
+  }
 }

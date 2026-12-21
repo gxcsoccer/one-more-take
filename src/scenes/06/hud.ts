@@ -181,7 +181,14 @@ export function effects(parent: HTMLElement) {
     const fingers = [...hands.active.values()];
     const touching = (i: Part) => fingers.some((f) => f.on === i);
     const recent = parts
-      .filter((i) => i !== 3 && game.sign[i] && (touching(i) || game.time - game.lastContact[i] < 3.6))
+      .filter(
+        (i) =>
+          i !== 3 &&
+          game.sign[i] &&
+          (touching(i) ||
+            game.time - game.lastContact[i] < 3.6 ||
+            (i === 1 && !q.reverse && Math.abs(vals[1] - 20) > 0.49))
+      )
       .sort((a, b) => Number(touching(b)) - Number(touching(a)) || game.lastContact[b] - game.lastContact[a]);
     const size = Math.max(0.6, u),
       w = 64 * size,
@@ -419,12 +426,26 @@ export function effects(parent: HTMLElement) {
           sparks(tray, (a - 0.43) / 0.74, u * 2, cold, 29);
           chase(r.gripPath, (a - 0.58) / 1.26, u * 1.21, gold, true);
         }
-        if (p.s.steam > 0 && j.leg === 'boil') {
+        if (p.s.steam > 0 && (j.leg === 'boil' || j.leg === 'sail')) {
           chase(r.pipe, (t * 1.54) % 1.6, u * 1.2, white);
           glow(r.level.x, r.level.y, u * 56, cold);
         }
         if (p.steam > 0) {
           const { x, y } = r.steam;
+          // A second outlet on the boiler vents upwards into the feet.
+          // Its spreading cloud follows the kinematic arc back to the hat.
+          const feet = { x: q.belly.x, y: q.belly.y + 67 * u };
+          const base = { x: tray.x + 72 * u, y: q.surface.y + 6 * u };
+          for (let i = 0; i < 34; i++) {
+            const a = (i * 0.618 + t * 1.62) % 1;
+            const dx = (8 + 27 * a) * Math.cos(i * 2.6 + t * 4) * u;
+            const px = lerp(base.x, feet.x, a) + dx;
+            const py = lerp(base.y, feet.y, a) - 0.39 * Math.abs(feet.y - base.y) * a * (1 - a);
+            c.save();
+            c.globalAlpha = p.steam * Math.sin(a * Math.PI) * 0.58;
+            glow(px, py, (25 + 28 * a) * u, '#f4ffff');
+            c.restore();
+          }
           for (let i = 0; i < 32; i++) {
             const d = (i * 0.41 + t * 1.39) % 1;
             c.save();
@@ -472,12 +493,13 @@ export function effects(parent: HTMLElement) {
     }
     const hit = t - game.impact;
     if (game.obstacle === 'lake') {
-      sparks(tray, hit / 0.78, u * 1.81, cold, 26);
+      const gap = { x: tray.x + game.s.ice * 107 * u, y: tray.y };
+      sparks(gap, hit / 0.78, u * 1.81, cold, 26);
       if (hit > 0 && hit < 0.94) {
         for (let i = 0; i < 19; i++) {
           const f = hit * 1.42 - (i % 5) * 0.083;
           if (f < 0 || f > 1) continue;
-          const x = tray.x + (i % 2 ? 1 : -1) * u * (31 + f * (60 + i * 3));
+          const x = gap.x + (i % 2 ? 1 : -1) * u * (31 + f * (60 + i * 3));
           const y = tray.y - 4 * f * (1 - f) * (44 + (i % 7) * 16) * u;
           dot(x, y, u * (6 + (i % 5)), cold);
           dot(x - u, y - 2 * u, 3 * u, white);
@@ -486,7 +508,14 @@ export function effects(parent: HTMLElement) {
     } else if (game.obstacle) sparks(game.obstacle === 'lock' ? q.lock : q.gate, hit / 0.51, u * 1.25, gold);
     if (game.showingNeed) {
       const age = t - game.askAt;
-      const target = game.cue === 'lock' ? q.lock : game.cue === 'bell' ? q.gate : game.cue === 'lake' ? tray : air;
+      const target =
+        game.cue === 'lock'
+          ? q.lock
+          : game.cue === 'bell'
+            ? q.gate
+            : game.cue === 'lake'
+              ? { x: tray.x + game.s.ice * 107 * u, y: tray.y }
+              : air;
       const tint = game.cue === 'bell' ? red : game.cue === 'lake' ? cold : gold;
       if (game.playing) trail(q.tip, target, (age - 0.36) / 0.53, u * 1.23);
       spotlight(target, (age - 0.36) / 1.25, 1.17 * u, tint);
@@ -593,6 +622,39 @@ export function effects(parent: HTMLElement) {
     }
     c.restore();
   }
+  function condenser(q: Positions, u: number, t: number, dripping: boolean) {
+    const { x, y } = q.surface;
+    const top = y - 153 * u;
+    c.save();
+    // The arched underside is the cold surface. The liquid returns
+    // through several beads, directly above the level on the gauge.
+    c.lineCap = 'round';
+    for (const [w, ink] of [
+      [20, '#264451'],
+      [14, '#8adfee'],
+      [5, '#e9ffff'],
+    ] as const) {
+      c.beginPath();
+      c.moveTo(x - 96 * u, top + 23 * u);
+      c.quadraticCurveTo(x, top - 19 * u, x + 96 * u, top + 23 * u);
+      c.lineWidth = w * u;
+      c.strokeStyle = ink;
+      c.stroke();
+    }
+    line(7 * u, gold, x - 89 * u, top + 29 * u, x - 89 * u, top + 11 * u);
+    line(7 * u, gold, x + 89 * u, top + 29 * u, x + 89 * u, top + 11 * u);
+    for (let i = 0; i < 6; i++) {
+      const k = (i - 2.5) / 2.5;
+      const s = dripping ? (t * 0.98 + i * 0.37) % 1 : 0;
+      const px = x + k * u * 74;
+      const py = lerp(top + u * (15 + 14 * k * k), y, clamp((s - 0.28) / 0.72) ** 2);
+      const r = (dripping ? 4 + 6 * ease(s / 0.23) : 4) * u;
+      dot(px, py, r, '#39cafa');
+      dot(px - r * 0.31, py - r * 0.42, r * 0.34, white);
+      if (s > 0.9) arc(px, y, 15 * u, cold, 2 * u, 0.95);
+    }
+    c.restore();
+  }
   function draw(game: Trick, h: Hands, q: Positions) {
     c.clearRect(0, 0, canvas.width / ratio, canvas.height / ratio);
     guide.clear();
@@ -609,7 +671,7 @@ export function effects(parent: HTMLElement) {
           power = clamp(Math.abs(vals[i] - 20) / 20);
         if (power > 0.03) {
           c.save();
-          c.globalAlpha = 0.41 * power;
+          c.globalAlpha = (i === 4 ? 0.095 : 0.41) * power;
           glow(a.x, a.y, (i === 3 ? 122 : 82) * u, colour(vals[i] < 20 ? -1 : 1));
           c.restore();
           if (motion && vals[i] < 18) coldMotes(a, t + i, u, power);
@@ -617,6 +679,12 @@ export function effects(parent: HTMLElement) {
       }
       if (p.s.water > 29) heatHaze(tray, u, t, 0.43 * clamp((p.s.water - 29) / 64));
       if (p.s.water === 100) boiling(q.surface, u, t);
+      if (!q.reverse && p.s.steam > 0) condenser(q, u, t, p.s.condensing);
+      if (!q.reverse && p.s.ball < 12) {
+        for (const side of [-1, 1])
+          for (const j of [-1, 0, 1])
+            glint(q.parts[4].x + side * (16 + 3 * j) * u, q.parts[4].y + j * 12 * u, u * 4.3, '#e1ffff');
+      }
       if (!game.toy && !game.returning && !game.resetting) launchLine(q.mark, u, p.s.gas);
       if (p.shiver > 0) coldMotes(q.duck, t, u * 1.6, p.shiver);
       if (p.jam > 0) {
@@ -707,10 +775,15 @@ export function effects(parent: HTMLElement) {
       trace.push(f.at);
       if (trace.length > 13) trace.shift();
       traces.set(f.id, trace);
-      if (motion) trace.forEach((e, i) => dot(e.x, e.y, size * (i + 1) * 0.6, colour(f.dir) + '83'));
-      if (!f.spent) power(f.at, f.dir, t, size);
+      const nearSign = (at: Point) => Math.abs(at.x - q.sign.x) < 128 * u && Math.abs(at.y - q.sign.y) < 84 * u;
+      const finger = nearSign(f.at) ? { x: f.at.x, y: q.sign.y - 96 * u } : f.at;
+      if (motion)
+        trace.forEach((e, i) => {
+          if (!nearSign(e)) dot(e.x, e.y, size * (i + 1) * 0.6, colour(f.dir) + '83');
+        });
+      if (!f.spent) power(finger, f.dir, t, size);
       if (f.carried && !f.spent && f.on === undefined && (typeof f.hover === 'number' || f.hover === 'key'))
-        arc(f.at.x, f.at.y, 44 * size, white, 5 * size, clamp((t - f.since) * 3));
+        arc(finger.x, finger.y, 44 * size, white, 5 * size, clamp((t - f.since) * 3));
     }
     if (game.toy) for (const f of h.feedback) badge(f, size, t);
   }

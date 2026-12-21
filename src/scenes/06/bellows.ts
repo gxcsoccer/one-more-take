@@ -60,7 +60,7 @@ export function bellows(parent: T.Object3D) {
 
 // Give the prop its own material instances. Heating one brass object
 // must not colour the others in the same GLB or the other hand.
-export function thermalTint(root: T.Object3D) {
+export function thermalTint(root: T.Object3D, metal = false) {
   const warm = new T.Color(0xff4917),
     cool = new T.Color(0x53c7ff);
   const surfaces: { m: T.MeshStandardMaterial; base: T.Color; light: T.Color }[] = [];
@@ -74,7 +74,7 @@ export function thermalTint(root: T.Object3D) {
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(clone) : clone(mesh.material);
   }
   return (temp: number) => {
-    const strength = clamp(Math.abs(temp - 20) / (temp < 20 ? 20 : 27));
+    const strength = clamp(Math.abs(temp - 20) / (temp < 20 ? 20 : 27)) * (metal && temp < 20 ? 0.23 : 1);
     const target = temp > 20 ? warm : cool;
     for (const { m, base, light } of surfaces) {
       m.color.copy(base).lerp(target, strength * 0.52);

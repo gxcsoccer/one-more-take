@@ -1,7 +1,7 @@
 import { Machine, parts, rim, bellHeight, type Part, type Direction } from '../../sim/hat';
 import { clamp, ease } from './pose';
 import { Journey } from './journey';
-import { Playback, Storyboard, target, type Contact } from './storyboard';
+import { Playback, Storyboard, target, type Contact, type Mark } from './storyboard';
 export type { Part } from '../../sim/hat';
 
 export type Mode =
@@ -62,6 +62,7 @@ export class Trick {
   offered = false;
   private reverse = false;
   private toSlate = false;
+  private queued = false;
   protest = -100;
   readonly board = new Storyboard();
   playback?: Playback;
@@ -187,8 +188,9 @@ export class Trick {
         (this.jumping && this.time - this.impact < 1.69 && this.obstacle === this.cue && this.cue !== 'lake'))
     );
   }
+  private checksGap = false;
   get jumpAge() {
-    return this.age - (this.mode === 'want' ? pointTime : 0);
+    return this.age - (this.mode === 'want' ? pointTime : this.mode === 'attempt' && this.checksGap ? 0.96 : 0);
   }
   private clearSet() {
     this.machine.reset();
@@ -211,6 +213,7 @@ export class Trick {
     this.final = true;
     this.wave = wave;
     this.playback = undefined;
+    this.queued = false;
     if (wave === 1) this.ready();
     else if (wave === 2) this.homeSet(false);
     else this.enter('plan');
@@ -229,6 +232,7 @@ export class Trick {
     if (this.mode !== 'plan' || !this.board.ready) return;
     this.clearSet();
     this.takes++;
+    this.board.failed = undefined;
     this.playback = new Playback(this.board.marks.map((m) => ({ ...m })));
     this.enter('take');
     this.sound('clap');
@@ -262,7 +266,10 @@ export class Trick {
   }
   next() {
     if (!this.arrow) return;
-    this.sound('clap');
+    // One tap after rehearsal orders a reset, then the dial and clap.
+    // A restored or expired take waits for its own fresh clap.
+    this.queued = !this.toy && !this.final;
+    if (!this.queued) this.sound('clap');
     if (this.toy) this.enter('clear');
     else if (this.wave === 1) {
       if (!this.final) this.enter('reset');
@@ -280,6 +287,7 @@ export class Trick {
   }
   roll() {
     if (this.mode !== 'ready') return;
+    this.queued = false;
     this.enter(this.returning ? 'return' : 'take');
     this.sound('clap');
   }
@@ -288,8 +296,16 @@ export class Trick {
     this.focus = this.cue;
     this.askAt = Math.max(this.time, (this.unlocked ?? -100) + 1.19, (this.rang ?? -100) + 1.03);
   }
+  get underSteam() {
+    return this.mode === 'return' && this.journey.leg === 'sail';
+  }
   contact(part: Contact, dir: Direction, sustained = false) {
-    if (!this.active && !(this.holdingAir && sustained && part === 2 && dir > 0)) return;
+    if (
+      !this.active &&
+      !(this.holdingAir && sustained && part === 2 && dir > 0) &&
+      !(this.underSteam && sustained && part === 3)
+    )
+      return;
     this.pulse(part, dir, sustained);
   }
   private pulse(part: Contact, dir: Direction, sustained: boolean) {
@@ -370,6 +386,7 @@ export class Trick {
     if (!this.airPressed || this.s.lift < rim - 0.001) return;
     this.vent = this.time;
     this.sound('puff', -1);
+    this.checksGap = !this.final && this.blocker === 'lake' && this.s.ice > 0;
     if (this.blocker) this.enter('attempt');
     else this.cross();
   }
@@ -410,6 +427,34 @@ export class Trick {
       else this.ask();
     }
   }
+  // Evaluate the mechanism at the end of the exposure. A pressure
+  // charge can wait in the hose. A launched duck cannot wait midair.
+  private worked({ part }: Mark) {
+    switch (part) {
+      case 0:
+      case 4:
+        return this.unlocked !== undefined;
+      case 1:
+        return this.rang !== undefined;
+      case 3:
+        return this.s.ice === 1;
+      case 2:
+        return this.mode === 'cross';
+      case 5:
+        return this.journey.pull(this.s) >= 1;
+      case 6:
+        return this.journey.seated;
+      case 7:
+        return this.s.steam >= 30 / 130;
+      case 8:
+        return this.journey.leg === 'home';
+    }
+  }
+  private flop(m: Mark) {
+    this.board.failed = m.part;
+    this.enter('flop');
+    this.sound('miss');
+  }
   private ready() {
     this.final = true;
     this.remaining = takeDuration;
@@ -442,7 +487,12 @@ export class Trick {
       this.jumping ||
       (this.mode === 'return' && this.journey.active && this.journey.leg !== 'drop')
     ) {
-      this.playback?.step(dt, (m, held) => this.pulse(target[m.part], m.dir, held));
+      const bad = this.playback?.step(
+        dt,
+        (m, held) => this.pulse(target[m.part], m.dir, held),
+        (m) => this.worked(m)
+      );
+      if (bad) this.flop(bad);
     }
     const rig = this.returning ? 'return' : this.toy ? 'bench' : this.final ? 'take' : 'rehearsal';
     this.machine.step(dt, this.resetting && this.age >= 0.42, rig);
@@ -465,10 +515,12 @@ export class Trick {
       this.playback?.end &&
       this.playback.age > 0.75
     ) {
-      this.enter('flop');
-      this.sound('miss');
+      this.flop(this.playback.tape[this.playback.index - 1]);
     }
     switch (this.mode) {
+      case 'ready':
+        if (this.queued && this.age >= 1.18 && !held) this.roll();
+        break;
       case 'attempt':
       case 'want':
         this.attempt();

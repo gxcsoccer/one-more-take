@@ -13,6 +13,10 @@ export class Journey {
   // The suspended key and the pool have independent heat budgets.
   private readonly block = new Machine();
   ice = 1;
+  private recovered = false;
+  get temperature() {
+    return this.block.read().water;
+  }
   contact = -100;
   direction: Direction = 1;
   constructor(private sound: (event: Beat) => void) {
@@ -30,7 +34,12 @@ export class Journey {
   }
   get active() {
     return (
-      this.leg === 'grip' || this.leg === 'melt' || this.leg === 'boil' || this.leg === 'drop' || this.leg === 'lower'
+      this.leg === 'grip' ||
+      this.leg === 'slip' ||
+      this.leg === 'melt' ||
+      this.leg === 'boil' ||
+      this.leg === 'drop' ||
+      this.leg === 'lower'
     );
   }
   get seated() {
@@ -54,7 +63,6 @@ export class Journey {
   }
   step(dt: number, machine: Machine, s: Reading) {
     this.age += dt;
-    if (this.leg === 'slip' && this.age > 0.54) this.block.touch(3, -1, true);
     this.block.step(dt, false, 'jacket');
     this.ice = this.block.read().thickness;
     if (!this.ice && this.leg !== 'slip') this.stop();
@@ -64,7 +72,7 @@ export class Journey {
       case 'melt':
         if (!this.ice) {
           if (held) this.enter('drop', 'tick');
-          else {
+          else if (!this.recovered) {
             this.enter('slip', 'bump');
           }
         } else if (held && this.leg === 'grip') this.enter('melt', 'catch');
@@ -72,19 +80,22 @@ export class Journey {
         break;
       case 'slip':
         if (this.age - dt < 0.6 && this.age >= 0.6) this.sound('splash');
-        if (this.age >= 2.36 && this.ice === 1) this.enter(held ? 'melt' : 'grip', 'freeze');
+        // The claw returns a bare key. A cold ring held while the claw
+        // is moving can catch it on the way up. No ice grows back.
+        if (this.age >= 2.36) {
+          this.recovered = true;
+          this.enter(held ? 'drop' : 'grip', 'catch');
+        }
         break;
       case 'drop':
         if (this.age >= 3.31) this.enter('boil', 'catch');
         break;
       case 'boil':
-        if (s.water === 100 && s.steam >= 30 / 130) {
-          machine.stop(3);
+        if (s.steam >= 30 / 130) {
           this.enter('sail', 'whistle');
         }
         break;
       case 'sail':
-        if (this.age - dt < 1.15 && this.age >= 1.15) machine.ventSteam();
         if (this.age >= 2.72) this.enter('lower', 'hop');
         break;
       case 'lower':

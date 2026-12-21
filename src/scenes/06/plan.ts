@@ -7,9 +7,10 @@ import type { Trick } from './rules';
 import type { Soundtrack } from './sounds';
 
 const layout: Record<Subject, [number, number, number, number]> = {
-  4: [145, 21, 82, 21],
-  1: [232, 21, 89, 21],
-  2: [357, 22, 127, 111],
+  0: [111, 23, 86, 93],
+  4: [197, 21, 85, 18],
+  1: [283, 21, 88, 21],
+  2: [378, 22, 100, 112],
   3: [478, 23, 109, 68],
   5: [155, 263, 108, 273],
   6: [433, 257, 91, 266],
@@ -72,13 +73,16 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     });
   function slips(marks: Mark[], editing: boolean) {
     const ordered = slots(marks);
-    return subjects
+    return ordered
       .map((_, i) => {
         const m = ordered[i];
         const body = m
           ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) + '<span>' + name(m.part) + '</span>'
           : '<b>' + String(i + 1) + '</b>';
-        const attrs = 'class="hat-slip ' + (m ? polarity(m.dir) : 'empty') + '"';
+        const attrs =
+          'class="hat-slip ' +
+          (m ? polarity(m.dir) + (game.board.failed === m.part ? ' failed' : '') : 'empty') +
+          '"';
         if (!editing) return '<div ' + attrs + '>' + body + '</div>';
         return (
           '<button ' +
@@ -86,7 +90,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
           ' data-ticket="' +
           (m ? marks.indexOf(m) : -1) +
           '" ' +
-          (m ? 'aria-label="' + t('hat.remove', { part: name(m.part) }) + '"' : 'disabled') +
+          (m ? 'aria-label="' + name(m.part) + ' · ' + colourName(m.dir) + '"' : 'disabled') +
           '>' +
           body +
           '</button>'
@@ -102,9 +106,10 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
         const [x, y, w, h] = layout[part],
           i = ordered.findIndex((m) => m?.part === part);
         const m = ordered[i];
-        const badge = m ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) : '?';
+        const alternate = (part === 0 || part === 4) && ordered.some((x) => x?.part === (part === 0 ? 4 : 0));
+        const badge = m ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) : alternate ? '' : '?';
         const desc = m ? String(i + 1) + ' · ' + name(part) + ' · ' + colourName(m.dir) : name(part);
-        return `<button class="hat-subject ${m ? polarity(m.dir) : 'empty'}" data-part="${part}" aria-label="${desc}"
+        return `<button class="hat-subject ${m ? polarity(m.dir) : 'empty'} ${alternate ? 'alternative' : ''} ${b.failed === part ? 'failed' : ''}" data-part="${part}" aria-label="${desc}"
         style="left:${(x - w / 2) / 10}%;top:${y / 6.4}%;width:${w / 10}%;height:${((back(part) ? 461 : 226) - y) / 6.4}%;--spot:${(h - y) / 10}cqw">
         <span class="hat-stamp">${badge}</span><span class="hat-part-name">${name(part)}</span></button>`;
       })
@@ -122,7 +127,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
       <div class="hat-order">${slips(b.marks, true)}</div>
       <div class="hat-tools">${tools}
       <button class="hat-undo" aria-label="${t('hat.undo')}" ${history.length ? '' : 'disabled'}>${undo}</button>
-      <button class="hat-roll" aria-label="${t('hat.record')}" ${b.ready ? '' : 'disabled'}>${clapper}</button></div>`;
+      <button class="hat-roll" aria-label="${t('hat.record')}" data-incomplete="${!b.ready}">${clapper}</button></div>`;
   }
   function edit(action: () => void) {
     history.push(game.board.marks.slice());
@@ -132,15 +137,19 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     music.play('tick');
     changed();
   }
-  const mark = (part: Subject) => edit(() => game.board.mark(part, direction));
+  const mark = (part: Subject) => {
+    if (game.board.marks.some((m) => m.part === part && m.dir === direction)) return;
+    edit(() => game.board.mark(part, direction));
+  };
   const buttonAt = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('.hat-paper button');
   paper.addEventListener('pointerdown', (e) => {
     if (drag || e.button !== 0 || veil.hidden) return;
     const b = buttonAt(e.clientX, e.clientY);
     if (!b || b.disabled) return;
-    const { dir, ticket } = b.dataset;
-    if (dir === undefined && ticket === undefined) return;
+    const { dir, ticket, part } = b.dataset;
+    const existing = part === undefined ? -1 : game.board.marks.findIndex((m) => m.part === Number(part));
+    if (dir === undefined && ticket === undefined && existing < 0) return;
     if (dir) select(Number(dir) as Direction);
     drag = {
       pointer: e.pointerId,
@@ -150,7 +159,7 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
       atY: e.clientY,
       moved: false,
       since: game.time,
-      ticket: ticket === undefined ? undefined : Number(ticket),
+      ticket: ticket === undefined ? (existing < 0 ? undefined : existing) : Number(ticket),
     };
     b.setPointerCapture(e.pointerId);
   });
@@ -189,7 +198,15 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     if (d.ticket !== undefined) {
       const to = Number(b?.dataset.ticket);
       const from = d.ticket;
-      if (to !== from && game.board.marks[to]) edit(() => game.board.move(from, to));
+      if (to !== from && game.board.marks[to]) {
+        if (back(game.board.marks[from].part) === back(game.board.marks[to].part))
+          edit(() => game.board.move(from, to));
+      } else if (
+        !b &&
+        Math.hypot(e.clientX - d.x, e.clientY - d.y) > 45 &&
+        !paper.querySelector('.hat-order')!.contains(document.elementFromPoint(e.clientX, e.clientY))
+      )
+        edit(() => game.board.remove(from));
     } else if (d.part !== undefined && game.time - d.since >= 1 / 3) mark(d.part);
     // Replace the dragged element before a synthetic click can be
     // delivered to it by Safari. A short drag never erases a ticket.
@@ -202,19 +219,36 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
     if (dir !== undefined) {
       if (e.detail === 0) select(Number(dir) as Direction);
     } else if (part !== undefined) mark(Number(part) as Subject);
-    else if (ticket !== undefined)
-      edit(() => {
-        game.board.marks.splice(Number(ticket), 1);
-      });
-    else if (b.classList.contains('hat-undo')) {
+    else if (ticket !== undefined) {
+      const item = game.board.marks[Number(ticket)];
+      if (item) select(item.dir);
+    } else if (b.classList.contains('hat-undo')) {
       const old = history.pop();
       if (old) {
         game.board.marks = old;
+        game.board.failed = undefined;
         render();
         changed();
         music.play('tick');
       }
-    } else if (b.classList.contains('hat-roll')) roll();
+    } else if (b.classList.contains('hat-roll')) {
+      if (game.board.ready) roll();
+      else {
+        music.play('squeak');
+        b.animate(
+          [{ rotate: '0deg' }, { rotate: '-9deg' }, { rotate: '8deg' }, { rotate: '-4deg' }, { rotate: '0deg' }],
+          { duration: 480 }
+        );
+        paper
+          .querySelectorAll('.hat-slip.empty')
+          .forEach((s) =>
+            s.animate(
+              [{ opacity: 1 }, { opacity: 0.26 }, { opacity: 1, backgroundColor: '#d7963e' }, { opacity: 1 }],
+              { duration: 710, iterations: 2 }
+            )
+          );
+      }
+    }
   });
   window.addEventListener('blur', cancel);
   return {
@@ -227,7 +261,9 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
       cancel();
       veil.hidden = paused || g.mode !== 'plan';
       strip.hidden =
-        paused || !g.playback || !(g.playing || g.jumping || (g.mode === 'return' && g.journey.leg !== 'home'));
+        paused ||
+        !g.playback ||
+        !(g.playing || g.jumping || g.mode === 'flop' || (g.mode === 'return' && g.journey.leg !== 'home'));
       if (!veil.hidden) render();
       if (!strip.hidden) strip.innerHTML = slips(g.board.marks, false);
     },

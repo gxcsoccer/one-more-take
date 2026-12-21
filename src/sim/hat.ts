@@ -30,12 +30,14 @@ export class Machine {
   private readonly hot = (7 * (273.15 + launchMark)) / (273.15 + ambient);
   private sheet = false;
   private exhaust = 0;
+  private condensing = false;
   constructor() {
     this.reset();
   }
   reset(tray?: 'ice' | 'boiling' | 'return') {
     this.sheet = false;
     this.exhaust = 0;
+    this.condensing = false;
     this.accumulator = 0;
     this.strokes.fill(0);
     for (const i of parts) this.field.put(i, media[i], ambient);
@@ -54,12 +56,10 @@ export class Machine {
   stop(i: Part) {
     this.strokes[i] = 0;
   }
-  // The steam is trapped in a condenser above the tray. During boiling
-  // heat moves water out of the tray, with the temperature pinned at
-  // 100. Cooling returns those drops before the thermometer falls.
-  ventSteam() {
-    // Once the whistle blows, its exhaust cannot condense back into
-    // the basin. The remaining liquid is free to cool below 100°C.
+  // A lid catches vapour above the free tray. The return set has a
+  // one-way hose instead. Keep both separate from the liquid's heat:
+  // trapped vapour cannot keep a basin boiling after the flame leaves.
+  private separateVapour() {
     const out = Math.max(0, this.field.energy[3] - liquidLimit);
     this.exhaust += out / boiling;
     this.field.heat(3, -out);
@@ -72,6 +72,15 @@ export class Machine {
   }
   private tick(i: Part, fan: boolean, rig: Rig) {
     const f = this.field;
+    if (i === 3) {
+      const heating = !fan && this.strokes[3] > 0 && this.pulse[3] > 0;
+      if (!heating) this.separateVapour();
+      this.condensing = !heating && this.exhaust > 0 && rig !== 'return';
+      if (this.condensing) {
+        const cold = this.strokes[3] > 0 && this.pulse[3] < 0;
+        this.exhaust = Math.max(0, this.exhaust - dt * (cold ? 0.37 : fan ? 0.32 : 0.081));
+      }
+    }
     if (fan) {
       this.stop(i);
       const delta = (media[i] === M.Water ? fusion : 0) + ambient - f.energy[i] * f.inverse[i];
@@ -87,14 +96,12 @@ export class Machine {
           rig === 'sample'
             ? (boiling * 30) / (130 * 60)
             : rig === 'jacket'
-              ? 9
+              ? 6
               : d > 0
                 ? 18
-                : f.energy[3] > liquidLimit
-                  ? 52
-                  : f.temperature[3] > ambient
-                    ? 18
-                    : 10.5;
+                : f.temperature[3] > ambient
+                  ? 18
+                  : 10.5;
         this.tray(d * flow * dt);
       } else {
         f.exchange(i, this.pulse[i] > 0 ? 100 : 0, contactRate[i]);
@@ -106,10 +113,7 @@ export class Machine {
     } else {
       const rate = rig === 'bench' ? roomRate[i] : insulated[i] * (rig === 'rehearsal' && i !== 2 ? 0.42 : 1);
       if (rig === 'jacket' || (rig === 'return' && (i === 0 || (i === 3 && f.solid(3) > 0)))) return;
-      if (i === 3 && f.energy[3] > liquidLimit) {
-        // During the return the exhaust is collected in the hose.
-        if (rig !== 'return') this.tray(-12 * dt);
-      } else if (i === 3 && f.solid(i) > 0) {
+      if (i === 3 && f.solid(i) > 0) {
         // Latent heat first, then the water starts to warm. Allow
         // two minutes for a full sheet in the insulated rehearsal.
         f.exchange(i, ambient, rig === 'rehearsal' ? fusion / (120 * ambient) : 0.03);
@@ -153,6 +157,7 @@ export class Machine {
       bellows: 1.2 + 6.35 * stroke,
       lift: rim - 7.5 * (1 - stroke),
       water,
+      condensing: this.condensing,
       steam: this.exhaust + Math.max(0, (this.field.energy[3] - liquidLimit) / boiling),
       thickness,
       ice: this.sheet ? Math.min(1, thickness / 0.65) : thickness,
