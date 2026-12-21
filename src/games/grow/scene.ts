@@ -28,17 +28,30 @@ worldScene('grow', levels.length, dt, async (initial, choose) => {
       p = sprout(levels[id - 1]);
       guide = intro ? demo(p.level) : undefined;
       fade = undefined;
-      hud.reset(id, fromTab);
+      hud.reset(p, fromTab);
     },
-    frame: () => ({ width: 892 * p.level.scale, height: 720 * p.level.scale, anchor: { x: 0.5, y: 2 / 3 } }),
-    input: controls(
-      () => p,
-      () => guide,
-      () => {
-        guide = undefined;
-      }
+    frame() {
+      const inset = hud.height();
+      // Retain the full-height painting with side-by-side controls.
+      // On short screens the tabs sit below the roots instead.
+      return {
+        width: 892 * p.level.scale,
+        height: 720 * p.level.scale,
+        anchor: { x: 0.5, y: 2 / 3 },
+        inset: inset.bottom || document.body.clientHeight < 530 ? inset : undefined,
+      };
+    },
+    input: hud.input(
+      controls(
+        () => p,
+        () => guide,
+        () => {
+          guide = undefined;
+        }
+      )
     ),
     step() {
+      if (hud.paused(dt)) return;
       if (guide) {
         guide.tick();
         if (guide.done) guide = undefined;

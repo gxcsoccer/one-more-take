@@ -416,7 +416,7 @@ function bloom(c: Brush, art: Art, p: Plant, goal: Point, s?: Shoot) {
     art.draw(c, 'flower-' + i, pos.x, pos.y, size, size, alpha);
   }
 }
-function seed(c: Brush, art: Art, p: Plant) {
+export function seed(c: Brush, art: Art, p: Plant) {
   const time = p.age - p.refusal;
   const shake = (!reduced || !reduced.matches) && time < 0.22 ? 3 * Math.sin(time * 69) * (1 - time / 0.22) : 0;
   const deposit = p.age - p.income;

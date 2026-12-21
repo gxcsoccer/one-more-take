@@ -28,6 +28,16 @@ async function grow({
   await shot('guide-shoot');
   await wait(2.13);
   assert.deepEqual(await record(), [], 'the demo must not save progress');
+  for (const [name, x] of [
+    ['deep', 205],
+    ['store', 258],
+  ]) {
+    await page.touchscreen.tap(x, 34);
+    await wait(1.34);
+    await shot('find-' + name);
+    await wait(0.85);
+    assert.deepEqual(await record(), [], 'a find must not save the ghost');
+  }
   const stages = await page.locator('nav button').count();
   assert.equal(stages, 6);
   let n = 1;
@@ -49,6 +59,10 @@ async function grow({
     await wait(n === 3 ? 2.3 : 0.65);
     if (n !== 1) await drag([1, y], [131, y - 30], 0.55, true);
     await wait(9.7);
+    if (n === 3) {
+      await drag([-6, 36], [153, 46], 0.96);
+      await drag([153, 46], [166, 160], 0.83);
+    }
     if (n === 2) {
       await drag(pool, [-119, 178]);
       await drag([-119, 178], [-267, 186]);
@@ -130,7 +144,7 @@ async function grow({
         .locator('body>canvas')
         .evaluate((el) => Array.from(el.getContext('2d').getImageData(38, 100, 1, 1).data));
       assert(pixel[1] > 30, 'End frame was cleared');
-      // Grow keeps its seed anchor and full play area when the tabs move.
+      // The seed is two thirds down the region between the strip and tabs.
       for (const [w, h] of [
         [568, 320],
         [844, 390],
@@ -138,10 +152,13 @@ async function grow({
         await resize(w, h);
         const anchored = await page.locator('body>canvas').evaluate((canvas) => {
           const { a, e, f } = canvas.getContext('2d').getTransform();
+          const h = canvas.height / canvas.clientHeight;
+          const bottom = document.querySelector('nav').getBoundingClientRect().top;
+          const room = (bottom - 62) * h;
           return (
-            Math.abs(a * 720 - canvas.height) < 0.01 &&
+            Math.abs(a * 720 - room) < 0.01 &&
             Math.abs(e - canvas.width / 2) < 0.01 &&
-            Math.abs(f - (canvas.height * 2) / 3) < 0.01
+            Math.abs(f - 62 * h - (room * 2) / 3) < 0.01
           );
         });
         assert(anchored, 'Grow shifted at ' + w + ' × ' + h);
@@ -208,6 +225,22 @@ async function grow({
   await shot('previous-strip');
   assert.deepEqual((await record())[0].bestRun.stars, [true, true, true]);
 
+  // A single leaf can bloom without the pair. Grow the loose root
+  // and keep enough sugar to earn the two finds on that run.
+  n = 1;
+  await drag([-11, 47], [-104, 104]);
+  let y = -76;
+  for (const target of [-133, -191, -249, -307, -355]) {
+    await wait(23);
+    await drag([0, y], [0, target]);
+    y = target;
+  }
+  await wait(2);
+  const first = (await record())[0];
+  assert.deepEqual(first.last.stars, [true, false, true]);
+  assert.deepEqual(first.bestRun.stars, [true, true, true]);
+  await shot('single-leaf');
+  await press('#again');
   await retry('**/leaf-lance-lit.webp', 2, 3);
   assert.equal(await page.locator('nav img').count(), 18);
   await tabs([
