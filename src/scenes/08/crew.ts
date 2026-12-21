@@ -1,0 +1,103 @@
+import * as T from 'three';
+import { group, oval } from '../../kit/props/workshop';
+import { type Loading, smooth } from './load';
+import { v, world } from './props';
+import type { Lorry } from './van';
+
+// Grip a moving prop by its actual contact point, including while the
+// camera is following the van. The forewing points from shoulder to tip.
+export function wing(parent: T.Object3D) {
+  const joint = group(parent);
+  const feather = oval(joint, 0xffbf21, 0, 0, 0, 1, 1.4, 1.3);
+  const thumb = oval(joint, 0xffbf21, 0, 0, 0, 0.92, 1.54, 1.06);
+  const along = v(1, 0, 0);
+  return (duck: T.Object3D, tip?: T.Vector3, amount = 1) => {
+    joint.visible = !!tip && amount > 0.02;
+    if (!tip || !joint.visible) return;
+    const shoulder = duck.localToWorld(v(1.48, 6.57, -3.44));
+    const reach = tip.clone().sub(shoulder);
+    const half = Math.min(6.46, reach.length() / 2) * amount;
+    joint.position.copy(shoulder).addScaledVector(reach.normalize(), half);
+    joint.quaternion.setFromUnitVectors(along, reach);
+    feather.scale.set(half + 0.55 * amount, 1.38 * amount, 1.14 * amount);
+    thumb.position.x = half;
+    thumb.scale.setScalar(1.24 * amount);
+  };
+}
+
+// The driver's feet and props use the same tabletop coordinates. Hold
+// the empty deck in view before pressing the red button and reloading.
+export function crew(l: Lorry, c: Loading) {
+  const { driver, truck } = l;
+  const reach = wing(l.jug.parent!);
+  const at = (feet: T.Vector3, f: number, lift = 9) => {
+    driver.position.lerp(truck.worldToLocal(feet), f);
+    driver.position.y += Math.sin(f * Math.PI) * lift;
+    driver.rotation.y += (-2.62 - driver.rotation.y) * f;
+    driver.rotation.z -= 0.12 * f;
+  };
+  return () => {
+    reach(driver);
+    const grab = world(l.kit.pull);
+    const zero = world(l.pan, 'Tare');
+    const task = c.retake;
+    if (task?.weighing) {
+      const t = task.age;
+      const enter = smooth(t / 0.56),
+        settle = smooth((t - 0.79) / 1.55);
+      const lift = smooth((t - 7.74) / 1.4);
+      const back = smooth((t - 9.96) / 1.37);
+      const f = enter * (1 - back);
+      const feet = grab.clone().add(v(9.4, -6.6, 2.5));
+      feet.lerp(zero.clone().add(v(6.8, 1.1, 4.72)), settle);
+      feet.lerp(world(l.tray, 'Bag').add(v(10.51, -2.77, 8.45)), lift);
+      at(feet, f);
+      const push = smooth((t - 4.24) / 0.59) * (1 - smooth((t - 5.17) / 0.82));
+      const stop = zero.clone().add(v(-2.78, 8.18, 6.8));
+      const tip = grab.clone().lerp(stop, settle).lerp(zero, push);
+      if (t > 1.31 && t < 2.81) {
+        const grip = smooth((t - 1.31) / 0.38) * (1 - smooth((t - 2.21) / 0.6));
+        tip.lerp(world(l.bag).add(v(5.2, 6.38, 1.06)), grip);
+      }
+      tip.lerp(world(l.tray, 'Press').add(v(4.18, 0, 0)), lift);
+      reach(driver, tip, f);
+      return;
+    }
+    if (c.swapping) {
+      const t = c.swapTime;
+      const f = smooth((t - 0.26) / 0.78) * (1 - smooth((t - 3.41) / 1.04));
+      const boot = world(l.copper).add(v(3.72, 0.5, 0));
+      reach(driver, boot, f);
+      return;
+    }
+    if (c.onDock || c.run?.cue === 'door') {
+      const age = c.onDock ? c.film : c.run!.age;
+      const f = smooth(age / 0.54) * (1 - smooth((age - (c.onDock ? 2.73 : 1.57)) / 0.88));
+      at(grab.clone().add(v(9.4, -6, 3.3)), f, 6.8);
+      reach(driver, grab, f);
+      return;
+    }
+    if (task?.cause === 'spill' && !c.returning && c.pouring && !c.pouring.finished) {
+      const hand = world(l.jug, 'Grip');
+      const f = smooth(c.pouring.time / 0.68) * (1 - smooth((c.pouring.time - 2.66) / 1.03));
+      at(hand.clone().add(v(8.87, -7.07, 3.81)), f, 7.15);
+      reach(driver, hand, f);
+      return;
+    }
+    if (
+      !c.planning &&
+      c.wants &&
+      !c.zero &&
+      !c.loaded &&
+      !c.pumping &&
+      !c.filling &&
+      !c.reading &&
+      !c.shooting &&
+      c.eye === 0
+    ) {
+      const f = c.gesture < 0 ? 1 : smooth((c.gesture - 5.8) / 0.72);
+      at(zero.clone().add(v(9.38, 1.03, 5.24)), f, 4);
+      reach(driver, zero.clone().add(v(-1.23, 4.6 + 0.58 * Math.sin(c.time * 3), 4.52)), f);
+    }
+  };
+}

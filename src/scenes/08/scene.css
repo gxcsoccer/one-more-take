@@ -1,0 +1,47 @@
+body.van #stage canvas {
+  outline: none;
+}
+body.van.shoot-paused .guide {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.van .guide-ping {
+    animation: none;
+  }
+}
+
+body.van .shoot-pause {
+  display: grid;
+  place-items: center;
+  background: #123235;
+  border: 2px solid #e2bc75;
+  border-radius: 13px;
+  box-shadow: 0 3px 0 #57341a;
+  right: max(12px, 3vw);
+  padding: 0;
+}
+body.van.shoot-live .shoot-pause {
+  font-size: clamp(21px, 3vh, 29px);
+  line-height: 1;
+}
+body.van:not(.shoot-live) #caption {
+  display: none;
+}
+body.van #interview .speech {
+  bottom: 58%;
+}
+body.van #interview[data-state='photo'] .speech h2 {
+  font-size: min(2.8vw, 4vh);
+}
+body.van .opts button.wrong {
+  opacity: 0.76;
+}
+
+body.van #interview .press-back {
+  min-height: 44px;
+  min-width: 66px;
+}
+body.van.shoot-live .shoot-pause {
+  height: max(48px, 5.75vh);
+  width: max(48px, 5.75vh);
+}
