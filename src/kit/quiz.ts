@@ -39,9 +39,26 @@ export function missedOptions(q: Question, tries: readonly Pick<Evidence, 'data'
 
 type Result = 'asking' | 'acting' | 'retry' | 'photo';
 
+/** Deal once per shoot, even if a reload recreates the card before the
+ * first answer. Only the saved run and the bank IDs seed the shuffle. */
+export function optionOrder(q: Question, run: number) {
+  // Mix the full timestamp (including its high bits) and both IDs.
+  let seed = 2166136261;
+  const key = JSON.stringify([run, q.round, q.id]);
+  for (let i = 0; i < key.length; i++) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619);
+  const order = q.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    const j = Math.floor((seed / 2 ** 32) * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
 /** Keep the shuffled order and the first-try history independent of the language.
  * Never reveal the answer until the chosen action has actually finished. */
 export function interview(q: Question, index: number, attempts: number, album: Album, on: {
+  run: number;
   pose: (mood: Mood) => void;
   observe?: () => Text | undefined;
   lastChoice?: number;
@@ -52,11 +69,7 @@ export function interview(q: Question, index: number, attempts: number, album: A
   next: () => void;
   leave: () => void;
 }) {
-  const order = q.options.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
+  const order = optionOrder(q, on.run);
   const answer = order.indexOf(0);
   const missed = missedOptions(q, on.tries);
   let state: Result = attempts ? 'retry' : 'asking', chosen = order.indexOf(on.lastChoice ?? -1);
@@ -168,7 +181,7 @@ export function pressRound(id: string, n: number, rounds: readonly string[], ban
   on.begin(q.id, lastChoice);
   const options = q.options.map((o, i) => ({ ...o, act: () => on.play(i) }));
   return interview({ ...q, options }, n, tries.length, album, {
-    ...on, lastChoice, tries,
+    ...on, run, lastChoice, tries,
     record(right, chose, attempt) {
       if (right) { stats.asked++; if (attempt === 1) stats.right++; }
       book.record({ run, shot: id + '-press', kind: 'quiz', objectives: q.objectives,
