@@ -1,3 +1,4 @@
+import type { Cups } from '../../sim/elements/calorimeter';
 import { clamp, type Lab, type Point } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
@@ -55,30 +56,31 @@ export function probe(c: Brush, art: Art, here: Point, t: number, angle = 0.31, 
 }
 // A dashed ring marks a fixed dial the child can inspect. Keep the
 // reading in place after it is inspected, including while it changes.
-export function instrument(c: Brush, art: Art, p: Lab) {
+export function instrument(c: Brush, art: Art, p: Cups) {
   if (!p.won) {
     const held = p.grip?.part === 'probe';
-    for (const [i, q] of p.probeSites.entries()) {
-      const done = p.observedSites.has(i);
-      c.save();
-      if (!done) c.setLineDash([5, 4]);
-      arc(c, q.x, q.y, held ? 17 : 12, done ? '#b7ffc9' : held ? '#fff6b0' : '#e9ffffaa', held ? 3 : 2);
-      c.restore();
-      if (!done && held) glow(c, q.x, q.y, 26, '250,218,89', 0.5);
-      if (done) {
+    if (held)
+      for (const [i, q] of p.probeSites.entries()) {
+        const done = p.measuring === i;
         c.save();
-        c.strokeStyle = '#b7ffc9';
-        c.lineWidth = 2.5;
-        c.beginPath();
-        c.moveTo(q.x - 6, q.y);
-        c.lineTo(q.x - 1, q.y + 4);
-        c.lineTo(q.x + 6, q.y - 5);
-        c.stroke();
+        if (!done) c.setLineDash([5, 4]);
+        arc(c, q.x, q.y, held ? 17 : 12, done ? '#b7ffc9' : held ? '#fff6b0' : '#e9ffffaa', held ? 3 : 2);
         c.restore();
+        if (!done && held) glow(c, q.x, q.y, 26, '250,218,89', 0.5);
+        if (done) {
+          c.save();
+          c.strokeStyle = '#b7ffc9';
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.moveTo(q.x - 6, q.y);
+          c.lineTo(q.x - 1, q.y + 4);
+          c.lineTo(q.x + 6, q.y - 5);
+          c.stroke();
+          c.restore();
+        }
       }
-    }
   }
-  probe(c, art, p.probe, p.reading());
+  if (!p.won) probe(c, art, p.probe, p.reading());
   if (p.grip?.part === 'probe') arc(c, p.dial.x, p.dial.y, 44, '#fff7c9c9', 2);
 }
 export function logger(c: Brush, art: Art, p: Lab, low = -10, high = 200) {

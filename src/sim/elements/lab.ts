@@ -83,9 +83,6 @@ export abstract class Lab<L extends Level = Level> {
   reading() {
     return ambient;
   }
-  get probeSites(): Point[] {
-    return [];
-  }
   get comparison(): [number, number] {
     return [Number(this.bonus), 1];
   }
@@ -136,11 +133,8 @@ export abstract class Lab<L extends Level = Level> {
   abstract advance(): boolean;
   abstract get bonus(): boolean;
   protected press(_g: Grip) {}
-  protected observe(id: number) {
-    this.observedSites.add(id);
-  }
-  protected get probeRadius() {
-    return 28;
+  protected moveProbe(p: Point) {
+    Object.assign(this.probe, p);
   }
   protected catchesProbe(p: Point) {
     const dial = this.dial;
@@ -190,13 +184,7 @@ export abstract class Lab<L extends Level = Level> {
       y = g.from.y + p.y - g.start.y;
     if (g.part === 'probe') {
       this.probeMoved = true;
-      this.probe.x = clamp(x, 18, 929);
-      this.probe.y = clamp(y, 190, 739);
-      this.probeSites.forEach((q, i) => {
-        if (!near(this.probe, q, this.probeRadius)) return;
-        Object.assign(this.probe, q);
-        this.observe(i);
-      });
+      this.moveProbe({ x: clamp(x, 18, 929), y: clamp(y, 190, 739) });
     } else {
       g.point = { x, y };
       if (g.part !== 'flame') this.drag(g);

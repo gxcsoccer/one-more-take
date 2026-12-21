@@ -208,20 +208,35 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(4);
     await level(5, 3200);
     await capture('5-a');
-    // Drag the dial. The sensing tip is 42 px left and 132 px below it.
-    await sw([131, 486], [232, 129], 888);
+    // Drag the dial itself onto the nail. It docks the sensing tip.
+    await sw([131, 486], [190, 261], 760);
     await capture('5-nail');
-    await sw([190, 261], [549, 562]);
-    await wait(2920);
+    const dunk = async (x) => {
+      await sw([x, 261], [528, 515], 680);
+      await wait(2900);
+    };
+    const empty = async () => {
+      await hold(269, 646, 114);
+      await wait(783);
+    };
+    await sw([190, 261], [528, 511], 711);
+    await capture('5-predict');
+    await hold(743, 204, 110);
+    await wait(2490);
     await capture('5-short');
+    await hold(514, 261, 946, '5-occupied');
     assert.equal((await record())[4]?.best, undefined);
-    await hold(269, 646, 112);
-    await wait(741);
-    await sw([232, 129], [881, 129], 820);
-    await sw([881, 129], [556, 129], 840);
-    await capture('5-choose');
-    await sw([514, 261], [528, 506]);
-    await wait(3100);
+    await empty();
+    await dunk(514);
+    assert(await page.locator('#finish-experiment').isVisible());
+    await capture('5-first-goal');
+    await empty();
+    await dunk(839);
+    await capture('5-high');
+    await hold(281, 461, 86);
+    await capture('5-hold');
+    await empty();
+    await dunk(514);
     await state(5);
     await level(6);
     await capture('6-a');

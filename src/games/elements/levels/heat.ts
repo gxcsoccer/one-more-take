@@ -94,7 +94,7 @@ export const cups: CupLevel = {
   cup: { x: 528, y: 499 },
   tap: { x: 281, y: 461 },
   items: [
-    { id: 'nail', w: 1, h: 12, temp: 94, at: { x: 190, y: 261 } },
+    { id: 'nail', w: 1, h: 12, density: 0.125, temp: 94, at: { x: 190, y: 261 } },
     { id: 'copper-block', w: 12, h: 7, temp: 48, at: { x: 514, y: 261 } },
     { id: 'copper-block', w: 8, h: 6, temp: 87, at: { x: 839, y: 261 } },
   ],

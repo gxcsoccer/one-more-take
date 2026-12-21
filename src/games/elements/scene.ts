@@ -72,7 +72,13 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
   let view: View;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function fitResult(p: Lab) {
-    return p instanceof Delivery || p instanceof Pressure || p instanceof Balance || p instanceof Sources;
+    return (
+      p instanceof Delivery ||
+      p instanceof Pressure ||
+      p instanceof Balance ||
+      p instanceof Sources ||
+      p instanceof Cups
+    );
   }
   function paint(c: Brush, v: View, visible: Lab) {
     ground(c, visible, v);
@@ -103,7 +109,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     else if (visible instanceof Pressure) pistons(c, art, visible);
     else if (visible instanceof Balance) balance(c, art, visible);
     else if (visible instanceof Delivery) sorting(c, visible);
-    if (visible.level.probe) instrument(c, art, visible);
+    if (visible instanceof Cups) instrument(c, art, visible);
   }
   function preview(i: number, action?: MatterAction) {
     previewAge = 0;
@@ -125,7 +131,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       finish.hidden = true;
       // Keep the comparisons across resets of an unfinished experiment,
       // without restoring the apparatus, a prediction or the result.
-      if (game && world === 'heat') {
+      if (game && world === 'heat' && !(game instanceof Cups)) {
         if (game.won) attempts.delete(game.level.id);
         else attempts.set(game.level.id, game.observedSites);
       }

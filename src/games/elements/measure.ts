@@ -11,9 +11,9 @@ function scale(c: Brush, p: Cups) {
   const pos = (value: number) => 639 - 9 * (value - 10);
   const y = pos(t);
   c.save();
-  c.translate(732, 0);
+  c.translate(769, 0);
   c.beginPath();
-  c.roundRect(-55, 349, 219, 314, 34);
+  c.roundRect(-91, 349, 256, 314, 34);
   c.fillStyle = '#0b213be0';
   c.fill();
   c.lineWidth = 1.5;
@@ -26,15 +26,15 @@ function scale(c: Brush, p: Cups) {
   c.fillStyle = g;
   c.fill();
   c.fillStyle = '#f3d55446';
-  c.fillRect(-48, pos(hi), 203, pos(lo) - pos(hi));
+  c.fillRect(-88, pos(hi), 245, pos(lo) - pos(hi));
   for (let i = 10; i <= 39; i++) {
     const h = i === lo || i === hi;
     c.fillStyle = h ? '#ffdd75' : i % 5 ? '#d4f9fa4a' : '#acccde';
-    c.fillRect(h ? -43 : i % 5 ? -19 : -26, pos(i) - 1, h ? 196 : i % 5 ? 7 : 14, h ? 2.8 : 1.5);
+    c.fillRect(h ? -82 : i % 5 ? -19 : -26, pos(i) - 1, h ? 235 : i % 5 ? 7 : 14, h ? 2.8 : 1.5);
   }
   for (const v of [lo, hi]) {
     const sign = v === lo ? 1 : -1;
-    number(c, 38, pos(v) + sign * 17, v, 19, '#ffdd75', '°C');
+    number(c, -56, pos(v) + sign * 17, v, 19, '#ffdd75', '°C');
   }
   const tint = p.ready ? (p.inBand ? '#aaffbd' : t < lo ? '#87ddff' : '#ff9559') : '#e0f7ff';
   if (p.ready && !p.inBand) {
@@ -119,6 +119,13 @@ function tap(c: Brush, art: Art, p: Cups) {
   c.fillRect(x - 49, y + 94, 114 * fill, 10);
   c.fillStyle = '#fff6ad';
   c.fillRect(x + 7, y + 89, 3, 19);
+  art.draw(c, p.reserve >= p.comparison[1] ? 'star-full' : 'star-empty', x - 32, y + 133, 0.46);
+  number(c, x + 16, y + 134, p.comparison[1], 19, '#ffe495', ' ml');
+  if (p.running || p.age < p.tapHint) {
+    const phase = p.running ? p.age : 0.5 * (p.tapHint - p.age);
+    arc(c, x, y, 48, '#ffdb72', 5, Math.min(1, phase));
+    if (!p.running) art.draw(c, 'hand', x + 10, y + 4, 0.75);
+  }
   c.restore();
 }
 
@@ -135,13 +142,7 @@ export function measurement(art: Art, glass: ReturnType<typeof liquidGlass>) {
       draw(c, items[i].id, x, y, 1.14 * size(i));
       if (k > 0) glow(c, x - 12, y, 91 * size(i), '255,146,64', 0.57 * k, 0.24);
     }
-    const done = p.won ? smooth((p.age - p.won.at) / 0.6) : 0;
-    if (done < 1) {
-      c.save();
-      c.globalAlpha *= 1 - done;
-      scale(c, p);
-      c.restore();
-    }
+    scale(c, p);
     tap(c, art, p);
     c.save();
     const j = p.chosen;
@@ -162,33 +163,16 @@ export function measurement(art: Art, glass: ReturnType<typeof liquidGlass>) {
       b.restore();
     });
     c.restore();
-    if (done) {
-      c.save();
-      c.globalAlpha *= done;
-      c.beginPath();
-      c.roundRect(cup.x - 134, p.base + 16, 268, 52, 26);
-      c.fillStyle = '#132b3f';
-      c.fill();
-      c.font = '700 23px ui-rounded,system-ui';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillStyle = '#adffdb';
-      c.fillText(p.result.toFixed(1) + '°C', cup.x - 69, p.base + 42);
-      c.fillStyle = '#ffdf7d';
-      c.fillText(p.level.mark.join('–') + '°C', cup.x + 50, p.base + 42);
-      c.restore();
-    }
-    if (!p.draining && done < 1) {
+    if (!p.draining) {
       c.save();
       c.beginPath();
-      c.globalAlpha *= 1 - done;
       c.roundRect(cup.x - 61, p.base + 17, 122, 41, 21);
       c.fillStyle = '#102a3aeb';
       c.fill();
       number(c, cup.x, p.base + 38, p.volume, 22, '#ecffff', ' ml');
       c.restore();
     }
-    if (p.canRetry) {
+    if (p.canRetry && !p.won) {
       const q = p.restart;
       glow(c, q.x, q.y, 83, '255,166,58', 0.4);
       draw(c, 'replay', q.x, q.y, 1.03);
@@ -215,16 +199,54 @@ export function measurement(art: Art, glass: ReturnType<typeof liquidGlass>) {
       mat.addColorStop(1, '#203c4b');
       c.fillStyle = mat;
       c.fill();
-      if (p.observedSites.has(i)) degrees(c, x - 50, 165, a.temp);
-      else if (p.chosen < 0) {
-        c.setLineDash([6, 5]);
-        arc(c, x, y, 53, p.grip?.part === 'probe' ? '#fffdb0' : '#ddfcff8c', 2.3);
+      if (p.measured.has(i) && i !== j && i !== p.waiting && p.measuring !== i)
+        degrees(c, x - 57, 161, p.objectHeat(i), 1);
+      if (p.asking || p.prediction === i) {
+        const q = p.question(i);
+        dot(c, p.asking ? '#133049' : '#58411e', q.x, q.y, 27);
+        arc(c, q.x, q.y, 26, '#ffe782', 2.6);
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = '800 30px system-ui';
+        c.fillStyle = '#fff3ae';
+        if (p.warmest >= 0) c.fillStyle = p.warmest === i ? '#beffbe' : '#ffb594';
+        c.fillText(p.warmest < 0 ? '?' : p.warmest === i ? '✓' : '×', q.x, q.y + 2);
+      }
+      if (p.trials[i] !== undefined) {
+        const high = p.warmest === i;
+        const x1 = x + 28;
+        c.beginPath();
+        c.roundRect(x1 - 74, 86, 148, 46, 23);
+        c.fillStyle = '#0d2537';
+        c.fill();
+        c.strokeStyle = high ? '#ffdd78' : '#64ccec';
+        c.lineWidth = high ? 4 : 1.5;
+        c.stroke();
+        draw(c, 'droplet', x1 - 50, 109, 0.69);
+        number(c, x1 + 10, 109, p.trials[i]!, 21, high ? '#ffe08b' : '#d4fbff', '°C', 1);
       }
       c.restore();
       if (i !== j && holding !== i) metal(i);
-      if (i === j) draw(c, a.id, x - 51, 202, 0.39 * size(i));
+      if (i === j) draw(c, a.id, x, 222, 0.39 * size(i));
     }
-    if (holding >= 0) metal(holding);
-    if (j >= 0 && !p.draining && p.fall === 1) degrees(c, cup.x, 406, p.objectHeat(j));
+    if (p.asking) {
+      c.save();
+      c.translate(p.measuring === 1 ? 349 : 512, 108);
+      if (p.waiting >= 0) glow(c, 0, 0, 134, '255,219,100', 0.6);
+      c.fillStyle = '#102e44eb';
+      c.beginPath();
+      c.roundRect(-114, -31, 228, 62, 29);
+      c.fill();
+      draw(c, 'droplet', -89, 0, 0.82);
+      number(c, -46, 0, 120, 18, '#bdebff', ' ml');
+      c.fillStyle = '#ffdf83';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'bold 28px system-ui';
+      c.fillText('↑ °C ?', 51, 1);
+      c.restore();
+    }
+    if (holding >= 0 && holding !== p.waiting) metal(holding);
+    if (j >= 0 && !p.draining && p.fall === 1) degrees(c, cup.x, 406, p.objectHeat(j), 1);
   };
 }

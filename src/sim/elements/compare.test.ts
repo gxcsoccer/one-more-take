@@ -1,7 +1,7 @@
 import { finish } from './finish-fixture';
 import { describe, expect, it } from 'vitest';
-import { cups, mixLevel } from '../../games/elements/levels/heat';
-import { Cups, Mixing } from './compare';
+import { mixLevel } from '../../games/elements/levels/heat';
+import { Mixing } from './compare';
 import { type Lab, type Point } from './lab';
 import { dt } from '../elements';
 
@@ -14,101 +14,6 @@ function use(p: Lab, from: Point, to = from) {
   p.up();
 }
 
-function measure(p: Cups, i: number) {
-  const at = cups.items[i].at;
-  use(p, p.dial, { x: at.x + p.dial.x - p.probe.x, y: at.y + p.dial.y - p.probe.y });
-  expect(p.reading()).toBe(cups.items[i].temp);
-}
-function dunk(p: Cups, i: number) {
-  use(p, cups.items[i].at, cups.cup);
-  expect(p.chosen).toBe(i);
-  play(p, 2.9);
-  expect(p.ready).toBe(true);
-}
-function add(p: Cups, t = 1.6) {
-  expect(p.down(cups.tap)).toBe(true);
-  play(p, t);
-  p.up();
-}
-describe('One measured sample', () => {
-  it('keeps the object choices sealed until measured and ignores a passing tip', () => {
-    const p = new Cups(cups);
-    expect(p.down(cups.items[0].at)).toBe(false);
-    expect(p.refusal?.icon).toBe('probe');
-    expect(p.chosen).toBe(-1);
-    p.down(p.probe);
-    p.move(cups.items[0].at);
-    p.move(cups.items[2].at);
-    p.up(true);
-    expect(p.observedSites.size).toBe(0);
-    expect(p.down(cups.items[0].at)).toBe(false);
-    measure(p, 1);
-    expect([...p.observedSites]).toEqual([1]);
-    expect(p.down(cups.items[1].at)).toBe(true);
-    expect(p.grip?.part).toBe(1);
-    p.move(cups.cup);
-    p.up(true);
-    expect(p.chosen).toBe(-1);
-  });
-  it.each([0, 1, 2])('conserves heat for item %i and keeps the reading while the water settles', (i) => {
-    const p = new Cups(cups),
-      a = cups.items[i],
-      mass = a.w * a.h;
-    measure(p, i);
-    expect(p.water).toBe(cups.cold);
-    use(p, a.at, cups.cup);
-    expect(p.item(i)).toEqual(cups.cup);
-    const energy = cups.cold * 120 + mass * a.temp;
-    for (let n = 0; n < 180; n++) {
-      p.step();
-      expect(p.water * 120 + mass * p.objectHeat(i)).toBeCloseTo(energy, 7);
-    }
-    expect(p.ready).toBe(true);
-    expect(p.water).toBeCloseTo(energy / (mass + 120), 0);
-    if (i === 1) expect(finish(p)).toEqual([true, true, false]);
-    else {
-      expect(p.won).toBeUndefined();
-      expect(p.canRetry).toBe(true);
-      expect(p.result < cups.mark[0]).toBe(i === 0);
-      expect(p.result > cups.mark[1]).toBe(i === 2);
-    }
-  });
-  it('shows the shortfall, drains on demand and protects the whole supply on the winning attempt', () => {
-    const p = new Cups(cups);
-    measure(p, 0);
-    measure(p, 2);
-    measure(p, 1);
-    add(p, 0.8);
-    dunk(p, 0);
-    expect(p.reserve).toBeLessThan(24);
-    expect(p.won).toBeUndefined();
-    use(p, p.restart);
-    play(p, 0.32);
-    expect(p.draining).toBeGreaterThan(0.4);
-    play(p, 0.44);
-    expect(p.volume).toBe(120);
-    expect(p.water).toBe(cups.cold);
-    dunk(p, 1);
-    expect(p.comparison).toEqual([48, 24]);
-    expect(finish(p)).toEqual([true, true, true]);
-  });
-  it.each([true, false])('can temper the smaller block with the reserve (water first %s)', (before) => {
-    const p = new Cups(cups);
-    for (const i of [0, 1, 2]) measure(p, i);
-    if (before) add(p);
-    dunk(p, 2);
-    if (!before) {
-      expect(p.result).toBeGreaterThan(29);
-      expect(p.won).toBeUndefined();
-      add(p);
-      play(p, 2.7);
-    }
-    expect(p.volume).toBe(168);
-    expect(p.reserve).toBe(0);
-    expect(p.water * 168 + p.objectHeat(2) * 48).toBeCloseTo(168 * 12 + 48 * 87, 7);
-    expect(finish(p)).toEqual([true, false, true]);
-  });
-});
 function runValve(p: Mixing, i: number, t: number) {
   const q = i < 0 ? p.level.join : p.level.feeds[i].valve;
   expect(p.down(q)).toBe(true);
