@@ -97,13 +97,17 @@
   width: 100%;
   display: block;
 }
+.world #home {
+  top: max(env(safe-area-inset-top), 10px);
+  right: calc(max(env(safe-area-inset-right), 16px) + 54px);
+}
 .world #again {
   top: max(env(safe-area-inset-top), 10px);
   right: max(env(safe-area-inset-right), 16px);
 }
 .world nav.edge {
   left: auto;
-  right: max(88px, env(safe-area-inset-right));
+  right: calc(max(16px, env(safe-area-inset-right)) + 112px);
   transform: none;
 }
 .world nav.edge button {

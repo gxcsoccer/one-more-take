@@ -144,7 +144,7 @@ export async function worldPlay(world, play, version = 1) {
         await resize(w, h);
         const target = await page.locator('nav button[aria-current]').boundingBox();
         await finger('Start', [target.x + 22, target.y + 22]);
-        const rects = await page.locator('nav button,#again').evaluateAll((items) =>
+        const rects = await page.locator('nav button,#home,#again').evaluateAll((items) =>
           items.map((el) => {
             const r = el.getBoundingClientRect();
             return [r.width, r.height, r.left, r.right, r.top, r.bottom];

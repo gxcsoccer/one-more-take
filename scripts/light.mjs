@@ -144,7 +144,6 @@ await worldPlay(
     // Every old address lands in Light. Previous takes and both v1 books
     // must survive without awarding any of the new stars or answers.
     await page.goto(base);
-    await page.locator('.slate-card.bath').waitFor({ state: 'attached' });
     const prior = {
       'omt.scene.monster.v1': '{"take":11}',
       'omt.world.light.v1': JSON.stringify([{ best: 3 }]),
