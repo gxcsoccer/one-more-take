@@ -175,6 +175,38 @@ describe('Aiming by moonlight', () => {
     shutter(c);
     expect(c.flowerGoal).toBeUndefined();
   });
+  it.each([2, 4, 6, 8])('keeps every lit socket when the first leaf stroke comes at %i seeds', (food) => {
+    const c = dawn();
+    wait(c, 51);
+    const p = c.plant;
+    expect(p.store).toBe(larder);
+    p.store = food;
+    const before = c.flowerGoal!.filled;
+    const blade = p.leaves[0];
+    const length = blade.length;
+    c.down('leaf', zero, blade.side, undefined, 0);
+    const a = c.grip!.anchor;
+    c.drag({ x: -132, y: -51 }, { x: a.x + 132, y: a.y - 51 });
+    c.up();
+    expect(c.flowerGoal!.filled).toBeGreaterThanOrEqual(before);
+    if (food < larder) {
+      expect(p.leaves).toHaveLength(3);
+      expect(p.store).toBe(food - 0.5);
+      return;
+    }
+    expect(before).toBe(nightPrice);
+    expect(p.leaves).toHaveLength(2);
+    expect(blade.length).not.toBe(length);
+    expect(p.store).toBe(food);
+    wait(c, 7);
+    pull(c, -236);
+    expect(c.shootable).toBe(true);
+    expect(c.covered).toBe(false);
+    expect(c.tally!.filled).toBe(nightPrice);
+    shutter(c);
+    wait(c, 13);
+    expect(c.photo).toBeDefined();
+  });
   it('shows the falling sun during a short dusk and never suggests dragging towards a dark lamp', () => {
     const c = dawn(30);
     wait(c, 25);

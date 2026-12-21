@@ -11,6 +11,7 @@ import {
   dt,
   growSegment,
   inside,
+  leafCost,
   move,
   release,
   smooth,
@@ -115,7 +116,11 @@ export class CloseUp {
   get flowerGoal() {
     const n = this.night;
     if (!n || n.staging || n.missed || this.photo !== undefined) return;
-    const balance = n.balance(this.plant);
+    const p = this.plant;
+    // The small buds can pay for one more blade. Keep its cost there
+    // until that joint opens or the whole portrait is funded.
+    const budCost = n.straight && !p.leaves[2] && this.upperJoint ? (p.level.newLeafCost ?? leafCost) : 0;
+    const balance = n.balance(p, Math.max(0, p.store - budCost));
     const filled = fullSeeds(balance);
     const ready = filled === nightPrice;
     const setting = n.clock >= daylight - 6;
@@ -377,6 +382,9 @@ export class CloseUp {
   }
   get upperJoint() {
     const p = this.plant;
+    // With the portrait funded, steer the existing blade. Starting a
+    // new leaf at dusk could spend the fourth seed after the lamp goes out.
+    if (this.night && !p.leaves[2] && (this.night.afterDark || fullSeeds(this.night.balance(p)) === nightPrice)) return;
     return p.shoots[0].path.find((q) => q.y <= -131 && dist(q, p.leaves[0].joint) >= 49);
   }
   get opening() {
