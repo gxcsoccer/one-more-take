@@ -1,6 +1,34 @@
 import './guidance.css';
 import { lang, t } from '../i18n';
 
+/** Active seconds for demonstrations and hints. Read directly from the
+ * monotonic clock so a slow frame only delays the next paint. The film
+ * calls progress() on a useful move and pause(true) for a menu or pause.
+ * Visibility is independent, so returning to a paused tab keeps it paused. */
+export function guidanceClock(
+  now = () => performance.now(),
+  page: EventTarget & { readonly hidden: boolean } = document
+) {
+  let start = now(), activeMs = 0, progressAt = 0;
+  let paused = false, running = !page.hidden;
+  const elapsed = () => running ? activeMs + (now() - start) : activeMs;
+  function sync() {
+    const active = !paused && !page.hidden;
+    if (active === running) return;
+    if (active) start = now();
+    else activeMs = elapsed();
+    running = active;
+  }
+  page.addEventListener('visibilitychange', sync);
+  return {
+    get time() { return elapsed() / 1000; },
+    get idle() { return (elapsed() - progressAt) / 1000; },
+    progress() { progressAt = elapsed(); },
+    pause(on: boolean) { paused = on; sync(); },
+    dispose() { page.removeEventListener('visibilitychange', sync); },
+  };
+}
+
 type Point = { x: number; y: number };
 export type Need = { icon: string; name: string; colour: string };
 export const flake: Need = {
