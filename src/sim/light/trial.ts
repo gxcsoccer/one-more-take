@@ -1,6 +1,6 @@
-import { selection, setMaterial, materialOf } from './cards';
+import { selection, setMaterial, materialOf, materials } from './cards';
 import { clamp, ease, expose, mask, match, project, shadowHeight, type Frame } from './optics';
-import { Run, tween, dt, type Plan, type Prediction, type Symbol } from './run';
+import { Run, tween, type Plan, type Prediction, type Symbol } from './run';
 import { railLength, radius, type Range } from './rail';
 export { dt, type Outcome } from './run';
 
@@ -45,8 +45,12 @@ export class Trial extends Run<Task> {
   private sample = mask();
   private goal = mask();
   pane = 0;
-  private materialsSeen = [new Set<number>(), new Set<number>()];
-  private waiting = [0, 0];
+  private changed = [false, false];
+  private turned = false;
+  private turnFrom = 0;
+  private turnedThisStage = false;
+  private overlapping = 0;
+  private initialHeight = 0;
   private fades = new Map<number, { from: number; to: number; at: number }>();
   constructor(level: Level) {
     super(level);
@@ -56,6 +60,9 @@ export class Trial extends Run<Task> {
     this.prepare();
   }
   private prepare() {
+    this.turned = this.turnedThisStage = false;
+    this.turnFrom = this.stage.axis === 'turn' ? this.position() : 0;
+    this.initialHeight = Math.round(shadowHeight(project(this.stage.start)[0]));
     expose(this.target, this.goal);
     this.refresh();
   }
@@ -79,7 +86,10 @@ export class Trial extends Run<Task> {
   }
   select(i: number) {
     if (this.stage.axis !== 'turn' || !selection[i]) return;
-    this.frame.pieces[0] = { ...selection[i], yaw: 0 };
+    this.turned = false;
+    this.turnFrom = this.position();
+    this.shifted(4);
+    this.frame.pieces[0] = { ...selection[i], yaw: this.frame.pieces[0].yaw };
     this.refresh();
   }
   cycle(i: number) {
@@ -88,7 +98,11 @@ export class Trial extends Run<Task> {
     const from = q.opacity;
     setMaterial(q, (materialOf(q) + 1) % 3);
     this.fades.set(i, { from, to: q.opacity, at: this.age });
-    this.waiting[i] = 0;
+    this.changed[i] = true;
+    // The last tapped pane is the one under inspection. A quick tap
+    // elsewhere ends that look, even if the first pane remains visible.
+    this.pane = i;
+    this.dwell.fill(0);
     q.opacity = from;
     this.held = 0;
     this.refresh();
@@ -113,7 +127,9 @@ export class Trial extends Run<Task> {
   }
   fits(i: number) {
     const t = this.destination(i);
-    return t >= 0 && t <= 1 && Math.abs(this.offset(i)) <= radius(this.unit) + 1e-8;
+    // Chrome rounds pointer coordinates to float32 before delivery.
+    // Keep the boundary inclusive after a round trip through the canvas.
+    return t >= 0 && t <= 1 && Math.abs(this.offset(i)) <= radius(this.unit) + 0.00025 / this.unit;
   }
   materialFits(i: number) {
     return !this.fades.has(i) && materialOf(this.frame.pieces[i]) === materialOf(this.stage.goal.pieces[i]);
@@ -126,13 +142,19 @@ export class Trial extends Run<Task> {
   }
   refresh() {
     this.shadows = project(this.frame);
-    this.score = match(expose(this.shadows, this.sample), this.goal, this.material);
+    if (this.stage.axis === 'pair') {
+      // The paired scene needs only intersection. Reuse both masks on
+      // movement instead of rasterising the same still picture every tick.
+      const [a, b] = this.shadows;
+      this.overlapping = match(expose([a], this.sample), expose([b], this.goal));
+    } else this.score = match(expose(this.shadows, this.sample), this.goal, this.material);
     this.check();
   }
   move(t: number, i = 0) {
     const { axis } = this.stage;
     const [lo, hi] = i ? this.stage.second! : this.stage.range;
     const k = lo + clamp(t) * (hi - lo);
+    this.shifted((clamp(t) - this.position(i)) * this.travel * this.unit);
     this.active = i;
     switch (axis) {
       case 'slide':
@@ -149,6 +171,9 @@ export class Trial extends Run<Task> {
         else this.frame.pieces[0].d = k;
         break;
       case 'turn':
+        if (Math.abs(clamp(t) - this.turnFrom) * this.travel * this.unit > 2) {
+          this.turned = this.turnedThisStage = true;
+        }
         this.frame.pieces[0].yaw = k;
         break;
       case 'pair':
@@ -161,7 +186,8 @@ export class Trial extends Run<Task> {
     this.previous = this.frame;
     this.fades.clear();
     this.active = 0;
-    this.waiting.fill(0);
+    this.changed.fill(false);
+    this.pane = 0;
     this.frame = structuredClone(this.stage.start);
     this.target = project(this.stage.goal);
     this.prepare();
@@ -171,7 +197,8 @@ export class Trial extends Run<Task> {
       b = this.stage.start,
       f = this.frame;
     for (const k of ['d', 'h', 'z'] as const) f.lamp[k] = tween(a.lamp[k], b.lamp[k], t);
-    f.lamp.size = tween(a.lamp.size ?? 1, b.lamp.size ?? 1, t);
+    if (a.lamp.size !== undefined || b.lamp.size !== undefined)
+      f.lamp.size = tween(a.lamp.size ?? a.lamp.h / 145, b.lamp.size ?? b.lamp.h / 145, t);
     f.screen = tween(a.screen, b.screen, t);
     f.pieces.forEach((q, i) => {
       const u = a.pieces[i],
@@ -204,43 +231,70 @@ export class Trial extends Run<Task> {
       key: ['lamp-right', 'card-left', 'screen-right'].includes(cause) ? 1 : 0,
     };
   }
-  private overlap() {
-    const [a, b] = this.shadows;
-    return match(expose([a], this.sample), expose([b]));
+  get goalVisible() {
+    // The turn question already shows a silhouette. The full-size guide
+    // appears only after work on the slider, never on the choice tap.
+    return super.goalVisible || (this.stage.axis === 'turn' && this.turnedThisStage);
+  }
+  get demonstrated() {
+    if (!this.started) return false;
+    const { axis, ask, start } = this.stage;
+    switch (axis) {
+      case 'slide':
+        return (this.frame.lamp.z - start.lamp.z) * (ask === 'lamp-left' ? -1 : 1) >= 16;
+      case 'distance': {
+        const i = Number(ask.startsWith('screen'));
+        if (this.active !== i) return false;
+        // Compare with the requested prop at its original mark, keeping
+        // the OTHER prop where it is now. Never credit its contribution.
+        const ref = i ? { ...this.frame, screen: start.screen } : { ...this.frame, pieces: start.pieces };
+        const height = Math.round(shadowHeight(project(ref)[0]));
+        const direction = ask.endsWith('left') ? -1 : 1;
+        return (
+          (value(this.frame, axis, i) - value(start, axis, i)) * direction > 0 &&
+          (this.height - height) * (this.prediction.key ? 1 : -1) >= 6
+        );
+      }
+      case 'turn': {
+        if (!this.turned) return false;
+        if (this.cardIndex === this.prediction.key) return this.fits(0);
+        // A guessed cut-out with the wrong silhouette cannot match, even
+        // at the target angle or at the far end of a complete turn.
+        return this.cardIndex === this.picked && (this.fits(0) || this.position() >= 0.99);
+      }
+      case 'pair':
+        return ask === 'pair-in' ? this.overlapping > 0.01 : this.overlapping === 0;
+      case 'material':
+        return this.frame.pieces.some(
+          (q, i) => this.changed[i] && !this.fades.has(i) && materials[materialOf(q)] === ask
+        );
+      default:
+        return (this.height - this.initialHeight) * (this.prediction.key ? 1 : -1) >= 6;
+    }
   }
   protected samples() {
-    if (this.material) return [false, false, false];
+    if (this.material)
+      return materials.map(
+        (_, k) =>
+          this.changed[this.pane] && !this.fades.has(this.pane) && materialOf(this.frame.pieces[this.pane]) === k
+      );
     const u = this.position();
     switch (this.stage.axis) {
       case 'rise':
         return [u > 0.92, u < 0.08];
-      case 'distance':
-        return [u - this.position(1) > 0.78, this.position(1) - u > 0.78];
+      case 'distance': {
+        const gap = u - this.position(1);
+        const initial = this.position(0, this.stage.start) - this.position(1, this.stage.start);
+        // A near-end starting pose still needs a visible change of scale.
+        const moved = Math.abs(gap - initial) >= 0.12;
+        return [moved && gap > 0.78, moved && gap < -0.78];
+      }
       case 'pair': {
-        const k = this.overlap();
-        return [k === 0 && Math.abs(this.position(1) - u) > 0.78, k > 0.01];
+        const k = this.overlapping;
+        return [k === 0 && Math.abs(this.position(1) - u) > 0.78, k >= 0.12];
       }
       default:
         return [u < 0.08, u > 0.92];
-    }
-  }
-  protected observe() {
-    if (!this.material) {
-      super.observe();
-      return;
-    }
-    // Track each independently, including the surface the player saw
-    // before the first swap. The prediction tap starts this observation.
-    for (let i = 0; i < 2; i++) {
-      this.waiting[i] = this.fades.has(i) ? 0 : this.waiting[i] + dt;
-      if (this.waiting[i] + 1e-8 >= 0.5) this.materialsSeen[i].add(materialOf(this.frame.pieces[i]));
-    }
-    // The strip can switch to the other pane only if it has also
-    // demonstrated every effect already recorded on the first.
-    for (const [i, seen] of this.materialsSeen.entries()) {
-      if (!this.observed.every((v, k) => !v || seen.has(k))) continue;
-      if (seen.size > this.observed.filter(Boolean).length) this.pane = i;
-      for (const k of seen) this.found(k);
     }
   }
   protected step() {
@@ -256,11 +310,12 @@ export class Trial extends Run<Task> {
     const p = new Trial({ ...this.level, stages: [this.stage] });
     const axis = this.stage.axis;
     if (this.material) {
+      p.pane = this.pane;
       setMaterial(p.frame.pieces[this.pane], i);
       p.refresh();
     } else if (axis === 'pair') {
-      p.move(i ? 0.49 : 0);
-      p.move(i ? 0.53 : 1, 1);
+      p.move(i ? 0.5 : 0);
+      p.move(i ? 0.5 : 1, 1);
     } else if (axis === 'distance') {
       p.move(1 - i);
       p.move(i, 1);

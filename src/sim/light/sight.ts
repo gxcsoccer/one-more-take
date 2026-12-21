@@ -1,13 +1,13 @@
 import { bounded, distance, inBeam, type Point, type Bounds } from '../beam';
 import { clamp } from './optics';
-import { Run, dt, tween, type Plan, type Prediction } from './run';
+import { Run, dt, type Plan, type Prediction } from './run';
 
 export interface Rect extends Point {
   w: number;
   h: number;
 }
 export type Tool = 'lamp' | 'gate' | 'shield';
-export interface Room {
+interface Room {
   lamp: Point;
   eye: Point;
   gate: Point & { scale: number };
@@ -21,8 +21,9 @@ export interface Subject extends Point {
   kind: 'vessel' | 'sphere' | 'bulb';
 }
 export interface Route {
-  ask: 'vessel' | 'sphere';
+  ask: 'vessel' | 'sphere' | 'flower';
   tools: Tool[];
+  examples: (Partial<Record<Tool, Point>> | null)[];
   start: Room;
   targets: Subject[];
 }
@@ -94,7 +95,7 @@ export function lineOfSight(r: Room, q: Subject, blocks = walls(r), pad = 0) {
 
 // The visible region changes only at a corner or the two beam limits.
 // Cast just to either side of each corner to keep the jambs sharp.
-export function lightPolygon(r: Room, blocks = walls(r)) {
+function lightPolygon(r: Room, blocks = walls(r)) {
   const l = r.lamp,
     left = angle(r) - half(r),
     right = angle(r) + half(r),
@@ -145,23 +146,44 @@ export function inspect(r: Room, targets: Subject[]) {
     (!r.flower || !touches(r.flower, flowerRadius + 5, beam));
   // The visible face of the floor lamp is itself luminous. Its line is
   // independent of which of the subjects are required for this stage.
-  const lampStop = stop(r.lamp, r.eye, blocks);
+  const facesEye = inBeam(r.lamp, polar(r.lamp, angle(r)), r.eye, Math.PI / 2);
+  const lampStop = facesEye ? stop(r.lamp, r.eye, blocks) : undefined;
+  const lampSeen = facesEye && !lampStop;
   const flowerStop = r.flower ? stop(r.flower, r.eye, blocks) : undefined;
   const flowerSeen = !!r.flower && !safe && !flowerStop;
   const byLamp = r.flower && safe ? !touches(r.flower, flowerRadius, lightPolygon({ ...r, shield: undefined })) : false;
-  return { beam, paths, safe, all, clear, lampStop, flowerStop, flowerSeen, byLamp };
+  return { beam, paths, safe, all, clear, lampSeen, lampStop, flowerStop, flowerSeen, byLamp };
 }
 
 // The board and pointer limits use the same end stops.
 export const gateRange = [345, 745] as const;
-export const shutterRange = (r: Room) => (r.opening ? ([298, 620] as const) : ([211, 611] as const));
+export const shutterRange = (r: Room) => (r.opening ? ([214, 590] as const) : ([163, 563] as const));
 
 export function lampBounds(r: Room): Bounds {
-  return { left: 120, right: 585, bottom: r.flower ? 365 : 235, top: 625 };
+  // The torch stays on the floor in front of the cabinet. It cannot
+  // cover a subject, enter a jamb or be carried behind the vase.
+  return { left: 120, right: 557, bottom: r.gate.y + 34, top: 625 };
 }
+function place(room: Room, tool: Tool, p: Point) {
+  if (tool === 'lamp') room.lamp = bounded(p, lampBounds(room));
+  else if (tool === 'gate') room.gate.x = clamp(p.x, ...gateRange);
+  else if (room.shield) room.shield.y = clamp(p.y - room.shield.h / 2, ...shutterRange(room));
+}
+
 export class Sight extends Run<Route> {
+  private answerKey = this.afterMove();
+  private afterMove() {
+    const room = structuredClone(this.stage.start);
+    place(room, this.promptTool, this.promptPoint);
+    const goal = inspect(room, this.stage.targets);
+    return Number(
+      this.stage.ask === 'flower'
+        ? goal.flowerSeen
+        : goal.paths[this.stage.targets.findIndex((q) => q.kind === this.stage.ask)].seen
+    );
+  }
   room: Room;
-  private previous?: Room;
+  private movedTool = false;
   targets: Subject[];
   state: ReturnType<typeof inspect>;
   fade: number[];
@@ -190,10 +212,11 @@ export class Sight extends Run<Route> {
   }
   move(tool: Tool, p: Point) {
     if (!this.stage.tools.includes(tool)) return;
-    if (tool === 'lamp') this.room.lamp = bounded(p, lampBounds(this.room));
-    else if (tool === 'gate') this.room.gate.x = clamp(p.x, ...gateRange);
-    else if (tool === 'shield' && this.room.shield)
-      this.room.shield.y = clamp(p.y - this.room.shield.h / 2, ...shutterRange(this.room));
+    const before = this.handle(tool);
+    place(this.room, tool, p);
+    const moved = distance(this.handle(tool), before);
+    this.shifted(moved);
+    if (tool === this.promptTool && moved > 0) this.movedTool = true;
     this.state = inspect(this.room, this.targets);
     this.state.paths.forEach((v, i) => {
       if (!v.seen) this.fade[i] = 0;
@@ -201,41 +224,34 @@ export class Sight extends Run<Route> {
     this.check();
   }
   protected changeStage() {
-    this.previous = this.room;
+    this.movedTool = false;
+    this.answerKey = this.afterMove();
     this.targets = structuredClone(this.stage.targets);
     this.room = structuredClone(this.stage.start);
     this.state = inspect(this.room, this.targets);
     this.fade = this.state.paths.map((q) => Number(q.seen));
     this.openness = Number(this.state.safe);
   }
-  protected arrange(t: number) {
-    const a = this.previous!,
-      b = this.stage.start,
-      f = this.room;
-    const blend = (o: Point, u: Point, v: Point) => {
-      o.x = tween(u.x, v.x, t);
-      o.y = tween(u.y, v.y, t);
-    };
-    blend(f.lamp, a.lamp, b.lamp);
-    blend(f.eye, a.eye, b.eye);
-    blend(f.gate, a.gate, b.gate);
-    f.gate.scale = tween(a.gate.scale, b.gate.scale, t);
-    if (f.flower && a.flower && b.flower) blend(f.flower, a.flower, b.flower);
-    if (f.shield && a.shield && b.shield) {
-      blend(f.shield, a.shield, b.shield);
-      f.shield.h = tween(a.shield.h, b.shield.h, t);
-    }
-    for (const v of this.stage.targets) {
-      const last = this.level.stages[this.index - 1].targets.find((q) => q.kind === v.kind);
-      if (last) blend(this.targets.find((q) => q.kind === v.kind)!, last, v);
-    }
-    this.state = inspect(f, this.targets);
-    if (t === 1) this.previous = undefined;
+  // A change of room swaps all solids, rails and rays as one picture.
+  // Interpolating the new tool over the old doorway gives a false path.
+  protected arrange() {}
+  get promptTool() {
+    return this.stage.tools[0];
+  }
+  get promptPoint() {
+    return (this.stage.examples[1] ?? this.stage.examples[0])![this.promptTool]!;
+  }
+  get demonstrated() {
+    if (!this.started || !this.movedTool) return false;
+    if (this.stage.ask === 'flower') return this.state.safe && !this.state.flowerSeen;
+    const i = this.targets.findIndex((q) => q.kind === this.stage.ask);
+    return this.state.paths[i].seen && this.fade[i] >= 0.95;
   }
   get prediction(): Prediction {
+    // The marked move opens a path to the requested object or closes
+    // the path from the night flower. The initial still is never scored.
     const cause = this.stage.ask;
-    const target = this.stage.targets.find((q) => q.kind === cause)!;
-    return { cause, choices: ['hidden', 'seen'], key: Number(lineOfSight(this.stage.start, target).seen) };
+    return { cause, choices: ['hidden', 'seen'], key: this.answerKey };
   }
   protected samples() {
     const { paths, safe, all, byLamp } = this.state;
@@ -244,15 +260,14 @@ export class Sight extends Run<Route> {
       return [visible && !byLamp, visible && byLamp];
     }
     const vase = paths[this.stage.targets.findIndex((q) => q.kind === 'vessel')];
-    return [vase.lit && !vase.seen, vase.seen];
+    return [vase.lit && !vase.seen, all];
   }
   example(i: number) {
-    const level = this.level as SightLevel;
-    const p = new Sight({ ...level, stages: [level.stages[1] ?? this.stage] });
-    if (p.room.flower) {
-      p.move('lamp', i ? { x: 478, y: 472 } : { x: 425, y: 538 });
-      p.openness = 1;
-    } else p.move('gate', { x: i ? 593 : 535, y: 98 });
+    const pose = this.stage.examples[i];
+    if (!pose) throw new Error('This observation needs another stage');
+    const p = new Sight({ ...this.level, sight: true, stages: [this.stage] });
+    for (const tool of this.stage.tools) if (pose[tool]) p.move(tool, pose[tool]!);
+    p.openness = Number(p.state.safe);
     p.fade = p.state.paths.map((q) => Number(q.seen));
     return p;
   }

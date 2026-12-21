@@ -11,7 +11,7 @@ export function ease(t: number) {
 
 // d runs towards the screen, z across it, h up from the table. Only the
 // renderer knows the oblique view. Shadow coordinates are wall-local (z,h).
-export interface Position {
+interface Position {
   d: number;
   z: number;
 }

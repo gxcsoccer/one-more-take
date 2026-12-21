@@ -4,7 +4,7 @@
     "2": ["paneling","window","floor","pilaster","lamp","aureole","screen","rail","post-opaque","ruler","measure-tag"],
     "3": ["paneling","window","floor","pilaster","lamp","aureole","screen","rail","post-opaque","ruler","measure-tag"],
     "4": ["paneling","window","floor","pilaster","lamp","aureole","screen","cut-disc","cut-spire","cut-fork","cut-edge","stand","turn"],
-    "5": ["paneling","window","floor","pilaster","cut-disc","cut-arch"],
+    "5": ["paneling","window","floor","pilaster","lamp","cut-disc","cut-arch"],
     "6": ["paneling","window","floor","pilaster","lamp","aureole","screen","post-opaque","post-frost","post-glass","material-opaque","material-frost","material-glass","join","panel-opaque","panel-frost","panel-glass"],
     "7": ["paneling","window","floor","pilaster","lamp","aureole","eye","eye-sees","bulb","vessel","sphere","partition","doorway"],
     "8": ["paneling","window","floor","pilaster","lamp","aureole","eye","eye-sees","vessel","sphere","partition","doorway"]

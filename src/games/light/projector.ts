@@ -151,9 +151,32 @@ function face(f: Frame, s: Cast) {
   return union;
 }
 function nearEdge(c: Brush, p: Trial, target: Cast, current: Cast) {
-  if (p.matched || p.score < 0.41 || p.material || p.stage.axis === 'turn') return;
-  const side = (a: Cast) => a.shadow.reduce((s, v) => s + v.x, 0) / a.shadow.length;
-  const dir = Math.sign(side(target) - side(current));
+  if (p.matched || p.material) return;
+  if (p.stage.axis === 'turn' || p.stage.axis === 'slide') {
+    if (p.stage.axis === 'turn' && p.cardIndex !== p.prediction.key) return;
+    if (p.stage.axis === 'slide' && p.score < 0.38) return;
+    // Mark the width difference on both sides of the same card.
+    const edge = (s: Cast, side: number) => side * Math.max(...s.shadow.map((q) => side * q.x));
+    const base = Math.max(33, Math.min(...target.shadow.map((q) => q.y)) - 20);
+    const height = clamp(18 / p.unit, 16, 32);
+    for (const side of [-1, 1]) {
+      const a = at(p.frame.screen, edge(target, side), base);
+      const b = at(p.frame.screen, edge(current, side), base);
+      const end = { x: a.x + Math.sign(b.x - a.x || side) * Math.max(height * 0.58, Math.abs(b.x - a.x)), y: b.y };
+      const bracket = path([{ ...a, y: a.y - height }, a, end, { ...end, y: end.y - height }], false);
+      stroke(c, bracket, '#593525', 9);
+      stroke(c, bracket, '#ffef7d', 4);
+      if (p.stage.axis === 'slide') {
+        const x = edge(target, side);
+        const top = Math.max(...target.shadow.filter((q) => Math.abs(q.x - x) < 1).map((q) => q.y));
+        const line = path([at(p.frame.screen, x, base + height + 7), at(p.frame.screen, x, top)], false);
+        stroke(c, line, '#ffac3d99', 9);
+        stroke(c, line, '#fffca4', 3);
+      }
+    }
+    return;
+  }
+  if (p.score < 0.41) return;
   const pts = target.shadow;
   c.save();
   c.lineCap = 'round';
@@ -161,7 +184,7 @@ function nearEdge(c: Brush, p: Trial, target: Cast, current: Cast) {
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i],
       b = pts[(i + 1) % pts.length];
-    if (p.measuring ? Math.min(a.y, b.y) < p.wanted - 2 : Math.sign((a.x + b.x) / 2 - side(target)) !== dir) continue;
+    if (Math.min(a.y, b.y) < p.wanted - 2) continue;
     const edge = path(
       [a, b].map((v) => at(p.frame.screen, v.x, Math.max(0, v.y))),
       false
@@ -172,7 +195,7 @@ function nearEdge(c: Brush, p: Trial, target: Cast, current: Cast) {
   c.restore();
 }
 
-function screen(c: Brush, art: Art, p: Trial) {
+function screen(c: Brush, art: Art, p: Trial, hideShadows: boolean) {
   const f = p.frame,
     w = at(f.screen),
     { x, y } = w;
@@ -190,6 +213,10 @@ function screen(c: Brush, art: Art, p: Trial) {
     stroke(c, path([at(f.screen, j, 410), at(f.screen, j)], false), '#7d633222', 0.6);
   for (let j = 0; j < 15; j++)
     stroke(c, path([at(f.screen, -158, j * 28), at(f.screen, 158, j * 28)], false), '#71583b21', 0.67);
+  if (hideShadows) {
+    c.restore();
+    return;
+  }
   const shown = clamp(p.held);
   const ink = gradient(c, at(f.screen, 0, 302), w, '#203346', '#14263c', '#0e1c31');
   const masks = p.shadows.map((s) => face(f, s));
@@ -209,7 +236,7 @@ function screen(c: Brush, art: Art, p: Trial) {
       stroke(c, solid, '#273747', 11);
     }
     c.restore();
-    if (p.picked === undefined) return;
+    if (!p.goalVisible) return;
     c.save();
     c.clip(goals[i]);
     c.fillStyle = '#ffea8110';
@@ -222,13 +249,21 @@ function screen(c: Brush, art: Art, p: Trial) {
     c.fill(goals[i]);
     c.restore();
   });
-  if (p.picked !== undefined)
+  if (p.goalVisible)
     p.target.forEach((target, i) => {
-      const poly = shadowPoints(f, target),
+      const poly = shadowPoints(f, p.ready && !p.material ? p.shadows[i] : target),
         outline = path(poly);
       c.save();
       c.lineJoin = 'round';
-      c.setLineDash([9, 9]);
+      const t = (p.age - (p.answeredAt ?? -1)) / 0.92;
+      if (!reduced.matches && t >= 0 && t < 1 && p.answeredAt !== undefined) {
+        const pulse = Math.sin(t * Math.PI);
+        c.save();
+        c.globalAlpha *= pulse * 0.58;
+        stroke(c, outline, '#ffb34c', 10 + 16 * pulse);
+        c.restore();
+      }
+      if (!p.ready) c.setLineDash([9, 9]);
       stroke(c, outline, '#75472fba', 5.7);
       stroke(c, outline, '#fffed7', 3.4);
       c.setLineDash([]);
@@ -267,41 +302,51 @@ function piece(c: Brush, art: Art, q: Piece) {
 }
 function preview(c: Brush, art: Art, p: Trial) {
   c.save();
-  c.translate(802, 631);
-  c.scale(0.43, 0.43);
-  c.fillStyle = '#ffe7a9';
-  c.strokeStyle = '#efb973';
-  c.lineWidth = 4;
+  c.translate(796, 624);
   const plate = new Path2D();
-  plate.roundRect(-159, -108, 318, 216, 18);
+  plate.roundRect(-139, -60, 278, 120, 18);
+  c.fillStyle = '#ffe7a9';
   c.fill(plate);
-  c.stroke(plate);
-  c.clip(plate);
-  for (const target of p.target) {
+  stroke(c, plate, '#b57e4c', 4);
+  // Match both samples. The two materials can be different.
+  art.draw(c, 'join', -166, 0, 0.7);
+  stroke(c, new Path2D('M0 -42V42'), '#a17d4b80', 2);
+  p.target.forEach((target, i) => {
+    const x = i ? 69 : -69;
+    const xs = target.shadow.map((q) => q.x);
+    const lo = Math.min(...xs),
+      hi = Math.max(...xs);
+    const top = Math.max(...target.shadow.map((q) => q.y));
+    const scale = Math.min(78 / (hi - lo), 92 / top);
+    const sample = path(
+      target.shadow.map((q) => ({ x: x + (q.x - (lo + hi) / 2) * scale, y: 46 - Math.max(0, q.y) * scale }))
+    );
+    c.save();
+    c.globalAlpha = target.opacity <= densities[2] + 0.01 ? 0.245 : target.opacity;
     c.fillStyle = '#122339';
-    c.globalAlpha = target.opacity;
-    const sample = path(target.shadow.map((q) => ({ x: q.x, y: 98 - 0.79 * Math.max(0, q.y) })));
     c.fill(sample);
-    if (target.opacity <= densities[2] + 0.005) {
-      c.globalAlpha = 0.82;
-      stroke(c, sample, '#664f3c', 4.7);
-    }
-  }
-  c.restore();
-  art.draw(c, 'join', 802, 568, 0.57);
-  if (p.started)
-    p.target.forEach((_, i) => {
-      const good = p.materialFits(i),
-        x = 802 + (i ? 36 : -36);
-      dot(c, good ? '#286c5e' : '#994729', x, 670, 15);
+    c.restore();
+    stroke(c, sample, '#5b5145', 2.8);
+    if (target.opacity <= densities[2] + 0.01) {
       c.save();
-      c.translate(x, 670);
+      c.clip(sample);
+      c.translate(x, 0);
+      stroke(c, new Path2D('M-32 -2L16 -50M-28 9L18 -37'), '#fffbe0', 5);
+      c.restore();
+    }
+    if (p.started) {
+      const good = p.materialFits(i);
+      c.save();
+      c.translate(i ? 126 : -126, 41);
+      dot(c, good ? '#286c5e' : '#994729', 0, 0, 15);
       stroke(c, new Path2D(good ? 'M-7 0L-2 5L7 -6' : 'M-6 -6L6 6M6 -6L-6 6'), '#fff2c1', 3);
       c.restore();
-    });
+    }
+  });
+  c.restore();
 }
 
-export function projector(c: Brush, art: Art, p: Trial, control: Control) {
+export function projector(c: Brush, art: Art, p: Trial, control: Control, ghost = false) {
   if (p.stage.axis === 'pair') return theatre(c, art, p);
   const f = p.frame,
     l = source(f.lamp),
@@ -324,21 +369,23 @@ export function projector(c: Brush, art: Art, p: Trial, control: Control) {
   if (axis === 'slide') art.draw(c, 'rail', at(f.lamp.d, 6).x - 40 * scale, at(f.lamp.d, 6).y, 0.99, 1);
   else if (axis === 'lamp') rail(...p.stage.range, 0, -40 * scale);
   else if (axis === 'distance') rail(...p.stage.range);
-  cone(c, f, p.shadows, p.age);
+  const hideShadows = p.material && p.picked === undefined && !ghost;
+  cone(c, f, hideShadows ? [] : p.shadows, p.age);
   const wobble = shake(control.warning, p.age);
   c.save();
   if (wobble && control.warning!.point.x > at(f.screen).x - 160) c.translate(wobble, 0);
-  screen(c, art, p);
+  screen(c, art, p, hideShadows);
   c.restore();
   for (const q of f.pieces) {
     c.save();
     if (wobble && Math.abs(control.warning!.point.x - at(q.d, q.z).x) < 83) c.translate(wobble, 0);
+    if (hideShadows) c.globalAlpha *= 0.56;
     piece(c, art, q);
     c.restore();
   }
   if (p.measuring) measure(c, art, p);
-  if (p.material && !p.result && p.picked !== undefined) preview(c, art, p);
-  trace(c, p, control);
+  if (p.material && !p.result && p.goalVisible) preview(c, art, p);
+  if (!hideShadows) trace(c, p, control);
   if (grip && !reduced.matches && axis === 'distance') {
     const q = control.drag?.index ? at(f.screen, 0, 16) : at(f.pieces[0].d, 0, 8);
     glow(c, q.x, q.y, 79, '255,220,129', 0.36 * grip);
@@ -375,7 +422,7 @@ function measure(c: Brush, art: Art, p: Trial) {
     [p.height, -1],
     [p.wanted, 1],
   ]) {
-    if (side === 1 && p.picked === undefined) continue;
+    if (side === 1 && !p.goalVisible) continue;
     const a = at(wall, side * 92, Math.min(n, 367)),
       b = at(wall, side * 23, n);
     const x = a.x + side * 7,

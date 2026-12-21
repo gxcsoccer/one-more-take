@@ -20,11 +20,13 @@ type Item = Point & { item: WorldFind; radius: number };
 type Key = WorldFind['id'];
 export function worldFinds() {
   let items: Item[] = [];
+  let locked = false;
   let tap: { id: Key; inside: boolean } | undefined;
   let preview: { id: Key; draw?: Draw; left: number } | undefined;
   const found = new Set<Key>();
   let sparks: (Point & { time: number })[] = [];
   function reset() {
+    locked = false;
     items = [];
     found.clear();
     sparks = [];
@@ -40,6 +42,8 @@ export function worldFinds() {
         const item = hit(p);
         preview = undefined;
         if (!item) return game.down(p, view);
+        // A resting finger on a locked icon must not own the next guess.
+        if (locked) return false;
         tap = { id: item.id, inside: true };
         return true;
       },
@@ -61,12 +65,24 @@ export function worldFinds() {
   // advance the live experiment (or turn the preview into a solution).
   function step(dt: number) {
     sparks = sparks.filter((s) => (s.time += dt) < 0.6);
-    if (!preview) return !!tap;
+    if (!preview) return !!tap && !locked;
     preview.left -= dt;
     if (preview.left < 1e-8) preview = undefined;
     return true;
   }
-  function update(list: readonly WorldFind[], ended: boolean, x: number, y: number, pitch: number) {
+  function update(
+    list: readonly WorldFind[],
+    ended: boolean,
+    x: number,
+    y: number,
+    pitch: number,
+    unavailable = false
+  ) {
+    locked = unavailable && !ended;
+    if (locked) {
+      preview = undefined;
+      if (tap) tap.inside = false;
+    }
     items = ended ? [] : list.map((f, i) => ({ item: f, x: x + i * pitch, y, radius: pitch / 2 }));
     if (preview && !items.some((i) => i.item.id === preview!.id)) preview = undefined;
     for (const f of list) {
@@ -99,6 +115,7 @@ export function worldFinds() {
       const earned = found.has(f.id);
       const active = preview?.id === f.id || (tap?.inside && tap.id === f.id);
       c.save();
+      if (locked) c.globalAlpha *= 0.4;
       c.translate(x + pitch * i, y);
       dot(c, earned ? '#206d68' : '#152f42', 0, 0, 19);
       arc(c, 0, 0, 19, active ? '#fff19b' : earned ? '#a2ffe4' : '#a1c4cd', active ? 3 : 1.5);

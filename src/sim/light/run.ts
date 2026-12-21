@@ -31,6 +31,7 @@ export type Symbol =
   | 'pale'
   | 'vessel'
   | 'sphere'
+  | 'flower'
   | 'seen'
   | 'hidden'
   | 'by-lamp'
@@ -62,7 +63,7 @@ export abstract class Run<T> {
   next = 0;
   setup = 0;
   started = false;
-  actedAt = -100;
+  answeredAt?: number;
   picked?: number;
   result?: Outcome;
   readonly guesses: (boolean | undefined)[] = [];
@@ -70,6 +71,7 @@ export abstract class Run<T> {
   readonly dwell: number[];
   readonly foundAt: number[];
   private armed: boolean[] = [];
+  private motion = 0;
   constructor(readonly level: Plan<T>) {
     this.observed = level.comparisons.map(() => false);
     this.dwell = level.comparisons.map(() => 0);
@@ -96,6 +98,29 @@ export abstract class Run<T> {
   get compared() {
     return this.observed.every(Boolean);
   }
+  // Completing a different part of the experiment cannot answer the prompt.
+  get ready() {
+    return this.answeredAt !== undefined && this.matched;
+  }
+  get goalVisible() {
+    return this.answeredAt !== undefined;
+  }
+  get waitingForLift() {
+    return !this.result && (this.next > 0 || this.held >= 1 - 1e-8);
+  }
+  returning(i: number) {
+    return !this.locked && !this.asking && !this.observed[i] && this.armed[i] === false;
+  }
+  // Tiny finger tremors are harmless. Motion across the board, even
+  // entirely inside a large discovery region, restarts the half second.
+  protected shifted(amount: number) {
+    this.motion += Math.abs(amount);
+    if (this.motion >= 4) {
+      this.motion = 0;
+      this.dwell.fill(0);
+    }
+  }
+  abstract get demonstrated(): boolean;
   abstract get prediction(): Prediction;
   abstract get matched(): boolean;
   protected abstract samples(): boolean[];
@@ -110,13 +135,15 @@ export abstract class Run<T> {
   }
   begin() {
     if (this.locked || this.asking) return false;
-    if (!this.started) {
-      this.actedAt = this.age;
-      this.guesses[this.index] = this.picked === this.prediction.key;
-    }
     this.started = true;
     this.idle = 0;
     return true;
+  }
+  private answer() {
+    if (this.picked === undefined || this.answeredAt !== undefined) return;
+    if (!this.started || !this.demonstrated) return;
+    this.answeredAt = this.age;
+    this.guesses[this.index] = this.picked === this.prediction.key;
   }
   protected found(i: number) {
     if (this.observed[i]) return;
@@ -134,7 +161,8 @@ export abstract class Run<T> {
     });
   }
   protected check() {
-    if (!this.matched) this.held = 0;
+    this.answer();
+    if (!this.ready) this.held = 0;
   }
   private advance() {
     this.next = 0;
@@ -149,9 +177,10 @@ export abstract class Run<T> {
     this.index++;
     this.picked = undefined;
     this.started = false;
-    this.actedAt = -100;
+    this.answeredAt = undefined;
     this.lit = this.held = this.idle = 0;
     this.dwell.fill(0);
+    this.motion = 0;
     this.setup = transition;
     this.changeStage();
     this.arrange(0);
@@ -165,7 +194,7 @@ export abstract class Run<T> {
       return;
     }
     if (this.setup) {
-      if (!pressed) this.setup = Math.max(0, this.setup - dt);
+      this.setup = Math.max(0, this.setup - dt);
       if (this.setup < 1e-8) this.setup = 0;
       this.arrange(this.phase);
       return;
@@ -174,9 +203,10 @@ export abstract class Run<T> {
 
     if (this.asking) return;
     this.step();
+    this.answer();
     if (!this.compared) this.observe();
     if (!this.started) return;
-    const ok = this.matched;
+    const ok = this.ready;
     this.lit = Math.max(0, Math.min(1, this.lit + dt * (ok ? 1 / 0.16 : -1 / 0.1)));
     this.held = ok ? Math.min(1, this.held + dt) : 0;
     // Even a completed hold remains a live experiment until every

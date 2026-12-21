@@ -12,6 +12,8 @@ interface Navigation {
   edge?: boolean;
 }
 interface Goals {
+  // Show the pictures, but withhold previews until the player has answered.
+  locked?: boolean;
   finds?: readonly WorldFind[];
   icon(c: Brush, i: number): void;
   result?: {
@@ -94,11 +96,11 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     tabs.forEach((el, i) => {
       if (i + 1 === selected) el.setAttribute('aria-current', 'step');
       else el.removeAttribute('aria-current');
-      const stars = document.createElement('span');
+      // Keep already decoded stars on screen when a new level loads.
+      const stars = el.querySelector('span') ?? el.appendChild(document.createElement('span'));
       const n = nav.best(i + 1);
-      for (let j = 0; j < n; j++) stars.append(art.images['star-full'].cloneNode());
-      el.querySelector('span')?.remove();
-      el.append(stars);
+      while (stars.childElementCount > n) stars.lastElementChild!.remove();
+      while (stars.childElementCount < n) stars.append(art.images['star-full'].cloneNode());
     });
   }
   function reset(id: number) {
@@ -146,7 +148,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     const pitch = Math.min(53, Math.max(44, (space - 168) / 3));
     const badgeWidth = Math.min(55, (space - 12 - list.length * pitch) / 3);
     const start = 14 + 3 * badgeWidth + pitch / 2;
-    strip.update(list, !!r, left + start * unit, top + (offset + 34) * unit, pitch * unit);
+    strip.update(list, !!r, left + start * unit, top + (offset + 34) * unit, pitch * unit, goals.locked);
     strip.effects(c);
     if (t < 0.85) {
       c.save();

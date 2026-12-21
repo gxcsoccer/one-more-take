@@ -98,34 +98,71 @@ describe('the shape of the shadow', () => {
       expect(densities[2]).toBeLessThanOrEqual(0.15);
     }
   });
-  it('counts the visible pane after a prediction tap but requires a half second on each material on one pane', () => {
-    for (const j of [0, 1]) {
-      const p = new Trial(levels[5]);
-      const see = (n: number) => {
-        for (let i = 0; i < n; i++) p.tick(true);
-      };
-      see(90);
-      expect(p.observed.some(Boolean)).toBe(false);
+  it('waits for a tap and a settled half second on either pane, including the second one', () => {
+    const p = new Trial(levels[5]);
+    const see = (n: number) => {
+      for (let i = 0; i < n; i++) p.tick(true);
+    };
+    see(90);
+    p.predict(0);
+    see(90);
+    expect(p.observed).toEqual([false, false, false]);
+    p.begin();
+    p.cycle(1); // opaque to frost
+    see(37);
+    expect(p.observed.some(Boolean)).toBe(false);
+    see(1);
+    expect(p.observed).toEqual([false, true, false]);
+    p.cycle(1);
+    see(45);
+    expect(p.observed).toEqual([false, true, true]);
+    p.cycle(0); // glass to opaque
+    see(45);
+    expect(p.compared).toBe(true);
+  });
+  it('waits for the asked material even when a quick double tap skips it', () => {
+    const p = new Trial({ ...levels[5], stages: [levels[5].stages[1]] });
+    p.predict(p.prediction.key);
+    p.begin();
+    p.cycle(0);
+    p.cycle(0);
+    p.cycle(1);
+    for (let i = 0; i < 12; i++) p.tick();
+    expect(p.matched).toBe(false);
+    expect(p.guesses).toEqual([]);
+    expect(p.demonstrated).toBe(false);
+    p.cycle(0);
+    p.cycle(0);
+    for (let i = 0; i < 12; i++) p.tick();
+    expect(p.ready).toBe(true);
+    expect(p.guesses).toEqual([true]);
+  });
+  it('does not award a face on selection and carries the angle across a card swap', () => {
+    for (const stage of levels[3].stages) {
+      const p = new Trial({ ...levels[3], stages: [stage] });
       p.predict(0);
-      see(29);
-      expect(p.observed.some(Boolean)).toBe(false);
-      see(1);
-      expect(p.observed).toEqual([false, false, true]);
       p.begin();
-      p.cycle(j);
-      see(29);
-      expect(p.compared).toBe(false);
-      see(16);
-      expect(p.compared).toBe(false);
-      p.cycle(j);
-      see(44);
-      expect(p.compared).toBe(true);
+      p.select(p.prediction.key);
+      for (let i = 0; i < 60; i++) p.tick(true);
+      expect(p.observed).toEqual([false, false]);
+      p.move(0.65);
+      p.select((p.cardIndex + 1) % 3);
+      expect(p.position()).toBeCloseTo(0.65);
     }
+  });
+  it('requires a visible change of separation on the last distance stage', () => {
+    const p = new Trial({ ...levels[2], stages: [levels[2].stages[2]] });
+    p.predict(0);
+    p.begin();
+    p.move(p.position() - 3 / p.travel);
+    for (let i = 0; i < 60; i++) p.tick(true);
+    expect(p.observed).toEqual([false, false]);
   });
   it('asks about a pane missing from the current pair and gives every stage a different goal', () => {
     const targets = new Set();
     for (const stage of levels[5].stages) {
       expect(stage.start.pieces.every((q) => !q.sprite.endsWith(stage.ask))).toBe(true);
+      expect(stage.goal.pieces.some((q) => q.sprite.endsWith(stage.ask))).toBe(true);
       targets.add(stage.goal.pieces.map((q) => q.sprite).join());
     }
     expect(targets.size).toBe(3);

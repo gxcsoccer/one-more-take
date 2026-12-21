@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvasTexture } from '../assets';
 import { glowTexture } from './track';
 
 type Parent = THREE.Object3D;
@@ -61,31 +60,4 @@ export function glow(p: Parent, colour: number, x: number, y: number, z: number,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), x, y, z);
   halo.scale.set(size, size, 1);
   return halo;
-}
-
-let plank: THREE.Material;
-export function crate(p: Parent, x: number, y: number, z: number, w: number, h: number, d: number) {
-  plank ??= new THREE.MeshStandardMaterial({ map: canvasTexture(256, 256, k => {
-    k.fillStyle = '#955126'; k.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1900; i++) {
-      k.fillStyle = i % 2 ? '#ffcb8c32' : '#46190e50';
-      k.fillRect(i * 53 % 256, i * 193 % 271, 1.4, 2 + i * 29 % 35);
-    }
-    for (let x = 50; x < 255; x += 52) {
-      k.fillStyle = '#401b10'; k.fillRect(x, 0, 3, 256);
-      k.fillStyle = '#db8952'; k.fillRect(x + 3, 0, 2, 256);
-    }
-  }) });
-  const g = group(p, x, y, z);
-  box(g, plank, 0, h / 2, 0, w, h, d, .15).castShadow = true;
-  for (const s of [-1, 1]) {
-    box(g, 0x995327, 0, h / 2 + s * (h / 2 - .39), d / 2, w, .78, .68, .08);
-    box(g, 0x774129, s * (w / 2 - .4), h / 2, d / 2, .8, h - 1.5, .56, .1);
-    for (const j of [-1, 1]) {
-      const b = box(g, 0x3b3131, s * (w / 2 - .63), h / 2 + j * (h / 2 - .53), d / 2 + .39, 1.26, 1.06, .19, .07);
-      oval(b, brass, 0, 0, .14, .17, .17, .1);
-    }
-  }
-  box(g, 0xb86d38, 0, h / 2, d / 2 + .34, Math.hypot(w - 2, h - 2), .93, .35, .06).rotation.z = -Math.atan2(h - 2, w - 2);
-  return g;
 }

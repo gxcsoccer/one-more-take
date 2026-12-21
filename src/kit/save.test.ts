@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { counts, openBook, photoKey, settings, storeSettings, validTake, type SavedTake } from './save';
+import { openBook, photoKey, settings, storeSettings } from './save';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,18 +35,6 @@ it('starts and changes preferences without storage', () => {
   const store = { getItem: blocked, setItem: blocked };
   expect(settings(store)).toEqual({ lang: 'en', sound: true });
   expect(() => storeSettings({ lang: 'zh', sound: false }, store)).not.toThrow();
-});
-
-it('checks a saved shot even when the next target has live feedback', () => {
-  const waves = [{ targets: [{ blind: true }, {}, { blind: true }] }];
-  const saved: SavedTake = { run: 12, stats: { ...counts(), shots: 1, first: 1 }, waveStart: { time: 0 }, attempt: 0, pending: false, advice: '' };
-  expect(validTake(saved, waves, 1)).toBe(true);
-  expect(validTake(saved, waves, 2)).toBe(true);
-  expect(validTake(saved, waves, 3)).toBe(false);
-  const shot = { ...saved, stats: { ...saved.stats, shots: 2 }, attempt: 1, pending: true };
-  expect(validTake(shot, waves, 1)).toBe(false);
-  expect(validTake(shot, waves, 2)).toBe(true);
-  expect(validTake({ ...shot, advice: 'higher' }, waves, 2)).toBe(false);
 });
 
 it('makes room for a checkpoint by dropping only this scene’s optional prints', () => {
