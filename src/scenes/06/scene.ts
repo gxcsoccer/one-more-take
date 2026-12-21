@@ -28,7 +28,7 @@ const waves = [{ targets: [{}] }, { targets: [{}] }, { targets: [{ blind: true }
 const prefs = settings();
 const music = soundtrack(() => prefs.sound && !run.paused);
 const hud = playHud(waves, 3, pause, start);
-const fx = effects($('hud'));
+const fx = effects($('hud'), stage.renderer.domElement);
 const canvas = stage.renderer.domElement;
 
 let game = new Trick(music.play);

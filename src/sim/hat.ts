@@ -14,6 +14,9 @@ export const bellHeight = 20.5;
 export const launchMark = 50;
 const media = [M.Metal, M.Water, M.Air, M.Water, M.Metal] as const;
 const contactRate = [1.07, 1.02, 0.89, 0.76, 1.13];
+// The two metal parts and the capped liquid column have different
+// steady readings under the same flame. Only the pool boils.
+const warm = [126, 93, 100, 100, 114];
 const roomRate = [0.37, 0.45, 0.46, 0.15, 0.4];
 // Insulating sleeves on the working set give even a single finger
 // time to move on. A take loses heat a little faster than a rehearsal.
@@ -36,7 +39,6 @@ export class Machine {
   private readonly strokes = parts.map(() => 0);
   private readonly pulse = parts.map(() => 0);
   private readonly hot = (7 * (273.15 + launchMark)) / (273.15 + ambient);
-  private sheet = false;
   private exhaust = 0;
   private jug = -1;
   private condensing = false;
@@ -44,7 +46,6 @@ export class Machine {
     this.reset();
   }
   reset(tray?: 'ice' | 'boiling' | 'return') {
-    this.sheet = false;
     this.exhaust = 0;
     this.jug = -1;
     this.condensing = false;
@@ -54,7 +55,6 @@ export class Machine {
     if (tray === 'return') this.field.put(0, M.Metal, 59);
     if (tray === 'ice' || tray === 'return') {
       this.field.put(3, M.Ice, 0);
-      this.sheet = true;
     } else if (tray === 'boiling') this.field.put(3, M.Water, 100);
   }
   // Replace just the spent pool. Vent the last vapour so it cannot
@@ -63,7 +63,7 @@ export class Machine {
     this.stop(3);
     this.jug = 0;
     this.exhaust = 0;
-    this.condensing = this.sheet = false;
+    this.condensing = false;
     this.field.put(3, M.Water, ambient);
   }
   // A tap imparts a short pulse. Sustaining contact keeps the same source
@@ -114,7 +114,6 @@ export class Machine {
       this.strokes[i] -= dt;
       if (i === 3) {
         const d = this.pulse[i];
-        if (d > 0) this.sheet = false;
         // Give the sheet the same 4.5 s melting plateau as the key.
         // Once liquid, heat at 18 degrees per stage second, throttling
         // back to a simmer at boiling. The effective capacity stays
@@ -126,20 +125,21 @@ export class Machine {
         else if (f.temperature[3] >= 100) flow = (boiling * 2) / capacity;
         this.tray(d * flow * dt);
       } else {
-        f.exchange(i, this.pulse[i] > 0 ? 100 : 0, contactRate[i]);
-        // The relief valve vents at the engraved launch line.
-        if (i === 2 && (rig === 'rehearsal' || rig === 'take') && f.temperature[i] > launchMark) {
+        const source = this.pulse[i] > 0 ? warm[i] : 0;
+        // Match the initial warming rate, then approach the new equilibrium.
+        f.exchange(i, source, contactRate[i] * (source ? 80 / (source - ambient) : 1));
+        // The relief valve opens at the same mark on both sets.
+        if (i === 2 && f.temperature[i] > launchMark) {
           f.heat(i, (launchMark - f.temperature[i]) / f.inverse[i]);
         }
       }
     } else {
       const rate = rig === 'bench' ? roomRate[i] : insulated[i] * (rig === 'rehearsal' && i !== 2 ? 0.42 : 1);
-      if (rig === 'jacket' || (rig === 'return' && (i === 0 || (i === 3 && f.solid(3) > 0)))) return;
-      if (i === 3 && f.solid(i) > 0) {
-        // Latent heat first, then the water starts to warm. Allow
-        // two minutes for a full sheet in the insulated rehearsal.
-        f.exchange(i, ambient, rig === 'rehearsal' ? fusion / (120 * ambient) : 0.03);
-      } else f.exchange(i, ambient, rate);
+      // Insulate the bridge once a sheet starts. Its edge cannot retreat
+      // while the child is working the gate. The flame and reset fan
+      // can still supply the heat of fusion.
+      if (rig === 'jacket' || (rig === 'return' && i === 0) || (i === 3 && f.solid(i) > 0)) return;
+      f.exchange(i, ambient, rate);
     }
   }
   step(seconds: number, fan = false, rig: Rig = 'bench') {
@@ -147,9 +147,6 @@ export class Machine {
     while (this.accumulator >= dt - 1e-9) {
       this.accumulator -= dt;
       for (const i of parts) this.tick(i, fan, rig);
-      const thickness = this.field.solid(3);
-      if (thickness >= 1) this.sheet = true;
-      if (!thickness) this.sheet = false;
     }
   }
   read() {
@@ -163,8 +160,7 @@ export class Machine {
     // Excess liquid escapes through the nozzle. The thermometer still
     // reads the bulk temperature even when the meniscus reaches the lip.
     const level = Math.min(21.5, column(liquid, ambient, 11.5, 9, 35));
-    // A full sheet melts from underneath first. It thins for about
-    // 16 s on film, or 42 s in rehearsal, before the edge retreats.
+    // The front edge of the ice coincides with the solid fraction.
     const thickness = this.field.solid(3);
     const steam = Math.min(1, this.exhaust + Math.max(0, (this.field.energy[3] - liquidLimit) / boiling));
     return {
@@ -186,7 +182,7 @@ export class Machine {
       fill: this.jug < 0 ? 1 - steam : Math.max(0, Math.min(1, (this.jug - pourStart) / (pourEnd - pourStart))),
       boiling: water === 100 && steam < 1 - 1e-9 && this.strokes[3] > 0 && this.pulse[3] > 0,
       thickness,
-      ice: this.sheet ? Math.min(1, thickness / 0.65) : thickness,
+      ice: thickness,
     };
   }
 }

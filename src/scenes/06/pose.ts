@@ -1,5 +1,9 @@
 import { Machine, rim } from '../../sim/hat';
 
+export const lampDelay = 0.235,
+  lampTravel = 0.58,
+  secondsPerLamp = 5;
+
 export const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export const ease = (x: number) => {
   const t = clamp(x);
@@ -61,6 +65,7 @@ export const initial = () => ({
   puff: 0,
   spray: 0,
   shiver: 0,
+  fracture: 0,
   bounce: 0,
   peck: 0,
   stride: 0,

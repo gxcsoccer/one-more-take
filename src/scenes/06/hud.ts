@@ -1,4 +1,4 @@
-import { engravings } from './plates';
+import { engravings, transfer } from './plates';
 import { guidance } from '../../kit/guidance';
 import { temperatures, type Direction, parts } from '../../sim/hat';
 import { clamp, ease, lerp } from './pose';
@@ -15,7 +15,7 @@ const full = 2 * Math.PI;
 const colour = (dir: number) => (dir === 1 ? hot : cold);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-export function effects(parent: HTMLElement) {
+export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
   const canvas = document.createElement('canvas');
   canvas.className = 'hat-particles';
   parent.append(canvas);
@@ -24,6 +24,69 @@ export function effects(parent: HTMLElement) {
   const guide = guidance(parent, () => false);
   guide.say('');
   guide.clear();
+  // Keep the frame where the foot landed. Read the real camera and
+  // splashes together, once, before the canvas is cleared for the next shot.
+  const detail = document.createElement('canvas');
+  detail.width = 732;
+  detail.height = 558;
+  let taken = -100;
+  function closeUp(q: Positions, u: number, game: Trick, hit: number) {
+    if (
+      !game.thinIce ||
+      hit < 0.17 ||
+      hit > 4 ||
+      game.s.ice === 1 ||
+      game.lastContact[3] > game.impact ||
+      game.resetting
+    )
+      return;
+    const pool = q.parts[3];
+    if (taken !== game.impact) {
+      if (hit > 0.4) return;
+      taken = game.impact;
+      const shot = detail.getContext('2d')!;
+      const x = pool.x - 151 * u,
+        y = pool.y - 163 * u;
+      const crop = (image: HTMLCanvasElement) => {
+        const rect = image.getBoundingClientRect();
+        const sx = image.width / rect.width,
+          sy = image.height / rect.height;
+        shot.drawImage(
+          image,
+          (x - rect.left) * sx,
+          (y - rect.top) * sy,
+          302 * u * sx,
+          230 * u * sy,
+          0,
+          0,
+          detail.width,
+          detail.height
+        );
+      };
+      shot.clearRect(0, 0, detail.width, detail.height);
+      crop(film);
+      crop(canvas);
+    }
+    const f = ease((hit - 0.17) / 0.21) * (1 - ease((hit - 3.63) / 0.37));
+    const k = u * (1 + f * 0.94),
+      w = 302 * k,
+      h = 230 * k;
+    const x = Math.min(innerWidth - w - 12, pool.x - w * 0.5),
+      y = pool.y - h * 0.64;
+    c.save();
+    c.globalAlpha = f;
+    c.lineWidth = 8 * u;
+    c.strokeStyle = gold;
+    c.shadowColor = '#050918c9';
+    c.shadowBlur = 24 * u;
+    c.beginPath();
+    c.roundRect(x, y, w, h, 25 * u);
+    c.stroke();
+    c.clip();
+    c.shadowBlur = 0;
+    c.drawImage(detail, x, y, w, h);
+    c.restore();
+  }
   const traces = new Map<number, Point[]>();
   let ratio = 1;
   function fit() {
@@ -187,7 +250,7 @@ export function effects(parent: HTMLElement) {
           game.sign[i] &&
           (touching(i) ||
             game.time - game.lastContact[i] < 3.6 ||
-            (i === 1 && !q.reverse && Math.abs(vals[1] - 20) > 0.49))
+            ((i === 2 || (i === 1 && !q.reverse)) && Math.abs(vals[i] - 20) > 0.49))
       )
       .sort((a, b) => Number(touching(b)) - Number(touching(a)) || game.lastContact[b] - game.lastContact[a]);
     const size = Math.max(0.6, u),
@@ -197,6 +260,11 @@ export function effects(parent: HTMLElement) {
     const maxY = q.heat.y - u * 76 - h;
     const tags = nameplates(q);
     const labels: Point[] = [];
+    const transfers = parts
+      .filter((i) => game.sign[i] && game.time - game.lastContact[i] <= 0.82)
+      .map((i) => transfer(q, i, u));
+    if (q.reverse && game.journey.ice && game.time - game.journey.contact <= 0.82)
+      transfers.push(transfer(q, 'key', u));
     for (const i of recent.slice(0, 2)) {
       const at = i === 1 && q.reverse ? q.reverse.steam : q.parts[i],
         pad = Math.max(28, (i === 2 ? 94 : 63) * u);
@@ -221,7 +289,12 @@ export function effects(parent: HTMLElement) {
       const options = candidates
         .map(clear)
         .filter(
-          (pt) => !blocks(pt, tags.ring, 66 * u, 23 * u) && (q.reverse || !blocks(pt, tags.piston, 66 * u, 23 * u))
+          (pt) =>
+            !blocks(pt, tags.ring, 66 * u, 23 * u) &&
+            (q.reverse || !blocks(pt, tags.piston, 66 * u, 23 * u)) &&
+            !blocks(pt, tags.air, 53 * u, 24 * u) &&
+            ((q.reverse && !q.reverse.spouting) || !blocks(pt, tags.column, (q.reverse ? 88 : 62) * u, 24 * u)) &&
+            !transfers.some((tag) => blocks(pt, tag, 73 * u, 25 * u))
         )
         .filter(
           (p) =>
@@ -521,9 +594,46 @@ export function effects(parent: HTMLElement) {
     }
     const hit = t - game.impact;
     if (game.obstacle === 'lake') {
-      const gap = { x: tray.x + game.s.ice * 107 * u, y: tray.y };
+      const gap = game.thinIce ? q.edge : tray;
       sparks(gap, hit / 0.78, u * 1.81, cold, 26);
-      if (hit > 0 && hit < 0.94) {
+      if (hit > 0 && hit < 3.75 && game.s.ice < 1 && game.lastContact[3] <= game.impact) {
+        // The wave crest breaks at the edge; the ripples keep spreading
+        // through the held reaction, even after the duck springs back.
+        c.save();
+        for (let i = 0; i < 3; i++) {
+          const ripple = (hit * 0.96 + i / 3) % 1;
+          c.globalAlpha = (1 - ripple) * ease((3.75 - hit) / 0.35);
+          c.beginPath();
+          c.ellipse(gap.x, gap.y + 12 * u, (14 + 77 * ripple) * u, (5 + 34 * ripple) * u, 0, 0, full);
+          c.lineWidth = 4 * u;
+          c.strokeStyle = '#e6ffff';
+          c.stroke();
+        }
+        c.restore();
+        const crest = 4 * clamp(hit / 0.62) * (1 - clamp(hit / 0.62));
+        if (crest > 0) {
+          c.save();
+          c.translate(gap.x - (game.thinIce ? 15 * u : 0), gap.y + 12 * u);
+          c.scale(u, u * crest * (game.thinIce ? 0.69 : 1));
+          for (const side of [-1, 1]) {
+            c.save();
+            c.scale(side, 1);
+            if (game.thinIce && side === 1) c.scale(0.38, 0.63);
+            c.fillStyle = '#38ceff';
+            c.strokeStyle = '#efffff';
+            c.lineWidth = 4;
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.quadraticCurveTo(33, -14, 32, -59);
+            c.quadraticCurveTo(43, -9, 75, -76);
+            c.quadraticCurveTo(54, -17, 89, -28);
+            c.quadraticCurveTo(47, 15, 0, 0);
+            c.fill();
+            c.stroke();
+            c.restore();
+          }
+          c.restore();
+        }
         for (let i = 0; i < 19; i++) {
           const f = hit * 1.42 - (i % 5) * 0.083;
           if (f < 0 || f > 1) continue;
@@ -537,13 +647,7 @@ export function effects(parent: HTMLElement) {
     if (game.showingNeed) {
       const age = t - game.askAt;
       const target =
-        game.cue === 'lock'
-          ? q.lock
-          : game.cue === 'bell'
-            ? q.gate
-            : game.cue === 'lake'
-              ? { x: tray.x + game.s.ice * 107 * u, y: tray.y }
-              : air;
+        game.cue === 'lock' ? q.lock : game.cue === 'bell' ? q.gate : game.cue === 'lake' ? q.surface : air;
       const tint = game.cue === 'bell' ? red : game.cue === 'lake' ? cold : gold;
       if (game.playing) trail(q.tip, target, (age - 0.36) / 0.53, u * 1.23);
       spotlight(target, (age - 0.36) / 1.25, 1.17 * u, tint);
@@ -670,36 +774,94 @@ export function effects(parent: HTMLElement) {
     }
     c.restore();
   }
-  function condenser(q: Positions, u: number, t: number, dripping: boolean) {
-    const { x, y } = q.surface;
-    const top = y - 153 * u;
+  function vapour(surface: Point, u: number, time: number) {
+    // The first few centimetres are clear; droplets appear as the jet cools.
     c.save();
-    // The arched underside is the cold surface. The liquid returns
-    // through several beads, directly above the level on the gauge.
-    c.lineCap = 'round';
-    for (const [w, ink] of [
-      [20, '#264451'],
-      [14, '#8adfee'],
-      [5, '#e9ffff'],
-    ] as const) {
-      c.beginPath();
-      c.moveTo(x - 96 * u, top + 23 * u);
-      c.quadraticCurveTo(x, top - 19 * u, x + 96 * u, top + 23 * u);
-      c.lineWidth = w * u;
-      c.strokeStyle = ink;
-      c.stroke();
+    for (let i = 0; i < 25; i++) {
+      const v = (i * 0.43 + time * (0.64 + 0.052 * (i % 6))) % 1;
+      c.globalAlpha = Math.sin(v * Math.PI) * 0.58;
+      glow(
+        surface.x + (38 * Math.sin(i * 6.79) + v * 26 * Math.cos(i + v * 6)) * u,
+        surface.y - (89 + v * 115) * u,
+        (19 + 42 * v) * u,
+        '#faffff'
+      );
     }
-    line(7 * u, gold, x - 89 * u, top + 29 * u, x - 89 * u, top + 11 * u);
-    line(7 * u, gold, x + 89 * u, top + 29 * u, x + 89 * u, top + 11 * u);
-    for (let i = 0; i < 6; i++) {
-      const k = (i - 2.5) / 2.5;
-      const s = dripping ? (t * 0.98 + i * 0.37) % 1 : 0;
-      const px = x + k * u * 74;
-      const py = lerp(top + u * (15 + 14 * k * k), y, clamp((s - 0.28) / 0.72) ** 2);
-      const r = (dripping ? 4 + 6 * ease(s / 0.23) : 4) * u;
-      dot(px, py, r, '#39cafa');
-      dot(px - r * 0.31, py - r * 0.42, r * 0.34, white);
-      if (s > 0.9) arc(px, y, 15 * u, cold, 2 * u, 0.95);
+    c.restore();
+  }
+  function condenser(q: Positions, u: number, t: number) {
+    const { x, y } = q.surface;
+    c.save();
+    c.translate(x, y - 158 * u);
+    c.scale(u, u);
+    c.lineCap = 'round';
+    // A domed metal lid with a dark handle and a rolled rim. The drops
+    // grow on the underside before detaching and rippling the surface.
+    const metal = c.createLinearGradient(-93, -20, 104, 4);
+    ['#345568', '#9fd6e4', '#f4ffff', '#93cadd', '#4a859b', '#274353'].forEach((s, i) =>
+      metal.addColorStop(i / 5, s)
+    );
+    c.strokeStyle = '#193447';
+    c.lineWidth = 5;
+    c.fillStyle = metal;
+    c.beginPath();
+    c.moveTo(-101, 6);
+    c.bezierCurveTo(-74, -64, 74, -64, 101, 6);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.strokeStyle = '#f2ffff';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(-79, -12);
+    c.quadraticCurveTo(-60, -34, -32, -34);
+    c.stroke();
+    line(10, '#392526', 0, -48, 0, -60);
+    c.beginPath();
+    c.roundRect(-23, -74, 46, 20, 9);
+    c.fillStyle = '#593622';
+    c.fill();
+    c.strokeStyle = gold;
+    c.lineWidth = 3;
+    c.stroke();
+    c.beginPath();
+    c.ellipse(0, 6, 108, 17, 0, 0, full);
+    c.fillStyle = '#316078';
+    c.fill();
+    c.lineWidth = 8;
+    c.strokeStyle = '#193447';
+    c.stroke();
+    c.lineWidth = 4;
+    c.strokeStyle = '#eaffff';
+    c.stroke();
+    for (let i = 0; i < 5; i++) {
+      const f = (t * 0.76 + i * 0.39) % 1,
+        k = (i - 2) / 2;
+      const travel = clamp((f - 0.52) / 0.48) ** 2;
+      const px = k * 76,
+        py = lerp(20 - 6 * k * k, 158, travel);
+      const r = 2 + 9 * ease(f / 0.47);
+      c.save();
+      c.translate(px, py);
+      c.beginPath();
+      c.moveTo(0, -r * 0.87);
+      c.bezierCurveTo(r * 0.35, 0, r, 0, r, 0.72 * r);
+      c.arc(0, 0.72 * r, r, 0, Math.PI);
+      c.quadraticCurveTo(-r, 0, 0, -r * 0.87);
+      c.fillStyle = '#0aaaf2';
+      c.strokeStyle = '#a5f9ff';
+      c.lineWidth = 2.2;
+      c.fill();
+      c.stroke();
+      dot(-r * 0.31, 0.48 * r, r * 0.33, 'white');
+      c.restore();
+      if (f < 0.17) {
+        c.globalAlpha = 1 - f / 0.17;
+        c.beginPath();
+        c.ellipse(px, 158, 3 + 157 * f, 1 + 48 * f, 0, 0, full);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
     }
     c.restore();
   }
@@ -729,8 +891,9 @@ export function effects(parent: HTMLElement) {
       if (p.s.boiling) {
         boiling(q.surface, u, t);
         shimmer(q.surface, u, t, 0.92);
+        if (!q.reverse) vapour(q.surface, u, t);
       }
-      if (!q.reverse && p.s.steam > 0) condenser(q, u, t, p.s.condensing);
+      if (!q.reverse && p.s.condensing) condenser(q, u, t);
       if (!q.reverse && p.s.ball < 12) {
         for (const side of [-1, 1])
           for (const j of [-1, 0, 1])
@@ -760,8 +923,30 @@ export function effects(parent: HTMLElement) {
         }
       }
       if (p.s.ice > 0 && p.s.ice < 1) {
-        const x = tray.x + u * (p.s.ice - 0.5) * 217;
-        const brine = tray.x + u * (p.s.ice * 0.5) * 217;
+        const { x, y } = q.edge;
+        const brine = q.surface.x;
+        // A bright, jagged cut through the frosted top and the deep blue
+        // front face; the remaining water ripples on the other side.
+        if (!p.fracture && !game.jumping && !game.holdingAir) {
+          const path = [
+            x,
+            y - 47 * u,
+            x + 3 * u,
+            y - 41 * u,
+            x - 3 * u,
+            y - 16 * u,
+            x,
+            y + 2 * u,
+            x - 4 * u,
+            y + 27 * u,
+            x + u,
+            y + 58 * u,
+            x + u,
+            y + 80 * u,
+          ];
+          line(9 * u, '#177294', ...path);
+          line(4 * u, '#ecffff', ...path);
+        }
         for (let i = 0; i < 3; i++) {
           const age = (i / 3 + t * 1.1) % 1;
           c.save();
@@ -776,7 +961,7 @@ export function effects(parent: HTMLElement) {
         for (let i = 0; i < 5; i++)
           glint(
             x + u * 4 * Math.sin(t * 13 + i),
-            tray.y + u * (i * 18 - 29),
+            y + u * (i * 24 - 45),
             u * (3 + Math.sin(t * 7 + i) * 2.2),
             '#c3faff'
           );
@@ -794,6 +979,7 @@ export function effects(parent: HTMLElement) {
       gauges(game, h, q, u, vals);
       clock(q, game, p, u);
       plates.award(q, p, u);
+      if (game.obstacle === 'lake' && p.fracture) closeUp(q, u, game, t - game.impact);
       if (game.demo >= 0 && game.demo <= 1.95) guideStroke(q.heat, air, 1, size, game.demo);
       if (game.toy && game.lookAgain >= 0 && !game.playCount) guideStroke(q.heat, air, 1, size, game.lookAgain);
       if (p.slateTap) {
@@ -839,7 +1025,7 @@ export function effects(parent: HTMLElement) {
         });
       if (!f.spent) power(finger, f.dir, t, size);
       if (f.carried && !f.spent && f.on === undefined && (typeof f.hover === 'number' || f.hover === 'key'))
-        arc(finger.x, finger.y, 44 * size, white, 5 * size, clamp((t - f.since) * 3));
+        arc(finger.x, finger.y, 44 * size, white, 5 * size, h.dwell(f));
     }
     if (game.toy) for (const f of h.feedback) badge(f, size, t);
   }
@@ -847,6 +1033,7 @@ export function effects(parent: HTMLElement) {
     draw,
     clear: () => {
       guide.clear();
+      taken = -100;
       traces.clear();
       c.clearRect(0, 0, innerWidth, innerHeight);
     },

@@ -1,3 +1,4 @@
+import { iceSheet } from './sheet';
 import type { Stage } from '../../kit/stage';
 import { mount, point } from '../../kit/props/rig';
 import { node, prop, shadow, glass, v, readout, hat, stand, bridge, carpet, type Load } from './props';
@@ -42,8 +43,9 @@ export function apparatus(stage: Stage, load: Load) {
     bottom = piston.position.y;
   air.visible = false;
   const expand = bellows(chamber);
-  const ice = mount(node(span, 'IceSeat'), load('ice'), 'Left');
-  const water = mount(node(span, 'WaterSeat'), load('water'), 'Right');
+  // Start at the cold pad on the right, keeping both edges coincident.
+  const ice = mount(node(span, 'WaterSeat'), load('ice'), 'Left');
+  const water = mount(node(span, 'IceSeat'), load('water'), 'Right');
   const sign = mount(node(span, 'Sign'), load('thermo'), 'Back');
   const degrees = readout(sign, 'Degrees');
   const colourRing = thermalTint(opening),
@@ -52,6 +54,7 @@ export function apparatus(stage: Stage, load: Load) {
     colourGlass = thermalTint(node(column, 'Vial'));
   const colourWater = thermalTint(water),
     colourIce = thermalTint(ice);
+  const fracture = iceSheet(ice);
   const medallion = node(dais, 'Medallion'),
     starZ = medallion.position.z;
   glass(span, 'Far', 4);
@@ -104,9 +107,10 @@ export function apparatus(stage: Stage, load: Load) {
       colourWater(s.water);
       colourIce(20 - 18 * s.ice);
       ice.visible = s.ice > 0;
-      ice.scale.x = s.ice;
+      ice.scale.x = -s.ice;
+      fracture(p.fracture);
       water.visible = s.ice < 1 && s.fill > 0;
-      water.scale.x = 1 - s.ice;
+      water.scale.x = s.ice - 1;
       water.scale.y = Math.max(1e-6, s.fill);
       degrees(s.fill <= 1e-9 ? '—' : Math.round(s.water) + '°C');
     },

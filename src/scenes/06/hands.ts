@@ -3,7 +3,7 @@ import type { Positions } from './set';
 import type { Trick } from './rules';
 import type { Show } from './show';
 import type { Soundtrack } from './sounds';
-const contactDwell = 1 / 3; // seconds before a carried token starts applying heat
+const contactDwell = 1 / 3;
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export const scale = (q: Positions) => distance(q.heat, q.cold) / 705;
@@ -16,6 +16,7 @@ type Finger = {
   dir: Direction;
   hover: Hit;
   since: number;
+  settled?: number;
   carried: boolean;
   on?: Hit;
   spent: boolean;
@@ -31,13 +32,13 @@ export function nameplates(q: Positions) {
     piston = q.parts[4];
   const x = Math.max(69 * u + 3, ring.x - 117 * u);
   const y = ring.y + 88 * u;
-  const raised = piston.y < ring.y;
   return {
     ring: { x, y },
     column: q.reverse?.spouting
       ? { x: q.reverse.steam.x + 172 * u, y: q.reverse.steam.y - 57 * u }
       : { x: q.vial.x, y: q.vial.y + 222 * u },
-    piston: { x, y: raised ? Math.min(y - 64 * u, piston.y - 20 * u) : Math.max(y + 64 * u, piston.y + 24 * u) },
+    piston: { x, y: Math.min(y - 135 * u, piston.y - 20 * u) },
+    air: { x: q.mark.x - 219 * u, y: q.mark.y + 40 * u },
   };
 }
 
@@ -53,8 +54,8 @@ export function aim(at: Point, q: Positions): Hit {
   const signs = nameplates(q);
   if (box(signs.ring, 64, 24)) return 0;
   if (!q.reverse && box(signs.piston, 64, 24)) return 4;
-  if (box(signs.column, q.reverse ? 84 : 58, 24)) return 1;
-  if (box({ x: q.mark.x - 219 * u, y: q.mark.y + 40 * u }, 49, 24)) return 2;
+  if ((!q.reverse || q.reverse.spouting) && box(signs.column, q.reverse ? 84 : 58, 24)) return 1;
+  if (box(signs.air, 49, 24)) return 2;
   if (q.reverse) {
     if (box(q.parts[0], 113, 131) || near(q.pin, 67)) return 0;
     if ((q.reverse.iced || q.reverse.hanging) && box(q.reverse.key, 81, 116, 18)) return 'key';
@@ -100,6 +101,15 @@ export class Hands {
     this.dismiss(h.id);
     h.block = why;
     this.feedback.push({ at: h.at, id: h.id, why, until: this.game.time + 0.86 });
+  }
+  // One delayed pointer event can look like a hold. Sample the same
+  // resting position twice, one dwell apart, before a dragged token
+  // heats a prop. A direct tap keeps its immediate response on release.
+  dwell(h: Finger) {
+    const first = Math.min(1, (this.game.time - h.since) / contactDwell);
+    if (!h.carried) return first;
+    const second = h.settled === undefined ? 0 : Math.min(1, (this.game.time - h.settled) / contactDwell);
+    return (first + second) / 2;
   }
   private apply(h: Finger) {
     const key = h.hover;
@@ -170,7 +180,10 @@ export class Hands {
     // per event cancels the dwell. A finger tapping a prop still gets
     // its normal allowance for jitter on a touch screen.
     const drift = distance(h.at, at);
-    if (h.carried && h.on === undefined && drift >= 0.5) h.since = this.game.time;
+    if (h.carried && h.on === undefined && drift >= 0.5) {
+      h.since = this.game.time;
+      h.settled = undefined;
+    }
     h.at = at;
     if (h.advancing && distance(h.from, at) > Math.max(12, 18 * scale(q))) h.advancing = false;
     if (h.spent) return;
@@ -179,6 +192,7 @@ export class Hands {
     h.carried = true;
     h.from = at;
     h.since = this.game.time;
+    h.settled = undefined;
     const hit = aim(at, q);
     if (hit === h.hover && h.on !== 2) return;
     if (h.on === 'key') this.game.journey.stop();
@@ -203,7 +217,10 @@ export class Hands {
           h.on = undefined;
           h.spent = true;
         } else if (typeof h.on === 'number' || h.on === 'key') this.game.contact(h.on, h.dir, true);
-        else if (h.on === undefined && this.game.time - h.since >= contactDwell) this.apply(h);
+        else if (h.on === undefined && this.game.time - h.since >= contactDwell) {
+          if (h.carried) h.settled ??= this.game.time;
+          if (this.dwell(h) >= 1) this.apply(h);
+        }
       }
       const badge = this.feedback.find((f) => f.id === h.id);
       if (badge) {
@@ -221,7 +238,7 @@ export class Hands {
       if (h.hover === 'desk') this.reject(h, 'empty');
       // Only a direct tap may pulse on release. A dragged token must
       // already have settled, even on its last target.
-      else if (!h.carried || this.game.time - h.since >= contactDwell) this.apply(h);
+      else if (!h.carried || this.dwell(h) >= 1) this.apply(h);
     }
     if (
       typeof h.on === 'number' &&

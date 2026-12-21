@@ -10,7 +10,7 @@ import { waterJug } from './jug';
 import { light } from './lighting';
 import { v, prop, node, shadow, project, align, bridge } from './props';
 import { rim } from '../../sim/hat';
-import { lerp, type Pose } from './pose';
+import { lampDelay, lerp, type Pose } from './pose';
 
 const parts = [
   'bridge',
@@ -123,6 +123,7 @@ export async function build(stage: Stage) {
         vent: project(stage, node(machine.column, 'Top')),
         mark: stage.toClient(-0.28, 9.1, 27.47),
         surface: project(stage, node(machine.water, 'Surface')),
+        edge: project(stage, node(machine.ice, 'Edge')),
         duct: project(stage, node(machine.chamber, 'Pointer')),
         carpet: project(stage, node(machine.dais, 'Bow')),
       };
@@ -152,7 +153,7 @@ export async function build(stage: Stage) {
       clock.visible = p.timer > 0;
       clock.position.y = 20.942 + 0.91 * p.hoist + 1.82 * Math.max(0, p.hoist - 1);
       clock.position.x = 26.211078 - 32.74 * p.hoist;
-      lamps.forEach((l, i) => (l.visible = i < p.lights && p.earned <= i * 0.097));
+      lamps.forEach((l, i) => (l.visible = i < p.lights && p.earned <= i * lampDelay));
       flame.position.z = -0.332 * p.heat;
       snow.position.z = -0.332 * p.chill;
     },

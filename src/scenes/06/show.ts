@@ -59,7 +59,7 @@ export class Show {
     const slateAge = time - this.clapped;
     p.ready = mode === 'ready';
     p.arrow = game.arrow;
-    p.earned = game.celebrating && game.final && game.wave !== 3 ? Math.max(0, game.celebrationAge - 3.31) : 0;
+    p.earned = game.celebrating && game.final && game.wave !== 3 ? Math.max(0, game.celebrationAge - 2.42) : 0;
     p.boardVisible = p.arrow || p.ready || game.toy || (this.rolling && game.running && slateAge < 0.42);
     p.slate = p.ready ? -1 : slateAge < 1.26 ? slateAge : -1;
     p.raised = p.arrow
@@ -145,7 +145,9 @@ export class Show {
     p.returnLift = back && game.landed ? beat((age - 0.14) / 1.24) : 0;
     p.stride = game.landed ? 1 - home : crossing ? clamp((age - 0.34) / (7 * 0.31)) : 0;
     p.turn = game.landed ? 1 - home : crossing ? clamp((age - 2.51) / 0.52) : 0;
-    p.shiver = game.obstacle === 'lake' ? beat((hit - 0.76) / 0.76) : 0;
+    const wet = game.obstacle === 'lake' && (game.jumping || game.playing || game.mode === 'miss');
+    p.shiver = wet ? ease((hit - 0.22) / 0.3) * (1 - ease((hit - 3.56) / 0.45)) : 0;
+    p.fracture = wet && game.thinIce && s.ice < 1 ? ease(hit / 0.11) * (1 - ease((hit - 3.6) / 0.47)) : 0;
     p.lights = game.lamps;
     p.timer =
       p.ready || game.running || (game.wave !== 3 && game.final && (crossing || game.celebrating))
@@ -312,10 +314,13 @@ export class Show {
         back = clamp((t - leapTime - recoil) / returnTime);
       const a = ease(out) * (1 - ease(back));
       const water = (t < leapTime ? game.blocker : game.obstacle) === 'lake';
-      const gap = 18.57 + game.s.ice * 6.13;
+      const gap = game.s.ice > 0 ? 23.56 - game.s.ice * 9.2 : 18.57;
       p.excursion = a * (water ? gap : 21.32);
       const arc = 4 * out * (1 - out) + 4 * back * (1 - back);
-      p.jump = a * (rim - p.deck) + 3.19 * arc - (water ? 3.58 * a ** 6 : 0);
+      // On a partial sheet the toes meet the edge first. Let the
+      // fracture travel under them before the foot breaks through.
+      const plunge = game.s.ice > 0 ? ease((t - leapTime - 0.19) / 0.2) : 1;
+      p.jump = a * (rim - p.deck) + 3.19 * arc - (water ? 3.58 * a ** 6 * plunge : 0);
       p.pitch = (water ? 0.04 : -0.16) * a + 0.19 * Math.sin(out * Math.PI * 2) - 0.31 * Math.sin(back * Math.PI * 2);
       if (water) p.look = 0.46 * a;
       p.moustache += a * Math.sin(time * 41) * 0.95;

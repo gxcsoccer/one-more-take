@@ -108,6 +108,10 @@
   margin-left: 0.39cqw;
 }
 .hat-subject.empty .hat-stamp {
+  width: max(64px, 5.3cqw);
+  height: max(64px, 5.3cqw);
+  font-size: max(36px, 3.38cqw);
+  transform: none;
   --ink: #082334;
   border-style: dashed;
   color: var(--amber);
@@ -188,6 +192,23 @@
 .hat-planner .hat-paper .hat-order .hat-slip.empty {
   padding: 0;
   font-size: 3.93cqw;
+}
+.hat-paper .hat-order .hat-slip.missing,
+.hat-paper .hat-stamp.missing {
+  border-color: #fff5be;
+  border-style: solid;
+  color: #563117;
+  background: #ffbf54;
+}
+.hat-paper .hat-order .hat-slip.first-gap::after {
+  content: '';
+  position: absolute;
+  bottom: 12%;
+  width: 1.7cqw;
+  height: 1.7cqw;
+  border: solid #623010;
+  border-width: 0.55cqw 0.55cqw 0 0;
+  rotate: -45deg;
 }
 .hat-paper .hat-tools {
   justify-content: center;

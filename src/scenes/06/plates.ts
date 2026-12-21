@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { clamp, ease, lerp, type Pose } from './pose';
+import { clamp, ease, lerp, lampDelay, lampTravel, secondsPerLamp, type Pose } from './pose';
 import { capacity, parts, type Part } from '../../sim/hat';
 import { nameplates, type Point } from './hands';
 import type { Positions } from './set';
@@ -9,6 +9,18 @@ const brass = '#ffda8e',
   enamel = '#122430',
   cream = '#fff4d5';
 
+// Reserve a place for each transfer label before arranging thermometers.
+export function transfer(q: Positions, station: Part | 'key', u: number) {
+  const signs = nameplates(q);
+  const tag = station === 4 ? signs.piston : signs.ring;
+  if (station === 0 || station === 4) return { x: Math.max(74 * u, tag.x), y: tag.y + 55 * u };
+  const point = station === 'key' ? q.reverse!.key : station === 1 && q.reverse ? q.reverse.steam : q.parts[station];
+  const [dx, dy] = { key: [-132, 34], 1: [107, 60], 2: [154, 6], 3: [-135, 32] }[station];
+  return {
+    x: Math.max(74 * u, Math.min(innerWidth - 74 * u, point.x + dx * u)),
+    y: Math.max(innerHeight * 0.1 + 22 * u, point.y + dy * u),
+  };
+}
 export function engravings(c: CanvasRenderingContext2D) {
   function lamp(x: number, y: number, r: number, ink: string) {
     c.fillStyle = ink;
@@ -65,30 +77,52 @@ export function engravings(c: CanvasRenderingContext2D) {
       lamp(x + 9 * u, y - 43 * u, 5 * u, brass);
       c.restore();
     }
-    plaque(signs.column.x, signs.column.y, u, q.reverse ? 167 : 115, t(q.reverse ? 'hat.hose' : 'hat.part1'));
-    plaque(q.mark.x - 219 * u, q.mark.y + 40 * u, u, 98, t('hat.part2'));
+    if (!q.reverse || q.reverse.spouting)
+      plaque(signs.column.x, signs.column.y, u, q.reverse ? 167 : 115, t(q.reverse ? 'hat.hose' : 'hat.part1'));
+    plaque(signs.air.x, signs.air.y, u, 98, t('hat.part2'));
     const water = q.sign;
     const scaleX = water.x + 33 * u;
-    const scaleY = water.y + 144 * u;
-    c.save();
-    c.strokeStyle = cream;
-    c.lineWidth = 3.8 * u;
-    c.beginPath();
-    c.moveTo(q.level.x, q.level.y);
-    c.lineTo(q.level.x + 21 * u, q.level.y);
-    c.lineTo(scaleX - 48 * u, scaleY);
-    c.stroke();
-    c.restore();
     plaque(scaleX, water.y + 92 * u, u, 106, t('hat.part3'));
-    plaque(
-      scaleX,
-      scaleY,
-      u,
-      123,
-      (g.s.fill > 0 && g.s.fill * capacity < 0.5 ? '<1' : Math.round(capacity * g.s.fill)) + ' mL',
-      '#bcfaff'
-    );
-    if (g.s.boiling && !g.underSteam) plaque(water.x, water.y - (q.reverse ? 236 : 326) * u, u, 132, t('hat.boil'));
+    if (g.s.ice === 0) {
+      const scaleY = water.y + 144 * u;
+      c.save();
+      c.strokeStyle = cream;
+      c.lineWidth = 3.8 * u;
+      c.beginPath();
+      c.moveTo(q.level.x, q.level.y);
+      c.lineTo(q.level.x + 21 * u, q.level.y);
+      c.lineTo(scaleX - 48 * u, scaleY);
+      c.stroke();
+      c.restore();
+      plaque(
+        scaleX,
+        scaleY,
+        u,
+        123,
+        (g.s.fill > 0 && g.s.fill * capacity < 0.5 ? '<1' : Math.round(capacity * g.s.fill)) + ' mL',
+        '#bcfaff'
+      );
+    }
+    if (g.s.boiling && !g.underSteam) {
+      if (q.reverse) plaque(water.x, water.y - 236 * u, u, 132, t('hat.boil'));
+      else {
+        const { x, y } = q.surface;
+        // The leader stops in the clear hot gap. White droplets form above it.
+        const tx = x + 162 * u,
+          ty = y - 100 * u;
+        c.save();
+        c.strokeStyle = brass;
+        c.lineWidth = 3.2 * u;
+        c.beginPath();
+        c.moveTo(tx, ty);
+        c.lineTo(x + 19 * u, y - 43 * u);
+        c.stroke();
+        lamp(x + 19 * u, y - 43 * u, 5 * u, brass);
+        c.restore();
+        plaque(tx, ty, u, 167, t('hat.hose'));
+        plaque(x - 124 * u, y - 99 * u, u, 124, t('hat.boil'));
+      }
+    }
     if (q.reverse?.iced)
       plaque(q.reverse.key.x, q.reverse.key.y - 85 * u, u, 114, Math.round(g.journey.temperature) + '°C', '#aff6ff');
     plaque(q.heat.x, q.heat.y + 96 * u, u, 128, t('hat.source'), cream, '#ffaf70');
@@ -148,18 +182,9 @@ export function engravings(c: CanvasRenderingContext2D) {
     c.globalAlpha = alpha;
     // Mount the heat label beside the receiving part. A moving centre
     // of a long arc can be half a stage away, over the duck or the hat.
-    const offsets = {
-      key: [-130, 34],
-      0: [-143, -24],
-      1: [107, 60],
-      2: [154, 6],
-      3: [-135, 32],
-      4: [-134, point.y > q.parts[0].y ? 96 : -82],
-    }[station];
-    const x = Math.max(74 * u, Math.min(innerWidth - 74 * u, point.x + offsets[0] * u));
-    const y = Math.max(innerHeight * 0.1 + 22 * u, point.y + offsets[1] * u);
+    const { x, y } = transfer(q, station, u);
     c.beginPath();
-    c.moveTo(point.x + Math.sign(offsets[0]) * 47 * u, point.y);
+    c.moveTo(point.x + Math.sign(x - point.x) * 47 * u, point.y);
     c.lineTo(x, y);
     c.lineWidth = 2.4 * u;
     c.strokeStyle = '#ffd293';
@@ -187,12 +212,14 @@ export function engravings(c: CanvasRenderingContext2D) {
       c.roundRect(cx - 211 * u, y - 26 * u, 422 * u, 52 * u, 26 * u);
       c.fill();
       c.stroke();
+      const lit = Math.min(p.lights, Math.max(0, 1 + Math.floor((p.earned - lampTravel) / lampDelay)));
+      plaque(cx, y + 54 * u, u, 252, secondsPerLamp + ' s × ' + lit + ' = ' + lit * secondsPerLamp + ' s', brass);
       for (const [i, from] of q.bulbs.entries()) {
         const x = cx + (i - 5.5) * 33.6 * u;
         lamp(x, y, 14 * u, '#936537');
         lamp(x, y, 11.4 * u, '#432b2b');
-        if (i >= p.lights || p.earned <= i * 0.097) continue;
-        const f = ease((p.earned - i * 0.097) / 0.78);
+        if (i >= p.lights || p.earned <= i * lampDelay) continue;
+        const f = ease((p.earned - i * lampDelay) / lampTravel);
         c.shadowColor = '#ffbb22';
         c.shadowBlur = 16 * u;
         lamp(lerp(from.x, x, f), lerp(from.y, y, f) - 65 * u * 4 * f * (1 - f), lerp(18, 11.8, f) * u, '#fff7c9');

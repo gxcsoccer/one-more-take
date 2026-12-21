@@ -1,5 +1,5 @@
 import { Machine, parts, rim, bellHeight, whistleCharge, type Part, type Direction } from '../../sim/hat';
-import { clamp, ease } from './pose';
+import { clamp, ease, secondsPerLamp } from './pose';
 import { Journey } from './journey';
 import { Playback, Storyboard, target, type Contact, type Mark } from './storyboard';
 export type { Part } from '../../sim/hat';
@@ -102,6 +102,7 @@ export class Trick {
   private focus?: Need;
   obstacle?: Obstacle;
   impact = -100;
+  thinIce = false;
   askAt = -100;
   frozen = -100;
   constructor(private sound: (event: Beat, power?: number) => void = () => {}) {
@@ -152,7 +153,11 @@ export class Trick {
     return this.explored.slice();
   }
   get lamps() {
-    return this.final && this.wave !== 3 ? Math.ceil((12 * this.remaining) / takeDuration) : 0;
+    if (!this.final || this.wave === 3) return 0;
+    const count = this.remaining / secondsPerLamp;
+    // The current interval burns on the dial. At the bow, only whole
+    // five-second intervals fly into the saved-lamps tray.
+    return this.celebrating || this.mode === 'cross' ? Math.floor(count + 1e-9) : Math.ceil(count);
   }
   get returning() {
     return this.reverse;
@@ -168,7 +173,7 @@ export class Trick {
     return (
       this.celebrating &&
       !(this.wave === 3 && !this.returning) &&
-      this.celebrationAge >= (this.final && this.wave !== 3 ? 5.55 : 4.15)
+      this.celebrationAge >= (this.final && this.wave !== 3 ? 5.95 : 4.15)
     );
   }
   get fall() {
@@ -395,7 +400,7 @@ export class Trick {
     if (this.s.jug >= 0 || !this.airPressed || this.s.lift < rim - 0.001) return;
     this.vent = this.time;
     this.sound('puff', -1);
-    this.checksGap = !this.final && this.blocker === 'lake' && this.s.ice > 0;
+    this.checksGap = this.blocker === 'lake' && this.s.ice > 0;
     if (this.blocker) this.enter('attempt');
     else this.cross();
   }
@@ -425,6 +430,7 @@ export class Trick {
         this.cross(true);
         return;
       }
+      this.thinIce = this.obstacle === 'lake' && this.s.ice > 0;
       this.impact = this.time;
       if (this.obstacle && this.obstacle !== 'lake') this.askAt = this.time;
       this.sound(this.obstacle === 'lake' ? 'splash' : this.obstacle ? 'bump' : 'hop');

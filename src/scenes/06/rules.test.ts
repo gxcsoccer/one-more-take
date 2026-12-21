@@ -16,6 +16,7 @@ const q = {
   slate: true,
   mark: { x: 570, y: 542 },
   surface: { x: 817, y: 408 },
+  edge: { x: 903, y: 406 },
   tip: { x: 513, y: 425 },
   lock: { x: 949, y: 442 },
   gate: { x: 1106, y: 440 },
@@ -215,7 +216,9 @@ describe('Free play and fingers', () => {
     h.move(1, q.parts[0], q);
     pass(g, 0.32, h);
     expect(g.playCount).toBe(0);
-    pass(g, 0.08, h);
+    pass(g, 0.29, h);
+    expect(g.s.ring).toBe(20);
+    pass(g, 0.12, h);
     expect(g.s.ring).toBeLessThan(20);
     expect(g.s.gas).toBe(20);
     h.up(1);
@@ -232,7 +235,48 @@ describe('Free play and fingers', () => {
     pass(g, 0.65);
     expect(g.s.liquid).toBeGreaterThan(20);
   });
-  it('requires a third of a second of actual rest even during a slow glide across the air cylinder', () => {
+  it.each([0.4, 1.5, 4])('keeps the air at room temperature on a %s s pass to the pool', (length) => {
+    const g = new Trick(),
+      h = input(g);
+    const [start, air, pool] = [q.heat, q.parts[2], q.parts[3]];
+    h.down(3, start, q);
+    const steps = Math.round(length * 30);
+    for (const [from, to] of [
+      [start, air],
+      [air, pool],
+    ]) {
+      for (let n = 1; n <= steps; n++) {
+        h.move(3, { x: from.x + ((to.x - from.x) * n) / steps, y: from.y + ((to.y - from.y) * n) / steps }, q);
+        pass(g, 1 / 60, h);
+        expect(g.s.gas).toBe(20);
+        expect(g.sign[2]).toBe(0);
+      }
+    }
+    pass(g, 0.78, h);
+    expect(g.s.water).toBeGreaterThan(20);
+    h.up(3);
+  });
+  it('needs a second sample after a gap in the middle of a carried stroke', () => {
+    const g = new Trick(),
+      h = input(g);
+    h.down(1, q.heat, q);
+    for (const dx of [-54, 1, 43]) {
+      h.move(1, { x: q.parts[2].x + dx, y: q.parts[2].y }, q);
+      pass(g, 0.42, h);
+      expect(g.sign[2]).toBe(0);
+      expect(g.s.gas).toBe(20);
+      expect(h.dwell(h.active.get(1)!)).toBeLessThan(1);
+    }
+    h.up(1);
+    expect(g.playCount).toBe(0);
+    h.down(2, q.heat, q);
+    h.move(2, q.parts[2], q);
+    pass(g, 0.81, h);
+    expect(h.dwell(h.active.get(2)!)).toBe(1);
+    expect(g.s.gas).toBeGreaterThan(20);
+    expect(g.sign[2]).toBe(1);
+  });
+  it('requires actual rest even during a slow glide across the air cylinder', () => {
     const g = new Trick(),
       h = input(g);
     h.down(9, q.heat, q);
@@ -243,7 +287,7 @@ describe('Free play and fingers', () => {
       h.move(9, { x: q.parts[2].x + i, y: q.parts[2].y }, q);
     }
     h.move(9, q.parts[3], q);
-    pass(g, 0.4, h);
+    pass(g, 0.82, h);
     h.up(9);
     expect(g.s.gas).toBe(20);
     expect(g.s.water).toBeGreaterThan(20);
@@ -268,7 +312,7 @@ describe('Free play and fingers', () => {
     h.down(2, q.cold, q);
     h.move(1, q.vial, q);
     h.move(2, q.parts[4], q);
-    pass(g, 2.1, h);
+    pass(g, 2.46, h);
     expect(g.fall).toBe(1);
     expect(g.rang).toBeDefined();
     expect(g.s.liquid).toBeGreaterThan(70);
@@ -289,12 +333,12 @@ describe('Free play and fingers', () => {
     h.down(3, q.cold, q);
     h.move(2, q.parts[2], q);
     h.move(3, q.parts[2], q);
-    pass(g, 0.39, h);
+    pass(g, 0.78, h);
     expect(h.has(1) && h.has(-1)).toBe(true);
     expect(h.feedback[0].why).toBe('taken');
     expect(g.s.gas).toBeGreaterThan(20);
     h.move(3, q.parts[0], q);
-    pass(g, 0.44, h);
+    pass(g, 0.82, h);
     expect(h.feedback).toHaveLength(0);
     expect(g.s.ring).toBeLessThan(20);
     h.clear();
@@ -450,7 +494,7 @@ describe('The clapper and the take', () => {
     expect(g.journey.leg).toBe('slip');
     h.down(15, q.cold, q);
     h.move(15, q.parts[0], q);
-    pass(g, 1.88, h);
+    pass(g, 2.24, h);
     expect(g.s.ring).toBeLessThan(14);
     expect(g.journey.ice).toBe(0);
     h.up(15);
@@ -468,6 +512,8 @@ describe('The clapper and the take', () => {
     finger(g, 0, 1, 1.5);
     finger(g, 3, -1, 4.76);
     pass(g, 76);
+    expect(g.s.ice).toBe(1);
+    finger(g, 3, 1, 0.87);
     expect(g.s.ice).toBeGreaterThan(0);
     expect(g.s.ice).toBeLessThan(1);
     g.contact(2, 1);
@@ -511,6 +557,18 @@ describe('The clapper and the take', () => {
     h.up(22);
     expect(g.mode).toBe('change');
     expect(g.score).toBe(score);
+  });
+  it('counts a lamp at the bow only for each full five seconds saved', () => {
+    const g = ready();
+    g.roll();
+    g.remaining = 34.99;
+    expect(g.lamps).toBe(7);
+    g.mode = 'bow';
+    expect(g.lamps).toBe(6);
+    g.remaining = 35;
+    expect(g.lamps).toBe(7);
+    g.remaining = 4.999;
+    expect(g.lamps).toBe(0);
   });
   it('lets the weight finish falling even when the last lamp goes out mid-drop', () => {
     const g = ready();

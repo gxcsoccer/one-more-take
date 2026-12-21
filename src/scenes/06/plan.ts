@@ -143,6 +143,51 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
   };
   const buttonAt = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('.hat-paper button');
+  // A missed drop still belongs to the pencil. Leave a clear target
+  // lit after the pencil has sprung back, even on a slow first frame.
+  function pulse(el: Element) {
+    el.classList.add('missing');
+    el.getAnimations().forEach((a) => a.cancel());
+    el.animate(
+      [
+        { boxShadow: '0 0 0 0 #ffdd8d', scale: '1' },
+        { boxShadow: '0 0 1.2cqw .48cqw #ffb840', scale: '1.09', backgroundColor: '#ffe4a1' },
+        { boxShadow: '0 0 0 0 #ffdd8d', scale: '1' },
+      ],
+      { duration: 960, iterations: 4, easing: 'ease-in-out' }
+    );
+  }
+  const blanks = () => paper.querySelectorAll('.hat-subject.empty:not(.alternative) .hat-stamp');
+  function spring(e: PointerEvent, d: Drag) {
+    const pencil = token.cloneNode(true) as HTMLElement;
+    pencil.classList.add('spring');
+    pencil.hidden = false;
+    veil.append(pencil);
+    const dx = d.x - e.clientX,
+      dy = d.y - e.clientY;
+    const flight = pencil.animate(
+      [
+        { translate: '0 0' },
+        { translate: '0 -12px', scale: '1.16', offset: 0.25 },
+        { translate: dx * 1.035 + 'px ' + dy * 1.035 + 'px', offset: 0.83 },
+        { translate: dx + 'px ' + dy + 'px', scale: '.72' },
+      ],
+      { duration: 820, easing: 'ease-out' }
+    );
+    flight.oncancel = flight.onfinish = () => pencil.remove();
+    let nearest: Element | undefined,
+      best = Infinity;
+    blanks().forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const dist = Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2);
+      if (dist < best) {
+        best = dist;
+        nearest = el;
+      }
+    });
+    if (nearest) pulse(nearest);
+    music.play('squeak');
+  }
   paper.addEventListener('pointerdown', (e) => {
     if (drag || e.button !== 0 || veil.hidden) return;
     const b = buttonAt(e.clientX, e.clientY);
@@ -207,7 +252,13 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
         !paper.querySelector('.hat-order')!.contains(document.elementFromPoint(e.clientX, e.clientY))
       )
         edit(() => game.board.remove(from));
-    } else if (d.part !== undefined && game.time - d.since >= 1 / 3) mark(d.part);
+    } else if (d.part !== undefined && b?.dataset.part === String(d.part) && game.time - d.since >= 1 / 3)
+      mark(d.part);
+    else {
+      render();
+      spring(e, d);
+      return;
+    }
     // Replace the dragged element before a synthetic click can be
     // delivered to it by Safari. A short drag never erases a ticket.
     render();
@@ -239,14 +290,10 @@ export function planner(music: Soundtrack, changed: () => void, roll: () => void
           [{ rotate: '0deg' }, { rotate: '-9deg' }, { rotate: '8deg' }, { rotate: '-4deg' }, { rotate: '0deg' }],
           { duration: 480 }
         );
-        paper
-          .querySelectorAll('.hat-slip.empty')
-          .forEach((s) =>
-            s.animate(
-              [{ opacity: 1 }, { opacity: 0.26 }, { opacity: 1, backgroundColor: '#d7963e' }, { opacity: 1 }],
-              { duration: 710, iterations: 2 }
-            )
-          );
+        const empty = paper.querySelectorAll('.hat-slip.empty');
+        empty.forEach(pulse);
+        empty[0]?.classList.add('first-gap');
+        blanks().forEach(pulse);
       }
     }
   });
