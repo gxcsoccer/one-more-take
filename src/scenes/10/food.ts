@@ -48,7 +48,7 @@ export function liquid(parent: T.Object3D, load: Load, kind: 'saliva' | 'juice')
 export function cream(parent: T.Object3D) {
   const dollop = new T.Mesh(
     new T.SphereGeometry(1, 20, 12),
-    new T.MeshStandardMaterial({ color: 0xf6d497, roughness: 0.48 })
+    new T.MeshStandardMaterial({ color: 0xffe4a8, roughness: 0.42, emissive: 0x55310a })
   );
   parent.add(dollop);
   return dollop;

@@ -1,5 +1,10 @@
 @import '../../kit/tabletop.css';
 
+body.cookie.tabletop.shoot-live .shoot-pause {
+  font-size: clamp(25px, 3.52 * var(--u), 42px);
+  line-height: 1;
+  text-shadow: 0 2px 3px #160a06bb;
+}
 .cookie-effects {
   position: absolute;
   inset: 0;
@@ -320,7 +325,6 @@ body.cookie.shoot-paused .cookie-effects {
     system-ui,
     sans-serif;
   text-align: center;
-  white-space: pre-line;
   pointer-events: none;
   box-shadow: 0 0.08em 0.25em #100a04a1;
   border: 1px solid #b78039;

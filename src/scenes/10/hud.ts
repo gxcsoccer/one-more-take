@@ -2,10 +2,11 @@ import { guidance } from '../../kit/guidance';
 import { between, ease, type Point } from '../../sim/body';
 import type { Film } from './film';
 import type { Places } from './set';
-import { type Hands, unit, clipSpot, pump } from './hands';
+import { type Hands, unit, clipSpot, stroke } from './hands';
 import { order } from './meal';
 import { briefs, type Brief } from './film';
 import { sample } from './sample';
+import { tags } from './tags';
 
 const cream = '#fff9ce',
   golden = '#ffbf43',
@@ -17,6 +18,7 @@ export function effects(root: HTMLElement) {
   root.append(canvas);
   const ink = canvas.getContext('2d')!;
   const guide = guidance(root, () => false);
+  const names = tags(ink);
 
   function star(p: Point, r: number, tint = cream) {
     ink.save();
@@ -111,12 +113,14 @@ export function effects(root: HTMLElement) {
     if (picked) ticket({ x: picked.at.x, y: picked.at.y - 22 * u }, picked.brief, u * 1.22, true);
   }
   function gesture(f: Film, q: Places, u: number) {
-    if (!f.play || f.slate || f.grab || f.food.inTransit || f.food.ended) return;
-    const idle = f.idle;
+    if (!f.play || f.grab || (f.food.inTransit && !f.food.swallowingNow)) return;
+    const idle = f.stalled;
     if (idle < 12) return;
     const t = (idle - 12) % 5.62;
     if (t > 2.51) return;
     const alpha = ease(t / 0.4) * (1 - ease((t - 1.92) / 0.58));
+    const tap = (p: Point) => guide.point(p, { x: p.x, y: p.y + 13 * u }, 0.5 - 0.5 * Math.cos(t * 8.31), alpha);
+    if (f.slate && (f.borrowed || f.food.ended)) return tap(q.clap);
     if (f.mode === 'plan') {
       const p = q.film[f.selected === 'water' ? 1 : 0];
       guide.point(p, { x: p.x, y: p.y - 81 * u }, ease(t / 1.81), alpha);
@@ -124,25 +128,35 @@ export function effects(root: HTMLElement) {
     }
     const need = f.need,
       p = q.organs[order(need)];
-    if (f.filming && (f.food.proof || f.food.waterProof)) return;
+    if (f.filming && (f.food.proof || f.food.waterProof)) return tap(f.lens === need ? q.shutter : p);
+    if (f.food.ended) return tap(q.mouth);
     if (need === 'mouth' && f.food.ready) {
       guide.point(q.mouth, q.neck[0], ease((t - 0.39) / 1.27), alpha);
-    } else if (f.food.readyToPass) {
-      guide.point(q.edge[2], q.edge[6], ease((t - 0.31) / 1.48), alpha);
     } else if (need === 'gullet') {
-      const from = { x: p.x, y: q.lump.y - 21 * u };
-      guide.point(from, { x: p.x, y: from.y + 66 * u }, ease((t - 0.51) / 1.31), alpha);
-    } else if (need === 'stomach' || need === 'small') {
+      const zoom = f.lens === need;
+      const x = zoom ? q.glass.x : p.x;
+      const y = zoom
+        ? q.glass.y + ((f.food.inGlass * 8.424 - 4.267) * q.radius) / 9.9 - 34 * u
+        : Math.max(q.neck[0].y, q.lump.y - 21 * u);
+      guide.point({ x, y }, { x, y: y + (zoom ? 134 : 85) * u }, ease((t - 0.37) / 1.51), alpha);
+    } else if (need === 'stomach') {
+      const zoom = f.lens === need;
+      const centre = zoom ? q.glass : p;
+      const r = (zoom ? 87 : 38) * u;
+      const from = { x: centre.x + r * 0.74, y: centre.y - 0.17 * r };
+      if (f.food.stomach.smooth) {
+        guide.point(from, q.outlet[Number(zoom)], ease((t - 0.34) / 1.4), alpha);
+      } else {
+        const a = 5.86 * t;
+        guide.point({ x: centre.x + Math.cos(a) * r, y: centre.y + Math.sin(a) * r * 0.53 }, undefined, 0, alpha);
+      }
+    } else if (need === 'small') {
       const a = { x: p.x - 35 * u, y: p.y };
-      guide.point(
-        a,
-        { x: p.x + 47 * u, y: p.y + (need === 'small' ? 0 : 19 * u) },
-        0.5 - 0.5 * Math.cos(t * 4.87),
-        alpha
-      );
+      guide.point(a, { x: p.x + 47 * u, y: p.y }, 0.5 - 0.5 * Math.cos(t * 4.87), alpha);
     } else if (need === 'large') {
-      const at = pump(q, f.food.pressing);
-      guide.point({ x: at.x - 6 * u, y: at.y - 24 * u }, at, 0.5 - 0.5 * Math.cos(t * 5.46), alpha);
+      if (f.food.movingDrop || f.bench) return;
+      const [from, to] = stroke(q, f.food.pressing, f.lens === 'large');
+      guide.point(from, to, ease((t - 0.37) / 1.43), alpha);
     } else {
       guide.point(p, { x: p.x + 8 * u, y: p.y + 16 * u }, 0.5 + 0.5 * Math.sin(t * 8.31), alpha);
     }
@@ -197,7 +211,6 @@ export function effects(root: HTMLElement) {
     if (m.ended) sparks(q.lump, 59 * u, m.since / 0.71, 8);
     if (f.time - f.lastNeed < 1.45) sparks(q.lump, 53 * u, (t - f.lastNeed) / 1.45, 6);
     if (f.mode === 'plan') placement(f, q, u);
-    if (h.marking) ring(q.pin, 44 * u, cream, 3 * u);
     if (h.pin && h.hand?.dragging) {
       const a = h.pin,
         r = 24 * u;
@@ -222,7 +235,8 @@ export function effects(root: HTMLElement) {
       ink.fillRect(0, 0, w, innerHeight);
       ink.restore();
     }
-    if (!h.held && !h.marking) gesture(f, q, u);
+    names(f, q);
+    if (!h.pin) gesture(f, q, u);
   }
   return { draw, clear };
 }

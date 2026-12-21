@@ -59,6 +59,32 @@ describe('Two briefs, two plates and one bite', () => {
     expect(f.exposures).toBe(0);
     expect(f.food.eaten).toBe(0);
   });
+  it('prompts after twelve seconds without progress despite taps and a long hold', () => {
+    const f = roll();
+    for (let i = 0; i < 13; i++) {
+      f.touch();
+      f.discover('stomach');
+      advance(f, 1, true);
+    }
+    expect(f.stalled).toBeGreaterThan(12);
+    f.food.chew();
+    advance(f, 0.36);
+    expect(f.stalled).toBeLessThan(0.36);
+  });
+  it('ripples the parcel by itself in free play and waits in the second shoot', () => {
+    const f = new Film();
+    snack(f);
+    f.food.brush(7);
+    advance(f, 9);
+    expect(f.need).toBe('large');
+    advance(f, 23);
+    expect(f.food.ended).toBe(true);
+    const g = roll();
+    snack(g);
+    g.food.brush(7);
+    advance(g, 9);
+    expect(g.need).toBe('small');
+  });
   it('does not shorten play for a quick explorer or switch while holding', () => {
     const f = new Film();
     f.touch();
@@ -83,7 +109,13 @@ describe('Two briefs, two plates and one bite', () => {
       advance(f, 9);
       expect(f.time).toBe(clock);
       f.develop();
-      advance(f, 1.57, true);
+      advance(f, 0.82, true);
+      // The rising air is still in the throat. Only the following
+      // gust at the lips can lift the cap.
+      expect(f.wind).toBeCloseTo(0, 8);
+      expect(f.hat).toBe(0);
+      advance(f, 1.35, true);
+      expect(f.wind > 0.7).toBe(n === 0);
       expect(f.hat > 0.7).toBe(n === 0);
       advance(f, 5, true);
       expect(f.mode).toBe('flash');
@@ -96,7 +128,7 @@ describe('Two briefs, two plates and one bite', () => {
       f.action();
     }
   });
-  it('can use the spare frame after a miss but cannot make two briefs with it', () => {
+  it('accepts gold on the spare plate and gives the water assignment its own frame', () => {
     const f = roll();
     f.expose();
     f.develop();
@@ -107,15 +139,18 @@ describe('Two briefs, two plates and one bite', () => {
     advance(f, 7);
     expect(f.expose()?.hit).toBe(true);
     f.develop();
-    advance(f, 4);
+    advance(f, 8);
     f.keepShooting();
     expect(f.mode).toBe('page');
-    expect(f.firstPhoto).toBe(false);
+    expect(f.firstPhoto).toBe(true);
     expect(f.won).toBe(false);
     expect(f.expose()).toBeUndefined();
     f.dismiss();
-    expect(f.roll).toHaveLength(0);
-    expect(f.wave).toBe(1);
+    expect(f.roll).toEqual([expect.objectContaining({ hit: true, number: 1, brief: 'gold' })]);
+    expect(f.wave).toBe(2);
+    expect(f.need).toBe('large');
+    expect(f.action()).toBe(true);
+    expect(f.expose()).toMatchObject({ number: 2, brief: 'water', hit: false });
   });
   it('parks the second slate with the first photo and the original remnant until a new clap', () => {
     const f = roll();

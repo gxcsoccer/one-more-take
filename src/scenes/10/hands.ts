@@ -65,6 +65,16 @@ export function clipSpot(f: Film, q: Places, b: Brief) {
   return { x: anchor.x + side * dx * unit(q), y: anchor.y + dy * unit(q) };
 }
 export const pump = (q: Places, n: number) => q.pumps[Math.min(n, 4)];
+// The five turns on the puppet unroll from left to right in the lens.
+export function stroke(q: Places, n: number, glass: boolean) {
+  if (glass) {
+    const p = q.pressure[Math.min(n, 4)];
+    return [p, { x: p.x + 53 * unit(q), y: p.y }];
+  }
+  const p = pump(q, n),
+    next = q.edge[Math.round((0.025 + (0.79 * Math.min(n, 4)) / 5) * 26) + 2];
+  return [p, next];
+}
 function find(f: Film, a: Point, q: Places): Hit {
   const u = unit(q);
   const on = (p: Point, w: number, h: number) =>
@@ -72,11 +82,11 @@ function find(f: Film, a: Point, q: Places): Hit {
   if (on(q.shutter, 68, 60)) return 'shutter';
   if (q.film.some((p) => on(p, 71, 53))) return 'film';
   if (on(q.clap, f.slate ? 99 : 68, f.slate ? 112 : 49)) return 'clapper';
-  if (f.requested && q.letters.some((p) => on(p, 158, 66))) return 'paper';
+  if (f.requested && q.letters.some((p, i) => (!i || f.wave > 1) && on(p, 158, 66))) return 'paper';
   if (onGlass(a, q)) return 'glass';
   if (on(q.pin, 37, 40)) return 'pin';
   if (f.need === 'mouth' && near(a, q.bite, 28 * u)) return 'mouth';
-  if (f.need === 'large' && f.food.left && near(a, pump(q, f.food.pressing), 39 * u)) return 'large';
+  if (f.need === 'large' && (near(a, q.lump, 40 * u) || q.edge.some((p) => near(a, p, 28 * u)))) return 'large';
   const part = organAt(a, q);
   if (part) return part;
   if (corner(a, q)) return 'finder';
@@ -91,7 +101,6 @@ type Callbacks = { photo: () => void; note: (part: Part) => void; clap: () => vo
 export class Hands {
   hand?: Hold;
   pin?: Point;
-  marking = false;
   constructor(
     private f: Film,
     private job: Callbacks
@@ -129,7 +138,7 @@ export class Hands {
       repeat: f.time + 0.43,
       wasSmooth: m.stomach.smooth,
       reversed: false,
-      pinning: this.marking || kind === 'pin',
+      pinning: kind === 'pin',
     });
     if (h.pinning) {
       this.pin = at;
@@ -160,21 +169,38 @@ export class Hands {
       f.tap(kind);
       return;
     }
-    const p = kind === 'glass' ? f.lens : organs.find((item) => item === kind);
+    const p =
+      kind === 'glass'
+        ? m.swallowingNow && f.lens === 'mouth'
+          ? 'gullet'
+          : f.lens
+        : organs.find((item) => item === kind);
     if (!p) {
       f.toy(kind as Motif);
       if (kind === 'desk') f.reject(at, 'desk');
       return;
     }
     h.part = p;
+    if (
+      kind === 'glass' ||
+      (m.swallowingNow && p === 'gullet') ||
+      (m.part === 'large' && p === 'large' && f.mode !== 'plan')
+    )
+      h.corner = false;
     if (!h.corner || kind === 'glass') f.discover(p);
     if (f.mode === 'plan') return;
     if (p !== m.part && !(p === 'gullet' && m.part === 'mouth')) f.reject(at, 'missing', 'rumble');
     if (p === 'gullet') {
-      const here = kind === 'glass' ? q.glass.y + ((m.inGlass * 8.424 - 4.267) * q.radius) / 9.9 : q.lump.y;
+      const here = m.swallowingNow
+        ? kind === 'glass'
+          ? q.glass.y
+          : q.organs[1].y
+        : kind === 'glass'
+          ? q.glass.y + ((m.inGlass * 8.424 - 4.267) * q.radius) / 9.9
+          : q.lump.y;
       h.behind = at.y <= here + Math.max(12, (kind === 'glass' ? 16 : 14) * scale);
     }
-    if (kind !== 'glass' && !h.corner) f.choose(p);
+    if (!h.corner && (kind !== 'glass' || m.swallowingNow)) f.choose(p);
   }
   move(id: number, at: Point, q: Places) {
     const h = this.hand;
@@ -202,7 +228,8 @@ export class Hands {
       }
       return;
     }
-    if (!h.dragging || !h.part || h.part !== m.part || f.borrowed || m.inTransit) return;
+    if (!h.dragging || !h.part || f.borrowed) return;
+    if (!(m.swallowingNow && h.part === 'gullet') && (h.part !== m.part || m.inTransit)) return;
     const big = h.kind === 'glass';
     const r = (big ? 110 : 62) * u;
     const dx = (at.x - prev.x) / r,
@@ -214,13 +241,14 @@ export class Hands {
       if (!q.edge.some((p) => distance(p, at) < Math.max(31, 49 * u))) return;
     } else if (distance(centre, at) > (big ? 2.04 : 2.23) * r) return;
     if (h.part === 'stomach') {
-      if (h.wasSmooth) {
-        if (!h.did && distance(h.from, at) > 0.31 * r) h.did = m.pour();
-        return;
-      }
-      m.rock(dx, dy);
-      h.travel += Math.hypot(dx, dy);
-      h.did = m.stomach.smooth || m.stomach.strain > 0.02;
+      if (!h.wasSmooth) {
+        m.rock(dx, dy);
+        h.did = m.stomach.smooth || m.stomach.strain > 0.02;
+        h.wasSmooth = m.stomach.smooth;
+      } else h.travel += Math.hypot(dx, dy);
+      // A single continuous rock can finish the mixture and tip it out.
+      // Reaching the open ring also counts, even on the very last sample.
+      if (h.wasSmooth && (h.travel >= 0.28 || near(at, q.outlet[Number(big)], 0.37 * r))) h.did = m.pour();
     } else if (h.part === 'gullet') {
       if (!h.behind || h.reversed || at.y < h.from.y - 11 * u) {
         if (!h.reversed) m.squeeze(true);
@@ -234,7 +262,7 @@ export class Hands {
         h.did = true;
       }
     } else if (h.part === 'large') {
-      if (!big) this.wring(h, q, at);
+      if (!h.did && distance(h.from, at) > Math.max(13, 17 * u)) this.wring(h, q, at);
     } else if (h.part === 'small') {
       h.travel += Math.hypot(dx, dy);
       if (h.travel >= 0.62) {
@@ -247,13 +275,38 @@ export class Hands {
   }
   private wring(h: Hold, q: Places, at: Point) {
     const m = this.f.food;
-    if (!m.left || m.inTransit || m.ended || (h.did && h.kind === 'glass')) return;
-    if (h.kind === 'glass' || near(at, pump(q, m.pressing), 41 * h.scale)) {
-      m.brush(1);
-      h.did = true;
-      this.f.tap('large');
-      this.f.sound('press', m.pressing / 5);
+    if (m.part !== 'large' || m.inTransit || m.ended || h.did || this.f.bench) return;
+    // Judge from the contact, so reaching across the parcel doesn't
+    // accidentally squeeze the segment in front of it on the same drag.
+    const big = h.kind === 'glass';
+    const [p, next] = stroke(q, m.large.count, big);
+    const dx = next.x - p.x,
+      dy = next.y - p.y,
+      length = Math.max(1, Math.hypot(dx, dy));
+    const along = (a: Point, b: Point) => ((b.x - a.x) * dx + (b.y - a.y) * dy) / length;
+    const u = h.scale;
+    const backwards = along(h.from, at) < -Math.max(9, 11 * u);
+    const offset = along(p, h.from);
+    // Match the spacing of the five pads. The old contact must not
+    // keep squeezing fresh segments after the remnant has moved on.
+    const pitch = distance(q.pressure[0], q.pressure[1]);
+    const local = big ? offset > -0.8 * pitch && offset < pitch : near(p, h.from, 46 * u);
+    let ahead = offset > (big ? 0.94 * pitch : 21 * u);
+    if (!big && !local) {
+      const i = q.edge.reduce(
+        (best, point, j) => (distance(point, h.from) < distance(q.edge[best], h.from) ? j : best),
+        0
+      );
+      ahead = i > Math.round(m.flow * (q.edge.length - 1));
     }
+    const reverse = ahead || (local && backwards);
+    const close = !big || Math.abs(p.y - h.from.y) <= 54 * u;
+    h.did = true;
+    if (close && (local || ahead) && m.wring(reverse)) {
+      this.f.tap('large');
+      if (!reverse) this.f.sound('press', m.pressing / 5);
+      else this.f.reject(at, 'behind', 'rumble');
+    } else this.f.reject(at, m.movingDrop ? 'busy' : 'wet', 'rumble');
   }
   // A hold repeats one physical motion. It never releases a shutter twice,
   // moves a pin, pumps the next section or pours a finished mixture.
@@ -264,7 +317,7 @@ export class Hands {
     if (!h || h.pinning || h.dragging || !h.part || f.borrowed || !f.play || f.time < h.repeat) return;
     h.repeat = f.time + 0.62;
     f.tap(h.part);
-    if (h.part !== m.part || m.ended) {
+    if ((h.part !== m.part && !(m.swallowingNow && h.part === 'gullet')) || m.ended) {
       f.reject(h.at, 'missing', 'rumble');
       return;
     }
@@ -304,12 +357,10 @@ export class Hands {
     const at = h.at;
     f.touch();
     if (h.pinning) {
-      if (h.kind === 'pin' && !h.dragging) {
-        this.marking = !this.marking;
+      if (!h.dragging) {
         f.sound('paper');
         return;
       }
-      this.marking = false;
       const p = onGlass(at, q) ? f.lens : organAt(at, q);
       if (p) this.job.note(p);
       return;
@@ -357,12 +408,12 @@ export class Hands {
     if (p === 'large' && m.readyToPass && f.bench) {
       if (m.continue()) return;
     }
-    if (p === 'gullet' && m.part === 'mouth') {
+    if (p === 'gullet' && m.part === 'mouth' && !m.swallowingNow) {
       m.swallow();
       if (!m.mouth.ready) f.reject(at, 'teeth');
       return;
     }
-    if (m.part !== p || m.ended) {
+    if ((m.part !== p && !(m.swallowingNow && p === 'gullet')) || m.ended) {
       if (p === 'mouth' && m.ended) f.fresh();
       else f.reject(at, 'missing', 'rumble');
       return;
@@ -386,7 +437,12 @@ export class Hands {
         } else if ((!h.did || h.dragging) && h.travel < 0.35) m.squeeze(false, clamp(0.35 - h.travel));
         break;
       case 'stomach':
-        if (!h.did) m.slosh();
+        if (
+          m.stomach.smooth &&
+          near(at, q.outlet[Number(h.kind === 'glass')], (h.kind === 'glass' ? 41 : 24) * h.scale)
+        )
+          m.pour();
+        else if (!h.did) m.slosh();
         break;
       case 'small':
         if (!h.did) f.reject(at, 'brush', 'rumble');
@@ -401,7 +457,6 @@ export class Hands {
     this.hand = undefined;
     this.pin = undefined;
     this.f.grab = undefined;
-    this.marking = false;
     this.f.moving = undefined;
     this.f.press = false;
   }

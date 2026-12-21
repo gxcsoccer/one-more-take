@@ -43,7 +43,7 @@ export function frontPage(s: Save, album: Album, notes: Part[], again: () => voi
       <div class="take-score"><span>${t('cookie.bookBites')}<b>${s.bites}</b></span>
         <span>${t('cookie.bookPlans')}<b>${s.takes}</b></span></div>
       <table class="cookie-log">
-        <thead><tr><th></th><th colspan="2">${t('cookie.bookShots')}</th><th>${t('cookie.bookFirst')}</th></tr></thead>
+        <thead><tr><th></th><th>${t('cookie.bookShots')}</th><th>${t('cookie.bookResult')}</th><th>${t('cookie.bookFirst')}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
       ${pins}${answerMarks(answers)}

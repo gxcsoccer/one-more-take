@@ -141,7 +141,7 @@ function start(saved?: Save) {
   quiz = undefined;
   insert?.hide();
   set.company.visible = true;
-  room.reset();
+  room.begin(s.run);
   album = new Album(id, s.run);
   film = new Film(audio.play);
   hands = control();
@@ -228,28 +228,9 @@ const plate = document.createElement('div');
 plate.className = 'cookie-caption';
 $('hud').appendChild(plate);
 function updatePlate(q: ReturnType<typeof set.points>) {
-  const f = film,
-    m = f.food;
+  const f = film;
   plate.hidden = room.open || (f.lens !== f.need && f.grab != null);
-  const detail =
-    f.lens !== f.need || m.ended
-      ? ''
-      : m.part === 'mouth'
-        ? m.ready || m.inTransit
-          ? 'lump'
-          : m.eaten
-            ? 'teeth'
-            : ''
-        : m.part === 'gullet' && m.down > 0
-          ? 'contract'
-          : m.part === 'stomach' && m.stomach.progress > 0
-            ? 'mix'
-            : m.part === 'small' && m.proof
-              ? 'filter'
-              : m.part === 'large' && m.fraction > 0.18
-                ? 'dry'
-                : '';
-  const label = t('cookie.' + f.lens) + (detail ? '\n' + t('cookie.' + detail) : '');
+  const label = t('cookie.' + f.lens);
   if (label !== plate.textContent) plate.textContent = label;
   plate.style.left = q.glass.x + 'px';
   plate.style.top = q.glass.y + q.radius * 1.11 + 'px';
@@ -363,6 +344,7 @@ Object.assign(window, {
         roll: film.roll,
         discovered: film.seen.size,
         left: m.left,
+        stalled: film.stalled,
         inTransit: m.inTransit,
         smooth: m.stomach.smooth,
         split: m.split,

@@ -6,6 +6,8 @@ import { organs, type Part } from './meal';
 import type { Film } from './film';
 import { v, node, prop, joint, pivot, shadow, type Load } from './props';
 import { mechanism } from './parcel';
+import { delivery, bubbles } from './delivery';
+import { bulbs, outlet } from './fittings';
 import { bite, bit, remnant, cream, liquid } from './food';
 
 export const mounts = ['Bite', 'Push', 'Mix', 'Gain', 'Dry'];
@@ -47,6 +49,10 @@ export function puppet(stage: Stage, load: Load) {
   const curves = tracks.map((path) => new T.CatmullRomCurve3(path));
   const path = (i: number, f: number) => curves[i].getPointAt(clamp(f));
   const trap = mechanism(actor, path);
+  const carry = delivery(actor, load, sleeves[1]);
+  const burp = bubbles(actor, path);
+  const valve = outlet(actor, path(2, 0.84).add(v(0, 0, 1.05)), 0.93);
+  const squeeze = bulbs(actor, 2.91, 22.63, 4.13, 0.66, 3.12);
   const offer = between(actor, node(parts[0], 'Offer'));
   const bolus = bite(actor, load);
   const debris = Array.from({ length: 7 }, () => bit(actor, load, 'crumb'));
@@ -78,6 +84,8 @@ export function puppet(stage: Stage, load: Load) {
     const motion = f.wobble('arm', 0.84);
     sleeves[0].rotation.z = 0.055 - Math.sin(t * 1.57) * 0.028 - motion * 0.7 - f.wind * 0.35;
     sleeves[1].rotation.z = -0.055 + Math.sin(t * 1.71) * 0.026 + motion * 0.94 + f.wind * 0.48;
+    carry(f);
+    burp(f);
     eye.scale.y = (1 - 0.93 * Math.pow(Math.max(0, Math.cos(2.13 * t)), 84)) * (1 - 0.72 * w);
     eye.scale.x = 1 + 0.3 * w;
     face.position.copy(from);
@@ -88,9 +96,10 @@ export function puppet(stage: Stage, load: Load) {
     hinges[0].position.y = stops[0] + 0.82 * jaw - 0.2 * w + 0.07 * welcome + 0.47 * tease;
     hinges[1].position.y = stops[1] - 0.37 * jaw - 0.22 * tease;
     hinges[2].position.y = stops[2] + 0.25 * jaw + 0.48 * Math.sin(Math.PI * m.swallowing);
-    gustStars.visible = active === 'mouth' && !m.eaten;
+    gustStars.visible = f.waste || (active === 'mouth' && !m.eaten);
     gust.visible = w > 0.002;
-    gust.scale.set(Math.max(0.001, w * 1.09), Math.max(0.001, w * 0.97), 1);
+    const gustSize = f.waste ? 1.39 : 1;
+    gust.scale.set(Math.max(0.001, w * 1.09 * gustSize), Math.max(0.001, w * 0.97 * gustSize), 1);
     gust.rotation.set(-0.124, 0.282, 0.242 - 0.24 * w);
     const force = active === 'gullet' ? m.throatPosition : 0;
     const g = m.gullet;
@@ -107,6 +116,8 @@ export function puppet(stage: Stage, load: Load) {
     const jig = f.wobble('stomach', 0.89) * Math.sin(19 * t) + m.juice * 0.71;
     sac.rotation.z = rock * 0.22 + (mix ? m.tilt : 0) + 0.05 * Math.sin(t * 1.7) + 0.13 * jig;
     sac.scale.set(1 + 0.053 * jig - 0.068 * rock, 1 - 0.13 * jig + 0.059 * rock, 1);
+    valve(m, t);
+    squeeze(mix, Math.max(m.juice, 0.5 + 0.5 * Math.cos(5 * t)));
     const rumble = active === 'small' ? Math.exp(-m.spent * 2) : 0;
     coils.position.y = -4.628 + 0.12 * f.wobble('small') + 0.102 * rumble;
     rim.position.y = -1.404 + 0.17 * f.wobble('large');
@@ -156,8 +167,8 @@ export function puppet(stage: Stage, load: Load) {
     paste.visible = (mix && m.stomach.progress > 0) || (thin && m.split < 1);
     if (paste.visible) {
       paste.position.copy(marker.position);
-      paste.position.z += 0.39;
-      const size = mix ? m.stomach.progress * (1.47 - 0.31 * m.hold) : 1.16 * (1 - m.split);
+      paste.position.z = Math.max(4.98, paste.position.z + 1.23);
+      const size = mix ? m.stomach.progress * (1.47 - 0.31 * m.hold) : 1.32 * (1 - m.split);
       paste.scale.set(size * 1.41, size * 0.78, size * 0.52);
       paste.rotation.z = mix ? m.tilt : Math.sin(m.flow * 21) * 0.29;
     }
@@ -210,10 +221,10 @@ export function puppet(stage: Stage, load: Load) {
     drips.forEach((b, i) => {
       const particle = thick ? m.large.particles[i] : undefined;
       const d = particle ? m.transit(particle) : 0;
-      b.visible = !!particle?.pass && d < 1;
+      b.visible = !!particle && (!!particle.pass || m.returningDrop === particle) && d < 1;
       if (!b.visible) return;
       b.position.copy(marker.position);
-      b.position.z += 0.62;
+      b.position.z += 1.26;
       b.position.x += 1.41 * Math.sin(i) * d;
       b.position.y += d * 1.27;
       b.scale.setScalar(0.47 * (1 - 0.64 * d));

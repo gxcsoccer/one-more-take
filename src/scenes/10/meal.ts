@@ -90,6 +90,7 @@ export class Meal {
   private stroke = 0;
   private pedal = 0;
   private lastRock = -10;
+  private returning?: { drop: Particle; from: number };
   lean = 0;
   // Only the shutter can hold a photograph. The live set holds the
   // last readable crossing until the hand carries on to the colon.
@@ -153,9 +154,14 @@ export class Meal {
     this.sound('gulp');
     return true;
   }
+  // A squeeze during the tongue's hand-off belongs to this bite.
+  // Store its travel now and use it once the bolus reaches the neck.
+  get swallowingNow() {
+    return this.part === 'mouth' && this.swallowAt >= 0;
+  }
   get inTransit() {
     return (
-      (this.part === 'mouth' && this.swallowAt >= 0) ||
+      this.swallowingNow ||
       (this.part === 'gullet' && this.throatAt >= 0) ||
       (this.part === 'stomach' && this.pourAt >= 0) ||
       this.leaving
@@ -240,7 +246,7 @@ export class Meal {
     }
   }
   squeeze(ahead: boolean, span = 0.35) {
-    if (this.part !== 'gullet' || this.down >= 1 || this.time - this.reverse < 0.55) return;
+    if ((!this.swallowingNow && this.part !== 'gullet') || this.down >= 1 || this.time - this.reverse < 0.55) return;
     if (ahead) {
       this.squeezeLeft = 0;
       this.reverse = this.time;
@@ -300,10 +306,37 @@ export class Meal {
     this.pedal += arc;
     this.lean = clamp(this.lean + dx * 0.55 + dy * 0.14, -1, 1);
   }
+  get movingDrop() {
+    return this.part === 'large' && (this.reserve > this.large.count || !!this.returning);
+  }
+  get returningDrop() {
+    return this.returning?.drop;
+  }
+  // On the sleeping wall the hand can work just one segment at a time.
+  // It may reverse even the last stroke until the shutter is pressed.
+  wring(ahead: boolean) {
+    if (this.part !== 'large' || this.leaving || this.ended || this.returning || this.time - this.reverse < 0.84)
+      return false;
+    if (ahead) {
+      if (this.reserve > 0) {
+        const drop = this.large.particles[this.reserve - 1];
+        const from = this.transit(drop);
+        if (!this.large.returnWater(drop)) return false;
+        this.reserve--;
+        this.returning = { drop, from };
+      }
+      this.reverse = this.time;
+      this.sound('back');
+    } else {
+      if (this.movingDrop || !this.left) return false;
+      this.brush(1);
+    }
+    return true;
+  }
   // A stroke rolls the wall over a particle. A press on the thick
   // intestine can push one drop out of its damp residue.
   brush(amount: number) {
-    if (this.ended || this.leaving || (this.part !== 'small' && this.part !== 'large')) return;
+    if (this.ended || this.leaving || this.returning || (this.part !== 'small' && this.part !== 'large')) return;
     const tube = this.part === 'small' ? this.small : this.large;
     if (tube.ending) return;
     if (!tube.water && this.openAt < 0) {
@@ -330,6 +363,7 @@ export class Meal {
     this.sound(tube.water ? 'drop' : 'gold', 1 - tube.available.length / tube.total);
   }
   transit(q: Particle) {
+    if (this.returning?.drop === q) return this.returning.from * (1 - ease((this.time - this.reverse) / 0.84));
     if (!q.pass) return 0;
     const tube = this.part === 'large' ? this.large : this.small;
     return clamp((tube.age + this.filterClock * dt - q.pass.at) / 0.16);
@@ -358,6 +392,7 @@ export class Meal {
     return this.leaving;
   }
   private filter(p: Intestine, held: boolean) {
+    if (this.returning && this.time - this.reverse >= 0.84) this.returning = undefined;
     this.releaseDot(p);
     if (!p.water && this.carriedAt < 0 && this.transit(p.particles[0]) >= 0.94) this.carriedAt = this.time;
     // Lengthen the .16 second crossing for the macro lens. Once
@@ -396,7 +431,7 @@ export class Meal {
     else if (p === this.stomach && this.stomach.smooth && this.pourAt < 0) this.stomach.strain *= Math.exp(-4 * dt);
     else p.step();
     if (this.eaten !== chewed) this.sound('chomp', this.mouth.amount);
-    if (held) return;
+    if (held && !(this.swallowingNow && this.pushing)) return;
     if (p === this.mouth && this.swallowing < 1) return;
     if (p === this.gullet && this.delivery < 1) return;
     if (p === this.stomach && this.hold < 1) return;

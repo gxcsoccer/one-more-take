@@ -44,11 +44,11 @@ export function mechanism(actor: T.Object3D, path: (i: number, f: number) => T.V
     const grip = joint(actor, path(4, x));
     const next = path(4, x + 0.012).sub(grip.position);
     grip.rotation.z = Math.atan2(-next.x, next.y);
-    grip.position.z += 0.86;
+    grip.position.z += 1.47;
     const pads = [-1, 1].map((side) => {
       const pad = joint(grip);
-      block(pad, brass, 0.52, 1.69, 0.65, v(), 0.25);
-      block(pad, ribbon, 0.35, 1.04, 0.44, v(0.18 * side, 0, 0.26), 0.14);
+      block(pad, brass, 0.71, 1.95, 0.65, v(), 0.25);
+      block(pad, ribbon, 0.49, 1.31, 0.44, v(0.18 * side, 0, 0.26), 0.14);
       return { pad, side };
     });
     return { grip, pads };
@@ -59,10 +59,9 @@ export function mechanism(actor: T.Object3D, path: (i: number, f: number) => T.V
     pairs.forEach(({ grip, pads }, i) => {
       grip.visible = thick && !m.onWayOut;
       if (!grip.visible) return;
-      const working = i === m.pressing;
       const pressed = ease((m.fraction * 5 - i) * 1.72);
-      const wake = working ? 0.31 * Math.sin(5.67 * f.time) : 0;
-      const shrink = 1 - 0.69 * pressed;
+      const wake = f.bench ? 0.49 * Math.sin(4.3 * f.time - i * 1.15) : 0;
+      const shrink = 1 - 0.52 * pressed;
       for (const { pad, side } of pads) pad.position.x = side * (1.3 + wake - 0.54 * Math.sin(Math.PI * pressed));
       grip.scale.setScalar(shrink);
     });

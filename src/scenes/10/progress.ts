@@ -41,7 +41,7 @@ export function isPins(value: unknown): value is Pins {
 }
 export function done(s: Save) {
   if (s.reel === 'press' || s.reel === 'wrap') return 3;
-  if (s.reel === 'page' && s.prints.every((p) => p.hit)) return s.wave;
+  if (s.reel === 'page' && (s.wave === 1 ? s.prints.at(-1)?.hit : s.prints.every((p) => p.hit))) return s.wave;
   return s.wave - 1;
 }
 export function validPhoto(src: unknown): src is string {
@@ -142,9 +142,10 @@ export function restore(s: Save, f: Film) {
   f.roll = s.prints.map(({ image: _, ...item }) => item);
   if (s.reel === 'page') f.shot = f.lastPrint;
   if (s.reel === 'plan') f.selected = briefs.find((b) => !f.pins[b]);
-  if (s.wave < 3 && f.roll[0]?.hit) {
-    f.food = closeUp('small', f.sound, s.chews, f.roll[0].grains);
-    f.choose('small', false);
+  if (s.wave === 2 || f.firstPhoto) {
+    // Both a reload during the good flash and a water retake park here.
+    f.food = closeUp('large', f.sound, s.chews);
+    f.choose('large', false);
   }
   if (s.reel !== 'toy') f.touch();
   f.enter(s.reel);

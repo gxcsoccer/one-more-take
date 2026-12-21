@@ -85,7 +85,8 @@ describe('The working inserts and the two negatives', () => {
       f = resume(s, f, [first]);
       expect(f.mode).toBe('second');
       expect(f.food.small.total).toBe(chews + 1);
-      expect(f.food.small.count).toBe(1);
+      expect(f.need).toBe('large');
+      expect(s.prints[0].grains).toBe(1);
       expect(s.prints[0].image).toBe(image);
       expect(f.action()).toBe(true);
       for (let i = 0; i < 12 / dt; i++) f.step(dt);
@@ -97,8 +98,41 @@ describe('The working inserts and the two negatives', () => {
       expect(f.exposures).toBe(2);
       expect(f.expose()).toBeUndefined();
       f.dismiss();
-      expect([f.mode, f.wave, f.need, f.exposures]).toEqual(['ready', 1, 'mouth', 0]);
+      expect([f.mode, f.wave, f.need, f.exposures]).toEqual(['second', 2, 'large', 1]);
+      f = resume(s, f, [first]);
+      expect([s.bites, s.wave, done(s), f.food.left, f.food.chain.wet]).toEqual([1, 2, 1, 5, chews]);
+      expect(f.action()).toBe(true);
+      expect(f.food.part).toBe('large');
+      expect(f.roll[0]).toMatchObject({ grains: 1, hit: true });
     }
+  });
+  it('keeps the spare gold photo on reload during the flash, then reuses the empty slot for water', () => {
+    const s = fresh(28);
+    s.bites = 1;
+    let f = new Film();
+    f.enter('rolling');
+    const waste = expose(f);
+    for (let i = 0; i < 4 / dt; i++) f.step(dt);
+    f.keepShooting();
+    f.food = closeUp('small', undefined, 6, 2);
+    f.choose('small');
+    const gold = { ...expose(f), image: 'data:image/jpeg;base64,/9j/Af/Z' };
+    expect([gold.number, gold.hit, f.waste]).toEqual([2, true, false]);
+    f = resume(s, f, [waste, gold]);
+    expect([f.firstPhoto, done(s), s.chews]).toEqual([true, 1, 6]);
+    f.dismiss();
+    const kept = { ...gold, number: 1 };
+    f = resume(s, f, [kept]);
+    expect(f.mode).toBe('second');
+    f.action();
+    f.food.brush(5);
+    for (let i = 0; i < 8 / dt; i++) f.step(dt);
+    const water = expose(f);
+    f = resume(s, f, [kept, water]);
+    expect(f.won).toBe(true);
+    f.dismiss();
+    resume(s, f);
+    expect(s.pair).toEqual([gold.image, water.image]);
   });
   it('keeps the two hand-shot photographs through a new strip and a reload during the final flash', () => {
     const s = fresh(27);

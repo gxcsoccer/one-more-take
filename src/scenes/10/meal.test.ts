@@ -146,6 +146,58 @@ describe('The biscuit on a string', () => {
     wait(m, 3);
     expect(m.ended).toBe(true);
   });
+  it.each([0, 0.29, 1.27, 1.99, 2.07])('keeps pressure begun %s s after a swallow', (delay) => {
+    const m = new Meal();
+    for (let i = 0; i < 4; i++) {
+      m.chew();
+      wait(m, 0.33);
+    }
+    m.swallow();
+    wait(m, delay);
+    m.squeeze(false, 1);
+    wait(m, 2.52, true);
+    expect(m.down).toBeGreaterThan(0.19);
+    wait(m, 4.3);
+    expect(m.part).toBe('stomach');
+  });
+  it.each([0.61, 2.45])('reverses one drop after %s s, then dries the very same parcel', (delay) => {
+    const m = new Meal();
+    through(m, 'large');
+    expect(m.wring(true)).toBe(true);
+    expect(m.left).toBe(5);
+    wait(m, 1);
+    expect(m.wring(false)).toBe(true);
+    expect(m.wring(false)).toBe(false);
+    wait(m, delay);
+    const wet = m.fraction;
+    expect(wet).toBeGreaterThan(0);
+    expect(m.wring(true)).toBe(true);
+    expect(m.large.count).toBe(0);
+    expect(m.wring(false)).toBe(false);
+    wait(m, 0.42);
+    expect(m.fraction).toBeGreaterThan(0);
+    expect(m.fraction).toBeLessThan(wet);
+    wait(m, 1);
+    expect(m.fraction).toBe(0);
+    expect(m.large.available).toHaveLength(5);
+    for (let i = 1; i <= 5; i++) {
+      expect(m.wring(false)).toBe(true);
+      expect(m.waterProof).toBe(false);
+      wait(m, 2.11);
+      expect(m.large.count).toBe(i);
+    }
+    expect(m.waterProof).toBe(true);
+    expect(m.wring(true)).toBe(true);
+    expect(m.waterProof).toBe(false);
+    wait(m, 1);
+    expect(m.wring(false)).toBe(true);
+    wait(m, 2.2);
+    expect(m.waterProof).toBe(true);
+    expect(m.wrap()).toBe(true);
+    expect(m.wring(true)).toBe(false);
+    wait(m, 4);
+    expect(m.ended).toBe(true);
+  });
   it('the fine bite carries its own extra supply across all five organs', () => {
     const m = new Meal();
     through(m, 'large', 2);

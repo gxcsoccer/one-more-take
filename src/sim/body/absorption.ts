@@ -202,6 +202,16 @@ export class Intestine extends Organ<IntestineLevel> {
     }
     q.pos = next;
   }
+  // While the wet remnant is still in the colon, a reversed squeeze
+  // can take the last drop back through the same wall. No new supply.
+  returnWater(q: Particle) {
+    if (!this.water || !q.pass || this.ending || this.held || !this.particles.includes(q)) return false;
+    if (q.pass.entered) this.count--;
+    q.pass = undefined;
+    q.pos = this.free(q.centre, q.goal);
+    this.lastEntry = this.count ? this.age : -1;
+    return true;
+  }
   protected release(cancel: boolean) {
     if (this.departure) {
       this.departure = false;

@@ -4,6 +4,7 @@ import type { Stage } from '../../kit/stage';
 import { clamp, ease, mix } from '../../sim/body';
 import type { Film } from './film';
 import { organs } from './meal';
+import { bulbs, jaws, outlet } from './fittings';
 import { bit, bite, remnant, liquid, cream } from './food';
 import { node, prop, shadow, v, type Load } from './props';
 
@@ -53,10 +54,10 @@ function squeeze(root: T.Object3D, load: Load) {
     foot = node(part, 'To').position;
   return (f: Film) => {
     const m = f.food,
-      inTube = m.part === 'gullet';
+      inTube = m.part === 'gullet' || m.swallowingNow;
     const near = m.hiccup;
     const on = inTube || near > 0.1;
-    const u = m.inGlass;
+    const u = m.swallowingNow ? 0 : m.inGlass;
     const y = inTube ? mix(top.y, foot.y, u) + m.back * 0.72 : top.y + 0.57 - 1.76 * near;
     const weight = Math.max(
       m.back,
@@ -91,6 +92,8 @@ function churn(root: T.Object3D, load: Load) {
     start = node(model, 'Entry').position;
   const pieces = Array.from({ length: 11 }, () => bit(model, load, 'crumb'));
   const drops = Array.from({ length: 5 }, () => liquid(model, load, 'juice'));
+  const valve = outlet(root, v(-6.48, -2.25, 2.76), 1.13);
+  const squeeze = bulbs(model, 4.36, 11.11, 2.95, 0.99, 0.97);
   return (f: Film) => {
     const m = f.food,
       p = m.stomach;
@@ -101,6 +104,8 @@ function churn(root: T.Object3D, load: Load) {
     wall.scale.x = 1 - 0.055 * p.strain - 0.06 * squash;
     wall.scale.y = 1 - 0.075 * squash;
     const blended = occupied ? p.progress : 0;
+    valve(m, f.time);
+    squeeze(occupied, Math.max(m.juice, (1 - blended) * (0.5 + 0.5 * Math.cos(5 * f.time))));
     const arrive = ease(m.since / 1.03);
     pool.visible = occupied;
     if (occupied) {
@@ -131,6 +136,9 @@ function churn(root: T.Object3D, load: Load) {
       b.position.x += 2.37 * Math.cos(a) + m.lean;
       b.position.y += Math.sin(a) * 2.28 + 1.12 + 0.51 * Math.sin(i + f.time * 6) + m.juice * (i % 2 ? 1.9 : -0.9);
       b.position.z += 0.93;
+      const side = i % 2 ? 1 : -1;
+      const fall = (m.since * 0.81 + i * 0.23) % 1;
+      b.position.lerp(v(0.97 + side * 3.68, 10.28, 3.41), 1 - ease(fall * 1.6));
       b.scale.setScalar(0.41 * Math.max(m.juice, 1 - blended));
       b.rotation.z = -Math.cos(a) * 0.41;
     });
@@ -151,6 +159,9 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
   const juice = Array.from({ length: water ? 0 : 4 }, () => liquid(model, load, 'juice'));
   const folds = Array.from({ length: water ? 0 : 9 }, (_, i) => node(model, 'Fold' + (i + 1)));
   const dollops = Array.from({ length: water ? 0 : 7 }, () => cream(model));
+  const squeeze = !water ? bulbs(model, 5.71, 8.21, 2.91, 0.92) : undefined;
+  const pads = water ? jaws(model) : undefined;
+  const rinses = Array.from({ length: water ? 0 : 2 }, () => bit(model, load, 'drop'));
 
   return (f: Film) => {
     const m = f.food,
@@ -158,9 +169,11 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
     const on = m.part === (water ? 'large' : 'small') && !m.ended;
     const tube = on ? (water ? m.large : m.small) : undefined;
     const dry = tube ? m.fraction : 0;
+    pads?.(m, f.bench, t);
+    squeeze?.(on, Math.sin(m.split * Math.PI));
     const at = water ? 'large' : 'small';
     const pulse = on ? Math.sin(clamp(m.spent / 0.76) * Math.PI) : 0;
-    walls.scale.y = 1 + Math.sin(t * 2.95) * 0.04 + 0.2 * pulse + 0.14 * f.wobble(at);
+    walls.scale.y = 1 + (water && !f.bench ? 0 : Math.sin(t * 2.95) * 0.04) + 0.2 * pulse + 0.14 * f.wobble(at);
     const wave = f.wobble(at, 1.06);
     folds.forEach((fold, i) => (fold.scale.y = 1 + wave * 0.31 * Math.sin(t * 8 - i * 0.88)));
     walls.rotation.z = 0.064 * wave * Math.sin(t * 12);
@@ -175,7 +188,7 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
     if (leftovers.food.visible) {
       leftovers.draw(1, t);
       leftovers.food.position.copy(inside);
-      leftovers.food.position.x += 7.71 * dry + 2.9 * going;
+      leftovers.food.position.x += 7.71 * dry + 2.9 * going - (water ? 0.74 * m.back : 0);
       leftovers.food.position.y += 0.51 + 0.3 * pulse + 0.18 * Math.sin(t * 3.2);
       leftovers.food.scale.setScalar((1.58 - 0.74 * dry) * (1 - going));
       if (!water) {
@@ -187,7 +200,7 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
       const q = tube?.particles[i];
       dot.visible = !!q;
       if (!q || !tube) return;
-      const d = m.transit(q);
+      const d = water && i === 0 && !q.pass && !m.returningDrop ? 0.42 * m.back : m.transit(q);
       const cx = water
         ? leftovers.food.position.x + (0.78 - 0.33 * dry) * (i - 2)
         : mix(-5.42, 5.42, i / Math.max(1, tube.total - 1)) * (0.53 + 0.47 * split);
@@ -214,6 +227,27 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
         dot.scale.setScalar(0.59 * ease((split - 0.24) / 0.71) * (1 - going));
       }
     });
+    if (!water && tube && f.deliveryAge > 0) {
+      dots.forEach((dot, i) => {
+        if (!tube.particles[i]?.pass?.entered) return;
+        const travel = ease((f.deliveryAge - 0.09 * i) / 1.32);
+        dot.position.x = mix(dot.position.x, 6.32, travel);
+        dot.scale.multiplyScalar(1 - ease((travel - 0.88) / 0.12));
+      });
+    }
+    // Two blue drops accompany the nutrients through the small wall.
+    // Leave them in the vessel until the photographer has the crossing.
+    rinses.forEach((drop, i) => {
+      const q = tube?.particles[i * 2];
+      drop.visible = !!q && split > 0.29;
+      if (!drop.visible || !q) return;
+      const d = m.transit(q);
+      const dx = i ? 1 : -1;
+      const y =
+        d < 0.61 ? mix(inside.y + 1.04, through.y, ease(d / 0.61)) : mix(through.y, blood.y, ease((d - 0.61) / 0.39));
+      drop.position.set(dx * (2.34 + 0.73 * d + 0.09 * Math.cos(4 * t)), y + 0.26, through.z + 0.95);
+      drop.scale.setScalar(0.49 * ease((split - 0.29) / 0.64) * (1 - going));
+    });
     dollops.forEach((b, i) => {
       b.visible = on && split < 1;
       if (!b.visible) return;
@@ -230,7 +264,11 @@ function absorb(root: T.Object3D, load: Load, water: boolean) {
       const u = ease((split - 0.06 * i) / 0.72);
       b.visible = on && u > 0 && u < 1;
       if (!b.visible) return;
-      b.position.set((i % 2 ? -1 : 1) * (6.3 - 4.74 * u), inside.y + 2.1 - 1.97 * u + (i < 2 ? 0 : 1.3), 3.28);
+      b.position.set(
+        (i % 2 ? -1 : 1) * (5.12 - (3.4 + (i < 2 ? 0 : 0.7)) * u),
+        mix(7.49, inside.y, u) + 0.47 * Math.sin(u * Math.PI),
+        3.28
+      );
       b.scale.setScalar(0.54 * Math.sin(Math.PI * u));
       b.rotation.z = (i % 2 ? 1 : -1) * 0.96;
     });

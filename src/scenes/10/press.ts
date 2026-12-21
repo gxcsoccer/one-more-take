@@ -68,7 +68,7 @@ function camera(stage: Stage, load: Load, p: Puppet) {
     const target = f.grab ? stage.frontPoint(f.grab.x, f.grab.y, 33.4) : p.aim(f.lens);
     const d = target.sub(point(axis)).normalize();
     pan.rotation.y = Math.atan2(d.x, d.z);
-    tilt.rotation.x = -Math.asin(d.y) + f.wobble('camera') * 0.17 - f.flash * 0.065;
+    tilt.rotation.x = -Math.asin(d.y) + f.wobble('camera', 0.77) * 0.34 - f.flash * 0.065;
   }
   return { axis, lens, flash, aim };
 }
@@ -137,11 +137,13 @@ export function press(stage: Stage, load: Load, p: Puppet) {
     if (ready !== raised) slate.paint(ready ? t('cookie.take') : '');
     raised = ready;
     slate.update(dt, f.time, true, ready);
-    if (!raised) rest = slate.lay(1.52 - 0.32 * f.wobble('clapper', 0.41));
+    if (!raised) rest = slate.lay(1.52 - 1.08 * f.wobble('clapper', 0.72));
     else slate.place(-26.923239, 49.688);
     button.position.z = -0.336 * Math.max(Number(f.press), f.flash);
     film.position.y =
-      2.888 + 0.23 * f.wobble('film') + 0.84 * (f.mode === 'flash' ? Math.sin(Math.PI * ease(f.age / 0.83)) : 0);
+      2.888 +
+      1.17 * f.wobble('film', 0.74) +
+      0.84 * (f.mode === 'flash' ? Math.sin(Math.PI * ease(f.age / 0.83)) : 0);
   }
   return { draw, grip, tap, box, duck, photos, develop, clear, slate };
 }

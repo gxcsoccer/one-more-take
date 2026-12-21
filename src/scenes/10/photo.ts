@@ -7,15 +7,17 @@ import { sample } from './sample';
 import { organs, order, type Part } from './meal';
 import type { SetProps, Places } from './set';
 
-export type Check = { part: Part; quote?: string; image: string };
+export type Check = { part: Part; image: string };
 export type Print = Exposure & { image: string };
 const cyan = '#152b2e';
 const paperKey = 'omt.cookie.notes.v1';
 
-function notes(): Check[] {
+function notes(run: number): Check[] {
   try {
-    const data: Check[] = JSON.parse(localStorage.getItem(paperKey) ?? '[]');
-    return Array.isArray(data) ? data.filter((x) => x && organs.includes(x.part) && validPhoto(x.image)) : [];
+    const { owner, items } = JSON.parse(localStorage.getItem(paperKey) ?? '{}');
+    return owner === run && Array.isArray(items)
+      ? items.filter((x) => x && organs.includes(x.part) && validPhoto(x.image))
+      : [];
   } catch {
     return [];
   }
@@ -82,13 +84,14 @@ export function darkroom(
   mask.role = 'dialog';
   mask.setAttribute('aria-modal', 'true');
   document.body.appendChild(mask);
-  const scraps = notes();
+  let owner: number;
+  let scraps: Check[] = [];
   // Observation pins have their own paper. They never cost a frame.
   const pins = new Map<Part, HTMLButtonElement>();
   const offsets = [
     [-111, 5],
     [70, -33],
-    [-104, 1],
+    [-153, 6],
     [-68, 104],
     [58, 48],
   ];
@@ -168,7 +171,10 @@ export function darkroom(
     const line = document.createElement('header');
     line.textContent = t('cookie.title');
     const title = document.createElement('h1');
-    title.textContent = t(f.won ? 'cookie.headline' : roll.every((n) => n.hit) ? 'cookie.first' : 'cookie.miss');
+    // Peeking at a wasted frame while using the spare cannot turn it
+    // into an accepted gold photograph.
+    const gold = f.firstPhoto || (peek && roll.some((p) => p.brief === 'gold' && p.hit));
+    title.textContent = t(f.won ? 'cookie.headline' : gold ? 'cookie.first' : 'cookie.miss');
     const row = document.createElement('div');
     row.className = 'cookie-prints';
     // A water camera can fire first. Keep each print with its own brief.
@@ -195,12 +201,18 @@ export function darkroom(
             : 'ask'
           : f.wave === 3
             ? 'adjust'
-            : 'retake';
+            : f.wave === 2
+              ? 'rewind'
+              : 'retake';
     const go = button('cookie.' + key, () => {
       close();
       if (!peek) {
         f.dismiss();
-        if (!f.exposures) reset();
+        if (f.mode === 'second' && roll.length === 2) {
+          const gold = roll.find((n) => n.hit && n.brief === 'gold')!;
+          reset();
+          restore([{ ...gold, number: 1 }]);
+        } else if (!f.exposures) reset();
         on.change();
       }
     });
@@ -220,7 +232,7 @@ export function darkroom(
   };
   function savePins() {
     try {
-      localStorage.setItem(paperKey, JSON.stringify(scraps));
+      localStorage.setItem(paperKey, JSON.stringify({ owner, items: scraps }));
     } catch {
       // The print remains on this puppet when disk space runs out.
     }
@@ -241,7 +253,7 @@ export function darkroom(
         close();
       })
     );
-    page.append(figure(item.image, item.quote || t('cookie.question') + ' ' + t('cookie.' + part) + '…'), footer);
+    page.append(figure(item.image, t('cookie.question') + ' ' + t('cookie.' + part) + '…'), footer);
   }
   mask.addEventListener('pointerdown', (e) => {
     if (e.target === mask && pinOpen) close();
@@ -258,7 +270,7 @@ export function darkroom(
     const i = scraps.findIndex((p) => p.part === part);
     const item = { part, image: jpeg(image) };
     if (i < 0) scraps.push(item);
-    else if (!scraps[i].quote) scraps[i] = item;
+    else scraps[i] = item;
     savePins();
     on.pin(part);
     f.sound('click');
@@ -267,6 +279,13 @@ export function darkroom(
     if (f.mode === 'page' && mask.hidden) issue();
   }
   return {
+    begin(run: number) {
+      reset();
+      pins.forEach((p) => p.remove());
+      pins.clear();
+      owner = run;
+      scraps = notes(run);
+    },
     reset,
     restore,
     tick,
