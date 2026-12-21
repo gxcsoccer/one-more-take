@@ -1,47 +1,23 @@
 import * as THREE from 'three';
-import { DUCK } from '../../sim/light';
-import type { Stage } from '../stage';
-import { brassTrack, contactShadow, railGuide } from './track';
+import { contactShadow } from './track';
 
-/** Keep the silhouette rigid. All shadow casters use the simulation geometry. */
-export class Duck {
-  private body: THREE.Group;
-  private track = new THREE.Group();
-  private paint: THREE.MeshPhysicalMaterial;
-  private finishes: { mat: THREE.MeshStandardMaterial; color: THREE.Color; glow: number }[];
-  private white = new THREE.Color(0xffffff);
-  private guide: ReturnType<typeof railGuide>;
+const DUCK = [
+  { part: 'body', c: { x: -1.5, y: 5.0, z: 0 }, r: { x: 7.4, y: 4.0, z: 5.0 } },
+  { part: 'body', c: { x: 2.6, y: 12.3, z: 0 }, r: { x: 4.0, y: 3.9, z: 4.1 } },
+  { part: 'body', c: { x: -8.0, y: 7.9, z: 0 }, r: { x: 1.3, y: 1.5, z: 1.2 } },
+  { part: 'body', c: { x: -8.75, y: 9.0, z: 0 }, r: { x: 0.75, y: 1.0, z: 0.7 } },
+  { part: 'body', c: { x: -2.2, y: 5.4, z: 4.7 }, r: { x: 4.2, y: 2.3, z: 0.8 } },
+  { part: 'body', c: { x: -2.2, y: 5.4, z: -4.7 }, r: { x: 4.2, y: 2.3, z: 0.8 } },
+  { part: 'bill', c: { x: 7.4, y: 11.4, z: 0 }, r: { x: 2.0, y: 0.95, z: 1.9 } },
+  { part: 'key', c: { x: -3.6, y: 9.5, z: 0 }, r: { x: 0.45, y: 1.1, z: 0.45 } },
+  { part: 'key', c: { x: -4.5, y: 11.2, z: 0 }, r: { x: 1.05, y: 0.95, z: 0.35 } },
+  { part: 'key', c: { x: -2.7, y: 11.2, z: 0 }, r: { x: 1.05, y: 0.95, z: 0.35 } },
+  { part: 'foot', c: { x: -4.4, y: 0.85, z: 2.2 }, r: { x: 1.5, y: 0.85, z: 1.3 } },
+  { part: 'foot', c: { x: 2.2, y: 0.85, z: 2.2 }, r: { x: 1.5, y: 0.85, z: 1.3 } },
+  { part: 'foot', c: { x: -4.4, y: 0.85, z: -2.2 }, r: { x: 1.5, y: 0.85, z: 1.3 } },
+  { part: 'foot', c: { x: 2.2, y: 0.85, z: -2.2 }, r: { x: 1.5, y: 0.85, z: 1.3 } },
+] as const;
 
-  constructor(private stage: Stage, private rail: { min: number; max: number; z: number }, readonly gripHeight: number) {
-    const steel = brassTrack();
-    const dl = rail.max - rail.min + 15, dm = (rail.max + rail.min) / 2;
-    for (const z of [-2.3, 2.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(dl, 0.25, 0.82), steel); r.position.set(dm, 0.13, z); this.track.add(r); }
-    stage.scene.add(this.track);
-    const toy = windUpDuck();
-    this.body = toy.body;
-    this.paint = toy.paint;
-    this.finishes = toy.finishes;
-    stage.scene.add(this.body);
-    this.guide = railGuide(stage.scene, 'x');
-  }
-
-  grip(x: number) { return this.stage.toClient(x, this.gripHeight, this.rail.z); }
-
-  update(dt: number, time: number, x: number, showGrip: boolean, z = this.rail.z, size = 1, pale = 0, inShade = false) {
-    this.track.position.z = z;
-    this.body.position.set(x, 0, z);
-    this.body.scale.setScalar(size);
-    for (const { mat, color, glow } of this.finishes) {
-      mat.color.copy(color);
-      if (mat === this.paint) mat.color.lerp(this.white, pale);
-      if (inShade) mat.color.multiplyScalar(.035);
-      mat.emissiveIntensity = inShade ? 0 : glow;
-    }
-    this.guide(x, .32, z, showGrip, dt, time);
-  }
-}
-
-/** The same silhouette can ride a rail, a box or the slate. */
 export function windUpDuck(ambient = true) {
   const body = new THREE.Group(), key = new THREE.Group();
   const mats = {
@@ -50,9 +26,6 @@ export function windUpDuck(ambient = true) {
     foot: new THREE.MeshPhysicalMaterial({ color: 0xf07a3c, roughness: .34, clearcoat: .6, emissive: 0xd35410, emissiveIntensity: .32 }),
     key: new THREE.MeshStandardMaterial({ color: 0xb8973f, roughness: .42, metalness: .4, emissive: 0x89501c, emissiveIntensity: .45 }),
   };
-  const paint = mats.body;
-  const finishes = Object.values(mats).map(mat => ({ mat, color: mat.color.clone(), glow: mat.emissiveIntensity }));
-  // The judge uses the exact ellipsoids; the meshes only have to look round at toy size.
   const big = new THREE.SphereGeometry(1, 32, 20), small = new THREE.SphereGeometry(1, 16, 10);
   // The key turns about its own stem.
   const keyAxis = DUCK.find(p => p.part === 'key')!.c.x;
@@ -97,5 +70,5 @@ export function windUpDuck(ambient = true) {
     }
   });
   contactShadow(body, 22, 16, 0);
-  return { body, key, paint, finishes };
+  return { body, key };
 }

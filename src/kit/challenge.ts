@@ -9,9 +9,10 @@ export function challenge(
   id: string,
   bank: Question[],
   picture: (q: Question) => HTMLElement | undefined,
-  done?: () => void
+  done?: () => void,
+  version = 1
 ) {
-  const book = challengeBook(id, bank);
+  const book = challengeBook(id, bank, undefined, version);
   const panel = document.createElement('dialog');
   panel.className = 'challenge';
   panel.setAttribute('aria-labelledby', 'challenge-title');
@@ -122,12 +123,26 @@ export function challenge(
       const footer = document.createElement('footer');
       const feedback = document.createElement('p');
       feedback.setAttribute('role', 'status');
-      if (selection !== undefined) feedback.textContent = (selection === 0 ? q.why : (q.nudge ?? q.why))[lang];
-      footer.append(feedback);
-      if (selection === 0)
-        footer.append(
-          button(n === bank.length - 1 ? say('看结果', 'Results') : say('下一题', 'Next'), () => show(n + 1), 'go')
-        );
+      if (selection !== undefined) feedback.textContent = selection === 0 ? q.why[lang] : (q.nudge ?? q.why)[lang];
+      // Measure both possible messages in the same grid cell so a new
+      // hint cannot move the answer the child is about to tap.
+      const messages = document.createElement('div');
+      messages.className = 'messages';
+      messages.append(feedback);
+      for (const copy of [q.nudge, q.why]) {
+        if (!copy) continue;
+        const space = document.createElement('span');
+        space.textContent = copy[lang];
+        space.setAttribute('aria-hidden', 'true');
+        messages.append(space);
+      }
+      const next = button(
+        n === bank.length - 1 ? say('看结果', 'Results') : say('下一题', 'Next'),
+        () => show(n + 1),
+        selection === 0 ? 'go' : 'space'
+      );
+      next.disabled = selection !== 0;
+      footer.append(messages, next);
       panel.append(footer);
     }
     if (panel.open) {

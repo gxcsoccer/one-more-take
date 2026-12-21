@@ -48,6 +48,7 @@ dialog.challenge button:focus-visible {
   outline-offset: 2px;
 }
 dialog.challenge .language,
+dialog.challenge .space,
 dialog.challenge .go,
 dialog.challenge .review {
   min-height: 46px;
@@ -114,16 +115,23 @@ dialog.challenge footer {
   margin-top: 16px;
   justify-content: space-between;
 }
-/* Reserve room for the explanation and Next before the first tap.
-   A centred dialog otherwise jumps when a wrong answer is corrected. */
-dialog.challenge .answers + footer {
-  min-height: 5em;
+dialog.challenge .messages {
+  display: grid;
 }
+dialog.challenge .messages > * {
+  grid-area: 1 / 1;
+}
+dialog.challenge .messages span,
+dialog.challenge .space {
+  visibility: hidden;
+}
+dialog.challenge .messages span,
 dialog.challenge p {
   font-size: 0.95em;
   color: #31605a;
   margin: 0.4em 0;
 }
+dialog.challenge .space,
 dialog.challenge .go {
   flex: none;
   width: max-content;
@@ -150,7 +158,7 @@ dialog.challenge textarea {
     min-height: 7em;
     gap: 6px;
   }
-  dialog.challenge .answers + footer p {
+  dialog.challenge .answers + footer .messages {
     flex: 1 1 220px;
   }
   dialog.challenge .answers:has(canvas) {
