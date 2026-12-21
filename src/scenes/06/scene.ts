@@ -223,25 +223,29 @@ document.addEventListener('visibilitychange', () => {
 });
 let last = performance.now(),
   unveiled = false;
+// Keep the stage simulation independent of how often WebGL paints.
+function advance(dt: number) {
+  clock += dt;
+  if (run.playing) {
+    s.stats.time += dt;
+    hands.tick();
+    game.step(dt, hands.held);
+    if (shown !== game.mode || (game.returning && leg !== game.journey.leg)) transition();
+    plan.step();
+  }
+  if (run.phase === 'quiz') {
+    insert?.step(clock, dt);
+  } else {
+    const p = show.draw(game, dt, (dir) => hands.has(dir));
+    production.draw(p, dt);
+  }
+}
 function frame(now: number) {
   const dt = run.paused ? 0 : Math.min(0.075, Math.max(0, (now - last) / 1000));
   last = now;
   // A tab hidden during loading must reveal its pause menu on return.
   if (!run.paused || !unveiled) {
-    clock += dt;
-    if (run.playing) {
-      s.stats.time += dt;
-      hands.tick();
-      game.step(dt, hands.held);
-      if (shown !== game.mode || (game.returning && leg !== game.journey.leg)) transition();
-      plan.step();
-    }
-    if (run.phase === 'quiz') {
-      insert?.step(clock, dt);
-    } else {
-      const p = show.draw(game, dt, (dir) => hands.has(dir));
-      production.draw(p, dt);
-    }
+    advance(dt);
     stage.render(dt);
     if (run.playing && game.mode !== 'plan') fx.draw(game, hands, production.points());
     else fx.clear();
@@ -257,6 +261,13 @@ function frame(now: number) {
 Object.assign(window, {
   __omt: {
     id,
+    ...(import.meta.env.DEV
+      ? {
+          stepFilm() {
+            if (!run.paused && unveiled) advance(1 / 30);
+          },
+        }
+      : {}),
     get seconds() {
       return clock;
     },

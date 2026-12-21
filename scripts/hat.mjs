@@ -1,10 +1,19 @@
 // Three reels on the film set. Drive only the controls visible to a
 // player. Slow renderers wait on the clamped film clock, never wall time.
 import assert from 'node:assert/strict';
-import { gameWait } from './game-time.mjs';
+import { filmWait, gameWait } from './game-time.mjs';
 
 export async function hat({ page, root, shot, phase, omt }) {
-  const wait = gameWait(page);
+  const sampled = !!process.env.CI || process.env.OMT_HAT_CLOCK === '1';
+  const wait = sampled ? filmWait(page) : gameWait(page);
+  const frame = async (name) => {
+    if (sampled) {
+      console.log('Hat:', name, Math.round(await omt('o.seconds')), 'game seconds');
+      if (!['hat-crown', 'hat-return', 'hat-plan', 'hat-paper'].includes(name)) return;
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await shot(name);
+  };
   const mode = (m) => wait((v) => window.__omt.stage.mode === v, m);
   const leg = (m) => wait((v) => window.__omt.stage.leg === v, m);
   const after = async (delta) => wait((t) => window.__omt.seconds >= t, (await omt('o.seconds')) + delta);
@@ -70,7 +79,7 @@ export async function hat({ page, root, shot, phase, omt }) {
   await mode('ready');
   await after(0.69);
   assert.equal(await omt('o.stage.remaining'), 60);
-  await shot('hat-slate');
+  await frame('hat-slate');
   await tap('clap');
   await mode('take');
   await after(0.63);
@@ -83,12 +92,12 @@ export async function hat({ page, root, shot, phase, omt }) {
   await wait(() => window.__omt.stage.arrow);
   assert((await omt('o.pose.earned')) > 2);
   assert((await omt('o.stage.lamps')) > 0);
-  await shot('hat-crown');
+  await frame('hat-crown');
   await next();
   await mode('return');
   await leg('grip');
   assert.equal(await omt('o.saved.reel'), 'return');
-  await shot('hat-return');
+  await frame('hat-return');
   await apply('key', 1, () => window.__omt.stage.leg === 'slip');
   await leg('grip');
   async function returnHome() {
@@ -136,7 +145,7 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.deepEqual(await omt('o.stage.plan'), marks);
   await page.locator('[data-ticket="0"]').tap();
   await stamp(2, 1);
-  await shot('hat-plan');
+  await frame('hat-plan');
   await page.locator('.hat-roll').tap();
   await mode('cross');
   await mode('return');
@@ -165,7 +174,7 @@ export async function hat({ page, root, shot, phase, omt }) {
     if (n === 2) {
       assert.equal(await omt('o.interview.trial.volume'), 100);
       await after(0.51);
-      await shot('hat-press');
+      await frame('hat-press');
     }
     await page.locator('#interview #go').tap();
   }
@@ -173,7 +182,7 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.stats.right'), 2);
   assert.equal(await omt('o.stats.asked'), 3);
   assert.equal(await page.locator('.newspaper img').count(), 3);
-  await shot('hat-paper');
+  await frame('hat-paper');
   assert.equal(await page.locator('.hat-bulbs').count(), 2);
   const paper = page.locator('.newspaper');
   const rect = await paper.boundingBox();
@@ -184,7 +193,7 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.equal(await page.locator('.hat-ledger span').count(), 2);
   assert.deepEqual(await paper.boundingBox(), rect);
   assert.deepEqual(await replay.boundingBox(), replayRect);
-  await shot('hat-notebook');
+  await frame('hat-notebook');
   await page.locator('#again').tap();
   await mode('toy');
   assert.equal(await omt('o.stats.done'), 0);

@@ -51,8 +51,7 @@ jobs:
           - { scene: bath, minutes: 18 }
           - { scene: stunt, minutes: 35 }
           - { scene: ice, minutes: 32 }
-          # Two filmed takes and the round-trip plan exceeded 25 minutes on software GL.
-          - { scene: hat, minutes: 50 }
+          - { scene: hat, minutes: 25 }
           - { scene: mail, minutes: 19 }
     steps:
       - uses: actions/checkout@v4
