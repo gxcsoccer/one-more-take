@@ -316,7 +316,7 @@ export function painting(art: Art) {
       degrees(c, 309, 346, p.left);
       degrees(c, 619, 346, p.right);
     }
-    degrees(c, p.level.key.x, 190 + Math.min(142, p.sink), p.iceTemperature);
+    degrees(c, p.level.key.x, 190 + Math.min(52, p.sink), p.iceTemperature);
     if (typeof n === 'number') bar(c, p, n);
   }
   return { bridge, frozen, beam: expansion };

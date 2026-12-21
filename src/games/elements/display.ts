@@ -31,6 +31,18 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     c.quadraticCurveTo(0, 19, -14, 0);
     c.stroke();
     dot(c, n === max ? '#a4ffe0' : '#ffe398', 0, 0, 5);
+  } else if (i === 1 && p instanceof Forge && !p.level.statue) {
+    arc(c, 0, 1, 11, '#ffdc8f', 2.4);
+    c.strokeStyle = '#fff2bc';
+    c.lineWidth = 2.3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(0, -7);
+    c.lineTo(0, 1);
+    c.lineTo(6, 4);
+    c.moveTo(-3, -13);
+    c.lineTo(3, -13);
+    c.stroke();
   } else if (i === 1 && p instanceof Solids) {
     art.draw(c, 'tile', 0, 0, 0.155);
     c.lineWidth = 2;
@@ -73,8 +85,8 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     }
   }
 }
-// Match the units on the apparatus. Only the shape presses and spare
-// copper cells are plain counts. The final pour accepts a range.
+// Match the units on the apparatus. Arrival times are measured in
+// hundredths of a second. The final pour accepts a range.
 export function resultScale(p: Lab) {
   const [value, target] = p.comparison;
   const reading = (unit = '', max = target, goal = String(target)) => ({
@@ -90,6 +102,14 @@ export function resultScale(p: Lab) {
   if (p instanceof Mixing) return reading(' ml', p.capacity);
   if (p instanceof States || p instanceof Sources || p instanceof Bridge || p instanceof Air)
     return reading('%', 100);
+  if (p instanceof Forge && !p.level.statue)
+    return {
+      ...reading('', Math.max(target, value, 1)),
+      label:
+        value && target
+          ? (value / 100).toFixed(2) + ' / <' + (target / 100).toFixed(2) + ' s'
+          : '— / ' + p.threshold + '°C',
+    };
   if (p instanceof Expand || (p instanceof Forge && p.level.statue))
     return reading('°C', p instanceof Expand ? 100 : 60, '≤' + target);
   return reading();

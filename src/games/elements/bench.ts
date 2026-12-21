@@ -112,7 +112,7 @@ export function bench(art: Art) {
   }
   function fuel(c: Brush, p: Bridge) {
     const { x, y } = p.level.burner;
-    const edge = x - 97;
+    const edge = x - 114;
     c.save();
     c.beginPath();
     c.roundRect(edge - 18, y - 132, 36, 140, 14);
@@ -136,7 +136,7 @@ export function bench(art: Art) {
     c.fillStyle = '#fff4d0';
     c.fillRect(edge - 21, mark, 42, 2.7);
     draw(c, 'star-empty', edge - 32, mark, 0.42);
-    number(c, edge, y + 34, Math.floor(p.fuel * 100), 19, '#fff0b7', '%');
+    number(c, edge, y - 153, Math.floor(p.fuel * 100), 22, '#fff0b7', '%');
     c.restore();
   }
   return (c: Brush, p: Lab, v: View) => {
@@ -154,7 +154,7 @@ export function bench(art: Art) {
       c.translate(-196, -392);
       if (p.burnerOn) fire(c, p.age, p.boost);
       else {
-        draw(c, 'burner', 198, 394, 1, 0.68);
+        draw(c, 'burner', 198, 394, 1, p.won || (p instanceof IceLab && p.unlocked) ? 0.26 : 0.68);
         if ((p instanceof IceLab && p.unlocked) || (p instanceof States && (p.failed || p.ready))) {
           c.restore();
           return;
@@ -173,6 +173,7 @@ export function bench(art: Art) {
 
 export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
   if (demo) {
+    if (demo.lab.refusal) tutorial(c, art, demo.lab);
     const q = demo.cursor;
     if (q) {
       if (demo.contact) arc(c, q.x, q.y, 19, '#fff3ae', 2.5);
@@ -188,10 +189,11 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     arc(c, where.x, where.y, 18 + 15 * k, '#ffb07a', 3);
     if (icon && art.assets[icon]) {
       const a = art.assets[icon],
-        s = 47 / Math.max(a.w, a.h);
-      const x = clamp(where.x + 42, 30, 990),
-        y = clamp(where.y - 43, 81, 708);
-      dot(c, '#11374ddf', x, y, 29);
+        s = 60 / Math.max(a.w, a.h);
+      const x = clamp(where.x + (where.x > 888 ? -70 : 70), 38, 986),
+        y = clamp(where.y + (where.y < 143 ? 73 : -73), 92, 690);
+      dot(c, '#11374df5', x, y, 38);
+      arc(c, x, y, 38, '#ffb680', 2);
       art.draw(c, icon, x + (a.ax - a.w / 2) * s, y + (a.ay - a.h / 2) * s, s);
     }
     c.restore();
@@ -206,16 +208,16 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
     art.draw(c, 'hand', q.x + 7, q.y + h, 1, 1, 1 - smooth((phase - 1.5) * 2));
     return;
   }
-  const prompt =
+  const heat =
     p instanceof IceLab ||
     p instanceof Sources ||
     p instanceof Cups ||
     p instanceof Mixing ||
     p instanceof Expand ||
-    p instanceof States
-      ? 2.2
-      : 10;
-  const t = p.age - p.introduction;
+    p instanceof States;
+  if (heat && p.idle < 8) return;
+  const prompt = heat ? 8 : 10;
+  const t = heat ? Infinity : p.age - p.introduction;
   if (t < 3.25) {
     const progress = smooth((t - 0.54) / 1.8) * Math.max(0, points.length - 1);
     const n = Math.floor(progress);

@@ -209,6 +209,7 @@ export abstract class Lab<L extends Level = Level> {
     this.age += dt;
     if (this.settled) return;
     if (!this.holding) this.idle += dt;
+    else if (this.refusal && this.hint >= this.age - dt) this.hint = this.age + 0.72;
     if (!this.started) {
       this.idleStep();
       return;

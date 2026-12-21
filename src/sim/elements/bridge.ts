@@ -1,3 +1,4 @@
+import { Conductor, IceTray, span } from './conductor';
 import { M, dt, ambient, type Box } from '../elements';
 import { GridLab, clamp, centre, cell, rect, type Level, type Point, type Grip, type Handle } from './lab';
 export interface IceLevel extends Level {
@@ -32,6 +33,9 @@ function onKey(p: Point, key: Point) {
 }
 
 export abstract class IceLab<L extends IceLevel = IceLevel> extends GridLab<L> {
+  private tray!: IceTray;
+  protected conducted = false;
+  protected abstract conduct(flame: number | undefined, bath: number): number;
   readonly held: number[] = [];
   readonly surface: Float64Array;
   // Position of the lowest remaining solid in the foreshortened tray.
@@ -87,10 +91,14 @@ export abstract class IceLab<L extends IceLevel = IceLevel> extends GridLab<L> {
     const f = this.field;
     this.looseAt = this.unlockedAt = undefined;
     f.fill(flame, M.Room);
-    // A glass rim retains the melt. The bridge replaces its left contact
-    // only while a beam is seated. Lifting it closes the rim again.
-    f.fill({ x: ice.x - 1, y: ice.y, w: ice.w + 2, h: ice.h + 1 }, M.Glass);
+    // Keep the open contact at the lower left intact. Refilling
+    // the tray must not replace a fitted beam or the right pad.
+    f.fill({ x: ice.x - 1, y: ice.y, w: 1, h: ice.h - flame.h }, M.Glass);
+    f.fill({ x: ice.x + ice.w, y: ice.y, w: 1, h: ice.h }, M.Glass);
+    f.fill({ x: ice.x - 1, y: ice.y + ice.h, w: ice.w + 2, h: 1 }, M.Glass);
     f.fill(ice, M.Ice, cold);
+    this.conducted = false;
+    this.tray = new IceTray(f, ice);
     this.iceTemperature = cold;
     this.surface.fill(ice.y + ice.h);
     this.sink = this.liquid = 0;
@@ -106,9 +114,10 @@ export abstract class IceLab<L extends IceLevel = IceLevel> extends GridLab<L> {
     const l = this.level;
     // Removing the flame removes the reservoir. Stored energy in
     // the bar keeps travelling after the finger lifts.
-    if (this.firing) this.field.fill(l.flame, M.Flame, ambient + (l.hot - ambient) * (0.34 + 0.66 * this.boost));
-    else this.field.fill(l.flame, M.Room);
-    this.field.step();
+    const flame = this.firing ? ambient + (l.hot - ambient) * (0.28 + 0.72 * this.boost) : undefined;
+    this.field.fill(l.flame, flame === undefined ? M.Room : M.Flame, flame);
+    this.field.ticks++;
+    this.tray.supply(this.conduct(flame, this.tray.temperature));
     const b = this.level.ice,
       f = this.field;
     let solid = 0,
@@ -159,6 +168,18 @@ export class Bridge extends IceLab<BridgeLevel> {
   fuel = 1;
   scorch = 0;
   private relight = false;
+  private coastFrom?: number;
+  private beams: Conductor[] = [];
+  private last = -1;
+  protected conduct(flame: number | undefined, bath: number) {
+    let heat = 0;
+    this.beams.forEach((beam, i) => {
+      if (i === this.bar) heat = beam.step(flame, bath, this.boost);
+      else beam.step();
+      beam.straight(this.field, this.box(i));
+    });
+    return heat;
+  }
   constructor(level: BridgeLevel) {
     super(level);
     this.racks = level.bars.map(({ rack }) => ({
@@ -170,15 +191,18 @@ export class Bridge extends IceLab<BridgeLevel> {
   }
   private resetBeams(first = false) {
     const fitted = this.bar;
-    this.seat(-1);
-    this.racks.forEach((b, i) => this.field.fill(b, this.level.bars[i].material));
+    this.bar = -1;
+    this.field.fill(this.level.slot, M.Room);
+    this.beams = this.level.bars.map((b) => new Conductor(this.level.slot.w / span, b.material));
+    this.beams.forEach((b, i) => b.straight(this.field, this.racks[i]));
     this.seat(first ? this.level.bars.findIndex((b) => b.material === M.Wood) : fitted);
     this.fuel = 1;
     this.scorch = 0;
     this.relight = false;
+    this.coastFrom = undefined;
   }
   get firing() {
-    return super.firing && this.fuel > 0;
+    return super.firing && this.bar >= 0 && this.fuel > 0;
   }
   get burnerOn() {
     return super.burnerOn && this.fuel > 0;
@@ -201,15 +225,17 @@ export class Bridge extends IceLab<BridgeLevel> {
   get hintIcon() {
     return this.bar < 0 ? 'rests' : 'flame-0';
   }
-  get needsBar() {
-    return this.bar < 0 || (this.fuel > 0 && this.bar !== 0 && this.observedSites.has(this.bar));
-  }
   guide() {
-    if (this.needsBar) return [this.position(0), centre(this.level.slot)];
-    return [this.spark];
+    if (this.bar < 0) return [centre(this.level.slot)];
+    return this.tried.has(this.bar) ? [] : [this.spark];
   }
   protected press(g: Grip) {
     if (g.part !== 'flame') return;
+    if (this.bar < 0) {
+      this.reject(g.touch, 'rests');
+      return;
+    }
+    this.tried.add(this.bar);
     if (this.relight) {
       this.resetIce();
       this.resetBeams();
@@ -226,23 +252,38 @@ export class Bridge extends IceLab<BridgeLevel> {
       if (!this.fuel) this.relight = true;
       if (this.bar >= 0 && this.level.bars[this.bar].material === M.Wood)
         this.scorch = clamp(this.scorch + dt * clamp((this.left - 55) / 110) * 0.48);
-      if (this.bar >= 0 && this.left > ambient + 30 && this.right < ambient) this.observedSites.add(this.bar);
+      if (this.bar === 1 && this.scorch > 0.2 && this.fuel <= 0.74 && this.right < ambient) this.observedSites.add(1);
+      this.coastFrom = undefined;
+    } else if (this.bar === 0 && this.right > ambient && !this.relight) {
+      this.coastFrom ??= this.liquid;
+      if (this.liquid - this.coastFrom > 0.045) this.observedSites.add(0);
     }
-    if (!released || this.level.bars[this.bar]?.material !== M.Metal) return false;
-    // A warm room is not evidence of conduction from the flame. Heat
-    // must reach the far face of the metal actually touching the ice.
-    const b = this.level.slot,
-      f = this.field;
-    for (let y = b.y; y < b.y + b.h; y++) {
-      const i = f.at(b.x + b.w - 1, y);
-      if (f.temperature[i] > ambient && f.temperature[i] > f.temperature[i + 1]) return this.freeKey();
-    }
-    return false;
+    if (this.level.bars[this.bar]?.material !== M.Metal) return false;
+    // Retain the evidence even if the last few drops melt on
+    // stored energy and the tip has cooled by the time the key falls.
+    if (this.started && (this.right > ambient + 4 || (!released && this.left > ambient + 24))) this.conducted = true;
+    return released && this.conducted && this.freeKey();
   }
   // Keep each beam's thermal history in its own cells. A drag previews
   // the move. Only release displaces the section already in the slot.
   seat(index: number) {
     if (this.unlocked || index === this.bar || index < -1 || index >= this.racks.length) return;
+    this.coastFrom = undefined;
+    if (index >= 0 && this.last !== index) {
+      if (this.last >= 0) {
+        this.resetIce();
+        this.fuel = 1;
+        this.relight = false;
+        this.started = false;
+        this.boost = 0;
+      }
+      // Switching material starts a fresh trial. Any warm beam
+      // already on the rack keeps cooling until it is used again.
+      this.beams[index] = new Conductor(this.level.slot.w / span, this.level.bars[index].material);
+      this.beams[index].straight(this.field, this.racks[index]);
+      if (index === 1) this.scorch = 0;
+      this.last = index;
+    }
     if (this.bar >= 0) this.swapBoxes(this.level.slot, this.racks[this.bar]);
     this.bar = index;
     if (index >= 0) this.swapBoxes(this.level.slot, this.racks[index]);

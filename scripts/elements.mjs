@@ -119,19 +119,20 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await capture('1-ready');
     await hold(196, 347, 1150, '1-wood-hot');
     await sw([512, 593], [465, 415], 720, false);
-    await hold(196, 347, 930, '1-front', 2370, '1-mid', 2570, '1-melt', 1220, '1-late', 1400, '1-release');
-    await wait(1330);
+    await hold(196, 347, 439, '1-front', 783, '1-mid', 859, '1-melt');
+    await wait(2600);
     await state(1);
     await tap('#again');
     await page.waitForURL((url) => url.searchParams.get('level') === '1');
     await wait(104);
     assert(!(await page.locator('#next').isVisible()));
     await sw([578, 592], [525, 419], 552, false);
-    await hold(196, 347, 8730);
+    await hold(196, 347, 3300);
     await wait(1200);
     assert.deepEqual((await record())[0], { best: 3 });
     await level(2);
     await capture('forge-2');
+    await hold(116, 298, 1150, 'forge-2-missing');
     await sw([163, 365], [771, 365], 920);
     await capture('forge-2-wipe');
     const route = (y) =>
@@ -144,20 +145,25 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
         [771, 365],
       ]);
     await route(232);
-    await capture('forge-2-long');
+    await hold(116, 298, 1410, 'forge-2-long');
     await hold(470, 232, 110);
     await wait(515);
     await route(450);
     await capture('forge-2-path');
-    await hold(116, 298, 2400, 'forge-2-hot', 5900, 'forge-2-last', 2960, 'forge-2-ice', 2450);
+    await hold(116, 298, 646, 'forge-2-hot', 714, 'forge-2-times', 1610, 'forge-2-ice');
     await wait(1430);
     await state(2);
     await level(3);
     await capture('forge-3');
     await sw([656, 642], [378, 330]);
-    await hold(116, 298, 750, 'forge-3-metal');
+    await hold(116, 298, 1630, 'forge-3-metal');
+    await wait(1410);
+    await capture('forge-3-saved');
     await sw([325, 642], [378, 330], 606);
-    await hold(116, 298, 2660, 'forge-3-mat', 9530);
+    await hold(116, 298, 1980, 'forge-3-mat');
+    await wait(2080);
+    await capture('forge-3-cool');
+    await hold(116, 298, 2110);
     await wait(1370);
     await state(3);
 

@@ -58,7 +58,8 @@ function pad(c: Brush, p: Forge, q: Point) {
   dot(c, color, q.x, q.y, 18);
   arc(c, q.x, q.y, 17, '#ffe7aa', 2);
   arc(c, q.x, q.y, 10, '#fff3b5', 2);
-  if (p.level.obstacle) arc(c, q.x, q.y, 24 + pulse * 3, '#ffecb2a6', 2);
+  if (p.level.obstacle && p.idle > 8 && p.tried.size === 0 && !p.holding)
+    arc(c, q.x, q.y, 24 + pulse * 3, '#ffecb2a6', 2);
 }
 
 function material(c: Brush, art: Art, p: Forge, i: number) {
@@ -75,7 +76,16 @@ function material(c: Brush, art: Art, p: Forge, i: number) {
 function castle(c: Brush, art: Art, p: Forge) {
   const base = p.waxBase,
     u = p.slump;
-  const id = u < 0.14 ? 'wax-figure' : u < 0.4 ? 'wax-warm' : u < 0.61 ? 'wax-slump' : 'wax-soft';
+  const id =
+    u < 0.14
+      ? p.waxHeat >= 44
+        ? 'wax-warm'
+        : 'wax-figure'
+      : u < 0.4
+        ? 'wax-warm'
+        : u < 0.61
+          ? 'wax-slump'
+          : 'wax-soft';
   art.draw(c, id, base.x, base.y);
   const danger = clamp((p.waxHeat - 20) / 40);
   const y = base.y - 159;
@@ -88,67 +98,120 @@ function castle(c: Brush, art: Art, p: Forge) {
   if (p.damaged) glow(c, base.x, base.y - 41, 90, '255,101,39', 0.4);
   degrees(c, base.x + 82, y, p.waxHeat);
   c.save();
-  c.translate(base.x - 36, y - 37);
+  c.translate(base.x - 54, y - 41);
   c.fillStyle = '#13283ade';
   c.beginPath();
-  c.roundRect(-21, -13, 174, 27, 13);
+  c.roundRect(-37, -16, 212, 32, 16);
   c.fill();
   c.fillStyle = p.hottest <= p.safe ? '#7be6ce' : '#ff975e';
   c.fillRect(-5, -4, 102 * hot, 8);
   c.fillStyle = '#ffdc89';
   c.fillRect(-6 + (102 * (p.safe - 18)) / 42, -9, 3, 18);
-  number(c, 124, 0, Math.ceil(p.hottest), 15, '#fff6d4', '°C');
+  art.draw(c, p.hottest <= p.safe ? 'star-full' : 'star-empty', -21, 0, 0.38);
+  number(c, 140, 0, p.safe, 18, '#fff6d4', '°C');
+  c.fillStyle = '#fff6d4';
+  c.font = '600 18px system-ui';
+  c.fillText('≤', 101, 6);
   c.restore();
 }
 
+// The same scale and threshold for both samples. At each arrival,
+// stop that clock and leave the temperature and glow live.
+function race(c: Brush, art: Art, p: Forge) {
+  c.save();
+  const finish = p.won ? clamp((p.age - p.won.at) * 2.5) : 0;
+  c.translate(498 - 78 * finish, 632);
+  c.scale(1 - finish * 0.19, 1 - finish * 0.19);
+  c.fillStyle = '#0b263bed';
+  c.beginPath();
+  c.roundRect(-325, -69, 650, 138, 32);
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = '#ffeaba59';
+  c.stroke();
+  for (const [i, beam] of [p.beam!, p.control!].entries()) {
+    const y = i ? 29 : -29,
+      start = -199,
+      end = start + beam.length * 208;
+    const arrival = i ? p.otherArrival : p.arrival;
+    const success = arrival !== undefined;
+    if (i === 0) art.draw(c, 'copper-cell', -286, y, 0.8);
+    else art.draw(c, p.bonus ? 'star-full' : 'star-empty', -286, y, 0.55);
+    const g = c.createLinearGradient(start, 0, end, 0);
+    beam.temperatures.forEach((v, j) =>
+      g.addColorStop(j / (beam.temperatures.length - 1), v >= 24 ? thermalColor(v) : '#c77b48')
+    );
+    const points = [
+      { x: start, y },
+      { x: end, y },
+    ];
+    line(c, points, 20, '#442a26');
+    line(c, points, 15, g);
+    dot(c, success ? '#b2ffde' : '#623e32', end, y, 11);
+    arc(c, end, y, 10, '#ffe6ab', 2);
+    degrees(c, 189, y, beam.tip);
+    number(
+      c,
+      278,
+      y,
+      arrival !== undefined ? arrival / 100 : p.elapsed,
+      21,
+      success ? '#b2ffde' : '#fff2c7',
+      ' s',
+      2
+    );
+  }
+  c.fillStyle = '#fff1cc';
+  c.font = '600 17px system-ui';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(p.threshold + '°C', -244, 0);
+  c.translate(-401, -10);
+  dot(c, '#0b263bf2', 0, 0, 46);
+  arc(c, 0, 0, 39, '#664f43', 7);
+  arc(c, 0, 0, 39, p.fuel > 0.22 ? '#ffc974' : '#f37754', 7, p.fuel);
+  art.draw(c, 'flame-0', 0, 19, 0.25);
+  c.restore();
+}
 export function forge(c: Brush, art: Art, p: Forge) {
   const b = p.level.obstacle;
   if (b) {
     const q = centre(b);
     art.draw(c, 'stone-block', q.x, q.y, (b.w * cell) / 138, (b.h * cell) / 76);
-    const left = Math.max(0, p.stock - (p.draft?.cells.size ?? 0));
-    const ratio = left / p.level.stock;
-    c.save();
-    c.translate(512, 641);
-    c.beginPath();
-    c.roundRect(-182, -38, 364, 76, 38);
-    c.fillStyle = '#0a2236d6';
-    c.fill();
-    art.draw(c, 'copper-cell', -147, 0);
-    c.beginPath();
-    c.roundRect(-114, -10, 230, 20, 10);
-    c.fillStyle = '#0005';
-    c.fill();
-    c.strokeStyle = '#f3da9644';
-    c.lineWidth = 1.3;
-    c.stroke();
-    if (ratio > 0) {
-      const g = c.createLinearGradient(0, -7, 0, 7);
-      g.addColorStop(0, '#ffda81');
-      g.addColorStop(1, '#b96039');
+    if (p.beam && p.control) race(c, art, p);
+    else {
+      const left = Math.max(0, p.stock - (p.draft?.cells.size ?? 0));
+      const ratio = left / p.level.stock;
+      c.save();
+      c.translate(512, 641);
       c.beginPath();
-      c.roundRect(-111, -7, 224 * ratio, 14, 7);
-      c.fillStyle = g;
+      c.roundRect(-182, -38, 364, 76, 38);
+      c.fillStyle = '#0a2236d6';
       c.fill();
+      art.draw(c, 'copper-cell', -147, 0);
+      c.beginPath();
+      c.roundRect(-114, -10, 230, 20, 10);
+      c.fillStyle = '#0005';
+      c.fill();
+      c.strokeStyle = '#f3da9644';
+      c.lineWidth = 1.3;
+      c.stroke();
+      if (ratio > 0) {
+        const g = c.createLinearGradient(0, -7, 0, 7);
+        g.addColorStop(0, '#ffda81');
+        g.addColorStop(1, '#b96039');
+        c.beginPath();
+        c.roundRect(-111, -7, 224 * ratio, 14, 7);
+        c.fillStyle = g;
+        c.fill();
+      }
+      c.font = '650 19px ui-rounded,system-ui';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = ratio ? '#ffdf9a' : '#ff956f';
+      c.fillText(String(left), 146, 0);
+      c.restore();
     }
-    c.font = '650 19px ui-rounded,system-ui';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillStyle = ratio ? '#ffdf9a' : '#ff956f';
-    c.fillText(String(left), 146, 0);
-    const mark = -111 + (224 * p.spare) / p.level.stock;
-    line(
-      c,
-      [
-        { x: mark, y: -10 },
-        { x: mark, y: 10 },
-      ],
-      2,
-      '#fff3db'
-    );
-    art.draw(c, 'star-empty', mark, -22, 0.38);
-    c.restore();
-
     const d = p.draft ?? (p.wiping ? p.wipe!.plan : undefined);
     if (d) {
       c.save();

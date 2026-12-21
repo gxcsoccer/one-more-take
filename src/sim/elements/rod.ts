@@ -1,3 +1,4 @@
+import { Conductor, span } from './conductor';
 import { M, type Field } from '../elements';
 import { cell, near, mix, type Point } from './lab';
 import type { ForgeLevel } from './forge';
@@ -10,6 +11,7 @@ export class Rod {
   readonly invalid: Point[][] = [];
   private readonly end: Point;
   private readonly anchored: boolean;
+  private sections?: Map<number, number>;
   private gap?: Point[];
   private last: Point;
   constructor(
@@ -71,6 +73,41 @@ export class Rod {
       this.sample({ x: mix(from.x, to.x, j / steps), y: mix(from.y, to.y, j / steps) });
     this.last = to;
     this.points.push(to);
+  }
+  // A stroke can start at either end, loop or cross itself. Measure
+  // distance along connected copper, not the child's finger travel.
+  connect() {
+    const f = this.f,
+      line = this.level.line;
+    const into = new Map<number, number>();
+    const queue: number[] = [];
+    for (let y = line.y; y < line.y + line.h; y++) {
+      const i = f.at(line.x, y);
+      queue.push(i);
+      into.set(i, 0);
+    }
+    // At most the small copper stock plus the two end pads.
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q],
+        d = into.get(i)!;
+      for (let x = -1; x <= 1; x++)
+        for (let y = -1; y <= 1; y++) {
+          const j = i + x + y * f.width;
+          const next = d + (x && y ? Math.SQRT2 : 1);
+          if (f.material[j] === M.Metal && next < (into.get(j) ?? Infinity)) {
+            into.set(j, next);
+            queue.push(j);
+          }
+        }
+    }
+    const last = into.get(f.at(line.x + line.w - 1, line.y + Math.floor(line.h / 2)))!;
+    const beam = new Conductor((last + 1) / span);
+    this.sections = new Map();
+    for (const [i, d] of into) this.sections.set(i, Math.min(beam.temperatures.length - 1, Math.round(d)));
+    return beam;
+  }
+  project(beam: Conductor) {
+    this.sections?.forEach((x, i) => this.f.put(i, M.Metal, beam.temperatures[x], 1 / this.level.line.h));
   }
   finish(at: Point) {
     if (!near(at, this.end, 49)) return false;

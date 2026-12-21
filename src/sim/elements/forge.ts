@@ -1,4 +1,5 @@
-import { M, ambient, type Box } from '../elements';
+import { Conductor, span } from './conductor';
+import { M, ambient, dt, type Box } from '../elements';
 import { IceLab, type IceLevel } from './bridge';
 import { cell, centre, rect, near, clamp, type Point, type Grip, type Handle } from './lab';
 import { Rod } from './rod';
@@ -7,6 +8,8 @@ export interface ForgeLevel extends IceLevel {
   line: Box;
   obstacle?: Box;
   stock: number;
+  reference?: number;
+  fuel?: number;
   statue?: Box;
   mats: Point[];
 }
@@ -22,7 +25,73 @@ export class Forge extends IceLab<ForgeLevel> {
   waxHeat = 18;
   failedAt?: number;
   hottest = 18;
-  readonly safe = 40;
+  readonly safe = 29;
+  readonly threshold = 40;
+  private coolingFrom?: number;
+  private cooled = false;
+  private side = 0;
+  fuel = 1;
+  beam?: Conductor;
+  control?: Conductor;
+  elapsed = 0;
+  arrival?: number;
+  otherArrival?: number;
+  private beginRace() {
+    this.beam = this.rod?.connect();
+    this.control = this.rod ? new Conductor(this.level.reference!) : undefined;
+    this.arrival = this.otherArrival = undefined;
+    this.boost = this.elapsed = 0;
+    this.fuel = 1;
+    this.started = false;
+    this.resetIce();
+  }
+  protected conduct(flame: number | undefined, bath: number) {
+    const f = this.field,
+      l = this.level;
+    if (!this.beam) {
+      // Even the disconnected right pad is touching the ice.
+      let q = 0;
+      for (let x = l.line.x + l.line.w - 3; x < l.line.x + l.line.w; x++)
+        for (let y = l.line.y; y < l.line.y + l.line.h; y++) {
+          const i = f.at(x, y),
+            before = f.energy[i];
+          f.exchange(i, bath, 2.3);
+          q += before - f.energy[i];
+        }
+      return q;
+    }
+    const heat = this.beam.step(flame, bath, this.boost);
+    if (this.rod && this.control) {
+      this.rod.project(this.beam);
+      // The same input on a second, standard length of copper.
+      this.control.step(flame, 0, this.boost);
+      if (this.started && !this.unlocked) {
+        this.elapsed += dt;
+        if (flame !== undefined) this.fuel = Math.max(0, this.fuel - dt / this.level.fuel!);
+        if (this.beam.tip >= this.threshold) {
+          this.arrival ??= Math.round(this.elapsed * 100);
+          this.observedSites.add(this.side);
+        }
+        if (this.control.tip >= this.threshold) this.otherArrival ??= Math.round(this.elapsed * 100);
+      }
+    } else if (l.statue) {
+      const b = l.statue,
+        top = b.y - (this.shield < 0 ? 0 : 5),
+        size = b.w * b.h;
+      const i = f.at(b.x, top);
+      // The thin mat is a series resistance. A light wax shell
+      // exchanges heat with that contact and with the surrounding air.
+      const mass = size * f.amount[i];
+      const contact = this.shield === 0 ? 0.054 : this.shield === 1 ? 0.29 : 0.49;
+      const q = this.beam.contact((b.x - l.line.x) / l.line.w, f.temperature[i], mass, contact);
+      const air = (ambient - f.temperature[i]) * mass * dt * 0.44;
+      for (let y = top; y < top + b.h; y++)
+        for (let x = b.x; x < b.x + b.w; x++) f.heat(f.at(x, y), (q + air) / size);
+      this.waxHeat = f.temperature[i];
+      this.beam.straight(f, l.line);
+    }
+    return heat;
+  }
   wipe?: { plan: Rod; at: number };
   get wiping() {
     return this.wipe && this.age - this.wipe.at < 0.48;
@@ -31,10 +100,10 @@ export class Forge extends IceLab<ForgeLevel> {
     return this.endpoint(this.level.line, false);
   }
   get right() {
-    return this.endpoint(this.level.line, true);
+    return this.beam?.tip ?? this.endpoint(this.level.line, true);
   }
   get firing() {
-    return super.firing && !this.damaged && !!(this.level.statue || this.rod);
+    return super.firing && this.fuel > 0 && !this.damaged && !!(this.level.statue || this.rod);
   }
   constructor(level: ForgeLevel) {
     super(level);
@@ -53,10 +122,16 @@ export class Forge extends IceLab<ForgeLevel> {
       this.field.fill({ ...line, x: line.x + line.w - 3, w: 3 }, M.Metal);
     } else this.setCastle();
   }
+  get burnerOn() {
+    return super.burnerOn && !this.damaged && this.fuel > 0 && !!this.beam;
+  }
   private setCastle() {
     const l = this.level;
-    this.field.fill(l.line, M.Metal);
-    this.field.fill(l.statue!, M.Wax, 18);
+    this.beam = new Conductor(l.line.w / span);
+    this.beam.straight(this.field, l.line);
+    this.field.fill(l.statue!, M.Wax, 18, 0.01);
+    this.cooled = false;
+    this.coolingFrom = undefined;
     this.racks.forEach((b, i) => this.field.fill(b, i ? M.Metal : M.Cork));
   }
   private retry() {
@@ -70,15 +145,13 @@ export class Forge extends IceLab<ForgeLevel> {
     this.started = false;
     this.boost = this.idle = 0;
     this.hottest = 18;
-    this.demonstrate();
+
     this.refusal = undefined;
   }
   get stock() {
     return this.level.stock - (this.rod?.cells.size ?? 0);
   }
-  get spare() {
-    return Math.ceil(this.level.stock / 10);
-  }
+
   get damaged() {
     return this.failedAt !== undefined;
   }
@@ -88,10 +161,10 @@ export class Forge extends IceLab<ForgeLevel> {
   get bonus() {
     return this.level.statue
       ? this.started && !this.damaged && this.hottest <= this.safe
-      : !!this.rod && this.stock >= this.spare;
+      : this.arrival !== undefined && this.otherArrival !== undefined && this.arrival < this.otherArrival;
   }
   get comparison(): [number, number] {
-    return this.level.statue ? [Math.ceil(this.hottest), this.safe] : [this.rod ? this.stock : 0, this.spare];
+    return this.level.statue ? [Math.ceil(this.hottest), this.safe] : [this.arrival ?? 0, this.otherArrival ?? 0];
   }
   get observation(): [number, number] {
     return [this.observedSites.size, 2];
@@ -113,9 +186,9 @@ export class Forge extends IceLab<ForgeLevel> {
     return rect(p, { x: fire.x, y: fire.y - 48 }, 112, 161);
   }
   guide() {
-    if (this.damaged) return [];
+    if (this.damaged || this.started) return [];
     if (this.level.statue && this.shield === -1) return [this.target];
-    if (this.level.obstacle && !this.rod) return [this.from];
+    if (this.level.obstacle && !this.rod) return this.tried.has(0) ? [] : [this.from];
     return [this.spark];
   }
   pick(p: Point): Handle | undefined {
@@ -132,10 +205,13 @@ export class Forge extends IceLab<ForgeLevel> {
   }
   protected press(g: Grip) {
     if (g.part === 'flame') {
-      if (this.level.statue || this.rod) this.started = true;
-      else this.reject(this.from, 'copper-cell');
+      if (this.level.statue || this.rod) {
+        if (this.rod && this.fuel <= 0) this.beginRace();
+        this.started = true;
+      } else this.reject(this.from, 'copper-cell');
     }
     if (g.part === 'draw') {
+      this.tried.add(0);
       this.wipe = undefined;
       this.draft = new Rod(this.field, this.level, g.start, this.from, this.to);
     }
@@ -153,7 +229,9 @@ export class Forge extends IceLab<ForgeLevel> {
       for (const i of this.rod.cells) this.field.put(i, M.Room);
       this.wipe = { plan: this.rod, at: this.age };
       this.rod = undefined;
-      this.started = false;
+      this.field.fill({ ...this.level.line, w: 3 }, M.Metal);
+      this.field.fill({ ...this.level.line, w: 3, x: this.level.line.x + this.level.line.w - 3 }, M.Metal);
+      this.beginRace();
       return;
     }
     if (g.part === 'draw' && this.draft) {
@@ -174,7 +252,8 @@ export class Forge extends IceLab<ForgeLevel> {
       );
       // A fast stroke can cross the entire rock in a single move.
       const middle = centre(this.level.obstacle!);
-      this.observedSites.add((route ?? plan.nearest(middle)).y < middle.y ? 0 : 1);
+      this.side = (route ?? plan.nearest(middle)).y < middle.y ? 0 : 1;
+      this.beginRace();
     } else if (
       this.level.statue &&
       !this.damaged &&
@@ -188,18 +267,14 @@ export class Forge extends IceLab<ForgeLevel> {
   protect(i: number) {
     const b = this.level.statue;
     if (!b || this.damaged || this.shield === i) return;
-    if (this.shield === 0 || this.shield === 1) this.swapBoxes(this.matBox, this.racks[this.shield]);
+    // Swap under the castle only on release. Each new material is
+    // a fresh block of ice and untouched wax. Keep discoveries.
+    this.retry();
+    if (i < 0) return;
     const f = this.field;
-    if (this.shield < 0 || i < 0) {
-      // Move the same wax cells as a solid. Traverse an overlapping move
-      // from its leading edge so no column is copied onto itself.
-      for (let j = 0; j < b.h; j++) {
-        const y = b.y + (i < 0 ? b.h - 1 - j : j);
-        for (let x = b.x; x < b.x + b.w; x++) f.swap(f.at(x, y), f.at(x, y - 5));
-      }
-    }
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) f.swap(f.at(x, y), f.at(x, y - 5));
     this.shield = i;
-    if (i === 0 || i === 1) this.swapBoxes(this.matBox, this.racks[i]);
+    this.swapBoxes(this.matBox, this.racks[i]);
   }
   advance() {
     if (this.failedAt !== undefined) {
@@ -209,28 +284,24 @@ export class Forge extends IceLab<ForgeLevel> {
     const done = super.advance();
     const b = this.level.statue;
     if (this.unlocked) return true;
-    if (!b) return done && !!this.rod && this.started && this.right > ambient && this.freeKey();
-    const f = this.field,
-      y = b.y + b.h - 1 - (this.shield < 0 ? 0 : 5);
-    let low = 1;
-    this.waxHeat = -Infinity;
-    for (let x = b.x; x < b.x + b.w; x++) {
-      const i = f.at(x, y);
-      this.waxHeat = Math.max(this.waxHeat, f.temperature[i]);
-      low = Math.min(low, f.solid(i));
-    }
+    if (this.started && (this.right > ambient + 4 || (!done && this.left > ambient + 24))) this.conducted = true;
+    if (!b) return done && !!this.rod && this.conducted && this.freeKey();
+    const i = this.field.at(b.x, b.y - (this.shield < 0 ? 0 : 5));
     this.hottest = Math.max(this.hottest, this.waxHeat);
-    if (
-      this.firing &&
-      this.shield >= 0 &&
-      this.field.temperature[f.at(this.matBox.x + 1, this.matBox.y + 4)] > ambient + 1
-    )
-      this.observedSites.add(this.shield);
-    if (low < 0.95) {
+    if (!this.firing && this.shield >= 0 && this.started) {
+      this.coolingFrom = Math.max(this.coolingFrom ?? 0, this.waxHeat);
+      if (this.shield === 1 && this.coolingFrom >= 44 && this.coolingFrom - this.waxHeat >= 2)
+        this.observedSites.add(1);
+      if (this.shield === 0 && this.coolingFrom >= 25 && this.coolingFrom - this.waxHeat >= 2) this.cooled = true;
+    } else if (this.firing) {
+      if (this.cooled && this.waxHeat > 25 && this.right > ambient + 4) this.observedSites.add(0);
+      this.coolingFrom = undefined;
+    }
+    if (this.field.solid(i) < 0.95) {
       this.failedAt = this.age;
       this.boost = 0;
       return false;
     }
-    return done && this.started && this.right > ambient && this.shield >= 0 && this.freeKey();
+    return done && this.conducted && this.freeKey();
   }
 }

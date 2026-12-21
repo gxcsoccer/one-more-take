@@ -9,8 +9,8 @@ export const first: BridgeLevel = {
   kind: 'bridge',
   goalIcon: 'key',
   bonusIcon: 'flame-0',
-  fuel: 14,
-  save: 25,
+  fuel: 3.75,
+  save: 41,
   id: 1,
   burner: { x: 196, y: 392 },
   cliffs: [
@@ -43,7 +43,9 @@ export const path: ForgeLevel = {
   ...hearth,
   id: 2,
   kind: 'forge',
-  hot: 455,
+  hot: 524,
+  reference: 1.18,
+  fuel: 3.92,
   bonusIcon: 'copper-cell',
   cliffs: [
     { x: 188, y: 386 },
