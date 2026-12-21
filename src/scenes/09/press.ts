@@ -124,7 +124,11 @@ export function closing(
       <p>${t('plant.takes')}</p><ol>${takes}</ol>
       ${picks ? '<p>' + t('plant.answers', { right: s.stats.right, asked: answers.filter((a) => a.caption).length }) + '</p><ol>' + picks + '</ol>' : ''}
       ${answerMarks(answers)}</details>`;
-    newspaper(id, s.stats.asked === 3, game.reel(), answers, body, game.begin, intro, expanded, days);
+    // The newspaper has a single short line below each photograph.
+    // Its pictures show the roots, stem and leaves in interview order.
+    // Keep the questions in the notebook and name the subjects here.
+    const subjects = answers.map((answer, i) => ({ ...answer, caption: organs[i][lang] }));
+    newspaper(id, s.stats.asked === 3, game.reel(), subjects, body, game.begin, intro, expanded, days);
   }
   return {
     intro,

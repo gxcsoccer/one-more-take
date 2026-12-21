@@ -310,6 +310,14 @@ export async function plant({ page, root, shot, phase, omt }) {
   console.log('Plant album', album, 'characters including six JPEGs');
   await page.waitForFunction(() => getComputedStyle(document.body, '::before').visibility === 'hidden');
   await page.locator('.contact-prints img').first().waitFor();
+  async function captionsFit() {
+    const widths = await page
+      .locator('.newspaper .photo-fact')
+      .evaluateAll((lines) => lines.map((el) => [el.textContent.trim().length, el.scrollWidth, el.clientWidth]));
+    assert.equal(widths.length, 3);
+    assert.ok(widths.every(([letters, ink, box]) => letters > 0 && box > 0 && ink <= box + 1));
+  }
+  await captionsFit();
   await shot('09-plant-wrap');
   await page.tap('#notebook summary');
   assert.equal(await page.locator('#notebook .answers li').count(), 3);
@@ -319,6 +327,8 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.equal(await page.locator('#notebook ol').first().locator('li').count(), 3);
   await page.tap('#btn-lang');
   assert.equal(await page.locator('#notebook[open]').count(), 1);
+  await captionsFit();
+  assert.ok((await page.locator('#notebook .answers li').allTextContents()).every((line) => /[？?]/.test(line)));
   await page.tap('#btn-lang');
   await page.tap('#notebook summary');
   await page.locator('.contact-prints img').first().tap();
