@@ -178,6 +178,8 @@ describe('The first two pictures', () => {
     advance(0.92);
     expect(g.phase).toBe('leap');
     expect(g.snapshot().step).toBe('bow');
+    expect(g.s.fits).toBe(true);
+    expect(g.s.gas).toBe(50);
     expect(g.arrow).toBe(false);
     advance(4.5);
     expect(g.arrow).toBe(true);
@@ -221,6 +223,21 @@ describe('The first two pictures', () => {
     expect(g.lamps).toBe(0);
     expect(g.clap()).toBe(true);
   });
+  it.each([6, 15, 30, 60, 120])(
+    'restores the bow after a continuous lift at %i fps without an extra heating pulse',
+    (rate) => {
+      const live = play(saved('air', true));
+      live.advance(1.3);
+      live.g.hold(1);
+      live.advance(8, rate);
+      expect(live.g.phase).toBe('bow');
+      const again = play(live.g.snapshot());
+      expect(again.g.s).toEqual(live.g.s);
+      expect(again.g.s.gas).toBe(50);
+      expect(again.g.s.fits).toBe(true);
+      expect(again.g.elapsed).toBe(live.g.elapsed);
+    }
+  );
   it('resumes a completed step, rejects impossible checkpoints, accepts previous saves', () => {
     const s = fresh(2);
     expect(decode(s)).toEqual(s);

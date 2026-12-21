@@ -74,8 +74,10 @@ export class Crossing {
         this.machine.stop(4);
       }
       if (saved.step === 'bow') {
-        this.machine.touch(2, 1);
-        this.machine.step(0.8, false, 'rehearsal');
+        for (let i = 0; i < 4 / tick && this.machine.read().gas < launchMark; i++) {
+          this.machine.touch(2, 1, true);
+          this.machine.step(tick, false, 'jacket');
+        }
         this.machine.stop(2);
       }
       this.s = this.machine.read();
@@ -195,7 +197,9 @@ export class Crossing {
     // stops short of boiling, even if the wrong power is tried repeatedly.
     if (i !== 3 || dir < 0 || this.s.water < 60) {
       this.machine.touch(i, dir);
-      this.machine.step(dt, false, 'rehearsal');
+      // The latch is already open. Keep the pin insulated when the
+      // child works the bellows, including repeated attempts.
+      this.machine.step(dt, false, i === 2 ? 'jacket' : 'rehearsal');
       this.machine.stop(i);
       this.s = this.machine.read();
     }
