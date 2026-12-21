@@ -16,6 +16,7 @@ import {
   dt,
   height,
   healthyLeaves,
+  growSegment,
   deepWater,
   inside,
   lit,
@@ -615,5 +616,82 @@ describe('Cold starts and recoveries', () => {
     p.time = p.level.day - 0.02;
     expect(sun(p).y).toBeGreaterThan(noon.y + 164);
     expect(sun(p).y).toBeGreaterThan(p.level.wall.y);
+  });
+});
+
+describe('the long-exposure set', () => {
+  it('moves a drawn root without advancing water, daylight or food production', () => {
+    const p = sprout({ ...levels[0], rocks: [], starter: true });
+    const from = end(p);
+    const water = p.water[1].stock;
+    const food = p.store;
+    begin(p, from);
+    move(p, { x: from.x + 62, y: from.y + 20 });
+    for (let i = 0; i < 10; i++) growSegment(p);
+    expect(end(p).s).toBeGreaterThan(from.s + 40);
+    expect(p.store).toBeLessThan(food);
+    expect([p.ticks, p.time, p.age, p.water[1].stock]).toEqual([0, 0, 0, water]);
+    step(p);
+    expect(p.age).toBeCloseTo(dt);
+    expect(p.water[1].stock).toBeCloseTo(water - dt);
+  });
+
+  it('allows a root to turn back up towards a drink only when curling is enabled', () => {
+    for (const curlRoots of [true, false]) {
+      const p = sprout({ ...levels[1], rocks: [], curlRoots });
+      const from = end(p);
+      const reach = { x: from.x, y: 20 };
+      Object.assign(p.water[0], reach);
+      begin(p, from);
+      move(p, reach);
+      growSegment(p);
+      expect(end(p).y < from.y).toBe(curlRoots);
+    }
+  });
+
+  it('selects the touched prong at a crossing and respects a zero food reserve', () => {
+    for (const protectedFood of [undefined, 0]) {
+      const p = sprout({ ...levels[1], curlRoots: true, protectedFood, rocks: [] });
+      const branch = structuredClone(p.roots[0]);
+      p.roots.push(branch);
+      p.store = 1;
+      p.reserve = 0;
+      const from = tip(branch.path);
+      begin(p, from);
+      expect(p.drag?.root).toBe(branch);
+      move(p, { x: from.x + 12, y: from.y + 13 });
+      growSegment(p);
+      expect(tip(branch.path).s > from.s).toBe(protectedFood === 0);
+      expect(end(p)).toEqual(from);
+    }
+  });
+
+  it('charges the chosen price only once for a new blade', () => {
+    for (const newLeafCost of [0.5, undefined]) {
+      const p = sprout({ ...levels[1], newLeafCost });
+      p.reserve = 0;
+      const start = p.store;
+      leaf(p);
+      expect(p.leaves).toHaveLength(1);
+      expect(start - p.store).toBeCloseTo(newLeafCost ?? leafCost);
+    }
+  });
+
+  it('sends half-seeds at the calibrated rate and only credits a drop after its trip', () => {
+    const p = sprout({ ...levels[0], secondsPerSeed: 4, starter: true });
+    const blade = p.leaves[0];
+    p.started = true;
+    p.reserve = 0;
+    p.store = 0;
+    blade.made = 0;
+    wait(p, 1.95);
+    expect(p.gold).toHaveLength(0);
+    wait(p, 0.1);
+    expect(p.gold).toHaveLength(1);
+    expect(p.store).toBe(0);
+    wait(p, 0.8);
+    expect(p.store).toBe(0.5);
+    wait(p, 2);
+    expect(p.store).toBe(1);
   });
 });

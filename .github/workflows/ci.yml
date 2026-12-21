@@ -52,6 +52,7 @@ jobs:
           - { scene: stunt, minutes: 35 }
           - { scene: ice, minutes: 32 }
           - { scene: mail, minutes: 19 }
+          - { scene: plant, minutes: 24 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

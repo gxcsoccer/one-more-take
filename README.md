@@ -2,7 +2,7 @@
 
 A collection of Singapore Primary 4 science games for landscape touch screens.
 
-The opening slate lists seven film scenes. Pick a scene or use its number or name in a link, such as `?scene=01` or `?scene=monster`.
+The opening slate lists eight film scenes. Pick a scene or use its number or name in a link, such as `?scene=01` or `?scene=monster`.
 
 ## Film scenes
 
@@ -17,6 +17,8 @@ The opening slate lists seven film scenes. Pick a scene or use its number or nam
 **Scene 05 · Ice Duck Rescue** is playable in both languages. Keep the Ice Queen cool and thaw the ducklings. Make a path for heat with the spoons, light the stove and watch where the glow goes.
 
 **Scene 07 · Underwater Post Office** is playable in both languages. Help the duck stamp dry letters before the last boat. Test two claims about air, then plan the final pair behind a blind.
+
+**Scene 09 · Three Days in the Spotlight** is playable in both languages. Grow a sunflower into the duck’s frame, save food for a night shoot and predict which root will carry water on a hot day. On day two, the crescent on the lens cap matches the empty moon in the frame. Raise the flower, let the leaves keep making food and wait for moonrise. The four sockets on the camera show how much food the night shot costs. On the third day, watch the lowest leaf roll up, then tap a leaf to see how that changes the mist. Tap the red button to shoot. A successful take is saved before the photograph hangs on the line. Tap the clapper once to move on or retry a missed night shot. For an unfinished take, tap the clapper and confirm to restart just that day.
 
 **Scene 11 · Stunt Double Day** is playable in both languages. Make the double catch a flying pie, ring a bell and feed the duck. Seven stunts explore how five body systems work together.
 
@@ -41,7 +43,7 @@ npm ci
 npm run dev
 ```
 
-Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. A first visit starts in Chinese when the device language is Chinese, and in English otherwise. A saved language choice takes priority. Opening cards show touch controls until the first keyboard input. Starting a scene over asks for confirmation. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe`, `?scene=bath`, `?scene=ice`, `?scene=mail` or `?scene=stunt` directly.
+Open the network URL on an iPad on the same Wi-Fi. Use landscape orientation. A first visit starts in Chinese when the device language is Chinese, and in English otherwise. A saved language choice takes priority. Opening cards show touch controls until the first keyboard input. Starting a scene over asks for confirmation. Choose a scene or open `?scene=monster`, `?scene=blackout`, `?scene=wardrobe`, `?scene=bath`, `?scene=ice`, `?scene=mail`, `?scene=plant` or `?scene=stunt` directly.
 
 - In Shadow Monster, drag either toy with one finger. Cover each glowing window and line up the gold eye with the yellow tape. With the light off, move the toys before tapping the board.
   On desktop, W and S move the lamp, the left and right arrows move the duck and Space taps the board.
@@ -71,13 +73,13 @@ node scripts/light.mjs
 npm run smoke
 ```
 
-The lot check opens all seven numbered links, switches the language and returns from the two direct-link games.
+The lot check opens all eight numbered links, switches the language and returns from the two direct-link games.
 
 The Grow check opens the built game in Chrome, plays six levels using touch and mouse input, answers the challenge and checks the saved stars. Its screenshots are in `qa-out/grow/`.
 
 The Light check plays all eight levels by touch and earns all 24 stars. It checks a resting thumb, first answers in both languages, a one-star mouse replay, image retry, asset loading and phone layouts. It saves screenshots in `qa-out/light/`.
 
-The film playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all seven scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
+The film playthrough uses local Chrome, runs its own Vite server and saves screenshots in `qa-out/`. It checks the lamp wheels, cat geometry, touch targets, all eight scenes, a wake, the mirror, a missed pose, the two reshoots, eye brightness, missed predictions, the assisted tray, hand readings, metered pours, the covered dial, the double’s seven stunts, a loose bone, blood flow, the shared branch, a child’s question, the rewind, all eight rescues, the long route, a second-miss hint, three frozen spoons, the album, the dry dive, the balance, a wet stamp, a missed boat, the sunflower’s three portraits, two matched water routes, reloads, reporter questions and replay. The browser tests do not measure how long a child needs.
 
 ## Layout
 
@@ -98,4 +100,4 @@ The film playthrough uses local Chrome, runs its own Vite server and saves scree
 | `src/i18n.ts` | Shared copy and science terms in both languages |
 | `public/assets/manifest.json` | Textures, models and sounds. Missing art retains a stand-in and missing sounds are silent. |
 
-The number printed on a slate is independent of the storage key. Numbered links open the same scenes and use the same saves as their named links. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Duck Rescue from `omt.scene.ice.v1` and Underwater Post Office from `omt.scene.mail.v1`. The spoon puzzle starts fresh if the Ice Duck Rescue slot still holds a delivery checkpoint. The hinged double starts fresh if its slot holds a conveyor-belt checkpoint. Earlier take records stay in each book.
+The number printed on a slate is independent of the storage key. Numbered links open the same scenes and use the same saves as their named links. Shadow Monster resumes from `omt.scene.monster.v1`, Blackout Hide-and-Seek from `omt.scene.blackout.v1`, Shadow Wardrobe from `omt.scene.wardrobe.v1`, The Star’s Bath from `omt.scene.bath.v1`, Stunt Double Day from `omt.scene.stunt.v1`, Ice Duck Rescue from `omt.scene.ice.v1`, Underwater Post Office from `omt.scene.mail.v1` and Three Days in the Spotlight from `omt.scene.plant.v1`. The spoon puzzle starts fresh if the Ice Duck Rescue slot still holds a delivery checkpoint. The hinged double starts fresh if its slot holds a conveyor-belt checkpoint. Earlier take records stay in each book.
