@@ -131,7 +131,6 @@ export const expansion: ExpandLevel = {
   ring: { x: 513, y: 356 },
   bulb: { x: 443, y: 521 },
   stem: { x: 762, y: 316 },
-  flask: { x: 512, y: 594 },
 };
 
 export const states: StatesLevel = {

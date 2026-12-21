@@ -25,27 +25,47 @@ function cross(p: Expand) {
   expect(p.ready).toBe(true);
   next(p);
 }
-function passRing(p: Expand, trial: number, duration: number) {
-  if (trial) hold(p, trial, p.level.ring);
-  hold(p, duration);
-  expect(p.through).toBeGreaterThan(0);
-  run(p, 1.62);
-  next(p);
-}
 function attach(p: Expand, cancel = false) {
   expect(p.down(p.level.stem)).toBe(true);
   p.move(p.target);
   p.up(cancel);
 }
-function throughGas(p: Expand) {
-  attach(p);
-  hold(p, 3.67);
-  expect(p.pastMark).toBe(true);
-  hold(p, 0.83, p.cooler);
+function startPair(p: Expand) {
+  cross(p);
+  hold(p, 0.55, p.cooler);
+  hold(p, 1.92);
+  expect(p.through).toBeGreaterThan(0);
+  run(p, 1.5);
   next(p);
-  hold(p, 3.28);
-  expect(p.pastMark).toBe(true);
+}
+function testPair(p: Expand, guess: number) {
+  expect(p.pair?.asking).toBe(true);
+  expect(p.down(p.hotPlate)).toBe(false);
+  expect(p.down(p.cooler)).toBe(false);
+  expect(p.refusal?.icon).toBe(p.stage === 3 ? 'flask' : 'tube');
+  hold(p, 0.12, p.question(guess));
+  expect(p.pair?.guess).toBe(guess);
+  expect(p.down(p.cooler)).toBe(false);
+  expect(p.refusal?.icon).toBe('hot-plate');
+  hold(p, 2.83);
+  const pair = p.pair!;
+  expect(pair.guess).toBe(guess);
+  expect(pair.top).toBeGreaterThanOrEqual(pair.target);
+  expect(pair.higher).toBe(p.stage === 3 ? 0 : 1);
+  expect(pair.height(pair.higher)).toBeGreaterThan(pair.height(1 - pair.higher));
+  expect(pair.samples.temperature[0]).toBeGreaterThan(20);
+  expect(pair.samples.temperature[1]).toBeGreaterThan(20);
+  const hot = pair.top;
+  if (p.stage === 3) {
+    expect((hot * (3 * 35 ** 2 + hot ** 2)) / 6).toBeCloseTo(847960 * (pressure(pair.samples, 0) - 1), 5);
+    expect(pair.samples.amount[0]).toBe(1);
+  }
+  run(p, 0.33);
+  expect(pair.top).toBeLessThan(hot);
+  expect(p.ready).toBe(false);
   hold(p, 1.86, p.cooler);
+  expect(pair.top).toBeLessThanOrEqual(pair.back);
+  expect(p.ready).toBe(true);
 }
 describe('Thermal expansion', () => {
   it('anchors the bar and shows its mean cooling immediately on release', () => {
@@ -65,7 +85,7 @@ describe('Thermal expansion', () => {
     }
     expect(p.length).toBeLessThan(hot);
     hold(p, 5);
-    expect(p.contact).toBe(true);
+    expect(p.crossed).toBeGreaterThan(0);
     run(p, 8);
     expect(p.stage).toBe(0);
     expect(p.ready).toBe(true);
@@ -93,87 +113,98 @@ describe('Thermal expansion', () => {
     expect(p.stage).toBe(0);
     expect(p.ready).toBe(false);
   });
-  it('conducts both ways at the contact, opening a gap and losing it on a long hold', () => {
+
+  it('keeps the ball in contact until the tray separates it, even with a long hold', () => {
     const p = new Expand(expansion);
     cross(p);
-    p.down(p.hotPlate);
-    run(p, 2.8);
-    expect(p.free).toBe(true);
-    expect(p.bodies.temperature[1]).toBeGreaterThan(28);
-    expect(p.through).toBe(0);
-    run(p, 8);
-    expect(p.free).toBe(false);
-    expect(p.bodies.temperature[1]).toBeGreaterThan(p.limit);
+    expect(p.down(p.hotPlate)).toBe(true);
+    for (let i = 0; i < 11 / dt; i++) {
+      p.step();
+      expect(p.free).toBe(false);
+    }
     p.up();
-    expect(p.through).toBe(0);
-    hold(p, 2.6, p.cooler);
-    expect(p.bodies.temperature[1]).toBeLessThan(23);
-    hold(p, 2.7);
+    expect(p.bodies.temperature[1]).toBeGreaterThan(100);
+    expect(p.observation).toEqual([1, 2]);
+    expect(p.refusal?.icon).toBe('cold-plate');
+    hold(p, 1.46, p.cooler);
+    expect(p.bodies.temperature[1]).toBeLessThan(30);
+    expect(p.parked).toBe(1);
+    hold(p, 1.19);
     expect(p.through).toBeGreaterThan(0);
     expect(p.bonus).toBe(true);
   });
-  it('the ball expands faster under direct heat. Cooling and retrying cost no star', () => {
+  it('allows a tap to park the ball but loses the clearance if held past the cue', () => {
     const p = new Expand(expansion);
     cross(p);
-    hold(p, 3, p.level.ring);
-    expect(p.bodies.temperature[0]).toBeGreaterThan(20);
-    expect(p.bodies.temperature[1]).toBeGreaterThan(p.bodies.temperature[0]);
+    hold(p, 0.056, p.cooler);
+    run(p, 0.4);
+    expect(p.parked).toBe(1);
+    p.down(p.hotPlate);
+    run(p, 1.54);
+    expect(p.free).toBe(true);
+    run(p, 1);
+    expect(p.free).toBe(true);
+    run(p, 1.6);
     expect(p.free).toBe(false);
-    hold(p, 2.9, p.cooler);
-    passRing(p, 0, 2.83);
-    throughGas(p);
+    p.up();
+    expect(p.through).toBe(0);
+    expect(p.parked).toBe(0);
+    expect(p.bodies.temperature[1]).toBeGreaterThan(p.limit);
+  });
+  it('locks the ball reading on release and allows another try even after both comparisons', () => {
+    const p = new Expand(expansion);
+    cross(p);
+    hold(p, 1.53, p.level.ring);
+    hold(p, 0.14, p.cooler);
+    hold(p, 3.06);
+    expect(p.through).toBeGreaterThan(0);
+    expect(p.bonus).toBe(false);
+    const saved = p.comparison;
+    run(p, 1.52);
+    next(p);
+    attach(p);
+    testPair(p, 1);
+    next(p);
+    testPair(p, 1);
+    expect(p.comparison).toEqual(saved);
+    expect(p.canFinish).toBe(true);
+    hold(p, 0.08, p.replay);
+    expect(p.stage).toBe(1);
+    expect(p.canFinish).toBe(false);
+    expect(p.saved).toBeUndefined();
+    expect(p.observation).toEqual([1, 2]);
+    hold(p, 1.43);
+    hold(p, 1.16, p.cooler);
+    hold(p, 1.4);
+    run(p, 1.65);
+    expect(p.bonus).toBe(true);
+    expect(p.observation).toEqual([2, 2]);
+    next(p);
+    attach(p);
+    testPair(p, 0);
+    next(p);
+    testPair(p, 0);
     expect(finish(p)).toEqual([true, true, true]);
   });
-  it.each([
-    [0, 2.7],
-    [0.61, 2.95],
-    [0.61, 5.1],
-  ])('protects the ball and tries both independently (ball %fs, ring %fs)', (ball, ring) => {
+  it('requires the stem and a fresh prediction for each comparison without forcing a find', () => {
     const p = new Expand(expansion);
-    cross(p);
-    passRing(p, ball, ring);
-    const saved = p.comparison;
-    expect(saved[0] <= p.limit).toBe(ring < 4);
-    expect(p.observation[0]).toBe(ball ? 2 : 1);
-    throughGas(p);
-    expect(finish(p)).toEqual([true, ring < 4, !!ball]);
-    expect(p.comparison).toEqual(saved);
-  });
-  it('signals the missing tube, allows cancellation, and keeps the liquid until Next', () => {
-    const p = new Expand(expansion);
-    cross(p);
-    passRing(p, 0, 2.7);
+    startPair(p);
     expect(p.down(p.hotPlate)).toBe(false);
     expect(p.refusal?.icon).toBe('tube-stem');
-    run(p, 1);
-    expect(p.column).toBeCloseTo(15.5);
     attach(p, true);
     expect(p.attached).toBe(false);
     attach(p);
     expect(p.attached).toBe(true);
-    hold(p, 3.5);
-    expect(p.column).toBeGreaterThan(162);
-    expect(p.ready).toBe(false);
-    const warm = p.column;
-    run(p, 0.36);
-    expect(p.column).toBeLessThan(warm);
-    hold(p, 1, p.cooler);
-    expect(p.column).toBeLessThanOrEqual(78);
-    run(p, 6);
+    expect(p.pair?.height(0)).toBeCloseTo(15.5);
+    testPair(p, 1);
+    const q = p.proceed;
+    run(p, 4);
     expect(p.stage).toBe(2);
     next(p);
-    expect(p.film).toBe(0);
-    hold(p, 3.6);
-    const h = p.film;
-    expect(h).toBeGreaterThanOrEqual(84);
-    expect((h * (3 * 35 * 35 + h * h)) / 6).toBeCloseTo(847960 * (pressure(p.bodies, 3) - 1), 5);
-    p.down(p.cooler);
-    run(p, 2);
-    expect(p.won).toBeUndefined();
-    expect(p.film).toBeLessThanOrEqual(16);
-    expect(p.bodies.amount[3]).toBe(1);
-    p.up();
-    p.step();
-    expect(finish(p)[0]).toBe(true);
+    expect(p.proceed).toEqual(q);
+    expect(p.pair?.top).toBe(0);
+    testPair(p, 0);
+    expect(p.observation).toEqual([0, 2]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
 });
