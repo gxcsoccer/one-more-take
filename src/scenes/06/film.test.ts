@@ -390,7 +390,7 @@ describe('The pencilled take', () => {
 });
 describe('Only resumable reels enter the lot', () => {
   it('restores an editable board after a cut and keeps out-of-bounds saves off the lot', () => {
-    const s = { ...fresh(56), reel: 'plan' as const, score: 9, takes: 1, plan: tape.slice() };
+    const s = { ...fresh(56), reel: 'plan' as const, score: 9, homeScore: 8, takes: 1, plan: tape.slice() };
     expect(decode(s)).toEqual(s);
     const g = new Trick();
     restore(s, g);
@@ -400,6 +400,10 @@ describe('Only resumable reels enter the lot', () => {
     for (const invalid of [
       { reel: 'bogus' },
       { score: 13 },
+      { homeScore: 0 },
+      { homeScore: undefined },
+      { homeScore: 13 },
+      { reel: 'press', plan: tape.slice(0, 4) },
       { takes: -1 },
       { plan: [{ part: 3, dir: 0 }] },
       { plan: [...tape, tape[0]] },

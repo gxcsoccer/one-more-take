@@ -9,14 +9,14 @@ export interface Save {
   reel: keyof typeof progress;
   stats: ReturnType<typeof counts>;
   score: number;
-  homeScore?: number;
+  homeScore: number;
   plan: Mark[];
   failed?: Subject;
   takes: number;
   misses: number;
 }
 export function fresh(run: number): Save {
-  return { run, reel: 'toy', stats: counts(), score: 0, plan: [], takes: 0, misses: 0 };
+  return { run, reel: 'toy', stats: counts(), score: 0, homeScore: 0, plan: [], takes: 0, misses: 0 };
 }
 export const done = (s: Save) => progress[s.reel];
 export function decode(raw: unknown): Save | null {
@@ -25,15 +25,16 @@ export function decode(raw: unknown): Save | null {
     return null;
   if (!isPlan(s.plan) || !count(s.score) || s.score > 12 || !count(s.takes) || !count(s.misses)) return null;
   if (s.failed !== undefined && !s.plan.some((m) => m.part === s.failed)) return null;
-  if (s.homeScore !== undefined && (!count(s.homeScore) || s.homeScore > 12)) return null;
+  if (!count(s.homeScore) || s.homeScore > 12) return null;
   const a = s.stats;
   if (!inside(a.time, 0, 1e8) || ![a.shots, a.first, a.asked, a.right].every(count)) return null;
   const n = done(s);
   if (a.first > n || a.right > a.asked || a.asked > 3 || (n < 3 && a.asked)) return null;
   if (
     n > 0 !== s.score > 0 ||
+    n >= 2 !== s.homeScore > 0 ||
     (n < 2 && (s.takes || s.plan.length)) ||
-    (n === 3 && (!s.takes || (s.plan.length !== 8 && !(s.plan.length === 4 && s.plan.every((m) => m.part <= 4)))))
+    (n === 3 && (!s.takes || s.plan.length !== 8))
   )
     return null;
   return s;
@@ -51,7 +52,7 @@ export function save(s: Save, g: Trick) {
 }
 export function restore(s: Save, g: Trick) {
   g.score = s.score;
-  g.homeScore = s.homeScore ?? 0;
+  g.homeScore = s.homeScore;
   g.takes = s.takes;
   g.misses = s.misses;
 

@@ -83,7 +83,7 @@ export function frontPage(s: Save, album: Album, again: () => void, ask: () => v
     album,
     answers,
     `<div class="wrap-lead"><div><h1>${t('hat.summary')}</h1><p>${t('hat.story')}</p>
-      ${bulbs('hat.out', s.score)}${bulbs('hat.back', s.homeScore ?? 0)}</div></div>
+      ${bulbs('hat.out', s.score)}${bulbs('hat.back', s.homeScore)}</div></div>
       <details id="notebook"><summary>${t('hat.book')}</summary>
         <div class="take-score">${stats.map(([k, n]) => '<span>' + t('hat.' + k) + '<b>' + n + '</b></span>').join('')}</div>
         <b>${t('hat.shots')} · ${t('hat.kept')}</b>
@@ -95,33 +95,4 @@ export function frontPage(s: Save, album: Album, again: () => void, ask: () => v
     ask,
     !!document.querySelector<HTMLDetailsElement>('#notebook')?.open
   );
-  // The newspaper and notebook share a spread on a landscape screen.
-  // Keep both in place when the notebook opens.
-  const details = document.querySelector<HTMLDetailsElement>('#notebook');
-  if (details && details.closest('.front-page')) {
-    // A mouse drag on paper also scrolls it on desktop. Touch, pen and
-    // trackpad keep their native scrolling and momentum.
-    let drag: { id: number; y: number; top: number } | undefined;
-    details.addEventListener('pointerdown', (e) => {
-      if (
-        e.pointerType !== 'mouse' ||
-        !details.open ||
-        e.button !== 0 ||
-        (e.target as Element).closest('summary,button')
-      )
-        return;
-      drag = { id: e.pointerId, y: e.clientY, top: details.scrollTop };
-      details.setPointerCapture(e.pointerId);
-    });
-    details.addEventListener('pointermove', (e) => {
-      if (drag?.id === e.pointerId) details.scrollTop = drag.top + drag.y - e.clientY;
-    });
-    details.addEventListener('lostpointercapture', () => {
-      drag = undefined;
-    });
-    details.ontoggle = () => {
-      if (!details.open) details.scrollTop = 0;
-      else if (!matchMedia('(min-aspect-ratio:6/5)').matches) details.scrollIntoView({ block: 'nearest' });
-    };
-  }
 }

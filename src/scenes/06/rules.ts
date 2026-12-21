@@ -586,7 +586,10 @@ export class Trick {
         }
         if (this.age >= 3.28) {
           if (this.returning) this.homeSet(true);
-          else this.ready();
+          else {
+            this.queued = false;
+            this.enter('reset');
+          }
         }
         break;
     }

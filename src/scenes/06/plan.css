@@ -13,8 +13,8 @@
 .hat-planner:not([hidden]) {
   position: fixed;
   inset: 0;
-  padding-top: var(--hat-edge);
-  padding-bottom: max(0px, calc(var(--hat-edge) - var(--hat-bar)));
+  padding-top: var(--table-edge);
+  padding-bottom: max(0px, calc(var(--table-edge) - var(--table-bar)));
   z-index: 4;
   display: grid;
   place-items: center;

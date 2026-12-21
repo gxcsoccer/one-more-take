@@ -1,24 +1,41 @@
-// Three reels on the film set. Drive only the controls visible to a
-// player. Slow renderers wait on the clamped film clock, never wall time.
+// Play both languages through the seven pictures, using the visible controls.
+// In CI, stepFilm advances 1/30 s per simulation tick during waits and checks
+// each tick, skipping intermediate paints. Run without CI or OMT_HAT_CLOCK
+// to check real-time pacing and the animation between those pictures.
 import assert from 'node:assert/strict';
 import { filmWait, gameWait } from './game-time.mjs';
 
-export async function hat({ page, root, shot, phase, omt }) {
+export async function hat(context) {
+  for (const language of ['en', 'zh-CN']) await shoot(context, language);
+}
+
+async function shoot({ page, root, shot, phase, omt }, language) {
   const sampled = !!process.env.CI || process.env.OMT_HAT_CLOCK === '1';
   const wait = sampled ? filmWait(page) : gameWait(page);
   const frame = async (name) => {
     if (sampled) {
       console.log('Hat:', name, Math.round(await omt('o.seconds')), 'game seconds');
-      if (!['hat-crown', 'hat-return', 'hat-plan', 'hat-paper'].includes(name)) return;
       await page.evaluate(() => new Promise(requestAnimationFrame));
     }
-    await shot(name);
+    await shot(language === 'en' ? name : name.replace('hat-', 'hat-zh-'));
   };
   const mode = (m) => wait((v) => window.__omt.stage.mode === v, m);
   const leg = (m) => wait((v) => window.__omt.stage.leg === v, m);
   const after = async (delta) => wait((t) => window.__omt.seconds >= t, (await omt('o.seconds')) + delta);
-  const ready = () =>
-    page.waitForFunction(() => window.__omt?.id === 'hat' && window.__omt.ready, null, { timeout: 90000 });
+  const ready = async () => {
+    await page.waitForFunction(
+      () =>
+        window.__omt?.id === 'hat' &&
+        window.__omt.ready &&
+        getComputedStyle(document.body, '::before').visibility === 'hidden',
+      null,
+      { timeout: 90000 }
+    );
+    assert.equal(await page.getAttribute('html', 'lang'), language);
+    assert.equal(await omt('o.phase'), 'intro');
+    assert.equal(await page.locator('#modal #restart').isVisible(), !!(await omt('o.saved')));
+    await page.locator('#modal #go').tap();
+  };
   const tap = async (where) => {
     const p = await omt('o.grips.' + where);
     await page.touchscreen.tap(p.x, p.y);
@@ -47,6 +64,8 @@ export async function hat({ page, root, shot, phase, omt }) {
     await apply(2, 1, () => window.__omt.stage.mode === 'cross');
   };
   await page.goto(root);
+  await page.locator('.slate-card[data-scene="hat"]').waitFor();
+  if ((await page.getAttribute('html', 'lang')) !== language) await page.locator('#btn-lang').tap();
   const previous = () =>
     page.evaluate(() =>
       Object.keys(localStorage)
@@ -84,6 +103,19 @@ export async function hat({ page, root, shot, phase, omt }) {
   await after(0.63);
   assert.equal(await omt('o.pose.point'), 0);
   assert.equal(await omt('o.grips.slate'), false);
+  // Interrupt a real take after the bridge freezes. The saved slate must
+  // neither start by itself nor keep solved props.
+  await apply(3, -1, () => window.__omt.pose.s.ice === 1);
+  const run = await omt('o.saved.run');
+  await page.reload();
+  await ready();
+  await mode('ready');
+  await after(1.55);
+  assert.equal(await omt('o.saved.run'), run);
+  assert.equal(await omt('o.stage.remaining'), 60);
+  assert.equal(await omt('o.pose.s.ice'), 0);
+  await tap('clap');
+  await mode('take');
   await solve();
   await mode('bow');
   await wait(() => window.__omt.pose.sink > 0.98);
@@ -115,6 +147,17 @@ export async function hat({ page, root, shot, phase, omt }) {
     await apply(2, -1, () => window.__omt.stage.leg === 'home');
     await wait(() => window.__omt.stage.arrow);
     assert.equal(await omt('o.pose.bow'), 1);
+    if (!slipped) {
+      // Precisely between the clapper release and the next paint. This
+      // used to leave a live plan attached to a homeTake checkpoint.
+      await page.evaluate(() => {
+        window.addEventListener(
+          'pointerup',
+          () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })),
+          { once: true }
+        );
+      });
+    }
     await next();
   }
   await returnHome(true);
@@ -125,6 +168,10 @@ export async function hat({ page, root, shot, phase, omt }) {
   await after(1.12);
   assert(await omt('o.stage.running && !o.pose.point'));
   await returnHome();
+  assert.equal(await omt('o.paused'), true);
+  assert.equal(await omt('o.saved.reel'), 'plan');
+  assert.equal(await omt('o.stats.done'), 2);
+  await page.locator('.shoot-resume').tap();
   await mode('plan');
   assert((await omt('o.stage.homeScore')) > 0);
   const stamp = async (part, dir) => {
@@ -132,6 +179,12 @@ export async function hat({ page, root, shot, phase, omt }) {
     await page.locator('.hat-subject[data-part="' + part + '"]').tap();
   };
   await stamp(2, 1);
+  await page.reload();
+  await ready();
+  await mode('plan');
+  assert.deepEqual(await omt('o.saved.plan.map(m=>m.part)'), [2]);
+  assert.equal(await omt('o.saved.run'), run);
+  assert.equal(await omt("o.log.filter(e=>e.kind==='got-shot' && e.shot==='return').length"), 1);
   await stamp(3, -1);
   await stamp(1, 1);
   assert.equal(await page.locator('.hat-roll').getAttribute('data-incomplete'), 'true');
@@ -241,6 +294,8 @@ export async function hat({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await previous(), books);
   console.log(
-    'Hat passed. Manual claps, two timed takes, separate key and basin, two-leg prediction retake, three interviews, notebook and replay.'
+    'Hat passed',
+    language,
+    'Manual claps, interrupted take, same-frame pause, plan reload, retake, press, notebook and replay.'
   );
 }

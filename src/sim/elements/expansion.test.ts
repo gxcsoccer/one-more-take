@@ -4,7 +4,7 @@ import { expanded, column, pressure } from './expansion';
 
 describe('Stored heat and expansion', () => {
   it('holds at zero and one hundred when heating and cooling the same half-cell', () => {
-    const f = new Field(1, 1);
+    const f = new Field(1);
     f.put(0, M.Ice, -4, 0.5);
     const change = (q: number, m: Material, t: number) => {
       f.heat(0, 0.5 * q);
@@ -26,7 +26,7 @@ describe('Stored heat and expansion', () => {
     expect(expanded(20, 0.08, 150)).toBe(1);
     expect(expanded(170, 0.08, 150)).toBeCloseTo(1.08);
     expect(column(20, 15, 3, 200, 80)).toBeCloseTo(15.5);
-    const f = new Field(1, 1, M.Air);
+    const f = new Field(1, M.Air);
     const p = pressure(f, 0);
     expect(p).toBeCloseTo(1);
     f.put(0, M.Air, 20, 2);

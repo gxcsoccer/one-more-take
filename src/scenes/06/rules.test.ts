@@ -450,11 +450,14 @@ describe('The clapper and the take', () => {
     pass(g, 0.66);
     expect(g.mode).toBe('miss');
     expect(g.unlocked).toBeDefined();
-    pass(g, 3);
+    pass(g, 3.6);
+    expect(g.mode).toBe('reset');
+    expect(new Show().draw(g, 1 / 60, () => false).fan).toBeGreaterThan(0);
+    pass(g, 3.5);
     expect(g.mode).toBe('ready');
-    expect(g.unlocked).toBeDefined();
+    expect(g.unlocked).toBeUndefined();
   });
-  it('pulls the curtain, preserves the mechanical catch and waits for a fresh tap', () => {
+  it('runs the fan, resets the catch and waits for a fresh tap', () => {
     const g = ready();
     g.roll();
     finger(g, 4, -1, 1.7);
@@ -469,7 +472,10 @@ describe('The clapper and the take', () => {
     expect(g.mode).toBe('ready');
     expect(g.remaining).toBe(takeDuration);
     expect(g.misses).toBe(1);
-    expect(g.unlocked).toBeDefined();
+    expect(g.unlocked).toBeUndefined();
+    expect(g.rang).toBeUndefined();
+    expect(g.s.ice).toBe(0);
+    expect(g.s.ring).toBeCloseTo(20);
     g.roll();
     finger(g, 4, -1, 1.58);
     finger(g, 3, -1, 4.7);

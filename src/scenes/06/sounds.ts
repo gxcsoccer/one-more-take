@@ -3,33 +3,7 @@ import type { Beat } from './rules';
 
 export function soundtrack(enabled: () => boolean) {
   const bus = audioBus();
-  let ctx: AudioContext | undefined;
-  function unlock() {
-    if (!enabled() || !window.AudioContext) return;
-    try {
-      ctx ??= new AudioContext();
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-    } catch {
-      // A device without Web Audio can still play the scene.
-    }
-  }
-  for (const key of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(key, unlock, { capture: true });
-  // Short, different attacks let a player count detents by ear.
-  function tone(hz: number, end: number, length: number, volume = 0.05, delay = 0, shape: OscillatorType = 'sine') {
-    if (!ctx || ctx.state === 'closed' || !enabled()) return;
-    const o = ctx.createOscillator(),
-      gain = ctx.createGain(),
-      at = ctx.currentTime + delay;
-    o.type = shape;
-    o.frequency.setValueAtTime(hz, at);
-    o.frequency.exponentialRampToValueAtTime(end, at + length);
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(volume, at + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    o.connect(gain).connect(ctx.destination);
-    o.start(at);
-    o.stop(at + length + 0.02);
-  }
+  const { tone } = bus;
   function play(event: Beat, power = 1) {
     if (!enabled()) return;
     const up = power > 0;
@@ -94,8 +68,6 @@ export function soundtrack(enabled: () => boolean) {
   }
   function mute() {
     bus.mute(!enabled());
-    if (ctx && !enabled() && ctx.state === 'running') void ctx.suspend().catch(() => {});
-    if (enabled()) unlock();
   }
   return { play, mute, pluck: (dir: number) => tone(dir === 1 ? 432 : 760, dir === 1 ? 875 : 403, 0.18, 0.044) };
 }

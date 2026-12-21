@@ -123,7 +123,6 @@ export class Hands {
     }
     if (hit === 'slate' && this.game.mode === 'ready') {
       h.spent = true;
-      this.show.roll();
       this.game.roll();
       return;
     }

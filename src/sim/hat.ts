@@ -23,7 +23,7 @@ const reservoir = liquidLimit + boiling * 0.56;
 export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample';
 
 export class Machine {
-  private field = new Field(parts.length, 1);
+  private field = new Field(parts.length);
   private accumulator = 0;
   private readonly strokes = parts.map(() => 0);
   private readonly pulse = parts.map(() => 0);
@@ -90,6 +90,9 @@ export class Machine {
       if (i === 3) {
         const d = this.pulse[i];
         if (d > 0) this.sheet = false;
+        // Unlike the immersed props, the tray has a constant-power heater
+        // and cooler. Its effective heat capacity stays fixed as water boils
+        // away. The gauge tracks the water loss separately.
         // With a gentle flame the interview loses 30 of its 130 mL
         // in a minute. The ice jacket has its own smaller heater.
         const flow =

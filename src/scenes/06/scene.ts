@@ -12,6 +12,7 @@ import { Show } from './show';
 import { effects } from './hud';
 import { soundtrack } from './sounds';
 
+import { opening } from '../../kit/cards';
 import { Album } from '../../kit/album';
 import { pressRound } from '../../kit/quiz';
 import { bank, rounds } from './questions';
@@ -30,7 +31,10 @@ const hud = playHud(waves, 3, pause, start);
 const fx = effects($('hud'));
 const canvas = stage.renderer.domElement;
 
-let game: Trick, show: Show, hands: Hands, s: Save;
+let game = new Trick(music.play);
+let show = new Show();
+let hands = new Hands(game, show, music);
+let s = fresh(0);
 let shown: Trick['mode'], leg: Trick['journey']['leg'];
 let clock = 0;
 let crossing: Record<string, number> = {},
@@ -46,8 +50,7 @@ const plan = planner(music, checkpoint, () => {
   run.submit();
   s.stats.shots++;
   evidence('plan', 'take', { marks: JSON.stringify(game.board.marks), attempt: game.takes });
-  checkpoint();
-  label();
+  transition();
 });
 function checkpoint() {
   save(s, game);
@@ -70,8 +73,13 @@ function pause(on: boolean) {
   label();
 }
 function label() {
-  shown = game.mode;
   hud.label();
+  if (run.phase === 'intro') {
+    const saved = book.checkpoint;
+    hud.update(false, false, 0, 0, '');
+    opening(id, saved, saved ? done(saved) : 0, waves.length, start);
+    return;
+  }
   const rolling =
     game.final &&
     (game.playing ||
@@ -80,7 +88,7 @@ function label() {
       game.celebrating ||
       game.running ||
       (game.mode === 'return' && game.wave === 3));
-  document.body.classList.toggle('hat-take', rolling);
+  document.body.classList.toggle('filming', rolling);
   const caption = game.toy
     ? 'hat.name'
     : game.mode === 'flop'
@@ -147,6 +155,7 @@ function start(saved?: Save) {
   show = new Show();
   hands = new Hands(game, show, music);
   if (saved) restore(s, game);
+  shown = game.mode;
   leg = game.journey.leg;
   run.open(game.wave - 1, 0);
   if (!saved && book.checkpoint) checkpoint();
@@ -154,11 +163,18 @@ function start(saved?: Save) {
   if (game.mode === 'press') ask(s.stats.asked);
   else label();
 }
+// A pointer can change the reel before another paint. Commit at the input
+// boundary too. Redrawing labels (pause, language, visibility) has no say
+// in which transition is pending.
 function transition() {
+  if (!run.playing || (shown === game.mode && (!game.returning || leg === game.journey.leg))) return;
+  const before = shown;
   const mode = game.mode;
+  shown = mode;
+  leg = game.journey.leg;
   if (mode === 'clear') s.reel = 'rehearsal';
   if (mode === 'ready') s.reel = game.wave === 2 ? 'homeTake' : 'take';
-  if (game.running && shown === 'ready') {
+  if (game.running && before === 'ready') {
     show.roll();
     s.stats.shots++;
     const shot = game.wave === 2 ? 'return' : 'cross';
@@ -169,7 +185,7 @@ function transition() {
     const { ring, ball, liquid, gas, ice } = game.s;
     crossing = { ring, ball, liquid, gas, ice };
   }
-  if (mode === 'change' && game.wave === 2 && shown === 'bow') {
+  if (mode === 'change' && game.wave === 2 && before === 'bow') {
     s.reel = 'return';
     run.open(1, 0);
     if (book.forRun(s.run).filter((e) => e.shot === 'cross' && e.kind === 'take').length === 1) s.stats.first++;
@@ -181,7 +197,7 @@ function transition() {
     if (game.journey.leg === 'home') boiler = { ...boiler, gas: game.s.gas, seconds: game.remaining };
   }
   if (mode === 'plan') {
-    if (shown === 'return') {
+    if (before === 'return') {
       s.reel = 'plan';
       evidence('return', 'got-shot', { ...boiler, bulbs: game.homeScore });
       if (book.forRun(s.run).filter((e) => e.shot === 'return' && e.kind === 'take').length === 1) s.stats.first++;
@@ -195,26 +211,29 @@ function transition() {
     ask(0);
     return;
   }
-  leg = game.journey.leg;
   checkpoint();
   label();
 }
 
-document.body.classList.add('hat');
+document.body.classList.add('hat', 'tabletop');
 chrome(prefs, 'hat.name', label);
-start(book.checkpoint ?? undefined);
+label();
 $('btn-sound').addEventListener('click', music.mute);
 canvas.addEventListener('pointerdown', (e) => {
   if (run.paused || e.button !== 0 || !run.playing || (game.wave === 3 && !game.arrow)) return;
   canvas.setPointerCapture(e.pointerId);
   hands.down(e.pointerId, { x: e.clientX, y: e.clientY }, production.points());
   run.move();
+  transition();
 });
 canvas.addEventListener('pointermove', (e) => {
   if (hands.active.has(e.pointerId)) hands.move(e.pointerId, { x: e.clientX, y: e.clientY }, production.points());
 });
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-  canvas.addEventListener(event, (e) => hands.up(e.pointerId, event !== 'pointerup'));
+  canvas.addEventListener(event, (e) => {
+    hands.up(e.pointerId, event !== 'pointerup');
+    transition();
+  });
 // The clapper advances on pointerup. When the next sheet is already
 // under that finger, a touch-generated click would stamp the drawing or
 // answer a reporter. Only consume the tail of a touch begun on this canvas.
@@ -241,7 +260,7 @@ function advance(dt: number) {
     s.stats.time += dt;
     hands.tick();
     game.step(dt, hands.held);
-    if (shown !== game.mode || (game.returning && leg !== game.journey.leg)) transition();
+    transition();
     plan.step();
   }
   if (run.phase === 'quiz') {
@@ -262,8 +281,6 @@ function frame(now: number) {
     else fx.clear();
     if (!unveiled) {
       unveiled = true;
-      document.documentElement.classList.add('hat-up');
-      setTimeout(() => document.documentElement.classList.remove('hat-opening', 'hat-up'), 1100);
       stage.art.ready = true;
     }
   }
