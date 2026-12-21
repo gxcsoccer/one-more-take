@@ -13,7 +13,7 @@
 两张主画面共用机位。世界坐标用 cm，旋转用弧度。按 [Stage.reframe](../../src/kit/stage.ts) 平移取景框，保持相机朝 −Z，旋转归零，跳过 `lookAt`。
 
 - 相机 (28, 96, 238)，`centreX = 0`，`centreY = 6.58`，近远面 100 / 1200，zoom 1，开图层 0–3。取 `h = max(62.4, 83.2 / aspect)`，`w = h * aspect`。1448 × 1086 下垂直视场角 14.93691°，`setViewOffset(w, h, -28, 89.42, w, h)`。
-- `soundstage` 的 X = 2，隐藏 `ExitAlcove`。地面 #c39a75，粗糙度 0.38。
+- `blackout-stage` 的 X = 2，隐藏 `ExitAlcove`。地面 #c39a75，粗糙度 0.38。
 
 浴缸放 (9.21345, 0, 22)，三盏灯的灯箱放 (27.07953, 26.741, 14)。读数表 `Hub` 与 `GaugeMount` 重合，毛巾 `RimContact` 与 `TowelHook` 重合。
 

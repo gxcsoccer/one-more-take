@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 export async function bath({ page, root, shot, phase, omt, drag }) {
   const game = gameWait(page);
-  const earlier = () => page.evaluate(() => ['stunt', 'ice', 'mail']
+  const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'bath' && window.__omt.ready);
   const reload = async () => { await page.reload(); await ready(); await page.click('#go'); };
