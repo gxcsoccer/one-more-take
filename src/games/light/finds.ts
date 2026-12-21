@@ -11,6 +11,8 @@ import { pairOutline } from './pair';
 
 function location(p: Trial | Sight) {
   if (p instanceof Sight) return p.room.flower ?? p.targets.find((q) => q.kind === 'vessel');
+  if (p.stage.axis === 'slide') return source(p.frame.lamp);
+  if (p.stage.axis === 'distance') return p.active ? at(p.frame.screen) : at(p.frame.pieces[0].d, 0, 72);
   if (p.stage.axis === 'pair') return { x: 512, y: 200 };
   const part = p.shadows[p.pane].shadow;
   return at(
@@ -29,7 +31,7 @@ function sample(game: Trial | Sight, i: number, art: Art) {
   return (c: Brush) => {
     c.fillStyle = '#102b46f7';
     c.fillRect(-3000, -3200, 7000, 7600);
-    if (ctl instanceof Control) projector(c, art, ctl.game, ctl);
+    if (ctl instanceof Control) projector(c, art, ctl.game, ctl, true);
     ctl.draw(c, art);
     c.setLineDash([10, 8]);
     const mint = '#adffed';
@@ -38,10 +40,10 @@ function sample(game: Trial | Sight, i: number, art: Art) {
       else {
         for (const cast of p.shadows)
           stroke(c, path(cast.shadow.map((q) => at(p.frame.screen, q.x, Math.max(0, q.y)))), mint, 4);
-        if (['slide', 'rise', 'lamp'].includes(p.stage.axis)) {
+        if (p.stage.axis === 'rise' || p.stage.axis === 'lamp') {
           const l = source(p.frame.lamp);
           arc(c, l.x, l.y, 49, mint, 4);
-        } else {
+        } else if (p.stage.axis !== 'slide') {
           p.shadows.forEach((s, j) =>
             stroke(c, path(s.shape.map((q) => at(p.frame.pieces[j].d, q.x, q.y))), mint, 3.6)
           );
@@ -54,8 +56,10 @@ function sample(game: Trial | Sight, i: number, art: Art) {
         }
       }
     } else {
-      const focus = p.room.flower ? (i ? p.room.lamp : p.handle('shield')) : p.handle('gate');
-      arc(c, focus.x, focus.y, 54, mint, 4);
+      for (const tool of p.stage.tools) {
+        const focus = p.handle(tool);
+        arc(c, focus.x, focus.y, 54, mint, 4);
+      }
       const q = location(p)!;
       arc(c, q.x, q.y, 61, mint, 4);
     }
@@ -68,7 +72,7 @@ function sample(game: Trial | Sight, i: number, art: Art) {
 }
 
 export function finds(game: Trial | Sight, art: Art): WorldFind[] {
-  return game.comparison.map((symbol, i) => ({
+  const all: WorldFind[] = game.comparison.map((symbol, i) => ({
     id: symbol,
     found: game.observed[i],
     progress: game.dwell[i] * 2,
@@ -79,4 +83,5 @@ export function finds(game: Trial | Sight, art: Art): WorldFind[] {
     onPreview: () => sample(game, i, art),
     mark: game.observed[i] ? location(game) : undefined,
   }));
+  return game instanceof Sight && !game.result ? all.filter((_, i) => game.stage.examples[i]) : all;
 }

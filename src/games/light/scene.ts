@@ -112,10 +112,6 @@ worldScene('light', levels.length, dt, async (initial, choose) => {
       const p = control.game;
       const { held, result } = p;
       if (!result) control.tick();
-      if (control instanceof Control && p.next > 0 && p.next <= dt + 1e-8 && !pressed) {
-        const a = control.game;
-        control.prior = a.stage.second || a.material ? [control.handle(0), control.handle(1)] : [control.handle(0)];
-      }
       p.tick(pressed);
       if (p.foundAt.includes(p.age)) cue('wake', 1.62);
       if (result) return;
@@ -142,6 +138,7 @@ worldScene('light', levels.length, dt, async (initial, choose) => {
       hud.draw(c, v, {
         icon: (ctx, i) => icon(ctx, p, i),
         finds: finds(p, art),
+        locked: p.asking || p.locked,
         result: p.result && {
           margin: {
             drawItem: (ctx) => predictions(ctx, p),

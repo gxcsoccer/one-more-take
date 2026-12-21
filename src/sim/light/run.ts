@@ -62,7 +62,7 @@ export abstract class Run<T> {
   next = 0;
   setup = 0;
   started = false;
-  actedAt = -100;
+  answeredAt?: number;
   picked?: number;
   result?: Outcome;
   readonly guesses: (boolean | undefined)[] = [];
@@ -96,6 +96,9 @@ export abstract class Run<T> {
   get compared() {
     return this.observed.every(Boolean);
   }
+  // Sight asks about the original picture. In an experiment the answer
+  // comes later, when the predicted change can actually be seen.
+  abstract get demonstrated(): boolean;
   abstract get prediction(): Prediction;
   abstract get matched(): boolean;
   protected abstract samples(): boolean[];
@@ -105,18 +108,23 @@ export abstract class Run<T> {
   predict(i: number) {
     if (!this.asking || !this.prediction.choices[i]) return;
     this.picked = i;
+    this.answer();
     this.armed = this.samples().map((v) => !v);
     this.idle = 0;
   }
   begin() {
     if (this.locked || this.asking) return false;
-    if (!this.started) {
-      this.actedAt = this.age;
-      this.guesses[this.index] = this.picked === this.prediction.key;
-    }
     this.started = true;
     this.idle = 0;
     return true;
+  }
+  private answer() {
+    if (this.picked === undefined || this.answeredAt !== undefined) return;
+    // Fast taps may pass through a material before its fade completes.
+    // Credit the original choice on a solution even if its tick stays hidden.
+    if (!this.demonstrated && !(this.started && this.matched)) return;
+    this.answeredAt = this.age;
+    this.guesses[this.index] = this.picked === this.prediction.key;
   }
   protected found(i: number) {
     if (this.observed[i]) return;
@@ -134,6 +142,7 @@ export abstract class Run<T> {
     });
   }
   protected check() {
+    this.answer();
     if (!this.matched) this.held = 0;
   }
   private advance() {
@@ -149,7 +158,7 @@ export abstract class Run<T> {
     this.index++;
     this.picked = undefined;
     this.started = false;
-    this.actedAt = -100;
+    this.answeredAt = undefined;
     this.lit = this.held = this.idle = 0;
     this.dwell.fill(0);
     this.setup = transition;
@@ -165,7 +174,7 @@ export abstract class Run<T> {
       return;
     }
     if (this.setup) {
-      if (!pressed) this.setup = Math.max(0, this.setup - dt);
+      this.setup = Math.max(0, this.setup - dt);
       if (this.setup < 1e-8) this.setup = 0;
       this.arrange(this.phase);
       return;
@@ -174,6 +183,7 @@ export abstract class Run<T> {
 
     if (this.asking) return;
     this.step();
+    this.answer();
     if (!this.compared) this.observe();
     if (!this.started) return;
     const ok = this.matched;

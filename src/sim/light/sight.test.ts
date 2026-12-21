@@ -26,7 +26,7 @@ describe('straight light paths to the eye', () => {
   it('does not need the lamp to see an emitter. Either broken leg obscures the vase', () => {
     const p = new Sight(sightLevels[0]);
     expect(p.state.paths.map((q) => q.seen)).toEqual([true, false, false]);
-    expect(p.prediction).toMatchObject({ cause: 'vessel', key: 0 });
+    expect(p.prediction).toMatchObject({ cause: 'sphere', key: 0 });
     expect(p.state.lampStop).toBeDefined();
     p.predict(0);
     p.begin();
@@ -45,6 +45,21 @@ describe('straight light paths to the eye', () => {
     p.move('lamp', p.stage.start.lamp);
     expect(p.fade[1]).toBe(0);
     expect(p.state.paths[0].seen).toBe(true);
+  });
+  it('asks both about a dark object in line and a lit object hidden from the eye', () => {
+    const [dark, blocked] = sightLevels[0].stages.map((stage) =>
+      lineOfSight(stage.start, stage.targets.find((q) => q.kind === stage.ask)!)
+    );
+    expect(dark).toMatchObject({ lit: false, reflected: undefined });
+    expect(blocked.lit).toBe(true);
+    expect(blocked.reflected).toBeDefined();
+  });
+  it('does not send a ray into the eye from the back of a torch', () => {
+    const r = sightLevels[0].stages[1].start;
+    expect(inspect(r, []).lampSeen).toBe(true);
+    const rear = inspect({ ...r, eye: { x: r.lamp.x - 100, y: r.lamp.y } }, []);
+    expect(rear.lampStop).toBeUndefined();
+    expect(rear.lampSeen).toBe(false);
   });
   it('uses the same solid wall for the light pool and both sight lines', () => {
     for (const level of sightLevels)
@@ -169,6 +184,26 @@ describe('straight light paths to the eye', () => {
         for (let x = left; x <= right; x++) expect(valid(x, bottom) || valid(x, top)).toBe(false);
         for (let y = bottom; y <= top; y++) expect(valid(left, y) || valid(right, y)).toBe(false);
       }
+  });
+  it('keeps both final shutter solutions wider than 60 tablet pixels, away from the stops', () => {
+    const stage = sightLevels[1].stages[2];
+    const p = new Sight({ ...sightLevels[1], stages: [stage] });
+    const [lo, hi] = shutterRange(p.room);
+    for (const [i, x, y] of [
+      [0, 425, 538],
+      [1, 478, 472],
+    ]) {
+      p.move('lamp', { x, y });
+      const valid: number[] = [];
+      for (let k = lo; k <= hi; k++) {
+        p.move('shield', { x: 870, y: k + p.room.shield!.h / 2 });
+        if (p.state.safe && p.state.all && p.state.byLamp === Boolean(i)) valid.push(k);
+      }
+      expect(valid[0]).toBeGreaterThan(lo);
+      expect(valid.at(-1)).toBeLessThan(hi);
+      expect(valid.at(-1)! - valid[0] + 1).toEqual(valid.length);
+      expect(((valid.length - 1) * 702) / 844).toBeGreaterThanOrEqual(60);
+    }
   });
   it('distinguishes the two successful ways of keeping the flower in shade', () => {
     const p = new Sight({ ...sightLevels[1], stages: sightLevels[1].stages.slice(1) });

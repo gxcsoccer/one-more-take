@@ -25,14 +25,15 @@ function token(c: Brush, s: Symbol, x: number, y: number, k: number, ink: string
 
 export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: number) {
   if (p.locked) return;
-  const since = p.age - p.actedAt;
-  if (p.started && since > 1.22) return;
+  const revealed = p.answeredAt !== undefined;
+  const since = p.age - (p.answeredAt ?? p.age);
+  if (revealed && (since > 1.22 || !p.demonstrated)) return;
   c.save();
   c.lineCap = c.lineJoin = 'round';
   const mint = '#9df8df',
     cream = '#fff1bd',
     coral = '#ff9980';
-  if (p.started) c.globalAlpha *= Math.min(1, (1.22 - since) / 0.22);
+  if (revealed) c.globalAlpha *= Math.min(1, (1.22 - since) / 0.22);
   const hint = p.asking && (pulse < 0.75 || p.idle >= 6);
   if (hint) {
     const f = reduced.matches ? 0.5 : Math.sin(p.age * 6) ** 2;
@@ -73,8 +74,8 @@ export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: nu
       const a = place(n, i),
         chosen = p.picked === i,
         down = pressed === i;
-      const answer = p.started && i === key;
-      const tone = answer ? mint : chosen ? (p.started ? coral : '#ffde85') : cream;
+      const answer = revealed && i === key;
+      const tone = answer ? mint : chosen ? (revealed ? coral : '#ffde85') : cream;
       if (answer || chosen || down) glow(c, a.x, y, 94, answer ? '120,255,206' : '255,211,113', answer ? 0.8 : 0.39);
       const radius = down ? 43 : answer ? 53 : 49;
       dot(c, answer ? '#215753' : chosen ? '#153541' : '#0c2033e8', a.x, y, radius);
@@ -82,8 +83,20 @@ export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: nu
       if (!chosen && !answer) c.setLineDash([6, 6]);
       arc(c, a.x, y, radius, tone, answer ? 6 : chosen ? 4 : 2);
       c.restore();
-      token(c, s, a.x, y, down ? 1.7 : 2, tone);
-      if (answer || (chosen && p.started)) {
+      if (s === 'left' || s === 'right') {
+        // Each arrow belongs to the dark image on the screen.
+        c.save();
+        c.translate(a.x, y);
+        const screen = new Path2D();
+        screen.roundRect(-25, -30, 50, 34, 4);
+        c.fillStyle = '#ffedba';
+        c.fill(screen);
+        c.fillStyle = '#1f2b3b';
+        c.fill(new Path2D('M-9 4V-21L-5 -25H6L10 -21V4Z'));
+        token(c, s, 0, 21, 1.5, tone);
+        c.restore();
+      } else token(c, s, a.x, y, down ? 1.7 : 2, tone);
+      if (answer || (chosen && revealed)) {
         c.save();
         c.translate(a.x + 37, y + 29);
         dot(c, tone, 0, 0, 16);

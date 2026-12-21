@@ -1,4 +1,4 @@
-import { arc, dot, tau, type Brush } from '../../kit/sprites';
+import { arc, dot, glow, tau, type Brush } from '../../kit/sprites';
 import { flowerRadius, type Sight } from '../../sim/light/sight';
 import { ease } from '../../sim/light/optics';
 import { gradient, stroke } from './art';
@@ -13,9 +13,12 @@ export function flower(c: Brush, p: Sight) {
     shaded = p.state.safe;
   c.save();
   c.translate(q.x, q.y);
-  dot(c, shaded ? '#102338ee' : '#c09768dd', 0, 0, r + 13);
+  if (!shaded) glow(c, 0, 0, 96, '255,211,101', 0.74);
+  dot(c, shaded ? '#102338ee' : '#d59848ed', 0, 0, r + 13);
   arc(c, 0, 0, r + 7, shaded ? '#6ca497' : '#dc7862', 2);
-  arc(c, 0, 0, r + 7, '#9df3d6', 3.5, open);
+  arc(c, 0, 0, r + 7, '#74afa4', 3, open);
+  c.save();
+  if (shaded) c.globalAlpha *= 0.38;
   c.fillStyle = '#407c69';
   c.fill(new Path2D('M-2 21Q-32 32 -38 4Q-14 5 -2 21M1 17Q19 0 34 1Q31 25 1 17'));
   stroke(c, new Path2D('M0 33Q-2 20 2 3 M-22 14L0 25M0 20L23 9'), '#a5de96', 2);
@@ -45,7 +48,8 @@ export function flower(c: Brush, p: Sight) {
     for (let i = 0; i < 6; i++)
       dot(c, '#fff5bc', 4.7 * open * Math.cos((i * tau) / 6), 4.7 * open * Math.sin((i * tau) / 6) - 1, 1.6 * open);
   }
-  c.translate(38, 33);
+  c.restore();
+  c.translate(34, 33);
   dot(c, shaded ? '#15655d' : '#ac402b', 0, 0, 18);
   arc(c, 0, 0, 18, '#fff5d1', 2);
   stroke(c, new Path2D(shaded ? 'M-8 0L-2 6L8 -6' : 'M-6 -6L6 6M6 -6L-6 6'), '#fff6d3', 4);

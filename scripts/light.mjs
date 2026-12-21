@@ -133,7 +133,7 @@ await worldPlay(
     const track =
       (x, y = 639, w = 316) =>
       (t) => [x + w * t, y];
-    const lamp = track(132),
+    const lamp = (t) => [100 + 316 * t, 410.88 + 316 * 0.285 * t],
       along = track(60),
       lift = (t) => [179, 551 - 316 * t];
     const first = track(88),
@@ -168,19 +168,42 @@ await worldPlay(
     await start(1);
     assert.equal(await page.locator('nav button').count(), 8);
     assert.equal((await book()).length, 0);
-    // A comparison is a separate snapshot. No ghost can answer a question.
+    // The same tap must leave the scene unchanged while asking, then
+    // show a separate snapshot once the child has committed to a guess.
+    const patch = async (x, y, w, h) =>
+      page.locator('canvas').evaluate(
+        (c, [x, y, w, h]) => {
+          const ctx = c.getContext('2d'),
+            m = ctx.getTransform();
+          const data = ctx.getImageData(m.e + x * m.a, m.f + y * m.d, w * m.a, h * m.d).data;
+          let light = 0;
+          for (let i = 0; i < data.length; i += 4) light += data[i] + data[i + 1] + data[i + 2];
+          return (light * 4) / (3 * data.length);
+        },
+        [x, y, w, h]
+      );
+    const sample = () => patch(750, 289, 145, 187);
+    const asking = await sample();
     await page.touchscreen.tap(201, 34);
     await wait(480);
-    await shot('1-ghost');
+    assert(Math.abs((await sample()) - asking) < 3, 'The locked strip revealed a shadow');
+    await shot('1-locked-strip');
     await drag(lamp(0.712), lamp(0.326), '1-locked');
     await wait(2500);
     await shot('1-waits-for-guess');
-    await predict(1);
+    await predict(0);
+    const live = await sample();
+    await page.touchscreen.tap(201, 34);
+    await wait(480);
+    assert(Math.abs((await sample()) - live) > 8, 'The unlocked strip did not show a preview');
+    await shot('1-ghost');
+    await wait(1850);
     await drag(lamp(0.712), lamp(1), '1-rays');
     await wait(530);
-    await shot('1-answer');
+    await shot('1-opposite');
     await drag(lamp(1), lamp(0));
     await wait(560);
+    await shot('1-answer');
     await drag(lamp(0), lamp(0.326));
     await settle('1-hold');
     await predict(0);
@@ -204,7 +227,7 @@ await worldPlay(
     await shot('2-fixed-post');
     await drag(lift(0.2532), lift(0.7595), '2-raise');
     await settle();
-    await predict(1);
+    await predict(0);
     await drag(along(0.8312), along(0.4272));
     await settle();
     await finish(2);
@@ -213,23 +236,23 @@ await worldPlay(
     await tapAt(60, 514);
     await wait(210);
     await shot('3-fixed-lamp');
-    await drag(first(0.5095), first(1));
-    await drag(second(0.114), second(0));
+    await drag(first(0.5903), first(1));
+    await drag(second(0.025), second(0));
     await wait(600);
     await drag(first(1), first(0));
     await drag(second(0), second(1));
     await wait(600);
-    await drag(first(0), first(0.386), '3-post');
-    await drag(second(1), second(0.394), '3-wall');
+    await drag(first(0), first(0.4861), '3-post');
+    await drag(second(1), second(0.3365), '3-wall');
     await settle();
-    await predict(1);
-    await drag(second(0.665), second(0.274));
+    await predict(0);
+    await drag(second(0.95), second(0.2219));
     await settle();
     await predict(0);
     await wait(6710);
     await shot('3-idle');
-    await drag(first(0.12), first(0.797));
-    await drag(second(0.896), second(0.251));
+    await drag(first(0.132), first(0.8403));
+    await drag(second(0.7937), second(0.23));
     await settle();
     await finish(3);
     await start(4);
@@ -247,7 +270,12 @@ await worldPlay(
       }
       await tapAt(105 + 146 * key, 639);
       await wait(660);
-      await drag(turn(0), turn(position));
+      if (!j) {
+        await shot('4-still-on-edge');
+        await drag(turn(1), turn(0));
+        await wait(620);
+      }
+      await drag(turn(j ? 1 / 6 : 0), turn(position));
       await settle('4-' + tag);
     }
     await finish(4);
@@ -284,30 +312,34 @@ await worldPlay(
     await material(1);
     await settle('6-frost');
     await predict(2, 3);
-    await material(1, 2);
+    await material(0, 2);
+    await material(1);
     await settle();
+    const blank = await patch(740, 389, 135, 76);
+    await shot('6-hidden');
     await predict(0, 3);
+    assert(blank - (await patch(740, 389, 135, 76)) > 20, 'The screen must wait for the material prediction');
     await material(0);
     await material(1);
     await settle('6-glass-frost');
     await finish(6);
     await start(7);
     await predict(0);
-    await drag([265, 254], [462, 526], '7-lamp', false, 2200);
+    await drag([265, 390], [462, 526], '7-lamp', false, 2200);
     await settle('7-two-legs');
-    await predict(1);
+    await predict(0);
     await drag([525, 98], [445, 98]);
     await drag([445, 98], [535, 98]);
     await wait(600);
     await shot('7-blocked-reflection');
     await drag([535, 98], [593, 98]);
     await settle();
-    await predict(0);
-    await drag([163, 523], [390, 475]);
+    await predict(1);
+    await drag([300, 580], [390, 475]);
     await settle('7-again');
     await finish(7);
     await start(8);
-    await predict(0);
+    await predict(1);
     await drag([746, 447], [746, 605], '8-exposed', false, 3700);
     await settle('8-open');
     await predict(1);
@@ -317,7 +349,7 @@ await worldPlay(
     await predict(0);
     await drag([173, 540], [425, 538]);
     await grip(true);
-    await drag([693, 420], [693, 551], '8-last', false, 3670);
+    await drag([870, 400], [870, 527], '8-last', false, 3670);
     await wait(880);
     assert.equal((await book())[7], null, 'No record while the resting thumb is down');
     await grip(false);
@@ -349,20 +381,20 @@ await worldPlay(
     await dialog.locator('.go').tap();
     await dialog.locator('.language').tap();
     await shot('challenge-zh');
-    for (const key of ['灯光照到书上', '光沿直线传播', '变大', '透明玻璃']) {
+    for (const key of ['灯光照到书上', '物体挡住沿直线传播的光', '变大', '透明玻璃', '影子变高了', '一条细长的影子']) {
       const unanswered = await height();
       await answer(key);
       assert.equal(await height(), unanswered);
       await dialog.locator('.go').tap();
     }
-    assert.match(await dialog.locator('h2').textContent(), /4 \/ 5/);
+    assert.match(await dialog.locator('h2').textContent(), /6 \/ 7/);
     const note = '两盏灯会有几个影子？';
     await dialog.locator('textarea').fill(note);
     await shot('question');
     const saved = await answers();
     assert.equal(saved.note, note);
     assert.equal(saved.first['light-L1'], 1);
-    assert.equal(saved.solved.length, 5);
+    assert.equal(saved.solved.length, 7);
     await dialog.locator('.close').tap();
     await press('button[aria-label="Challenge"]');
     assert.equal(await dialog.locator('textarea').inputValue(), note);
@@ -385,7 +417,7 @@ await worldPlay(
     await wait(4600);
     // Three wrong predictions and no excursions to the stops still win.
     for (const [a, b, key] of [
-      [0.712, 0.326, 1],
+      [0.712, 0.326, 0],
       [0.326, 0.744, 1],
       [0.744, 0.256, 0],
     ]) {

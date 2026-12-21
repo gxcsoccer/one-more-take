@@ -55,7 +55,16 @@ export function theatre(c: Brush, art: Art, p: Trial) {
     contour(c, goals, p.matched ? '#9affdf' : '#fffbdc', 3.5);
   }
   c.restore();
-  if (p.held > 0) {
+  const cone = path([
+    { x: 155, y: 510 },
+    { x: 470, y: 391 },
+    { x: 735, y: 645 },
+  ]);
+  c.fillStyle = gradient(c, { x: 155, y: 510 }, { x: 735, y: 510 }, '#fff0a693', '#ffe08847', '#ffe18400');
+  c.fill(cone);
+  glow(c, 155, 510, 124, '255,198,97', 0.62);
+  art.draw(c, 'lamp', 155, 510, 0.8);
+  if (p.held > 0 && !p.result) {
     dot(c, '#142a40', 888, 200, 34);
     arc(c, 888, 200, 26, '#ffdf7b', 5, p.held);
   }

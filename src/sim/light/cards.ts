@@ -40,7 +40,7 @@ export const shapes = {
     [-36, 91],
   ],
 };
-export type Card = keyof typeof shapes;
+type Card = keyof typeof shapes;
 export function card(name: Card, d: number, z: number, scale: number, yaw?: number): Piece {
   return { sprite: 'cut-' + name, d, z, scale, outline: shapes[name], opacity: 0.99, yaw };
 }

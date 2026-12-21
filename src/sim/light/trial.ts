@@ -1,6 +1,6 @@
-import { selection, setMaterial, materialOf } from './cards';
+import { selection, setMaterial, materialOf, materials } from './cards';
 import { clamp, ease, expose, mask, match, project, shadowHeight, type Frame } from './optics';
-import { Run, tween, dt, type Plan, type Prediction, type Symbol } from './run';
+import { Run, tween, type Plan, type Prediction, type Symbol } from './run';
 import { railLength, radius, type Range } from './rail';
 export { dt, type Outcome } from './run';
 
@@ -45,8 +45,9 @@ export class Trial extends Run<Task> {
   private sample = mask();
   private goal = mask();
   pane = 0;
-  private materialsSeen = [new Set<number>(), new Set<number>()];
-  private waiting = [0, 0];
+  private changed = [false, false];
+  private overlapping = 0;
+  private initialHeight = 0;
   private fades = new Map<number, { from: number; to: number; at: number }>();
   constructor(level: Level) {
     super(level);
@@ -56,6 +57,7 @@ export class Trial extends Run<Task> {
     this.prepare();
   }
   private prepare() {
+    this.initialHeight = Math.round(shadowHeight(project(this.stage.start)[0]));
     expose(this.target, this.goal);
     this.refresh();
   }
@@ -79,7 +81,7 @@ export class Trial extends Run<Task> {
   }
   select(i: number) {
     if (this.stage.axis !== 'turn' || !selection[i]) return;
-    this.frame.pieces[0] = { ...selection[i], yaw: 0 };
+    this.frame.pieces[0] = { ...selection[i], yaw: this.frame.pieces[0].yaw };
     this.refresh();
   }
   cycle(i: number) {
@@ -88,7 +90,7 @@ export class Trial extends Run<Task> {
     const from = q.opacity;
     setMaterial(q, (materialOf(q) + 1) % 3);
     this.fades.set(i, { from, to: q.opacity, at: this.age });
-    this.waiting[i] = 0;
+    this.changed[i] = true;
     q.opacity = from;
     this.held = 0;
     this.refresh();
@@ -126,7 +128,12 @@ export class Trial extends Run<Task> {
   }
   refresh() {
     this.shadows = project(this.frame);
-    this.score = match(expose(this.shadows, this.sample), this.goal, this.material);
+    if (this.stage.axis === 'pair') {
+      // The paired scene needs only intersection. Reuse both masks on
+      // movement instead of rasterising the same still picture every tick.
+      const [a, b] = this.shadows;
+      this.overlapping = match(expose([a], this.sample), expose([b], this.goal));
+    } else this.score = match(expose(this.shadows, this.sample), this.goal, this.material);
     this.check();
   }
   move(t: number, i = 0) {
@@ -161,7 +168,7 @@ export class Trial extends Run<Task> {
     this.previous = this.frame;
     this.fades.clear();
     this.active = 0;
-    this.waiting.fill(0);
+    this.changed.fill(false);
     this.frame = structuredClone(this.stage.start);
     this.target = project(this.stage.goal);
     this.prepare();
@@ -204,43 +211,51 @@ export class Trial extends Run<Task> {
       key: ['lamp-right', 'card-left', 'screen-right'].includes(cause) ? 1 : 0,
     };
   }
-  private overlap() {
-    const [a, b] = this.shadows;
-    return match(expose([a], this.sample), expose([b]));
+  get demonstrated() {
+    if (!this.started) return false;
+    const { axis, ask, start } = this.stage;
+    switch (axis) {
+      case 'slide':
+        return (this.frame.lamp.z - start.lamp.z) * (ask === 'lamp-left' ? -1 : 1) >= 16;
+      case 'turn':
+        return this.cardIndex === this.prediction.key;
+      case 'pair':
+        return ask === 'pair-in' ? this.overlapping > 0.01 : this.overlapping === 0;
+      case 'material':
+        return this.frame.pieces.some(
+          (q, i) => this.changed[i] && !this.fades.has(i) && materials[materialOf(q)] === ask
+        );
+      default:
+        return (this.height - this.initialHeight) * (this.prediction.key ? 1 : -1) >= 6;
+    }
   }
   protected samples() {
-    if (this.material) return [false, false, false];
+    if (this.material)
+      return materials.map((_, k) => {
+        const pane = this.frame.pieces.findIndex(
+          (q, i) => this.changed[i] && !this.fades.has(i) && materialOf(q) === k
+        );
+        if (pane < 0) return false;
+        if (!this.observed[k]) this.pane = pane;
+        return true;
+      });
     const u = this.position();
     switch (this.stage.axis) {
       case 'rise':
         return [u > 0.92, u < 0.08];
-      case 'distance':
-        return [u - this.position(1) > 0.78, this.position(1) - u > 0.78];
+      case 'distance': {
+        const gap = u - this.position(1);
+        const initial = this.position(0, this.stage.start) - this.position(1, this.stage.start);
+        // A near-end starting pose still needs a visible change of scale.
+        const moved = Math.abs(gap - initial) >= 0.12;
+        return [moved && gap > 0.78, moved && gap < -0.78];
+      }
       case 'pair': {
-        const k = this.overlap();
+        const k = this.overlapping;
         return [k === 0 && Math.abs(this.position(1) - u) > 0.78, k > 0.01];
       }
       default:
         return [u < 0.08, u > 0.92];
-    }
-  }
-  protected observe() {
-    if (!this.material) {
-      super.observe();
-      return;
-    }
-    // Track each independently, including the surface the player saw
-    // before the first swap. The prediction tap starts this observation.
-    for (let i = 0; i < 2; i++) {
-      this.waiting[i] = this.fades.has(i) ? 0 : this.waiting[i] + dt;
-      if (this.waiting[i] + 1e-8 >= 0.5) this.materialsSeen[i].add(materialOf(this.frame.pieces[i]));
-    }
-    // The strip can switch to the other pane only if it has also
-    // demonstrated every effect already recorded on the first.
-    for (const [i, seen] of this.materialsSeen.entries()) {
-      if (!this.observed.every((v, k) => !v || seen.has(k))) continue;
-      if (seen.size > this.observed.filter(Boolean).length) this.pane = i;
-      for (const k of seen) this.found(k);
     }
   }
   protected step() {

@@ -7,7 +7,7 @@ export interface Rect extends Point {
   h: number;
 }
 export type Tool = 'lamp' | 'gate' | 'shield';
-export interface Room {
+interface Room {
   lamp: Point;
   eye: Point;
   gate: Point & { scale: number };
@@ -23,6 +23,7 @@ export interface Subject extends Point {
 export interface Route {
   ask: 'vessel' | 'sphere';
   tools: Tool[];
+  examples: (Partial<Record<Tool, Point>> | null)[];
   start: Room;
   targets: Subject[];
 }
@@ -94,7 +95,7 @@ export function lineOfSight(r: Room, q: Subject, blocks = walls(r), pad = 0) {
 
 // The visible region changes only at a corner or the two beam limits.
 // Cast just to either side of each corner to keep the jambs sharp.
-export function lightPolygon(r: Room, blocks = walls(r)) {
+function lightPolygon(r: Room, blocks = walls(r)) {
   const l = r.lamp,
     left = angle(r) - half(r),
     right = angle(r) + half(r),
@@ -145,19 +146,23 @@ export function inspect(r: Room, targets: Subject[]) {
     (!r.flower || !touches(r.flower, flowerRadius + 5, beam));
   // The visible face of the floor lamp is itself luminous. Its line is
   // independent of which of the subjects are required for this stage.
-  const lampStop = stop(r.lamp, r.eye, blocks);
+  const facesEye = inBeam(r.lamp, polar(r.lamp, angle(r)), r.eye, Math.PI / 2);
+  const lampStop = facesEye ? stop(r.lamp, r.eye, blocks) : undefined;
+  const lampSeen = facesEye && !lampStop;
   const flowerStop = r.flower ? stop(r.flower, r.eye, blocks) : undefined;
   const flowerSeen = !!r.flower && !safe && !flowerStop;
   const byLamp = r.flower && safe ? !touches(r.flower, flowerRadius, lightPolygon({ ...r, shield: undefined })) : false;
-  return { beam, paths, safe, all, clear, lampStop, flowerStop, flowerSeen, byLamp };
+  return { beam, paths, safe, all, clear, lampSeen, lampStop, flowerStop, flowerSeen, byLamp };
 }
 
 // The board and pointer limits use the same end stops.
 export const gateRange = [345, 745] as const;
-export const shutterRange = (r: Room) => (r.opening ? ([298, 620] as const) : ([211, 611] as const));
+export const shutterRange = (r: Room) => (r.opening ? ([214, 590] as const) : ([211, 611] as const));
 
 export function lampBounds(r: Room): Bounds {
-  return { left: 120, right: 585, bottom: r.flower ? 365 : 235, top: 625 };
+  // The torch stays on the floor in front of the cabinet. It cannot
+  // cover a subject, enter a jamb or be carried behind the vase.
+  return { left: 120, right: 557, bottom: r.gate.y + 34, top: 625 };
 }
 export class Sight extends Run<Route> {
   room: Room;
@@ -224,13 +229,28 @@ export class Sight extends Run<Route> {
     if (f.shield && a.shield && b.shield) {
       blend(f.shield, a.shield, b.shield);
       f.shield.h = tween(a.shield.h, b.shield.h, t);
+      f.shield.w = tween(a.shield.w, b.shield.w, t);
+      if (b.opening) f.opening = tween(f.shield.y - 55, b.opening, t);
     }
+    if (a.baffle || b.baffle) {
+      const u = a.baffle ?? b.baffle!,
+        v = b.baffle ?? a.baffle!;
+      const size = tween(a.baffle?.h ?? 0, b.baffle?.h ?? 0, t);
+      f.baffle =
+        size > 0 ? { x: tween(u.x, v.x, t), y: tween(u.y, v.y, t), w: tween(u.w, v.w, t), h: size } : undefined;
+    }
+    f.spread = [tween(a.spread[0], b.spread[0], t), tween(a.spread[1], b.spread[1], t)];
     for (const v of this.stage.targets) {
       const last = this.level.stages[this.index - 1].targets.find((q) => q.kind === v.kind);
       if (last) blend(this.targets.find((q) => q.kind === v.kind)!, last, v);
     }
     this.state = inspect(f, this.targets);
     if (t === 1) this.previous = undefined;
+  }
+  // The question asks about the opening picture. Reveal its missing
+  // path on selection, then clear the verdict as soon as anything moves.
+  get demonstrated() {
+    return !this.started;
   }
   get prediction(): Prediction {
     const cause = this.stage.ask;
@@ -247,12 +267,11 @@ export class Sight extends Run<Route> {
     return [vase.lit && !vase.seen, vase.seen];
   }
   example(i: number) {
-    const level = this.level as SightLevel;
-    const p = new Sight({ ...level, stages: [level.stages[1] ?? this.stage] });
-    if (p.room.flower) {
-      p.move('lamp', i ? { x: 478, y: 472 } : { x: 425, y: 538 });
-      p.openness = 1;
-    } else p.move('gate', { x: i ? 593 : 535, y: 98 });
+    const pose = this.stage.examples[i];
+    if (!pose) throw new Error('This observation needs another stage');
+    const p = new Sight({ ...this.level, sight: true, stages: [this.stage] });
+    for (const tool of this.stage.tools) if (pose[tool]) p.move(tool, pose[tool]!);
+    p.openness = Number(p.state.safe);
     p.fade = p.state.paths.map((q) => Number(q.seen));
     return p;
   }

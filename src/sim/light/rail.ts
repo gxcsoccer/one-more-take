@@ -1,6 +1,6 @@
 export type Range = [number, number];
 export const travel = 316;
-export const turnTravel = 400;
+const turnTravel = 400;
 export const pairScale = 2.5;
 export const railLength = (axis: string) => (axis === 'turn' ? turnTravel : travel);
 

@@ -5,8 +5,8 @@ import { distance, type Point } from '../../sim/beam';
 import { path, stroke } from './art';
 
 export const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
-export type Warning = { point: Point; time: number; edge: boolean };
-export type Cue = (name: string, pitch?: number) => void;
+type Warning = { point: Point; time: number; edge: boolean; lock?: Point };
+type Cue = (name: string, pitch?: number) => void;
 export function shake(w: Warning | undefined, t: number) {
   if (!w || w.edge || reduced.matches) return 0;
   return 7 * Math.sin((t - w.time) * 37) * (1 - ease((t - w.time) / 0.37));
@@ -26,10 +26,10 @@ export class Guide<T extends Run<unknown>> {
     this.game.idle = 0;
     this.warning = undefined;
   }
-  refuse(point: Point, edge = false) {
+  refuse(point: Point, edge = false, lock?: Point) {
     const now = this.game.age;
     if (!this.warning || now - this.warning.time > 0.5) this.cue('miss', 1.4);
-    this.warning = { point, time: now, edge };
+    this.warning = { point, time: now, edge, lock };
   }
   tick() {
     if (this.warning && this.game.age - this.warning.time > 1.7) this.warning = undefined;
@@ -40,7 +40,7 @@ export class Guide<T extends Run<unknown>> {
 // for 1.5 seconds and directs attention to the nearest working handle.
 export function refusal(c: Brush, w: Warning, now: number, handle: Point, vertical = false) {
   c.save();
-  const q = w.point,
+  const q = w.lock ?? w.point,
     age = now - w.time;
   c.globalAlpha = 1 - ease((age - 1.5) / 0.2);
   c.lineJoin = c.lineCap = 'round';
@@ -59,21 +59,12 @@ export function refusal(c: Brush, w: Warning, now: number, handle: Point, vertic
     }
     arc(c, handle.x, handle.y, 37 + 15 * ease(age / 0.45), '#fff0bc', 2.8);
     const x = clamp(q.x, 24, 1000) + shake(w, now),
-      y = clamp(q.y - 29, 50, 788);
+      y = clamp(w.lock ? q.y : q.y - 29, 50, 679);
     dot(c, '#2c2327e8', x, y, 20);
     arc(c, x, y, 20, '#ffbf84', 3);
-    stroke(
-      c,
-      path(
-        [
-          { x: x - 9, y },
-          { x: x + 9, y },
-        ],
-        false
-      ),
-      '#fff6d3',
-      4
-    );
+    c.translate(x, y);
+    const badge = new Path2D(w.lock ? 'M-6 -2V-6A6 6 0 0 1 6 -6V-2M-9 -2H9V10H-9Z M0 3V5' : 'M-9 0H9');
+    stroke(c, badge, '#fff6d3', w.lock ? 2.75 : 4);
   }
   c.restore();
 }

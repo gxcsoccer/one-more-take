@@ -28,7 +28,7 @@ const routes = [
     [{ x: 425, y: 538 }],
     [
       { x: 425, y: 538 },
-      { x: 693, y: 551 },
+      { x: 870, y: 527 },
     ],
   ],
 ];
@@ -116,22 +116,58 @@ describe('light gestures', () => {
       }
     }
   });
-  it('leaves both the first guess and the live room untouched by every preview', () => {
-    for (const l of [...levels, ...sightLevels]) {
-      const p = 'sight' in l ? new Sight(l) : new Trial(l);
-      const before = structuredClone(p instanceof Trial ? p.frame : p.room);
-      for (const i of p.comparison.keys()) {
-        const preview = p.example(i);
-        expect(preview).not.toBe(p);
-        expect(preview instanceof Trial ? preview.frame : preview.room).not.toBe(before);
-        if (preview instanceof Trial && preview.material) continue;
-        if (preview instanceof Sight && preview.room.flower) expect(preview.matched).toBe(true);
-        if (preview instanceof Sight) expect(preview.state.paths[0].lit).toBe(true);
+  it('only offers reachable previews in the current room, without touching the experiment', () => {
+    for (const l of [...levels, ...sightLevels])
+      for (const index of l.stages.keys()) {
+        const p =
+          'sight' in l
+            ? new Sight({ ...l, stages: [l.stages[index]] })
+            : new Trial({ ...l, stages: [l.stages[index]] });
+        const before = structuredClone(p instanceof Trial ? p.frame : p.room);
+        p.predict(p.prediction.key);
+        for (const i of p.comparison.keys()) {
+          if (p instanceof Sight && !p.stage.examples[i]) continue;
+          const preview = p.example(i);
+          expect(preview.stage).toEqual(p.stage);
+          expect(preview).not.toBe(p);
+          if (preview instanceof Sight) {
+            expect(preview.room.eye).toEqual(preview.stage.start.eye);
+            expect(preview.targets).toEqual(preview.stage.targets);
+            if (preview.room.flower) {
+              expect(preview.matched).toBe(true);
+              expect(preview.state.byLamp).toBe(i === 1);
+            } else {
+              const vase = preview.state.paths[preview.targets.findIndex((q) => q.kind === 'vessel')];
+              expect(vase.lit).toBe(true);
+              expect(vase.seen).toBe(i === 1);
+            }
+          }
+        }
+        expect(p instanceof Trial ? p.frame : p.room).toEqual(before);
+        expect(p.picked).toBe(p.prediction.key);
+        expect(p.held).toBe(0);
+        expect(p.observed.some(Boolean)).toBe(false);
       }
-      expect(p instanceof Trial ? p.frame : p.room).toEqual(before);
-      expect(p.asking).toBe(true);
-      expect(p.held).toBe(0);
-      expect(p.observed.some(Boolean)).toBe(false);
+  });
+  it('waits for a visible change in the predicted direction before marking it', () => {
+    for (const [l, index, j] of [
+      [levels[0], 0, 0],
+      [levels[1], 2, 0],
+      [levels[2], 1, 1],
+    ] as const) {
+      const p = new Trial({ ...l, stages: [l.stages[index]] });
+      p.predict(p.prediction.key);
+      p.begin();
+      const start = p.position(j);
+      p.move(start + 0.05, j);
+      expect(p.answeredAt).toBeUndefined();
+      p.move(start - 0.001, j);
+      expect(p.answeredAt).toBeUndefined();
+      p.move(p.position(j, p.stage.goal), j);
+      expect(p.demonstrated).toBe(true);
+      expect(p.guesses).toEqual([true]);
+      p.move(start + 0.02, j);
+      expect(p.demonstrated).toBe(false);
     }
   });
   it('ignores a drag before the prediction, and only offers a hand after six idle seconds', () => {
@@ -172,6 +208,22 @@ describe('light gestures', () => {
       c.up();
     }
   });
+  it('locks a fixed prop at the point of refusal, including the eye', () => {
+    const c = new Control(new Trial(levels[2]), silent);
+    const lamp = source(c.game.frame.lamp);
+    c.game.predict(0);
+    expect(c.down(lamp)).toBe(false);
+    expect(c.warning?.lock).toEqual(lamp);
+    for (const level of sightLevels) {
+      const room = new SightControl(new Sight(level), silent);
+      room.game.predict(0);
+      const eye = room.game.room.eye;
+      expect(room.down(eye)).toBe(false);
+      room.move({ x: eye.x + 100, y: eye.y });
+      expect(room.warning?.lock).toEqual(eye);
+      expect(room.game.room).toEqual(room.game.stage.start);
+    }
+  });
   it('can be replayed without a demonstration', () => {
     const c = new Control(new Trial(levels[1]), silent);
     step(c, 81);
@@ -186,9 +238,9 @@ describe('light gestures', () => {
     const p = new Trial(levels[0]);
     p.predict(-1);
     expect(p.asking).toBe(true);
-    p.predict(0);
     p.predict(1);
-    expect(p.picked).toBe(0);
+    p.predict(0);
+    expect(p.picked).toBe(1);
     expect(p.guesses).toEqual([]);
     solve(p);
     expect(p.guesses).toEqual([true]);
@@ -217,6 +269,12 @@ describe('light gestures', () => {
         expect(p.shadows[i].shadow.every((v) => Math.abs(v.x) < 159 && v.y > 0 && v.y < 400)).toBe(true);
       }
     }
+  });
+  it('keeps the block and screen frame apart at their closest stops', () => {
+    const p = new Trial(levels[2]);
+    p.move(1);
+    p.move(0, 1);
+    expect(p.frame.screen - p.frame.pieces[0].d).toBeGreaterThanOrEqual(210);
   });
   it('keeps the grip under the finger through the match and marks actual travel limits', () => {
     for (const level of levels.slice(0, 5))
@@ -267,7 +325,8 @@ describe('light gestures', () => {
       if (!p.result) {
         expect(p.setup).toBeGreaterThan(0);
         expect(p.locked).toBe(true);
-        step(c, 36);
+        advance(p, 36, true);
+        expect(p.asking).toBe(true);
         expect(p.room).toEqual(p.stage.start);
       }
     }
@@ -296,17 +355,16 @@ describe.each([...levels, ...sightLevels])('independent stars at level $id', (le
     expect(p.result?.stars).toEqual([true, guess, extra]);
   });
 });
-it('offers five bilingual questions with four distinct choices, a nudge and a full explanation', () => {
-  expect(questions).toHaveLength(5);
-  expect(new Set(questions.map((q) => q.id)).size).toBe(5);
+it('offers seven bilingual questions with four distinct choices, a nudge and a full explanation', () => {
+  expect(questions).toHaveLength(7);
+  expect(new Set(questions.flatMap((q) => q.objectives))).toEqual(new Set(['L01', 'L02', 'L03', 'L04', 'L05']));
+  expect(new Set(questions.map((q) => q.id)).size).toBe(7);
   for (const [i, q] of questions.entries())
     for (const lang of ['zh', 'en'] as const) {
       expect(q.options).toHaveLength(4);
       expect(new Set(q.options.map((o) => o[lang].trim())).size).toBe(4);
       for (const item of [q.ask, q.nudge, q.why, ...q.options]) expect(item?.[lang].trim()).toBeTruthy();
       expect(q.nudge?.[lang]).not.toContain(q.options[0][lang]);
-      if (i === 2)
-        for (const t of [q.options[0], q.why])
-          expect(t[lang].toLowerCase()).toContain(lang === 'en' ? 'opaque' : '不透明');
+      if ((i === 2 || i === 4) && lang === 'en') expect(q.why.en).toContain('lets no light through');
     }
 });

@@ -28,7 +28,13 @@ function lamp(from: number, to: number): Task {
     screen: wall,
     pieces: [{ d: distance, z: 0, scale: postHeight / 215, outline: post, sprite: 'post-opaque', opacity: 0.99 }],
   });
-  return { axis: 'lamp', start: frame(from), goal: frame(to), range: [start, start + travel], ask: 'lamp-right' };
+  return {
+    axis: 'lamp',
+    start: frame(from),
+    goal: frame(to),
+    range: [start, start + travel],
+    ask: to > from ? 'lamp-right' : 'lamp-left',
+  };
 }
 function rise(): Task {
   const frame = (h: number): Frame => ({
@@ -44,14 +50,16 @@ function distances(a: number, b: number, c: number, ratio: number, ask: Symbol):
   const frame = (u: number, v: number): Frame => ({
     lamp: { d: start, z: 0, h: 96, size: 0.4 },
     screen: start + v,
-    pieces: [{ d: start + u, z: 0, scale: 135 / 215, outline: post, sprite: 'post-opaque', opacity: 0.99 }],
+    pieces: [{ d: start + u, z: 0, scale: 143 / 215, outline: post, sprite: 'post-opaque', opacity: 0.99 }],
   });
   return {
     axis: 'distance',
     start: frame(a, b),
     goal: frame(c, c * ratio),
-    range: [start + 124, start + 124 + travel],
-    second: [wall - travel, wall],
+    // Separate the two physical rails even at the closest pair of stops.
+    // The controls below them both retain the full touch travel.
+    range: [start + 124, start + 412],
+    second: [start + 622, wall],
     ask,
   };
 }
@@ -111,16 +119,16 @@ export const levels: Level[] = [
   {
     id: 1,
     comparisons: ['lamp-left', 'lamp-right'],
-    stages: [slide(73, -49, 'lamp-right'), slide(-49, 83, 'lamp-right'), slide(83, -71, 'lamp-left')],
+    stages: [slide(73, -49, 'lamp-left'), slide(-49, 83, 'lamp-right'), slide(83, -71, 'lamp-left')],
   },
   { id: 2, comparisons: ['smaller', 'larger'], stages: [lamp(start, twice), rise(), lamp(twice, start + 135)] },
   {
     id: 3,
     comparisons: ['smaller', 'larger'],
     stages: [
-      distances(285, 502, 246, 2.4, 'card-left'),
-      distances(302, 676, 344, 1.83, 'screen-right'),
-      distances(162, 749, 376, 1.45, 'screen-left'),
+      distances(294, 626, 264, 2.56, 'card-left'),
+      distances(303, 774, 311, 2.17, 'screen-left'),
+      distances(162, 749, 366, 1.8, 'screen-left'),
     ],
   },
   { id: 4, comparisons: ['face', 'edge'], stages: [turn(2, 0, 54), turn(0, 1, 48), turn(1, 0, 71), turn(0, 2, 62)] },
@@ -136,6 +144,6 @@ export const levels: Level[] = [
   {
     id: 6,
     comparisons: ['opaque', 'frost', 'glass'],
-    stages: [material(2, 0, 1, 1, 'frost'), material(1, 1, 1, 0, 'opaque'), material(1, 0, 2, 1, 'glass')],
+    stages: [material(2, 0, 1, 1, 'frost'), material(2, 1, 1, 2, 'opaque'), material(1, 0, 2, 1, 'glass')],
   },
 ];
