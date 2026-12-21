@@ -1,0 +1,45 @@
+.contact-prints {
+  display: flex; justify-content: center; gap: 3%; margin: 1em auto;
+}
+.contact-prints figure {
+  width: 30%; margin: 0; padding: 1%; background: #fffdf5;
+  color: #302116; box-shadow: 0 .24em .66em #52331645;
+}
+.contact-prints figure:nth-child(2) { transform: rotate(2deg); }
+.contact-prints img { display: block; width: 100%; }
+.contact-prints figcaption {
+  margin-top: .5em; font-size: clamp(12px, 1.75vh, 19px); font-weight: 750;
+  line-height: 1.2; text-align: center;
+}
+.newspaper, .contact-prints, .contact-prints img, .newspaper img { touch-action: pan-y; }
+.newspaper { cursor: zoom-in; }
+.newspaper.reading { cursor: zoom-out; }
+.contact-prints img, .newspaper img { cursor: zoom-in; }
+.newspaper .read-paper { inset: auto 0 0 auto; width: 48px; height: 48px; }
+.newspaper.reading .read-paper { width: 56px; height: 56px; }
+.album-zoom {
+  padding: 0; margin: auto; border: 0; border-radius: 8px; overflow: visible;
+  max-width: 92vw; max-height: 91dvh; color: #251911; background: #fff9e8;
+  touch-action: none; text-align: center; box-shadow: 0 1em 3em #02040666;
+}
+.album-zoom::backdrop { background: #050f15ed; }
+.album-zoom img {
+  display: block; object-fit: contain; max-height: 77dvh; width: auto;
+  max-width: 87vw; min-width: min(62vw, 67dvh); margin: 1.2vh auto 0;
+  cursor: zoom-out; touch-action: none;
+}
+.album-zoom span {
+  display: block; padding: .66em 1.1em; line-height: 1.2;
+  font-weight: 800; font-size: clamp(15px, 2.5vh, 22px);
+}
+.album-zoom button {
+  position: absolute; width: 48px; height: 48px; top: calc(50% - 24px);
+  background: #143137; border-radius: 50%; color: #fff6df; border: 2px solid #fff6df;
+  font: 800 32px/1 system-ui, sans-serif; padding: 0 0 .14em; touch-action: none;
+}
+.album-zoom .album-close { right: -1.8vw; top: -2dvh; }
+.album-zoom .album-previous { left: -1.8vw; }
+.album-zoom .album-next { right: -1.8vw; }
+.album-zoom button:focus-visible, .contact-prints img:focus-visible, .newspaper img:focus-visible {
+  outline: 4px solid #ec9f31; outline-offset: 2px;
+}

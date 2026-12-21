@@ -82,7 +82,7 @@ function scrollNotebook(details: HTMLDetailsElement) {
 }
 
 export function wrap(id: string, complete: boolean, album: Album, answers: ReturnType<typeof firstAnswers>,
-  html: string, again: () => void, press: () => void, expanded: boolean) {
+  html: string, again: () => void, press: () => void, expanded: boolean, takeCaptions: readonly string[] = []) {
   const reading = !!document.querySelector('#modal:not([hidden]) .newspaper.reading');
   const el = card(`${html}
     ${!complete ? `<button class="big" id="press">${t('wrap.ask')}</button>` : ''}
@@ -92,6 +92,7 @@ export function wrap(id: string, complete: boolean, album: Album, answers: Retur
     el.classList.add('front-page');
     el.querySelector('.wrap-lead')!.prepend(album.paper(t(id + '.headline'), answers.map(a => a.caption), reading));
   }
+  album.mount(el, takeCaptions);
   el.querySelector<HTMLElement>('#scenes')!.onclick = showScenes;
   el.querySelector<HTMLElement>('#again')!.onclick = () => { closeCard(); again(); };
   const details = el.querySelector<HTMLDetailsElement>('#notebook');

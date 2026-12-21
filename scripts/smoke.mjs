@@ -410,6 +410,18 @@ async function monster() {
   const labels = await page.locator('.newspaper.reading .photo-fact').allTextContents();
   if (labels.length !== 3 || !labels.every(s => /\p{Script=Han}/u.test(s))) fail('Lost the translated photo captions');
   await shot('52-monster-newspaper-zh');
+  const firstPrint = page.locator('.newspaper img').first();
+  await firstPrint.tap();
+  const print = page.locator('.album-zoom[open] img');
+  if (await print.getAttribute('src') !== front[0]) fail('Enlarged the wrong photo');
+  await page.keyboard.press('ArrowLeft');
+  if (await print.getAttribute('src') !== front[2]) fail('Missed the last print');
+  await page.tap('.album-next');
+  if (await print.getAttribute('src') !== front[0]) fail('Did not return to the first print');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.album-zoom', { state: 'detached' });
+  if (!await firstPrint.evaluate(img => img === document.activeElement)) fail('Lost the position on the page');
+  if (!await page.locator('.newspaper.reading').isVisible()) fail('Closing a print hid the newspaper');
   await page.click('.read-paper');
   await page.click('#btn-lang');
   const monsterRecords = await page.evaluate(() => JSON.parse(localStorage.getItem('omt.scene.monster.v1')).entries);
