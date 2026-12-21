@@ -1,0 +1,30 @@
+.cookie .wrap-lead h1 {
+  font-size: clamp(23px, min(3.42vw, 5vh), 48px);
+  text-wrap: balance;
+}
+.cookie #notebook p {
+  font-size: 1em;
+  line-height: 1.55;
+  text-align: left;
+}
+.cookie .cookie-log {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0.6em 0;
+  font-size: max(14px, 0.86em);
+}
+.cookie .cookie-log th,
+.cookie .cookie-log td {
+  padding: 0.3em 0.15em;
+  border-bottom: 1px solid #ae825a88;
+  overflow-wrap: anywhere;
+}
+.cookie .cookie-log thead,
+.cookie .cookie-log tbody th {
+  color: #744522;
+  font-weight: 800;
+}
+.cookie .cookie-log td:last-child {
+  background: #d6e5d7;
+}

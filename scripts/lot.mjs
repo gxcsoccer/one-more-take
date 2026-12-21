@@ -12,6 +12,7 @@ const films = [
   ['04', 'bath'],
   ['05', 'ice'],
   ['07', 'mail'],
+  ['10', 'cookie'],
   ['11', 'stunt'],
 ];
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });

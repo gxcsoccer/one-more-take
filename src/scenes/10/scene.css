@@ -1,0 +1,420 @@
+@import '../../kit/tabletop.css';
+
+body.cookie.tabletop.shoot-live .shoot-pause {
+  font-size: 0;
+  min-width: 64px;
+  min-height: 60px;
+  top: max(24px, calc(var(--table-edge) - var(--table-bar) / 2));
+  display: grid;
+  place-items: center;
+}
+body.cookie.tabletop .shoot-pause::before {
+  content: '';
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(
+    90deg,
+    transparent 19%,
+    currentColor 19% 43%,
+    transparent 43% 57%,
+    currentColor 57% 81%,
+    transparent 81%
+  );
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background-size: 74% 57%;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.cookie-effects {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+body.cookie.shoot-paused .cookie-effects {
+  display: none;
+}
+
+.cookie.shoot-paused .guide,
+.cookie #hud .guide-line {
+  display: none;
+}
+.cookie #hud .guide-hand {
+  width: clamp(40px, min(7vw, 9.4vh), 108px);
+}
+.cookie #hud .guide-target {
+  width: clamp(25px, min(5.8vw, 8vh), 92px);
+}
+
+.cookie .cookie-pin {
+  z-index: 2;
+  position: absolute;
+  width: max(44px, min(4.15vw, 5.2vh));
+  height: max(44px, min(4.15vw, 5.2vh));
+  padding: 0;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  background: transparent;
+  color: #39271c;
+  display: grid;
+  place-items: center;
+  font: 950 max(16px, min(1.81vw, 2.26vh)) system-ui;
+}
+.cookie .cookie-pin::before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  background: linear-gradient(#ffe491, #ffb927);
+  box-shadow: 0 0.14em 0.32em #27130b91;
+  border-radius: 18% 11% 25% 11%;
+  z-index: -1;
+}
+.cookie .cookie-pin::after {
+  content: '';
+  position: absolute;
+  top: 7%;
+  width: 18%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 30% 28%, #ffd487, #da3826 40%, #8e1717 90%);
+  border-radius: 50%;
+  box-shadow: 0 0.1em 0.14em #5d281fb7;
+}
+.cookie.shoot-paused .cookie-pin {
+  display: none;
+}
+.cookie-room {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2vmin;
+  background: #03101597;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  color: #2c211a;
+  --desk-scale: clamp(11px, min(1.7vw, 2.4vh), 23px);
+  font:
+    750 var(--desk-scale) 'Avenir Next',
+    'PingFang SC',
+    system-ui,
+    sans-serif;
+}
+.cookie-room section {
+  width: min(91vw, 126vh);
+  padding: 1.07em 1.41em 1.27em;
+  background: radial-gradient(ellipse at 47% 40%, #fff7db, #ffedc6 75%, #e7c791);
+  border: 0.15em solid #fbecc4;
+  box-shadow:
+    0 0.18em #c29e65,
+    0 0.42em #ae834a,
+    0.26em 1.6em 2.7em #0007;
+  position: relative;
+  border-radius: 0.25em;
+  text-align: center;
+  animation: cookie-settle 0.43s cubic-bezier(0.12, 0.79, 0.35, 1.19);
+  overflow: auto;
+  max-height: 94dvh;
+}
+.cookie-room .cookie-language {
+  position: absolute;
+  top: 1.05em;
+  right: 1.6em;
+  min-height: 44px;
+  min-width: 60px;
+  padding: 0.32em 0.65em;
+  color: #184345;
+  border: 0.1em solid #755632;
+  border-radius: 0.65em;
+  background: #fff4d5;
+  font:
+    800 max(14px, 0.9em) system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.cookie-room .cookie-language:active {
+  background: #e3c796;
+}
+.cookie-cover header {
+  color: #1c3232;
+  line-height: 1.56;
+  font:
+    1000 2em Georgia,
+    'Songti SC',
+    serif;
+  letter-spacing: 0.055em;
+  border-block: 0.115em double #364642;
+  padding: 0.13em 0 0.12em;
+}
+.cookie-cover header:before,
+.cookie-cover header:after {
+  content: '✦';
+  font-size: 0.61em;
+  color: #ad3520;
+  margin: 0 0.65em;
+  vertical-align: middle;
+}
+.cookie-cover h1 {
+  font:
+    1000 2.02em/1.18 Georgia,
+    'Songti SC',
+    serif;
+  letter-spacing: 0.032em;
+  margin: 0.25em 0 0.32em;
+}
+.cookie-room figure {
+  margin: 0;
+  display: grid;
+  gap: 0.37em;
+  justify-items: center;
+  align-content: center;
+}
+.cookie-prints {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  justify-content: center;
+  padding: 0.19em 0 0.56em;
+  border-block: 1px solid #855f3a;
+}
+.cookie-prints figure {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cookie-room img {
+  display: block;
+  max-height: 30vh;
+  max-width: 100%;
+  box-shadow: 0 0 0 1px #997740;
+  border: 0.17em solid #fff5d9;
+}
+.cookie-room figcaption {
+  font-weight: 800;
+  padding: 0.09em 0.52em;
+  color: #173536;
+}
+.cookie-room footer {
+  margin-top: 0.9em;
+  display: flex;
+  gap: 0.85em;
+}
+.cookie-room footer button {
+  min-height: max(41px, 2.8em);
+  flex: 1;
+  border-radius: 0.52em;
+  color: #452618;
+  background: #ecd6a5;
+  box-shadow: 0 0.18em #b99864;
+  font-weight: 850;
+}
+.cookie-room footer button:first-child {
+  color: #fff2ce;
+  background: #ae3524;
+  box-shadow: 0 0.18em #742d1e;
+}
+.cookie-room footer button:active {
+  transform: translateY(0.15em);
+}
+.cookie-room footer button:disabled {
+  opacity: 0.5;
+}
+.cookie-room .cookie-note {
+  width: min(74vw, 66vh);
+}
+.cookie-note h2 {
+  margin: 0;
+  padding-right: 5.1em;
+  min-height: max(48px, 2.5em);
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+.cookie-note img {
+  max-height: min(46vh, 59vw);
+}
+
+@keyframes cookie-settle {
+  0% {
+    transform: translateY(24vh) rotate(-6deg) scale(0.83);
+    opacity: 0.2;
+  }
+}
+
+.cookie-pair {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  min-width: 0;
+}
+.cookie-pair + .cookie-pair {
+  padding-left: 0.82em;
+  border-left: 1px dashed #9d7749;
+}
+.cookie-prints figure {
+  position: relative;
+}
+.cookie-pair figure:first-child {
+  width: min(14vw, 23vh);
+}
+.cookie-pair:only-child figure:first-child {
+  width: min(27vw, 35vh);
+}
+.cookie-pair figure:last-child {
+  width: min(26vw, 38vh);
+}
+.cookie-pair:only-child figure:last-child {
+  width: min(37vw, 41vh);
+}
+.cookie-pair img {
+  max-height: none;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.cookie-yield {
+  width: 100%;
+  max-width: 30vh;
+  height: auto;
+  margin-top: 0.42em;
+}
+.cookie-tilt img {
+  transform: rotate(-7deg) scale(0.91);
+}
+.cookie-note h2 {
+  margin: 0 0 0.45em;
+  font-size: 1.42em;
+  line-height: 1.3;
+}
+.cookie-prints strong {
+  position: absolute;
+  top: 0.47em;
+  left: -0.43em;
+  padding: 0.1em 0.42em;
+  color: #ac2418;
+  background: #fff6d7ef;
+  border: 0.14em double;
+  border-radius: 0.21em;
+  transform: rotate(-14deg);
+  font-size: 1.07em;
+  letter-spacing: 0.066em;
+}
+.cookie-prints figcaption {
+  font-size: clamp(14px, 1.03em, 22px);
+}
+.cookie-cover {
+  height: min(86vh, 62vw);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cookie-cover .cookie-gag {
+  position: absolute;
+  width: min(17%, 8.7em);
+  height: auto;
+  top: 1.28em;
+  left: 1.95em;
+  border: 0.24em solid #fff8e4;
+  transform: rotate(-6deg);
+  box-shadow: 0 0.24em 0.4em #40230c5c;
+  pointer-events: none;
+}
+@media (max-height: 525px), (max-width: 600px) {
+  .cookie-cover .cookie-gag {
+    top: 0.8em;
+    width: min(12.8%, 5.6em);
+    left: 1.1em;
+  }
+}
+.cookie-cover .cookie-prints {
+  flex: 1;
+}
+.cookie-cover footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.cookie-cover footer button:last-child {
+  grid-column: 3;
+}
+.cookie-room footer button {
+  min-height: max(44px, 2.62em);
+}
+.cookie .cookie-pin[hidden],
+.cookie-room[hidden] {
+  display: none !important;
+}
+.cookie-note figcaption {
+  font-size: max(16px, 1.13em);
+}
+@media (max-aspect-ratio: 1/1) {
+  .cookie-cover {
+    height: min(84vh, 112vw);
+  }
+  .cookie-room .cookie-cover {
+    padding: 1em 0.8em;
+  }
+  .cookie-prints {
+    flex-direction: column;
+  }
+  .cookie-pair + .cookie-pair {
+    border: 0;
+    padding: 0;
+  }
+  .cookie-pair figure:first-child,
+  .cookie-pair:only-child figure:first-child {
+    width: 34vw;
+  }
+  .cookie-pair figure:last-child,
+  .cookie-pair:only-child figure:last-child {
+    width: min(31vw, 21vh);
+  }
+  .cookie-cover footer {
+    gap: 0.45em;
+  }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  .cookie-room .cookie-cover {
+    padding: 0.35em 0.7em;
+    height: 95dvh;
+  }
+  .cookie-cover header {
+    font-size: 1.28em;
+  }
+  .cookie-cover h1 {
+    font-size: 1.56em;
+  }
+  .cookie-cover footer {
+    margin-top: 0.31em;
+  }
+  .cookie-room footer button {
+    min-height: 42px;
+  }
+}
+
+.cookie-caption {
+  position: absolute;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(30vw, 41vh);
+  background: #102d30f2;
+  color: #ffe7b5;
+  padding: 0.35em 0.66em 0.42em;
+  font:
+    720 clamp(13px, min(1.68vw, 2.2vh), 30px) / 1.38 'Avenir Next',
+    system-ui,
+    sans-serif;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 0.08em 0.25em #100a04a1;
+  border: 1px solid #b78039;
+  border-radius: 0.29em;
+}
+.cookie-caption::first-line {
+  font-weight: 900;
+  color: #fff3d1;
+}
+.cookie:not(.shoot-live) .cookie-caption {
+  display: none;
+}
