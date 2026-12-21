@@ -34,14 +34,15 @@ export function opening<T>(id: string, saved: T | null, done: number, total: num
     if (keyboard && !(e.target instanceof Element && e.target.closest('#go,#restart'))) hint(false);
   }, { signal });
   function play(resume?: T) {
-    input.abort();
+    // Changing language in the confirmation remounts the title card.
+    titleInput?.abort();
     keyboard = false;
     closeCard();
     start(resume);
   }
   el.querySelector<HTMLElement>('#go')!.onclick = () => play(saved ?? undefined);
   if (saved) el.querySelector<HTMLElement>('#restart')!.onclick = () => {
-    if (confirmRestart()) play();
+    confirmRestart(() => play());
   };
 }
 

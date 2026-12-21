@@ -1,0 +1,19 @@
+.restart-confirm {
+  width: min(88vw, 29em);
+  max-height: 87dvh;
+  padding: 1.5em;
+  border: 0;
+  border-radius: 1.6em;
+  box-shadow: 0 .42em #9d713e, 0 .9em 3em #09151ecc;
+  background: #fff6df;
+  color: #281e19;
+  text-align: center;
+  font: 730 clamp(16px, 2.24vh, 23px)/1.45 system-ui, sans-serif;
+  margin: auto;
+}
+.restart-confirm::backdrop { background: #06131bd6; }
+.restart-confirm h2 { margin: .2em 0 1.24em; font-size: 1.18em; line-height: 1.4; }
+.restart-confirm section { display: flex; gap: 1em; }
+.restart-confirm button.big { margin: 0; height: auto; min-height: max(48px, 2.94em); flex: 1; font-size: 1em; line-height: 1.3; }
+.restart-confirm button:focus-visible { outline: 3px solid #126465; outline-offset: 4px; }
+.restart-confirm .restart-lang { padding: .25em 1em; border-radius: 1.5em; color: #174d4d; background: #dbe8da; font-size: .83em; font-weight: 820; min-height: 44px; margin-bottom: .67em; }

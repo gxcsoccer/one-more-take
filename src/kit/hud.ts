@@ -1,3 +1,4 @@
+import './restart.css';
 import { lang, setLang, t, terms } from '../i18n';
 import { storeSettings, type Settings } from './save';
 
@@ -61,7 +62,40 @@ export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
   render();
 }
 
-export const confirmRestart = () => window.confirm(t('restart.confirm'));
+// Opening and pause use the same in-page confirmation. A cancelled
+// restart leaves the previous card or the pause menu in place.
+export function confirmRestart(accept: () => void) {
+  if (document.querySelector('.restart-confirm')) return;
+  const opener = document.activeElement;
+  const panel = document.createElement('dialog');
+  panel.className = 'restart-confirm';
+  panel.setAttribute('aria-labelledby', 'restart-question');
+  panel.innerHTML = `<button class="restart-lang"></button>
+    <h2 id="restart-question"></h2><section><button id="restart-back" class="big ghost" autofocus></button>
+    <button id="restart-accept" class="big"></button></section>`;
+  document.body.append(panel);
+  const language = panel.querySelector<HTMLButtonElement>('.restart-lang')!;
+  const back = $('restart-back'), yes = $('restart-accept');
+  const label = () => {
+    language.textContent = $('btn-lang').textContent;
+    $('restart-question').textContent = t('restart.confirm');
+    back.textContent = t('restart.back');
+    yes.textContent = t('restart');
+  };
+  language.onclick = () => { $('btn-lang').click(); label(); };
+  const finish = () => { panel.close(); panel.remove(); };
+  const cancel = () => {
+    finish();
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    else document.getElementById('restart')?.focus();
+  };
+  back.onclick = cancel;
+  yes.onclick = () => { finish(); accept(); };
+  panel.oncancel = e => { e.preventDefault(); cancel(); };
+  panel.onkeydown = e => e.stopPropagation();
+  label();
+  panel.showModal();
+}
 
 export function playHud(waves: readonly unknown[], total: number, pause: (on: boolean) => void, restart: () => void) {
   document.body.classList.add('shoot');
@@ -83,9 +117,7 @@ export function playHud(waves: readonly unknown[], total: number, pause: (on: bo
   const resumeBtn = button('shoot-resume', () => pause(false));
   const scenesBtn = button('shoot-scenes', showScenes);
   const restartBtn = button('shoot-restart', () => {
-    if (!confirmRestart()) return;
-    pause(false);
-    restart();
+    confirmRestart(() => { pause(false); restart(); });
   });
   pauseBtn.textContent = 'Ⅱ';
   pauseBtn.onclick = () => pause(true);
