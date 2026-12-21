@@ -4,10 +4,9 @@ import { meshes } from '../../kit/assets';
 import { windUpDuck } from '../../kit/props/duck';
 import { point } from '../../kit/props/rig';
 import { hat, carpet, node, v, align, prop, type Load } from './props';
-import { ease, lerp, type Pose } from './pose';
+import { ease, footClearance, lerp, supportHeight, type Pose } from './pose';
 import { coronet } from './costume';
 import { rim } from '../../sim/hat';
-import { footClearance } from './pose';
 
 // Record support vertices once in the whiskers' own frame. Their
 // contact with the carpet must survive a full bow after the jump.
@@ -111,7 +110,7 @@ export function magician(stage: Stage, load: Load) {
     draw(p: Pose) {
       const f = 7 * p.stride,
         n = Math.floor(f),
-        u = f - n;
+        u = p.homeward ? 0 : f - n;
       const direction = p.returnLift > 0 ? p.turn : ease(f < 6 ? 0 : f < 7 ? 0.47 * (f - 6) : 0.47 + 0.53 * p.turn);
       const e = Math.max(p.look, direction, p.homeward);
       crown.visible = p.prize > 0;
@@ -136,10 +135,10 @@ export function magician(stage: Stage, load: Load) {
       const distance = p.homeward > 0 ? 32.648 * p.stride : (33.182 * (n + ease(u))) / 7 - 0.534 * direction;
       const bow = p.flight ? 0 : p.bow,
         duck = p.peck + bow;
-      const deck = p.returnLift > 0 ? lerp(p.deck, rim, p.stride) : f > 0 ? rim : p.deck;
+      const deck = supportHeight(p);
       const rise = 0.409 * step ** 2 + 1.131 * turnLift ** 2 + p.bounce;
       const shudder = p.shiver * 0.096 * Math.sin(p.time * 41);
-      const pitch = -0.19 * duck - 0.55 * bow + 0.034 * Math.sin(f * Math.PI * 2) + p.pitch + shudder * 0.25;
+      const pitch = -0.19 * duck - 0.55 * bow + 0.034 * Math.sin(u * Math.PI * 2) + p.pitch + shudder * 0.25;
       body.position.set(
         hat.x + distance + p.excursion + shudder,
         deck + rise + footClearance(pitch) + 4.12 * p.returnLift + p.jump - 14.56 * p.sink - p.hidden * 19,

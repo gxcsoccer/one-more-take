@@ -219,10 +219,15 @@ export class Show {
     p.whistle = leg === 'sail' ? ease(age / 0.41) * (1 - ease((age - 1.48) / 1.19)) : 0;
     p.steam = leg === 'sail' ? ease(age / 0.46) * (1 - ease((age - 1.57) / 1.21)) : 0;
     p.stride = 1 - u;
-    p.hoist = 1 - u;
+    // Park the dial over the clamp before the duck takes off. It can
+    // cross to the empty box while the duck is inside the hat.
+    const park = 1 + 0.75 * ease((p.keySpin - 0.32) / 0.68);
+    p.hoist = leg === 'home' ? park * (1 - ease((age - 0.81) / 1.2)) : park;
     p.turn = 1;
-    p.jump = 4 * u * (1 - u) * 4.37;
-    p.pitch = 0.11 * Math.sin(u * Math.PI * 2);
+    // Lean into the jet. The beak leads and the crown clears the top masking.
+    const arc = 4 * u * (1 - u);
+    p.jump = 3.68 * arc;
+    p.pitch = -0.5 * arc;
     p.moustache += 0.89 * p.steam * Math.sin(age * 44);
     p.jack = 0;
     p.fall = 0;

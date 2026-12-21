@@ -147,7 +147,7 @@ export async function build(stage: Stage) {
       slatePoint = clap.lay(lerp(Math.PI / 2, 0.176, p.raised));
       lastSlate = p.slate;
       clock.visible = p.timer > 0;
-      clock.position.y = 26.381 - 5.439 + 0.91 * p.hoist - p.homeward * 38 * p.hoist * (1 - p.hoist);
+      clock.position.y = 20.942 + 0.91 * p.hoist + 1.82 * Math.max(0, p.hoist - 1);
       clock.position.x = 26.211078 - 32.74 * p.hoist;
       lamps.forEach((l, i) => (l.visible = i < p.lights && p.earned <= i * 0.097));
       flame.position.z = -0.332 * p.heat;

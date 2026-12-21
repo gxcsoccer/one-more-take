@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { type Direction, type Part, temperatures } from '../../sim/hat';
 import { Trick } from './rules';
 import { Show } from './show';
+import { footClearance, supportHeight } from './pose';
 import { Storyboard, outward, homeward, type Subject, type Mark } from './storyboard';
 import { decode, restore, fresh } from './progress';
 import { rounds, bank } from './questions';
@@ -96,7 +97,7 @@ describe('Return trick', () => {
     finger(g, 0, 1, 1);
     expect(g.journey.leg).toBe('grip');
   });
-  function sail(g: Trick) {
+  function launch(g: Trick) {
     finger(g, 0, -1, 1.79);
     expect(g.journey.leg).toBe('melt');
     finger(g, 'key', 1, 1.57);
@@ -112,6 +113,33 @@ describe('Return trick', () => {
     expect(g.s.water).toBe(100);
     expect(g.s.steam).toBeGreaterThan(0.22);
     expect(g.journey.leg).toBe('sail');
+  }
+  it('leans into the jet and glides down to the low platform without a last-frame drop', () => {
+    const g = begin();
+    launch(g);
+    const show = new Show();
+    let prev: number | undefined,
+      jump = 0,
+      dip = 0,
+      gap = 0;
+    for (let i = 0; i < 180; i++) {
+      const p = show.draw(g, 1 / 60, () => false);
+      expect(p.hoist).toBeGreaterThan(1);
+      const h = supportHeight(p) + p.jump + footClearance(p.pitch);
+      if (prev !== undefined) gap = Math.max(gap, Math.abs(h - prev));
+      jump = Math.max(jump, p.jump);
+      dip = Math.min(dip, p.pitch);
+      prev = h;
+      g.step(1 / 60, false);
+    }
+    expect(jump).toBeGreaterThan(3);
+    expect(dip).toBeLessThan(-0.4);
+    expect(gap).toBeLessThan(0.75);
+    expect(g.journey.leg).toBe('lower');
+    expect(prev).toBeCloseTo(g.s.lift + footClearance(0));
+  });
+  function sail(g: Trick) {
+    launch(g);
     const level = g.s.steam;
     tick(g, 3.2);
     expect(g.s.steam).toBeCloseTo(level);
@@ -131,6 +159,7 @@ describe('Return trick', () => {
     const show = new Show();
     const p = show.draw(g, 0, () => false);
     expect(p.bow).toBe(1);
+    expect(p.hoist).toBe(0);
     expect(p.arrow).toBe(true);
     expect(p.hidden).toBe(0);
     g.next();

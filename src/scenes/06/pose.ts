@@ -1,4 +1,4 @@
-import { Machine } from '../../sim/hat';
+import { Machine, rim } from '../../sim/hat';
 
 export const clamp = (n: number) => Math.max(0, Math.min(1, n));
 export const ease = (x: number) => {
@@ -77,6 +77,14 @@ export const initial = () => ({
   returnLift: 0,
 });
 export type Pose = ReturnType<typeof initial>;
+
+// On the return pass the duck clears the brim before its feet settle
+// onto the bellows. The last 21% of the flight lies over the opening.
+export function supportHeight(p: Pose) {
+  if (p.homeward) return lerp(p.deck, rim, ease(p.stride / 0.21));
+  if (p.returnLift > 0) return lerp(p.deck, rim, p.stride);
+  return p.stride > 0 ? rim : p.deck;
+}
 
 // Lower tangent of the kit duck's four ellipsoidal feet after pitching.
 // Yaw does not affect support. Lift just enough to clear the sheet.
