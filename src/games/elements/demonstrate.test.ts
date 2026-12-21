@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import kit from '../../../public/assets/matter/kit.json';
 import { heat, matter } from './world';
 import { Demonstration } from './demonstrate';
+import { matterFinds } from './matter-preview';
 import { Bridge } from '../../sim/elements/bridge';
 import { Solids } from '../../sim/elements/solids';
 import { Pressure } from '../../sim/elements/pressure';
@@ -10,7 +11,33 @@ import { Balance } from '../../sim/elements/balance';
 import { Pour } from '../../sim/elements/pour';
 
 describe('First gestures', () => {
-  for (const l of [...matter, ...heat])
+  for (const l of matter)
+    it('offers one distinct neutral picture for each discovery in Matter ' + l.id, () => {
+      const p = new Demonstration(l, kit.assets).lab;
+      const set = matterFinds(p)!;
+      expect(set).toHaveLength(p.observation[1]);
+      expect(new Set(set.map(([name]) => name)).size).toBe(set.length);
+      for (const [, q] of set) {
+        expect(q.x).toBeGreaterThan(0);
+        expect(q.y).toBeGreaterThan(0);
+      }
+      expect(p.age).toBe(0);
+      expect(p.observedSites.size).toBe(0);
+    });
+  for (const l of matter)
+    it('leaves Matter ' + l.id + ' untouched through 90 seconds of hints', () => {
+      const p = new Demonstration(l, kit.assets).lab;
+      const before = [p.comparison, p.observation, p.stars()];
+      for (let i = 0; i < 5400; i++) {
+        p.step();
+        if (i % 20 === 0) p.guide();
+      }
+      expect(p.idle).toBeCloseTo(90);
+      expect(p.started).toBe(false);
+      expect(p.won).toBeUndefined();
+      expect([p.comparison, p.observation, p.stars()]).toEqual(before);
+    });
+  for (const l of heat)
     it('can see every find without changing the live lab in ' + l.kind + ' ' + l.id, () => {
       const live = new Demonstration(l, kit.assets).lab;
       for (let i = 0; i < live.observation[1]; i++) {
@@ -34,7 +61,7 @@ describe('First gestures', () => {
       }
       expect(d.done).toBe(true);
       expect(d.misses).toBe(0);
-      if (level.kind === 'states' || level.kind === 'delivery') {
+      if (level.kind === 'states' || level.kind === 'delivery' || (p instanceof Pour && !p.relay)) {
         expect(contact).toBe(0);
         expect(p.started).toBe(false);
         return;
@@ -82,7 +109,7 @@ describe('First gestures', () => {
       }
       if (p instanceof Pour) {
         expect(p.received).toBeGreaterThan(10);
-        if (!p.relay) expect(p.source.id).toBe('bottle');
+        expect(p.relay).toBe(true);
       }
     });
 });

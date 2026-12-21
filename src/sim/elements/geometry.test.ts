@@ -63,6 +63,44 @@ describe('Rigid shapes', () => {
     water(p, 1);
     expect(p.won?.stars).toEqual([true, true, false]);
   });
+  it.each([0, 1, 2, 3])(
+    'can pour after seating %i solids in any order, with no auto-finish before the last requirement',
+    (after) => {
+      const orders = [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+      ];
+      for (const order of orders) {
+        const p = new Solids(solids, kit.assets);
+        for (let i = 0; i <= 3; i++) {
+          expect(p.won).toBeUndefined();
+          if (i === after) {
+            expect(p.down(p.water)).toBe(true);
+            p.move(solids.slots[0].at);
+            p.up();
+            for (let n = 0; n < 23; n++) p.step();
+            expect(p.observation).toEqual([0, 3]);
+            for (let n = 0; n < 2; n++) p.step();
+            expect(p.observation).toEqual([1, 3]);
+            expect(p.won).toBeUndefined();
+            for (let n = 0; n < 65; n++) p.step();
+          }
+          if (i === 3) break;
+          const b = solids.blocks[order[i]];
+          expect(p.down(b.at)).toBe(true);
+          p.move(solids.slots.find((s) => s.id === b.id)!.at);
+          p.up();
+          for (let n = 0; n < 92; n++) p.step();
+          if (i === 2 && after < 3) break;
+        }
+        expect(p.won?.stars).toEqual([true, false, false]);
+      }
+    }
+  );
   it('shows the mismatch under the finger indefinitely and does not reward a rejected slot', () => {
     const p = new Solids(solids, kit.assets);
     p.down(solids.blocks[0].at);

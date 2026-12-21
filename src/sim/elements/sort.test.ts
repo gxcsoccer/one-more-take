@@ -45,7 +45,9 @@ function check(p: Delivery, i: number) {
   expect(p.down(p.item(i))).toBe(true);
   p.move(p.level.gate);
   p.up();
-  for (let n = 0; n < 34; n++) p.step();
+  for (let n = 0; n < 32; n++) p.step();
+  expect(p.observedSites.has(i)).toBe(false);
+  for (let n = 0; n < 2; n++) p.step();
   expect(p.fitsGate).toBe(i !== STONE);
   if (i === GAS) {
     expect(p.testingGas).toBe(true);

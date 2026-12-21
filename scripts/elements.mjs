@@ -276,6 +276,16 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
       await wait(80);
     };
 
+    // Play the two-second picture from a later stage with a real
+    // reading in progress. It may neither score nor advance the lab.
+    async function preview(i, name) {
+      const before = await record();
+      await page.touchscreen.tap(206 + i * 53, 34);
+      await wait(1130);
+      await capture(name);
+      await wait(1010);
+      assert.deepEqual(await record(), before);
+    }
     await wait(3030);
     await capture('m1start');
     for (const x of [231, 512, 793]) await hold(x, 151, 313, 'm1press' + x);
@@ -333,6 +343,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await sw([246, 487], [620, 306], 725);
     await wait(1300);
     await capture('m3small');
+    await preview(1, 'm3lift');
     assert.equal((await record())[2]?.best, undefined);
     await hold(620, 596, 130);
     await sw([246, 285], [620, 306], 725);
@@ -364,6 +375,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await hold(649, 208, 116);
     await wait(635);
     await capture('m4drain');
+    await preview(0, 'm4look');
     await hold(649, 208, 105);
     await wait(448);
     await capture('m4pause');

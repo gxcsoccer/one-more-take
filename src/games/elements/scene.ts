@@ -1,4 +1,5 @@
 import { discoveries } from './finds';
+import { matterPreview, type MatterAction } from './matter-preview';
 import type { WorldFind } from '../../kit/world-finds';
 import type { View } from '../../kit/world-scene';
 import type { Brush } from './art';
@@ -54,6 +55,8 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     sorting = sortBench(art, glass);
   let finds: WorldFind[] = [];
   let ghost: Demonstration | undefined;
+  let previewAge = 0;
+  let pourIntro = -1;
   let view: View;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function paint(c: Brush, v: View, visible: Lab) {
@@ -87,7 +90,9 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     else if (visible instanceof Delivery) sorting(c, visible);
     if (visible.level.probe) instrument(c, art, visible);
   }
-  function preview(i: number) {
+  function preview(i: number, action?: MatterAction) {
+    previewAge = 0;
+    if (action) return (c: Brush) => matterPreview(c, art, action, previewAge / 2);
     const demo = new Demonstration(levels[game.level.id - 1], art.kit.assets, i);
     ghost = demo;
     return (c: Brush) => {
@@ -103,7 +108,9 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     start(id, intro) {
       const level = levels[id - 1];
       game = create(level, art.kit.assets);
-      guide = intro && level.kind !== 'states' ? new Demonstration(level, art.kit.assets) : undefined;
+      pourIntro = intro && game instanceof Pour && !game.relay ? 0 : -1;
+      guide =
+        intro && pourIntro < 0 && level.kind !== 'states' ? new Demonstration(level, art.kit.assets) : undefined;
       ghost = undefined;
       finds = discoveries(art, game, preview);
       hud.reset(id);
@@ -113,6 +120,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
         if (held) {
           guide = undefined;
           ghost = undefined;
+          pourIntro = -1;
         }
         game.pressed = held;
       },
@@ -128,10 +136,16 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     }),
     step() {
       if (hud.step(dt)) {
+        previewAge += dt;
         ghost?.step();
         return;
       }
       ghost = undefined;
+      if (pourIntro >= 0) {
+        pourIntro += dt;
+        if (pourIntro >= 2.8) pourIntro = -1;
+        return;
+      }
       if (guide) {
         guide.step();
         if (guide.done) guide = undefined;
@@ -155,7 +169,8 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
         c.translate(-Math.min(space, 143 / v.unit) * progress, 0);
       }
       paint(c, v, guide?.lab ?? game);
-      tutorial(c, art, game, guide);
+      if (pourIntro >= 0) matterPreview(c, art, 'tip-back', pourIntro / 2.8);
+      else tutorial(c, art, game, guide);
       c.restore();
       hud.draw(c, game, v, finds);
     },

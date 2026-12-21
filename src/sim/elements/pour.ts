@@ -288,7 +288,7 @@ export class Pour extends Lab<PourLevel> {
     return this.aiming || this.tilt > 0;
   }
   get pulse() {
-    return this.idle > 5 || this.hint > this.age;
+    return this.idle > 8 || this.hint > this.age;
   }
   pose(i = this.index): Pose {
     const home = this.home(i);
@@ -566,7 +566,7 @@ export class Pour extends Lab<PourLevel> {
       return false;
     }
     if (this.phase === 'return' || this.phase === 'fill') {
-      if (this.phase === 'fill' && !this.gate && !this.holding && this.idle > 5) this.demonstrate();
+      if (this.phase === 'fill' && !this.gate && !this.holding && this.idle > 8) this.demonstrate();
       this.decant();
       return false;
     }
