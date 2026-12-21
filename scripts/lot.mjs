@@ -30,12 +30,16 @@ try {
   page.on('request', (r) => paths.push(new URL(r.url()).pathname));
   mkdirSync('qa-out/lot', { recursive: true });
   const shot = (name) => page.screenshot({ path: 'qa-out/lot/' + name + '.png' });
-  const lot = async () => {
+  const lot = async (from) => {
     await page.waitForSelector('.slate-card.monster');
     const cards = await page
       .locator('.slate-card')
       .evaluateAll((items) => items.map((b) => [b.querySelector('i').textContent, b.dataset.scene]));
     assert.deepEqual(cards, films);
+    const current = await page
+      .locator('.slate-card[aria-current="location"]')
+      .evaluateAll((rows) => rows.map((r) => r.dataset.scene));
+    assert.deepEqual(current, from ? [from] : []);
     assert.equal(await page.locator('[data-world], .portal, body.world').count(), 0);
   };
   // Refuse a graphics context once in each real entry point. The reload
@@ -75,12 +79,16 @@ try {
   await failOnce(root + '?scene=bath', 'slate');
   await shot('load-error');
   await page.locator('#load-scenes').tap();
-  await lot();
+  await lot('bath');
   const title = await page.locator('#slate-title').textContent();
   await page.locator('#btn-lang').tap();
   assert.notEqual(await page.locator('#slate-title').textContent(), title);
-  await lot();
+  await lot('bath');
   await shot('translated');
+  await page.goto(root + '?from=04');
+  await lot('bath');
+  await page.goto(root + '?from=unknown');
+  await lot();
   for (const [number, id] of films) {
     for (const key of [number, id]) {
       const url = root + '?scene=' + key + '&origin=bookmark' + (soft ? '&pr=.5&sm=512' : '');

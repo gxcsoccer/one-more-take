@@ -172,6 +172,12 @@ export async function mail({ page, root, shot, phase, omt }) {
       await resume();
       await page.tap('#press');
       await page.waitForSelector('[data-state="retry"] .observation');
+      const crossed = page.locator('#interview button.wrong');
+      assert.equal(await crossed.locator('i').textContent(), '×');
+      assert(await crossed.isDisabled());
+      const p = await crossed.boundingBox();
+      await page.touchscreen.tap(p.x + p.width / 2, p.y + p.height / 2);
+      assert.equal(await omt('o.interview.state'), 'retry');
       assert.equal(await omt('o.interview.attempts'), 1);
     }
     await page.locator('.opts button').nth(await omt('o.quizAnswer')).tap();
