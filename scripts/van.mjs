@@ -137,6 +137,9 @@ export async function van({ page, root, shot, omt }) {
   await page.locator('.shoot-restart').tap();
   await page.locator('#restart-back').tap();
   assert.ok((await state()).pause);
+  const paused = (await state()).idle;
+  await page.waitForTimeout(175);
+  assert.equal((await state()).idle, paused);
   await page.locator('.shoot-resume').tap();
   assert.ok(!(await state()).pause);
   // The second finger cannot steal the boot or zero the scale. An OS
@@ -190,6 +193,10 @@ export async function van({ page, root, shot, omt }) {
   await shot('08-in-the-cap');
   await tap('jug');
   await delay(1.54);
+  assert.equal(Math.round((await state()).cylinder), 200);
+  await delay(1.72);
+  await shot('08-top-up');
+  assert.ok((await state()).cylinder > 200);
   assert.ok((await state()).cylinder < 250);
   await wait(() => !window.__omt.state.returning);
   await fill(2, 1);
@@ -288,6 +295,10 @@ export async function van({ page, root, shot, omt }) {
   assert.ok((await state()).scaleBusy);
   await tap('slate');
   await wait(() => !!window.__omt.state.fault);
+  await delay(3.07);
+  assert.equal((await state()).fault, 'rain');
+  assert.equal((await state()).run, 'return');
+  assert.equal(Math.round((await state()).spill), 10);
   await shot('08-ticket-miss');
   await wait(() => !window.__omt.state.run);
   await delay(0.45);

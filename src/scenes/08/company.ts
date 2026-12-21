@@ -1,3 +1,4 @@
+import { plate } from './signs';
 import { t as label } from '../../i18n';
 import * as T from 'three';
 import { glow, group, oval } from '../../kit/props/workshop';
@@ -19,6 +20,9 @@ export function company(l: Lorry, c: Loading) {
   const rain = part(hat, 'Rain'),
     button = part(pan, 'Button');
   const hatPin = hat.position.clone();
+  const caught = plate(l.dock, v(), 7.69, 2.7, '#0c5066', '#fff6d7');
+  const scoop = new T.Quaternion().setFromEuler(new T.Euler(0.54, -0.04, Math.PI));
+  const orientation = new T.Quaternion();
   const tare = glow(pan, 0xff6531, ...pos(pan, 'Tare').toArray(), 4.3);
   const quill = group(driver, 0, 5.6, -4.4);
   const yellow = new T.MeshPhysicalMaterial({
@@ -72,9 +76,10 @@ export function company(l: Lorry, c: Loading) {
     const overflow = !!r && r.target !== 'duck' && r.capacity < 250;
     const chosen = overflow && r?.target === 1 ? 1 : 0;
     const elapsed = r?.finished ? t - c.landed : -1;
-    const catching = overflow ? smooth((c.water - 137) / 58) * (1 - smooth((elapsed - 0.78) / 0.72)) : 0;
-    const hop = overflow ? smooth((c.water - 91) / 91) * (1 - smooth((elapsed - 1.61) / 1.03)) : 0;
-    const drenched = hit && (overflow ? elapsed > 1.27 : true);
+    const hold = c.planning ? 5.34 : 3.65;
+    const catching = overflow ? smooth((c.water - 137) / 58) * (1 - smooth((elapsed - hold) / 0.72)) : 0;
+    const hop = overflow ? smooth((c.water - 91) / 91) * (1 - smooth((elapsed - hold - 0.7) / 0.91)) : 0;
+    const drenched = hit && !c.returning && (!overflow || elapsed > hold + 0.45);
     l.kit.mass.write(label('van.plate.mass'));
     l.kit.zero.write(label('van.plate.zero'));
     const point = Math.floor(c.gesture);
@@ -122,6 +127,7 @@ export function company(l: Lorry, c: Loading) {
           ? pulse(c.film - 0.74, 1.52)
           : pulse(t - c.blast, 1.18);
     const look =
+      c.briefing > 0 ||
       hop > 0 ||
       (point >= 0 && point <= 4) ||
       c.shooting === 'barrier' ||
@@ -144,7 +150,7 @@ export function company(l: Lorry, c: Loading) {
     driver.position.copy(l.seat);
     driver.position.y += 0.095 * Math.sin(t * 3.65) + wobble * 2.1 + pose * 0.88 + jolt * 3 + 1.21 * honk;
     if (hop) {
-      const meet = world(l.tanks[chosen].tank, 'Inlet').add(v(12.24, -13.94, 3.82));
+      const meet = world(l.tanks[chosen].tank, 'Inlet').add(v(chosen ? 21.61 : 15.81, -10.67, 3.85));
       driver.position.lerp(l.truck.worldToLocal(meet), hop);
       driver.position.y += 9.65 * Math.sin(hop * Math.PI);
       driver.rotation.z += 0.15 * Math.sin(hop * Math.PI) - 0.18 * catching;
@@ -178,23 +184,32 @@ export function company(l: Lorry, c: Loading) {
     pan.scale.set(1, bump, 1);
 
     // With the narrow tank full, the driver reaches out with his upturned
-    // cap. The last fifty millilitres land there and follow him home.
+    // cap. The excess rain lands there and follows him home.
     hat.position.copy(hatPin);
     hat.position.y -= drenched ? 1.38 : 0;
     hat.position.y += jolt * 4.8;
     hat.rotation.set(0, 0, 0.082 + 0.083 * Math.sin(t * 3.91));
     if (catching) {
       const lip = world(l.tanks[chosen].tank, 'Inlet');
-      const target = lip.clone().add(v(6.7, -5.5, 4.51));
+      const target = lip.clone().add(v(chosen ? 10.82 : 5.02, -3.08, 7.95));
       hat.position.lerp(driver.worldToLocal(target), catching);
-      hat.rotation.z += Math.PI * catching;
+      // Tip the open side toward the audience. The imported cap's
+      // crown faces +Y in its own space, and the driver faces left.
+      driver.getWorldQuaternion(orientation).invert().multiply(scoop);
+      hat.quaternion.slerp(orientation, catching);
     }
     rain.visible = hit && catching > 0.46;
-    rain.scale.y = Math.max(0.015, Math.min(1, (c.pouring?.spilled ?? 0) / 50));
+    rain.scale.y = Math.max(0.015, Math.min(1, (r?.spilled ?? 0) / 50));
+    rain.position.y = 0.48 + rain.scale.y * 0.57;
+    caught.frame.visible = rain.visible && !c.returning && !!r?.finished;
+    if (caught.frame.visible) {
+      caught.frame.position.copy(l.dock.worldToLocal(world(hat, 'Catch'))).add(v(0, -3.35, 4.79));
+      caught.write(Math.round(r!.spilled) + ' mL');
+    }
     const from = world(l.tanks[chosen].tank, 'Inlet'),
       to = world(hat, 'Catch');
     pops.forEach((m, i) => {
-      m.visible = hit && overflow && elapsed < 0.47;
+      m.visible = hit && overflow && !c.returning && elapsed < 0.61;
       if (!m.visible) return;
       const s = (t * 2.31 + i / 29) % 1;
       const place = from.clone().lerp(to, s);
@@ -202,7 +217,7 @@ export function company(l: Lorry, c: Loading) {
       place.z += Math.cos(i * 3.13) * 0.33;
       m.position.copy(l.dock.worldToLocal(place));
     });
-    spray.visible = drenched && elapsed < 3.4;
+    spray.visible = drenched && elapsed < (overflow ? hold + 3.78 : 3.4);
     if (drenched)
       beads.forEach((bead, i) => {
         const f = (t * 1.32 + i / 22) % 1,

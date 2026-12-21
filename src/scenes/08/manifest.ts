@@ -6,8 +6,9 @@ import { canvasTexture } from '../../kit/assets';
 import type { Stage } from '../../kit/stage';
 import type { Loading, Sample } from './load';
 import type { Lorry } from './van';
-import { lettering, pos, v, type Hang } from './props';
+import { lettering, pos, v, world, type Hang } from './props';
 import { smooth } from './load';
+import { limit, rainML } from '../../sim/van/units';
 import { bays, labels, letter, type Ticket } from './tickets';
 
 function logbook(root: T.Object3D, hang: Hang, notes: Sample[]) {
@@ -88,6 +89,7 @@ export function manifest(root: T.Object3D, stage: Stage, hang: Hang, l: Lorry, c
   const board = group(root);
   const log = logbook(board, hang, notes);
   const call = plate(board, v(-8.65, 32.54, 0), 27.32, 3.72, '#133d39', '#fff1cf');
+  const fault = plate(root, v(0, 32.54, 0), 28.46, 3.91, '#891f17', '#fff1cf');
   const signs = bays.map((bay, i) => {
     const fitting = [l.tanks[0].tank, l.tanks[1].tank, l.slot][i];
     const tile = hang(fitting, 'letter', 'Pin', pos(fitting, 'Letter'));
@@ -146,6 +148,21 @@ export function manifest(root: T.Object3D, stage: Stage, hang: Hang, l: Lorry, c
     notes: log.tab,
     signs,
     draw() {
+      const bad = c.run?.fault;
+      const bay = bad && c.booking.slips[bad];
+      fault.frame.visible = !!bay && !!c.run?.holding && !c.shooting && c.gate < 0.25;
+      if (fault.frame.visible && bay) {
+        const i = bays.indexOf(bay);
+        const result =
+          bad === 'rain'
+            ? rainML + ' mL > ' + c.tanks[bay === 'tall' ? 0 : 1].capacity + ' mL'
+            : bay === 'slot'
+              ? c.payload + ' g > ' + limit + ' g'
+              : t('van.plan.jam');
+        fault.write(letter(bay) + '  ·  ' + result);
+        fault.frame.position.x = Math.min(-2.4, Math.max(-24.39, world(signs[i]).x));
+        fault.frame.rotation.z = 0.034 * Math.sin(c.time * 12);
+      }
       const shown = !c.run && !c.shooting;
       board.visible = shown;
       for (const sign of signs) sign.visible = shown;

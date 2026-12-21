@@ -18,7 +18,7 @@ The opening slate lists eight film scenes. Pick a scene or use its number or nam
 
 **Scene 07 · Underwater Post Office** is playable in both languages. Help the duck stamp dry letters before the last boat. Test two claims about air, then plan the final pair behind a blind.
 
-**Scene 08 · Pack the Van!** is playable in both languages. Turn the boot, read the cylinder at eye level and compress a sealed bag of wind. Cross a weight-limited bridge twice, then book the bays with three cargo tickets and watch the crew load the van.
+**Scene 08 · Pack the Van!** is playable in both languages. Turn a boot to fit the slot, read the cylinder at eye level and compress a sealed bag of air. Keep the cargo within the bridge’s 450 g limit. For the last crossing, choose three of four tickets and watch the crew load the bays you booked.
 
 **Scene 11 · Stunt Double Day** is playable in both languages. Make the double catch a flying pie, ring a bell and feed the duck. Seven stunts explore how five body systems work together.
 

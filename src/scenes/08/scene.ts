@@ -6,6 +6,7 @@ import { closing } from './press';
 import type { Wave } from './load';
 import { Stage } from '../../kit/stage';
 import { $, chrome, playHud } from '../../kit/hud';
+import { guidanceClock } from '../../kit/guidance';
 import { opening } from '../../kit/cards';
 import { audioBus } from '../../kit/audio';
 import { Clapper } from '../../kit/props/clapper';
@@ -28,7 +29,9 @@ const prefs = settings(),
 let film = book.checkpoint ?? fresh(Date.now());
 let phase: 'intro' | 'live' | 'quiz' | 'wrap' = 'intro';
 const sound = (n: string, r?: number) => void audio.play(n, r);
-const current = () => new Loading(sound, film.done >= 3 ? 1 : ((film.done + 1) as Wave), film.deal);
+let timing = guidanceClock();
+timing.pause(true);
+const current = () => new Loading(sound, film.done >= 3 ? 1 : ((film.done + 1) as Wave), film.deal, timing);
 let c = current();
 let press: ReturnType<typeof closing> | undefined;
 let again = () => {};
@@ -80,6 +83,7 @@ let paused = false,
 function pause(on: boolean) {
   reset();
   paused = on;
+  timing.pause(paused || (phase !== 'live' && phase !== 'quiz'));
   hud.paused(on);
   label();
 }
@@ -134,14 +138,18 @@ async function start() {
   }
   function enter(next: typeof phase) {
     phase = next;
+    timing.pause(paused || (phase !== 'live' && phase !== 'quiz'));
     label();
   }
   function fit(begin = true) {
     if (world) {
       world.controls.dispose();
       stage.scene.remove(world.set);
+      timing.dispose();
+      timing = guidanceClock();
+      timing.pause(true);
+      c = current();
     }
-    c = current();
     if (c.planning) {
       Object.assign(c.booking.slips, film.slips);
       c.booking.fault = film.fault;
@@ -180,7 +188,9 @@ async function start() {
     audio.mute(paused || !prefs.sound);
     if (!paused && !document.hidden) {
       const { l, trip, perform, act, load, controls, slips } = world;
+      const busy = c.moving;
       if (phase === 'live' || phase === 'quiz') c.update(dt, controls.count > 0);
+      if (busy && !c.moving) timing.progress();
       if (phase === 'live' && c.planning) {
         const placed = JSON.stringify(c.booking.slips);
         if (placed !== selected || film.fault !== c.booking.fault) {
@@ -299,6 +309,7 @@ async function start() {
           glass: c.glass,
           panic: c.panic,
           story: c.story,
+          idle: c.idle,
           run: c.run?.cue,
           deal: c.deal,
           slips: c.booking.slips,

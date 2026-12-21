@@ -5,6 +5,7 @@ import { type Loading, smooth } from './load';
 import { v, world } from './props';
 import { cup, pack, type Lorry } from './van';
 import { wing } from './crew';
+import { refill } from './measure';
 import { plate } from './signs';
 
 const between = (time: number, rise: number, fall: number, travel: number) =>
@@ -73,8 +74,8 @@ export function service(l: Lorry, c: Loading) {
     reach(duck);
     for (const d of drops) d.visible = false;
     if (!serving) return;
-    const f = between(since, 0.89, 2.71, 0.46);
-    const tip = between(since, 1.28, 2.62, 0.34);
+    const f = between(since, 0.89, refill.end - 0.47, 0.46);
+    const tip = between(since, 1.28, refill.start + refill.pour - 0.11, 0.34);
     to(cup.clone().add(v(-14.08, 9.94, -3.86)), f, 6.84);
     can.scale.setScalar(Math.max(0.001, f));
     can.rotation.z = -1.17 * tip;
@@ -93,7 +94,7 @@ export function service(l: Lorry, c: Loading) {
     reach(duck, palm, f);
     const source = world(mouth);
     drops.forEach((m, i) => {
-      const u = (since - 1.59 - (i * 1.04) / drops.length) / 0.22;
+      const u = (since - (refill.start - 0.14) - (i * refill.pour) / drops.length) / 0.28;
       m.visible = u > 0 && u < 1;
       if (m.visible) m.position.copy(source).lerp(destination, u * u);
     });

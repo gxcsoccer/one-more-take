@@ -1,5 +1,5 @@
 import { count, counts, inside, openBook } from '../../kit/save';
-import { airML, pressedML } from '../../sim/van/units';
+import { airG, airML, pressedML } from '../../sim/van/units';
 import { goods, isBay, type Address, type Ticket } from './tickets';
 import type { Loading, Sample } from './load';
 
@@ -23,7 +23,7 @@ function validPair(pair: Sample[]) {
     pair.length === 2 &&
     before?.ml === airML &&
     after?.ml === pressedML &&
-    count(before.grams) &&
+    before.grams === airG &&
     before.grams === after.grams
   );
 }

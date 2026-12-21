@@ -30,7 +30,10 @@ export function closing(
   let prints = new Album(id, game.save().run);
   let round = 0,
     choice = -1;
-  let action: { start: number; resolve: () => void } | undefined;
+  // The interview can wait for real falling drops. The reaction hold
+  // starts once the comparison is on screen, on the kit's active clock.
+  let action: { start: number; shown?: number; resolve: () => void } | undefined;
+  const active = (c: Loading) => c.guide?.time ?? c.time;
   function reset() {
     const c = game.loader();
     c.demo = round;
@@ -86,7 +89,7 @@ export function closing(
           c.pour(1);
         }
         return new Promise<void>((resolve) => {
-          action = { start: c.time, resolve };
+          action = { start: active(c), resolve };
         });
       },
       photo() {
@@ -178,19 +181,22 @@ export function closing(
     reporterFeet.copy(stage.frontPoint(w * 0.727, h * 0.74, 49));
     cast.update(c.time);
     if (!action) return;
-    const age = c.time - action.start;
+    const now = active(c);
+    const age = now - action.start;
     if (round === 0) {
       c.wind.press(smooth((age - 0.63) / 1.1));
       if (age > 1.78 && !c.locked) {
         c.locked = true;
         c.sound('clap', 1.24);
       }
-    } else if (round === 2 && age > 0.28 && c.onPan !== 'copper' && (!c.onPan || age > 2.07)) {
+    } else if (round === 2 && age > 0.28 && c.onPan !== 'copper' && (!c.onPan || age > 3.91)) {
       c.onPan = c.onPan ? 'copper' : 'red';
       c.weightAt = c.time;
       c.sound('hit', 0.84);
     }
-    if (age > [2.61, 4.93, 4.12][round]) {
+    const shown = round === 0 ? c.locked : round === 1 ? c.wet : c.onPan === 'copper';
+    if (shown) action.shown ??= now;
+    if (action.shown !== undefined && now - action.shown >= 3.2) {
       action.resolve();
       action = undefined;
     }

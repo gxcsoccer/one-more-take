@@ -67,6 +67,28 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
   const fingers = new Set<number>();
   let owner: number | undefined;
   let forward = false;
+  // A missed tap or a cancelled pointer must not postpone the next
+  // demonstration. Compare only what the player can actually change.
+  const action = () =>
+    JSON.stringify([
+      c.boot,
+      c.turns,
+      c.onPan,
+      c.glass,
+      c.level,
+      c.reading,
+      c.read,
+      c.air,
+      c.locked,
+      c.shut,
+      c.zero,
+      c.grams,
+      c.moving,
+      c.booking.slips,
+      c.booking.picked,
+      c.booking.notes,
+    ]);
+  let before = '';
   const height = () => Math.min(board.clientHeight, board.clientWidth * 0.75);
   const unit = () => height() / 62.4;
   const test =
@@ -161,6 +183,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       )
         value = rowValues[row.i];
     }
+    before = action();
     c.down(role, p, centre, value);
     if (c.grip) {
       owner = e.pointerId;
@@ -232,6 +255,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       }
       if (!cancel && c.grip && dist(c.grip.at, at(e)) > 0.25) move(e);
       c.up(cancel);
+      if (!cancel && action() !== before) c.guide?.progress();
       inlets = undefined;
       owner = undefined;
       if (c.feedback) guide.ping(c.feedback.where);
@@ -258,10 +282,27 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     guide.clear();
     const a = get(),
       u = unit();
-    if (paused() || c.moving) return;
+    if (paused()) return;
+    if (c.moving) {
+      const failed = c.run?.fault;
+      const bay = failed && c.booking.slips[failed];
+      if (bay && c.run?.holding && !c.shooting && c.gate < 0.25) {
+        guide.mark(bay === 'slot' ? a.slot : a.inlets[bay === 'tall' ? 0 : 1], 'friend');
+      }
+      return;
+    }
+    const idle = c.idle;
     if (c.planning && !fingers.size) {
-      const k = c.booking.fault;
-      if (k && !c.booking.notes && c.time - c.booking.returned < 2.64) guide.mark(a[k], 'friend');
+      const { fault, notes, picked, ready, order, slips } = c.booking;
+      if (notes) return;
+      if (fault && !picked) guide.mark(a[fault], 'friend');
+      else if (picked || (!ready && idle % 12 >= 3.65 && idle % 12 <= 7.23)) {
+        a.signs.forEach((pin, i) => guide.mark(pin, 'pipe', i));
+      } else if (ready && idle > 1.2) guide.point(a.slate);
+      else if (!ready && idle % 12 > 7.46) {
+        const card = order.find((key) => !slips[key]);
+        if (card) guide.point(a[card]);
+      }
       return;
     }
     const hover = c.grip?.hover;
@@ -273,20 +314,26 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       return;
     }
     if (c.eye > 0) {
-      if (c.reading && c.eye === 1 && c.time - c.last > 3.5) {
-        const phase = (c.time - c.last - 3.5) % 7;
-        if (phase < 2.6) {
+      if (c.reading && idle >= 1.6) {
+        const phase = (idle - 1.6) % 6;
+        if (phase < 3.8) {
           const line = a.lines[rowValues.indexOf(250)];
           const from = { x: line.x - u * 5, y: line.y };
           const to = c.level < 1 ? { x: from.x, y: from.y + 16 * u } : line;
-          guide.point(from, to, smooth(phase / 2.6), Math.sin((phase / 2.6) * Math.PI));
+          guide.point(from, to, smooth((phase - 0.6) / 2.46), Math.min(1, Math.sin((phase / 3.8) * Math.PI) * 5));
         }
       }
       return;
     }
+    if (c.boot && !c.seated && !c.shut && idle < 5.5) {
+      const toe = a[c.boot];
+      if (idle < 1.65) guide.mark(toe, 'friend');
+      else guide.point({ x: toe.x, y: toe.y - u * (1 + Math.cos((idle - 1.65) * 4.4)) }, toe, 0);
+      return;
+    }
     if (!c.wants) return;
     const reject = c.feedback;
-    if (reject && c.time - reject.at < 1.76) {
+    if (reject && c.time - reject.at < 3.4) {
       const q = reject.part;
       if (q !== 'table' && q !== 'mark') {
         const p = q === 'low' ? a.inlets[1] : q === 'tall' ? a.inlets[0] : a[q];
@@ -294,14 +341,13 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       }
       return;
     }
-    const idle = c.time - c.last;
     if (c.gesture >= 0) return;
     if (!c.zero && !c.loaded && idle < 2.8) {
       guide.mark(a.tare, 'pipe');
       return;
     }
     const waiting = idle - (c.zero ? 6.4 : 2);
-    if (waiting < 0 || waiting % 7 > 2.7) return;
+    if (waiting < 0 || waiting % 7 > 3.95) return;
     const goal = c.goal as Exclude<Role, 'table' | 'mark'>,
       here = a[goal];
     const there = { ...here };
@@ -311,7 +357,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     if (goal === 'bag' && !c.breeze && !c.flat) Object.assign(there, a.shelf);
     if (goal === 'jug' && c.read !== undefined && !c.pouring && c.readAt > c.wrongAt)
       Object.assign(there, a.inlets[c.tanks[0].capacity >= 250 ? 0 : 1]);
-    const phase = (waiting % 7) / 2.7;
+    const phase = (waiting % 7) / 3.95;
     guide.point(here, there, smooth((phase - 0.24) / 0.61), Math.min(1, Math.sin(phase * Math.PI) * 2));
   }
   return {

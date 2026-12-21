@@ -7,8 +7,8 @@ describe('The booking desk', () => {
   it('shows the active take on replay and only offers the last report after all interviews', () => {
     const saved = fresh(28);
     saved.notes = [
-      { ml: 400, grams: 450 },
-      { ml: 240, grams: 450 },
+      { ml: 400, grams: 30 },
+      { ml: 240, grams: 30 },
     ];
     saved.done = saved.stats.asked = 3;
     saved.stats.shots = 1;
@@ -34,12 +34,40 @@ describe('The booking desk', () => {
     c.pour(1);
     c.shooting = 'bridge';
     c.film = 6;
-    c.samples = [{ ml: 240, grams: 450 }];
+    c.samples = [{ ml: 240, grams: 30 }];
     expect(crossed(s, c)).toBe(false);
     expect(s.done).toBe(0);
     expect(s.notes).toEqual([]);
     expect(book.forRun(s.run)).toEqual([]);
   });
+  it('charges only the completed first trip after a reload during dispatch', () => {
+    const s = fresh(51, 0);
+    s.done = 2;
+    s.notes = [
+      { ml: 400, grams: 30 },
+      { ml: 240, grams: 30 },
+    ];
+    const depart = (save: typeof s) => {
+      const c = new Loading(undefined, 3, save.deal);
+      Object.assign(c.booking.slips, save.slips);
+      c.down('slate', { x: 1, y: 1 });
+      c.up();
+      reserve(save, c);
+      for (let i = 0; i < 54; ++i) c.update(0.1);
+      expect(c.run).toBeDefined();
+      return c;
+    };
+    s.slips = { heel: 'slot', wind: 'low', rain: 'tall' };
+    depart(s);
+    const resumed = checkpoint(JSON.parse(JSON.stringify(s)))!;
+    const c = depart(resumed);
+    for (let i = 0; i < 280 && !c.arrived; i++) c.update(0.1);
+    expect(crossed(resumed, c)).toBe(true);
+    expect(resumed.stats.shots).toBe(1);
+    expect(resumed.stats.first).toBe(1);
+    expect(book.forRun(51).filter((e) => e.shot === 'van-order')).toHaveLength(1);
+  });
+
   it('has twelve different ticket orders, with both boots the same size', () => {
     const orders = Array.from({ length: 12 }, (_, i) => new Tickets(i).order);
     expect(new Set(orders.map((order) => order.join()))).toHaveLength(12);
@@ -145,8 +173,8 @@ describe('The booking desk', () => {
         wave === 1
           ? first
           : [
-              { ml: 400, grams: 510 },
-              { ml: 240, grams: 510 },
+              { ml: 400, grams: 30 },
+              { ml: 240, grams: 30 },
             ];
       for (let i = 0; i < 48; i++) c.update(0.1);
       c.roll();
@@ -161,8 +189,8 @@ describe('The booking desk', () => {
     s.done = 2;
     expect(checkpoint(s)).toBeNull();
     s.notes = [
-      { ml: 400, grams: 190 },
-      { ml: 240, grams: 190 },
+      { ml: 400, grams: 30 },
+      { ml: 240, grams: 30 },
     ];
     s.slips = { heel: 'low', wind: 'slot' };
     expect(checkpoint(s)).toBe(s);
@@ -170,6 +198,8 @@ describe('The booking desk', () => {
     expect(checkpoint(s)).toBeNull();
     delete s.slips.rain;
     s.notes[1].grams = 450;
+    expect(checkpoint(s)).toBeNull();
+    s.notes[0].grams = 450;
     expect(checkpoint(s)).toBeNull();
   });
 });

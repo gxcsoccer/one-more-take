@@ -1,5 +1,8 @@
 import type { Grip, Loading } from './load';
 
+// The can, falling drops and cylinder use the same interval in a retake.
+export const refill = { start: 1.72, pour: 3.18, end: 5.64 };
+
 // A drag names the receiving tank. A reading names the line the driver
 // expects to reach. Neither changes the amount actually in the glass.
 export function liftJug(c: Loading, g: Grip) {
@@ -63,5 +66,26 @@ export function returnToBench(c: Loading, seconds: number) {
   if (c.aimed !== undefined && c.read !== undefined && c.eye === 0) {
     c.pour(c.aimed);
     c.aimed = undefined;
+  }
+}
+
+export function advanceRain(c: Loading) {
+  const r = c.pouring;
+  if (r && !r.finished) {
+    r.tick();
+    if (r.finished) {
+      c.landed = c.weightAt = c.time;
+      if (c.wet) c.sound('wake', 1.17);
+      else if (!c.trial || r.spilled > 0.01) {
+        c.flap = c.wrongAt = c.time;
+        c.sound('quack', 0.76);
+      }
+    }
+  }
+  if (c.returning && c.time - c.returned > (r!.spilled > 0.001 ? refill.end : 1.54)) {
+    c.pouring = undefined;
+    c.read = undefined;
+    c.trial = false;
+    c.last = c.time;
   }
 }

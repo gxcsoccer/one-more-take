@@ -1,3 +1,4 @@
+import { refill } from './measure';
 import type { Loading } from './load';
 import { rainML, type Boot, type Target } from '../../sim/van/packing';
 import { clamp } from '../../sim/van/geometry';
@@ -53,7 +54,7 @@ export class Retake {
         }
       }
     }
-    const reload = this.weighing ? 8.04 : 3.83;
+    const reload = this.weighing ? 8.04 : refill.end + 0.31;
     if (t < reload || c.returning) return;
     if (!this.filling) {
       c.boot = this.boot;

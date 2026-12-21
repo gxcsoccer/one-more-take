@@ -43,8 +43,8 @@ function windTrails(l: Lorry, c: Loading) {
       valve = world(l.kit.wheel);
     hose.v0.copy(l.dock.worldToLocal(valve));
     hose.v3.copy(l.dock.worldToLocal(world(tank, 'Inlet')));
-    hose.v1.copy(hose.v0).add(v(13.5, 0, 0));
-    hose.v2.copy(hose.v3).add(v(4.21, 14.8, 8.1));
+    hose.v1.copy(hose.v0).add(v(18.46, -1.76, 2));
+    hose.v2.copy(hose.v3).add(v(16.8, 18.3, 7.24));
     let previous = hose.v0;
     links.forEach((link, i) => {
       const next = hose.getPoint((i + 1) / links.length);
@@ -160,7 +160,7 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     const play = !c.planning || !!c.run || !!c.shooting;
     const named = c.run && c.booking.slips[c.run.bootTicket];
     const miscast = !!c.run && named !== 'slot';
-    const berth = world(l.tanks[named === 'tall' ? 0 : 1].tank, 'Base').add(v(0, 5, 7));
+    const berth = world(l.tanks[named === 'tall' ? 0 : 1].tank, 'Inlet').add(v(3.76, 1.48, 7.8));
     const swap = c.swapTime;
     const gleam = smooth((swap - 0.48) / 0.76) * (1 - smooth((swap - 2.4) / 0.71));
     glow.intensity = 38 * gleam;
@@ -254,7 +254,9 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
         const f = c.run.fault ? 1 - smooth((c.run.retreat - 0.21) / 0.92) : smooth((c.run.age - 0.36) / 0.85);
         o.position.copy(place).lerp(berth, f);
         o.position.y += 5.8 * Math.sin(Math.PI * f);
-        o.rotation.y = c.run.holding ? Math.sin(c.run.age * 14) * 0.24 : doorSwing(c.run.age);
+        // The rigid toe hits the rim. It cannot flatten to follow the tank.
+        if (c.run.holding) o.position.y += Math.abs(Math.sin(c.run.age * 5.18)) * 2.8;
+        o.rotation.y = c.run.holding ? Math.sin(c.run.age * 14) * 0.34 : doorSwing(c.run.age);
         if (c.run.fault) o.scale.setScalar(1 - smooth((c.run.retreat - 1.38) / 0.76));
       } else if (c.planning && c.run?.cue === 'heel') {
         const f = smooth((c.run.age - 0.32) / 0.93);

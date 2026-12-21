@@ -40,3 +40,8 @@ export function below(poly: Profile, level: number) {
   }
   return result;
 }
+
+export const smooth = (f: number) => {
+  const u = clamp(f);
+  return u * u * (3 - 2 * u);
+};

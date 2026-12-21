@@ -9,16 +9,17 @@ type Cue = 'heel' | 'rain' | 'wind' | 'door' | 'return';
 export class Dispatch {
   cue: Cue = 'heel';
   at: number;
+  opening?: number;
   fault?: Ticket;
   readonly bootTicket: 'heel' | 'copperBoot';
   get boot() {
     return this.bootTicket === 'heel' ? 'red' : 'copper';
   }
   get holding() {
-    return this.cue === 'return' && this.age < 3.45;
+    return this.cue === 'return' && !this.c.shooting && !this.c.shut && this.age < 4.22;
   }
   get retreat() {
-    return Math.max(0, this.age - 3.45);
+    return Math.max(0, this.age - 4.22);
   }
   constructor(private readonly c: Loading) {
     this.at = c.time;
@@ -112,6 +113,8 @@ export class Dispatch {
         // An overloaded bridge gets a full crossing attempt too. Leave
         // the rejected load at its own bay before returning the ticket.
         if (c.shut) {
+          this.opening ??= c.time;
+          if (c.time - this.opening < 0.64) return;
           c.shut = false;
           this.at = c.time;
         }

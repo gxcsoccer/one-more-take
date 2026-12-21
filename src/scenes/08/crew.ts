@@ -41,6 +41,19 @@ export function crew(l: Lorry, c: Loading) {
     const grab = world(l.kit.pull);
     const zero = world(l.pan, 'Tare');
     const task = c.retake;
+    if (c.briefing) {
+      // Sweep from the paper to the truck without choosing a load.
+      const from = world(l.pan, 'Reading').add(v(13.9, 0.56, 19.95));
+      const to = world(l.slot, 'Stop').add(v(5.1, -3.4, 7.6));
+      const show = smooth(((c.idle % 12) - 2.7) / 0.94);
+      const tip = from.clone().lerp(to, show);
+      const feet = tip.clone().add(v(9.42, -2.7, 3.4));
+      feet.y = Math.max(0.39, feet.y);
+      at(feet, c.briefing, 6.9);
+      tip.y += 0.61 * Math.sin(c.idle * 5.3);
+      reach(driver, tip, c.briefing);
+      return;
+    }
     if (task?.weighing) {
       const t = task.age;
       const enter = smooth(t / 0.56),
@@ -70,8 +83,8 @@ export function crew(l: Lorry, c: Loading) {
       reach(driver, boot, f);
       return;
     }
-    if (c.onDock || c.run?.cue === 'door') {
-      const age = c.onDock ? c.film : c.run!.age;
+    if (c.onDock || c.run?.cue === 'door' || c.run?.opening !== undefined) {
+      const age = c.onDock ? c.film : c.run!.opening !== undefined ? c.time - c.run!.opening : c.run!.age;
       const f = smooth(age / 0.54) * (1 - smooth((age - (c.onDock ? 2.73 : 1.57)) / 0.88));
       at(grab.clone().add(v(9.4, -6, 3.3)), f, 6.8);
       reach(driver, grab, f);

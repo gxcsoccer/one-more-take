@@ -1,4 +1,5 @@
-import { clamp, type Point } from '../../sim/van/geometry';
+import type { guidanceClock } from '../../kit/guidance';
+import { smooth, clamp, type Point } from '../../sim/van/geometry';
 import {
   dt,
   bootFits,
@@ -22,7 +23,9 @@ import {
 } from '../../sim/van/packing';
 
 import { isBay, isTicket, Tickets, type Address, type Ticket } from './tickets';
-import { liftJug, readMark, returnToBench } from './measure';
+import { AirBag } from './bag';
+import { placeBoot } from './boots';
+import { advanceRain, liftJug, readMark, refill, returnToBench } from './measure';
 import { Retake } from './retake';
 import { Dispatch } from './dispatch';
 
@@ -50,10 +53,7 @@ export type Role =
   | 'mark'
   | 'table';
 export type Cause = 'zero' | 'fit' | 'rim' | 'squeeze' | 'latch' | 'mass' | 'missing' | 'measure' | 'door';
-export const smooth = (f: number) => {
-  const u = clamp(f);
-  return u * u * (3 - 2 * u);
-};
+export { smooth };
 export const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 export interface Grip {
@@ -65,6 +65,7 @@ export interface Grip {
   mark?: number | 'outside';
   hover?: Role;
   stroke: number;
+  story: number;
   pinched: boolean;
   level: number;
 }
@@ -74,7 +75,6 @@ export class Loading {
   time = 0;
   age = 0;
   last = 0;
-  story = 0;
   demo?: number;
   first?: number;
   readonly tanks: Tanks;
@@ -91,9 +91,8 @@ export class Loading {
   level = 0;
   trial = false;
 
-  struck = unset;
   pumped = unset;
-  private airToPress = false;
+  private readonly bag = new AirBag(this);
   retake?: Retake;
   panAt = unset;
   rejectedClap = unset;
@@ -127,7 +126,6 @@ export class Loading {
   locked = false;
   pressAt = unset;
   trayAt = unset;
-  private rebound = 0;
   samples: Sample[] = [];
   gate = 0;
   shut = false;
@@ -140,7 +138,8 @@ export class Loading {
   constructor(
     readonly sound: (id: string, speed?: number) => void = () => {},
     readonly wave: Wave = 1,
-    readonly deal = 0
+    readonly deal = 0,
+    readonly guide?: Pick<ReturnType<typeof guidanceClock>, 'time' | 'idle' | 'progress'>
   ) {
     this.tanks = wave === 1 ? tanks : wave === 3 ? (deal >= 6 ? alternate : lidded) : cherry;
     this.other = wave === 2;
@@ -155,16 +154,37 @@ export class Loading {
   get bagBay(): Bay {
     return this.booking.slips.wind === 'tall' ? 0 : 1;
   }
+  // The theatre uses active wall time. In a headless model the supplied
+  // steps are the only source of elapsed time.
+  get story() {
+    return this.grip?.story ?? Math.max(0, (this.guide?.time ?? this.time) - (this.wave === 1 ? 10 : 0));
+  }
+  get idle() {
+    return this.guide?.idle ?? this.time - this.last;
+  }
+  get briefing() {
+    if (!this.planning || this.moving || this.grip || this.booking.notes || this.booking.ready || this.booking.fault)
+      return 0;
+    const f = this.idle % 12;
+    return smooth((f - 0.34) / 0.68) * (1 - smooth((f - 6.46) / 0.76));
+  }
   get wants() {
-    return this.demo === undefined && (this.wave !== 1 || this.time >= 10);
+    return this.demo === undefined && (this.wave !== 1 || (this.guide?.time ?? this.time) >= 10);
   }
   get seated() {
     return !!this.boot && bootFits(this.turns[this.boot] - (this.wave > 1 ? 2 : 0));
   }
   get gesture() {
     // The first call runs even when nobody has touched the table.
-    const p = this.first === undefined ? this.story % 19 : this.story;
-    return this.wave === 1 && this.wants && !this.moving && !this.reading && p < 7.7 ? p / 1.1 : -1;
+    const story = this.story;
+    const p = this.first === undefined ? story % 19 : story - this.first;
+    if (this.wave !== 1 || !this.wants || this.moving || this.reading || p >= 12.26) return -1;
+    // Four gestures, then show the passing and overloaded models at
+    // full size for a little over three active seconds apiece.
+    if (p < 4.62) return p / 1.1;
+    if (p < 7.97) return mix(4.2, 5.48, (p - 4.62) / 3.35);
+    if (p < 11.39) return mix(5.48, 6.34, (p - 7.97) / 3.42);
+    return mix(6.34, 7, (p - 11.39) / 0.87);
   }
   get preview() {
     const f = this.gesture;
@@ -184,7 +204,7 @@ export class Loading {
   }
   get topUp() {
     if (!this.returning || this.pouring!.spilled < 0.001) return 0;
-    return smooth((this.time - this.returned - 1.7) / 1.09);
+    return smooth((this.time - this.returned - refill.start) / refill.pour);
   }
   get cylinder() {
     const r = this.pouring;
@@ -274,7 +294,7 @@ export class Loading {
   get grams() {
     return this.payload + empty - this.offset;
   }
-  private get bagGrams() {
+  get bagGrams() {
     // All other props and the tare cancel. The notebook records only
     // the change due to the bag, even when the van was already loaded.
     return this.payload - this.onScale(false);
@@ -323,7 +343,7 @@ export class Loading {
     if (this.breeze) return 'bag';
     if (!this.wet) return 'jug';
     if (this.air === 'table') return 'bag';
-    if (this.air === 'out') return 'press';
+    if (this.air === 'out' && !this.locked) return 'press';
     return 'door';
   }
   reject(cause: Cause, where: Point, part = this.goal) {
@@ -336,8 +356,7 @@ export class Loading {
     if (role === 'bag' && (this.air !== 'table' || this.planning)) return;
     if (this.grip || this.moving || (this.reading && role !== 'mark')) return;
     // Keep the same framing under a finger during a repeated opening.
-    if (this.first === undefined && this.story >= 19) this.story %= 19;
-    this.first ??= this.time;
+    this.first ??= Math.floor(this.story / 19) * 19;
     this.last = this.time;
     this.feedback = undefined;
     this.grip = {
@@ -349,6 +368,7 @@ export class Loading {
       mark,
       pinched: false,
       stroke: this.gate,
+      story: this.story,
       level: this.level,
     };
     if (role === 'pan') this.panAt = this.time;
@@ -359,15 +379,7 @@ export class Loading {
       if (role === 'sign') this.signAt = this.time;
       this.sound(role === 'clock' ? 'wake' : 'quack', role === 'duck' ? 1.32 : 0.78);
     } else if (role !== 'table') this.sound('grip', role === 'bag' ? 1.34 : 0.95);
-    if ((role === 'bag' || role === 'valve') && this.flat) return;
-    if (role === 'bag' && !this.breeze && this.air === 'table') {
-      this.wind.press(0.75);
-      this.rebound = this.wind.compression;
-    }
-    if (role === 'press' && !this.locked && this.air === 'out') {
-      this.wind.press(0);
-      this.samples = [{ ml: this.wind.volume, grams: this.bagGrams }];
-    }
+    this.bag.begin(role);
   }
   move(at: Point, span: number, hover?: Role) {
     const g = this.grip;
@@ -384,22 +396,7 @@ export class Loading {
       this.level = clamp(g.level + dy / Math.max(40, span * 0.095));
       return;
     }
-    if (g.role === 'bag' && !this.breeze) {
-      if (g.pinched && dy < -8) g.pinched = false;
-      if (!g.pinched) {
-        this.wind.press(0);
-        this.rebound = 0;
-      }
-    }
-    if ((g.role === 'press' && !this.locked) || g.pinched) {
-      const target = clamp(dy / Math.max(24, 0.068 * span));
-      this.wind.press(target);
-      this.rebound = this.wind.compression;
-      if (target >= 0.95 && g.role === 'press' && this.struck !== this.time) {
-        this.struck = this.time;
-        this.sound('hit', 1.29);
-      }
-    }
+    this.bag.drag(g, dy, span);
     if (g.role === 'door') {
       const f = g.stroke + dy / (span * 0.297);
       this.gate = clamp(f, 0, this.obstruction);
@@ -417,18 +414,11 @@ export class Loading {
     const { role, at, hover } = g;
     if (role === 'press' && this.air === 'table') return;
     if (cancel) {
-      if (!this.locked && (role === 'bag' || role === 'press') && !this.breeze) this.bounce();
+      if (!this.locked && (role === 'bag' || role === 'press') && !this.breeze) this.bag.bounce();
       if (role === 'mark') this.level = g.level;
       return;
     }
-    if (this.flat && (role === 'bag' || role === 'valve')) {
-      this.pumped = this.time;
-      this.airToPress = g.displaced && hover === 'shelf';
-      this.wind.pump(0);
-      this.rebound = 0;
-      this.sound('hiss', 1.63);
-      return;
-    }
+    if (this.flat && (role === 'bag' || role === 'valve')) return this.bag.pump(g);
     if (role === 'slate') {
       if (!g.displaced) this.shoot(at);
       return;
@@ -496,69 +486,9 @@ export class Loading {
       this.reject('door', at, 'door');
       return;
     }
-    if (role === 'red' || role === 'copper') return this.bootUp(g, role);
+    if (role === 'red' || role === 'copper') return placeBoot(this, g, role);
     if (role === 'jug') return liftJug(this, g);
-    if (role === 'valve' || role === 'bag') {
-      if (this.breeze) {
-        this.drawBack();
-        return;
-      }
-      if (role === 'valve') {
-        if (this.air === 'table') this.open(this.pouring?.target === 1 ? 0 : 1);
-        else if (this.locked) {
-          this.air = 'out';
-          this.locked = false;
-          this.rebound = 1;
-          this.bounce();
-        }
-        return;
-      }
-      if (g.pinched || !g.displaced) {
-        this.bounce();
-        return;
-      }
-      if (hover === 'shelf') {
-        this.slideBag();
-      } else if (hover === 'tall' || hover === 'low') {
-        const bay = hover === 'low' ? 1 : 0;
-        if (bay === this.pouring?.target) this.reject('squeeze', at, 'shelf');
-        else this.open(bay);
-      } else this.reject('squeeze', at, 'shelf');
-      return;
-    }
-    if (role === 'press') {
-      if (hover === 'table' && g.displaced) {
-        this.air = 'table';
-        this.locked = false;
-        this.trayAt = this.time;
-        this.rebound = this.wind.compression;
-        this.bounce();
-      } else if (this.air === 'in') {
-        this.air = 'out';
-        this.trayAt = this.time;
-        this.sound('grip');
-      } else if (this.locked) this.stow();
-      else if (
-        this.air === 'out' &&
-        this.wind.compression >= 0.99 &&
-        this.samples[0]?.ml === 400 &&
-        this.samples[0].grams === this.bagGrams
-      ) {
-        this.locked = true;
-        this.pressAt = this.time;
-        this.samples = [this.samples[0], { ml: this.wind.volume, grams: this.bagGrams }];
-        this.firstPair ??= this.samples;
-        this.sound('clap', 1.27);
-      } else {
-        if (!g.displaced) {
-          this.wind.press(0.53);
-          this.rebound = this.wind.compression;
-        }
-        this.bounce();
-        this.reject('squeeze', at, 'press');
-      }
-      return;
-    }
+    if (role === 'valve' || role === 'bag' || role === 'press') return this.bag.release(g);
     if (role === 'tall' || role === 'low') {
       const bay = role === 'low' ? 1 : 0;
       if (this.breeze?.bay === bay) {
@@ -571,66 +501,11 @@ export class Loading {
     if (role === 'slot' || role === 'shelf')
       this.reject(role === 'slot' ? 'fit' : 'squeeze', at, role === 'slot' ? 'red' : 'bag');
   }
-  private slideBag() {
-    this.air = 'out';
-    this.locked = false;
-    this.wind.press(0);
-    this.rebound = 0;
-    this.samples = [{ ml: this.wind.volume, grams: this.bagGrams }];
-    this.weightAt = this.trayAt = this.time;
-    this.sound('hit', 1.17);
-  }
-  private bootUp(g: Grip, role: Boot) {
-    if (!g.displaced) {
-      this.turns[role]++;
-      if (this.boot === role) {
-        this.bootSet = this.weightAt = this.time;
-        if (!this.seated) this.reject('fit', g.at, role);
-      }
-      this.sound('hop', 1.23);
-    } else if (g.hover === 'pan' || g.hover === 'grams') {
-      if (this.boot === role) this.boot = undefined;
-      this.onPan = role;
-      this.bench = undefined;
-      this.weightAt = this.time;
-      this.sound('hit', 1.35);
-    } else if (g.hover === 'slot') {
-      if (this.onPan === role) this.onPan = undefined;
-      this.bench = undefined;
-      this.boot = role;
-      this.bootSet = this.weightAt = this.time;
-      if (!this.seated) this.reject('fit', g.at, role);
-      else this.sound('hit', 0.95);
-    } else if (this.boot === role) {
-      this.boot = undefined;
-      this.bootSet = this.weightAt = this.time;
-    } else if (this.onPan === role) {
-      this.onPan = undefined;
-      this.weightAt = this.time;
-    } else if (g.hover === 'table') {
-      if (!this.other) this.bench = { x: g.from.x + g.at.x - g.start.x, y: g.from.y + g.at.y - g.start.y };
-      this.sound('hit', 1.24);
-    } else this.reject('fit', g.at, 'slot');
-  }
-  private bounce() {
-    this.pressAt = this.time;
-    this.sound('hop', 1.48);
-  }
   stow() {
     if (this.air === 'in') return;
     this.air = 'in';
     this.trayAt = this.time;
     this.sound('clap', 1.37);
-  }
-  open(bay: Bay) {
-    this.wind.letOut(bay, this.tanks);
-    this.breeze = { bay, start: this.time, released: 0 };
-    this.sound('hiss', 1.3);
-  }
-  drawBack() {
-    if (!this.breeze) return;
-    this.breeze.back = this.time;
-    this.sound('hiss', 1.56);
   }
   pour(target: Target, trial = false) {
     this.trial = trial;
@@ -654,7 +529,8 @@ export class Loading {
       !this.breeze &&
       !this.reading &&
       !this.planning &&
-      this.story > 7.7
+      this.story > 12.26 &&
+      this.gesture < 0
     );
   }
   private offer() {
@@ -691,49 +567,6 @@ export class Loading {
     this.film = 0;
     this.takes.push(this.shooting);
     this.feedback = undefined;
-  }
-  private tick() {
-    const r = this.pouring;
-    if (r && !r.finished) {
-      r.tick();
-      if (r.finished) {
-        this.landed = this.weightAt = this.time;
-        if (this.wet) this.sound('wake', 1.17);
-        else if (!this.trial || r.spilled > 0.01) {
-          this.flap = this.wrongAt = this.time;
-          this.sound('quack', 0.76);
-        }
-      }
-    }
-    if (this.returning && this.time - this.returned > (r!.spilled > 0.001 ? 3.14 : 1.54)) {
-      this.pouring = undefined;
-      this.read = undefined;
-      this.trial = false;
-      this.last = this.time;
-    }
-    if (this.pumping) {
-      this.wind.pump(this.pumpStroke);
-      if (this.airToPress && this.time - this.pumped > 2.42) {
-        this.airToPress = false;
-        this.slideBag();
-      }
-    }
-    const a = this.breeze;
-    if (a) {
-      if (a.back !== undefined && this.time - a.back > 0.88) {
-        this.wind.drawBack();
-        this.breeze = undefined;
-      } else if (a.open !== undefined) {
-        if (this.time - a.open > 0.42 && !a.released) a.released = this.wind.escape();
-        if (this.time - a.open > 1.46) {
-          this.breeze = undefined;
-        }
-      }
-    }
-    if (!this.locked && !a && !this.pumping && this.time - this.pressAt < 0.84) {
-      this.wind.press(this.rebound * (1 - smooth((this.time - this.pressAt) / 0.57)));
-    }
-    if (a || this.time - this.pressAt < 1.25) this.wind.settle();
   }
   private bell = -1;
   private cueDriver() {
@@ -775,7 +608,6 @@ export class Loading {
       }
       return;
     }
-    if (this.wants && !this.moving && this.eye === 0) this.story += seconds;
     this.cueDriver();
     if (this.swapping && this.swapTime >= 3.04 && this.boot === 'red') {
       this.boot = 'copper';
@@ -789,7 +621,8 @@ export class Loading {
     this.gate += ((this.shut ? 1 : 0) - this.gate) * Math.min(1, seconds * 9);
     this.remainder += seconds;
     while (this.remainder >= dt) {
-      this.tick();
+      advanceRain(this);
+      this.bag.tick();
       this.remainder -= dt;
     }
   }
