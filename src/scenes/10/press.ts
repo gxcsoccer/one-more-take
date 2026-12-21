@@ -1,0 +1,136 @@
+import * as T from 'three';
+import type { Stage } from '../../kit/stage';
+import { point } from '../../kit/props/rig';
+import { windUpDuck } from '../../kit/props/duck';
+import { Clapper } from '../../kit/props/clapper';
+import { t } from '../../i18n';
+import { ease } from '../../sim/body';
+import { v, node, prop, joint, pivot, shadow, project, print, type Load } from './props';
+import type { Film } from './film';
+import type { Puppet } from './puppet';
+
+function reporter(stage: Stage, load: Load) {
+  const at = v(-26.382775, 0, 21.214);
+  const books = prop(stage.scene, load('books'), 'Desk', at);
+  shadow(stage, at, 22, 16);
+  const bird = windUpDuck(),
+    feet = point(node(books, 'Perch'));
+  const spring = joint(stage.scene, feet);
+  spring.add(bird.body);
+  bird.body.scale.setScalar(1.018);
+  bird.body.rotation.y = -0.185;
+  const hat = pivot(spring, load('cap'), 'Head');
+  const band = document.createElement('canvas');
+  band.width = 500;
+  band.height = 193;
+  const ink = band.getContext('2d')!;
+  ink.fillStyle = '#f5e0b4';
+  ink.fillRect(0, 0, 500, 193);
+  ink.fillStyle = '#142627';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  ink.font = '1000 151px Avenir Next, system-ui,sans-serif';
+  ink.fillText('PRESS', 250, 105, 435);
+  print(node(hat, 'Press'), band);
+  const beak = joint(bird.body, v(7.5, 11, 1.2));
+  const middle = joint(bird.body, v(0, 6.6, 3.4));
+  function pose(f: Film) {
+    const t = f.time,
+      lift = f.hat,
+      flinch = f.flash;
+    const lean = f.wind;
+    spring.position.y = feet.y + 0.5 * lift + 0.29 * flinch;
+    spring.rotation.z = 0.018 * Math.sin(t * 2.23) + 0.086 * lean - 0.045 * f.wobble('cap');
+    bird.body.rotation.y = -0.185 + 0.035 * Math.sin(1.47 * t) - 0.17 * lift;
+    bird.body.scale.y = 1.018 + 0.009 * Math.sin(3.49 * t) - 0.045 * flinch;
+    bird.key.rotation.y = 0.72 * Math.sin(t * 1.6) + 3.44 * lift;
+    hat.scale.setScalar(1.018);
+    hat.position.set(
+      2.83 * 1.018 - 2.854 * lift,
+      15.392 * 1.018 + 0.133 * Math.sin(3.49 * t) + 8.41 * lift,
+      0.475 + 0.82 * lift
+    );
+    hat.rotation.set(0.073 + lift * 0.116, -0.185 + 0.241 * lift, 0.19 + 0.57 * lift);
+  }
+  return { pose, hat, beak, middle };
+}
+
+function camera(stage: Stage, load: Load, p: Puppet) {
+  const stand = prop(stage.scene, load('tripod'), 'Desk', v(-19.436115, 0, 39.555));
+  for (let i = 1; i <= 3; i++) shadow(stage, point(node(stand, 'Foot' + i)), 4.5, 3.12);
+  const pan = node(stand, 'Pan'),
+    axis = node(stand, 'Pivot');
+  const tilt = joint(axis);
+  const body = prop(tilt, load('camera'), 'Pivot', v());
+  const flash = node(body, 'Flash'),
+    lens = node(body, 'Lens');
+  function aim(f: Film) {
+    const target = f.grab ? stage.frontPoint(f.grab.x, f.grab.y, 33.4) : p.aim(f.lens);
+    const d = target.sub(point(axis)).normalize();
+    pan.rotation.y = Math.atan2(d.x, d.z);
+    tilt.rotation.x = -Math.asin(d.y) + f.wobble('camera') * 0.17 - f.flash * 0.065;
+  }
+  return { axis, lens, flash, aim };
+}
+export function press(stage: Stage, load: Load, p: Puppet) {
+  const duck = reporter(stage, load),
+    box = camera(stage, load, p);
+  const tapeAt = v(-4.873087, 0, 48.617),
+    keyAt = v(8.287186, 0, 48.21);
+  const tape = prop(stage.scene, load('film'), 'Desk', tapeAt);
+  shadow(stage, tapeAt, 22, 11);
+  const film = node(tape, 'Strip');
+  const shutter = prop(stage.scene, load('shutter'), 'Desk', keyAt);
+  shadow(stage, keyAt, 12, 12);
+  const button = node(shutter, 'Button');
+  const photos = ['Photo1', 'Photo2'].map((name) => node(tape, name) as T.Mesh);
+  const old = photos.map((m) => m.material);
+  const prints = new Map<number, T.CanvasTexture>();
+  const slate = new Clapper(stage, { x: -26.923239, z: 49.688, turn: 0.075, rest: 0.398, ready: 0.63 }, () =>
+    t('cookie.take')
+  );
+  let rest = slate.grip;
+  const grip = () => (raised ? slate.grip : rest);
+  let raised = false;
+  const tap = () => project(stage, node(shutter, 'Press'));
+  const develop = (image: HTMLCanvasElement, n: number) => {
+    const frame = photos[n],
+      { width, height } = frame.userData;
+    const paper = document.createElement('canvas');
+    paper.width = 642;
+    paper.height = Math.round((paper.width * height) / width);
+    const ctx = paper.getContext('2d')!;
+    ctx.fillStyle = '#0e2328';
+    ctx.fillRect(0, 0, paper.width, paper.height);
+    // Letterbox the square negative. Keep its actual aspect and every pixel.
+    ctx.drawImage(image, (paper.width - paper.height) / 2, 0, paper.height, paper.height);
+    if (prints.has(n)) {
+      prints.get(n)!.dispose();
+      (frame.material as T.Material).dispose();
+    }
+    prints.set(n, print(frame, paper));
+  };
+  const clear = () => {
+    prints.forEach((texture, n) => {
+      texture.dispose();
+      (photos[n].material as T.Material).dispose();
+      photos[n].material = old[n];
+    });
+    prints.clear();
+  };
+  function draw(f: Film, dt: number) {
+    duck.pose(f);
+    box.aim(f);
+    const ready = f.slate;
+    if (raised && !ready) slate.clap();
+    if (ready !== raised) slate.paint(ready ? t('cookie.take') : '');
+    raised = ready;
+    slate.update(dt, f.time, true, ready);
+    if (!raised) rest = slate.lay(1.52 - 0.32 * f.wobble('clapper', 0.41));
+    else slate.place(-26.923239, 49.688);
+    button.position.z = -0.336 * Math.max(Number(f.press), f.flash);
+    film.position.y =
+      2.888 + 0.23 * f.wobble('film') + 0.84 * (f.mode === 'flash' ? Math.sin(Math.PI * ease(f.age / 0.83)) : 0);
+  }
+  return { draw, grip, tap, box, duck, photos, develop, clear, slate };
+}

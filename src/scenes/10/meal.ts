@@ -1,0 +1,322 @@
+import { clamp, dt, ease, type Pair, type Organ } from '../../sim/body';
+import { Mouth, toWorld } from '../../sim/body/digest';
+import { Gullet } from '../../sim/body/gullet';
+import { Stomach } from '../../sim/body/stomach';
+import { Intestine, type Particle } from '../../sim/body/absorption';
+import { Journey } from '../../sim/body/journey';
+import { chewing, squeezing, churning, meal } from '../../sim/body/meal';
+
+export const organs = ['mouth', 'gullet', 'stomach', 'small', 'large'] as const;
+export type Part = (typeof organs)[number];
+export const order = (part: Part) => organs.indexOf(part);
+export type Beat =
+  | 'chomp'
+  | 'gulp'
+  | 'squeeze'
+  | 'rock'
+  | 'gold'
+  | 'drop'
+  | 'back'
+  | 'jam'
+  | 'burp'
+  | 'pop'
+  | 'knock'
+  | 'chime'
+  | 'quack'
+  | 'click'
+  | 'slate'
+  | 'wind'
+  | 'print'
+  | 'swish'
+  | 'bell'
+  | 'drum';
+export type Play = (beat: Beat, pitch?: number) => void;
+
+// Project the wall in the close-up glass onto a straight, short stretch of
+// gut. The same particles and crossing test drive both scales of the puppet.
+// In this theatre the hand advances the food. There is no conveyor belt.
+const lane = (y: number): Pair[] => [
+  [0, y],
+  [300, y],
+  [600, y],
+  [900, y],
+];
+const routes = { lumen: lane(0), colon: lane(0), lower: lane(124), upper: lane(-250) };
+const ticket = {
+  ...meal,
+  nutrients: { ...meal.nutrients, flow: 0, fractions: [0.12, 0.25, 0.38, 0.51, 0.64, 0.77, 0.89] },
+  water: { ...meal.water, origin: { x: 0, y: 0 }, zoom: 1, flow: 0 },
+};
+const sweep = Math.PI * 2;
+
+// A single chocolate biscuit. The entrance of each organ belongs to the
+// same Journey. A shutter, a switch of lens and a failed squeeze cannot
+// create more material.
+export class Meal {
+  readonly mouth = new Mouth(chewing);
+  readonly gullet = new Gullet(squeezing, true);
+  readonly stomach = new Stomach({ ...churning, turns: 2 });
+  small!: Intestine;
+  large!: Intestine;
+  chain = new Journey(ticket, 1);
+  time = 0;
+  since = 0;
+  ended = false;
+  jam = -10;
+  reverse = -10;
+  private retreat = 0;
+  private readyAt = -1;
+  private angle = 0;
+  private filterClock = 0;
+  private swallowAt = -1;
+  private squeezeLeft = 0;
+  private dripAt = -5;
+  private nextParticle = 0;
+  private leaving = false;
+  private stroke = 0;
+  private pedal = 0;
+  private lastRock = -10;
+  lean = 0;
+  // Only the shutter can hold a photograph. The live set holds the
+  // last readable crossing until the hand carries on to the colon.
+  constructor(private sound: Play = () => {}) {}
+  get part(): Part {
+    return organs[this.chain.stage - 1];
+  }
+  get organ(): Organ {
+    return this[this.part];
+  }
+  get pushing() {
+    return this.squeezeLeft > 0;
+  }
+  get ready() {
+    return this.mouth.ready && this.mouth.swallowing < 0;
+  }
+  get hiccup() {
+    return Math.sin(Math.PI * clamp((this.time - this.jam) / 1.45));
+  }
+  get back() {
+    return Math.sin(Math.PI * clamp((this.time - this.reverse) / 0.84));
+  }
+  get down() {
+    return (this.gullet.distance - squeezing.start) / (squeezing.exit - squeezing.start);
+  }
+  get throatPosition() {
+    return 0.171 * ease(this.since / 0.42) + 0.829 * this.down;
+  }
+  // The brass reference line is partway down the curved neck, but
+  // in the middle of the straight close-up. Both must agree at contact.
+  get inGlass() {
+    const d = this.throatPosition;
+    return d < 0.3205 ? (0.5065 * d) / 0.3205 : 0.5065 + (0.4935 * (d - 0.3205)) / 0.6795;
+  }
+  get tilt() {
+    return Math.sin(this.pedal) * 0.24 * this.stomach.strain;
+  }
+  get hold() {
+    return this.stomach.smooth ? ease((this.stomach.pouring - 0.27) / 1.37) : 0;
+  }
+  get eaten() {
+    return this.mouth.chews;
+  }
+  get readyToPass() {
+    return this.part === 'small' && this.small.ready && !this.leaving;
+  }
+  get spent() {
+    return this.time - this.dripAt;
+  }
+  get proof() {
+    // A committed finger stroke alone is not a photograph. The first
+    // gold particle must be visible in the wall or on its far side.
+    return this.part === 'small' && !this.leaving && this.small.particles.some((q) => this.transit(q) >= 0.49);
+  }
+  get onWayOut() {
+    return this.leaving;
+  }
+  get fraction() {
+    const tube = this.part === 'small' ? this.small : this.large;
+    return tube ? clamp(tube.particles.reduce((amount, q) => amount + ease(this.transit(q)), 0) / tube.total) : 0;
+  }
+  get flow() {
+    if (this.part === 'small') {
+      const at = 0.084 * ease(this.since / 0.59) + 0.54 * this.fraction;
+      return at + (1 - at) * this.small.flush;
+    }
+    if (this.part === 'large')
+      return 0.025 * ease(this.since / 0.46) + 0.79 * this.fraction + 0.185 * this.large.flush;
+    return 0;
+  }
+  get swallowing() {
+    return this.swallowAt < 0 ? 0 : ease((this.time - this.swallowAt) / 0.89);
+  }
+  // Nibble, then wait for the tongue to lift. More nibbles during
+  // that pause really do change the wetness and eventual yield.
+  chew() {
+    const p = this.mouth;
+    if (this.part !== 'mouth' || p.swallowing >= 0 || this.time - this.jam < 1.45) return false;
+    const jaw = toWorld(p.level, { x: -56, y: 115 });
+    if (!p.down(jaw)) return false;
+    p.up();
+    this.readyAt = -1;
+    return true;
+  }
+  swallow() {
+    const p = this.mouth;
+    if (this.part !== 'mouth' || p.swallowing >= 0 || this.time - this.jam < 1.45) return;
+    if (!p.ready) {
+      this.jam = this.time;
+      this.sound('jam');
+      return;
+    }
+    // Lift the tongue by pressing the food through the same gate as a swipe.
+    p.down(toWorld(p.level, p.position));
+    p.move(toWorld(p.level, p.level.opening));
+    p.up();
+    if (p.swallowing >= 0) {
+      this.swallowAt = this.time;
+      this.sound('gulp');
+    }
+  }
+  squeeze(ahead: boolean, span = 0.35) {
+    if (this.part !== 'gullet' || this.down >= 1 || this.time - this.reverse < 0.55) return;
+    if (ahead) {
+      this.squeezeLeft = 0;
+      this.reverse = this.time;
+      this.retreat = Math.min(this.down, 0.21);
+      this.sound('back');
+      return;
+    }
+    if (!this.pushing) this.sound('squeeze', this.down);
+    this.squeezeLeft = clamp(this.squeezeLeft + span, 0, 1 - this.down);
+    // When the muscle reaches the last few millimetres the wave can
+    // finish travelling. A child needn't aim below the stomach itself.
+    if (this.down + this.squeezeLeft > 0.934) this.squeezeLeft = 1 - this.down;
+  }
+  private contract() {
+    const p = this.gullet,
+      dist = squeezing.exit - squeezing.start;
+    // A pressure wave on the far side briefly sends the lump up. It
+    // stays swallowed, and the gullet never changes its composition.
+    const t = this.time - this.reverse;
+    if (t <= 0.42 + dt && this.retreat > 0) {
+      p.distance = Math.max(
+        squeezing.start,
+        p.distance - dist * this.retreat * (ease(t / 0.42) - ease((t - dt) / 0.42))
+      );
+    }
+    if (!this.pushing) return;
+    const delta = Math.min(this.squeezeLeft, dt * 0.56);
+    if (p.down(p.where(p.ring))) {
+      p.move(p.where(p.ring + dist * delta + (this.down + delta >= 1 - 1e-8 ? 0.01 : 0)));
+      p.up();
+    }
+    this.squeezeLeft = this.down >= 1 ? 0 : Math.max(0, this.squeezeLeft - delta);
+  }
+  // The bag rocks either way. Each displacement rolls the mixture
+  // around the wall. A stationary tap never grinds food in the stomach.
+  rock(dx: number, dy: number) {
+    const p = this.stomach;
+    if (this.part !== 'stomach' || p.smooth) return;
+    const arc = Math.min(1.5, Math.hypot(dx, dy)) * sweep * 0.28;
+    if (arc < 0.0001) return;
+    if (this.time - this.lastRock > 0.31) {
+      this.lastRock = this.time;
+      this.sound('rock', p.progress);
+    }
+    const at = () => toWorld(p.level, p.orbit(this.angle, 0.87));
+    p.down(at());
+    const steps = Math.ceil(arc / 0.21);
+    for (let i = 0; i < steps && !p.smooth; i++) {
+      this.angle += arc / steps;
+      p.move(at());
+    }
+    p.up();
+    this.pedal += arc;
+    this.lean = clamp(this.lean + dx * 0.55 + dy * 0.14, -1, 1);
+  }
+  // A stroke rolls the wall over a particle. A press on the thick
+  // intestine can push one drop out of its damp residue.
+  brush(amount: number) {
+    if (this.ended || this.leaving || (this.part !== 'small' && this.part !== 'large')) return;
+    const tube = this.part === 'small' ? this.small : this.large;
+    if (tube.ending) return;
+    this.stroke = Math.min(tube.total, this.stroke + amount);
+    this.releaseDot(tube);
+  }
+  private releaseDot(tube: Intestine) {
+    if (this.time < this.nextParticle || this.stroke < 1 || tube.ending || this.leaving) return;
+    const particle = tube.available[0];
+    if (!particle || !tube.down(particle.pos)) return;
+    tube.move(particle.goal.point);
+    tube.up();
+    if (!particle.pass) return;
+    this.dripAt = this.time;
+    this.nextParticle = this.time + 0.47;
+    this.stroke--;
+    this.sound(tube.water ? 'drop' : 'gold', 1 - tube.available.length / tube.total);
+  }
+  transit(q: Particle) {
+    if (!q.pass) return 0;
+    const tube = this.part === 'large' ? this.large : this.small;
+    return clamp((tube.age + this.filterClock * dt - q.pass.at) / 0.16);
+  }
+  continue() {
+    if (!this.readyToPass) return false;
+    this.small.down(this.small.exit);
+    this.small.up();
+    this.leaving = this.small.ending;
+    if (this.leaving) {
+      this.sound('gulp');
+      this.stroke = 0;
+    }
+    return this.leaving;
+  }
+  private filter(p: Intestine, held: boolean) {
+    this.releaseDot(p);
+    // Lengthen the .16 second crossing for the macro lens. Once
+    // the nutrients arrive, leave the last few on the blood side
+    // in view until a deliberate press further along the tract.
+    if (!p.water && !this.leaving && p.ready && !p.particles.some((q) => q.pass && !q.pass.entered)) return;
+    const empty = p.water && p.count === p.total;
+    if (held && empty) return;
+    this.filterClock += p.ending || p.won || empty ? 1 : 0.086;
+    if (this.filterClock >= 1) {
+      this.filterClock--;
+      p.step();
+    }
+  }
+  private change(q: Journey) {
+    this.chain = q;
+    this.since = 0;
+    this.stroke = 0;
+    this.leaving = false;
+    this.filterClock = 0;
+    if (this.part === 'small') this.small = new Intestine(ticket.nutrients, routes, q.supply());
+    if (this.part === 'large') this.large = new Intestine(ticket.water, routes);
+    this.sound('pop', q.stage / 6);
+  }
+  step(held = false) {
+    this.time += dt;
+    this.since += dt;
+    if (this.ended) return;
+    const p = this.organ;
+    const chewed = this.eaten;
+    if (p === this.gullet) this.contract();
+    if (p === this.stomach && !held) this.lean *= 0.92;
+    if (p instanceof Intestine) this.filter(p, held);
+    else p.step();
+    if (this.eaten !== chewed) this.sound('chomp', this.mouth.amount);
+    if (held) return;
+    if (p === this.mouth && this.ready) {
+      if (this.readyAt < 0) this.readyAt = this.time;
+      if (this.time - this.readyAt > 1.12) this.swallow();
+    }
+    const next = this.chain.next(p);
+    if (next) this.change(next);
+    else if (this.chain.last && p.won && p.age - p.won.at > 0.48) {
+      this.ended = true;
+      this.since = 0;
+      this.sound('drum');
+    }
+  }
+}

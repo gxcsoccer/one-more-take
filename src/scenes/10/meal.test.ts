@@ -1,0 +1,134 @@
+import { describe, it, expect } from 'vitest';
+import { Meal, type Part } from './meal';
+import { dt } from '../../sim/body';
+
+function wait(m: Meal, s: number, held = false) {
+  for (let i = 0; i < Math.round(s / dt); i++) m.step(held);
+}
+function through(m: Meal, to: Part, extra = 0) {
+  if (to === 'mouth') return;
+  for (let i = 0; i < 4 + extra; i++) {
+    m.chew();
+    wait(m, 0.33);
+  }
+  wait(m, 2.46);
+  expect(m.part).toBe('gullet');
+  if (to === 'gullet') return;
+  for (let i = 0; i < 3; i++) {
+    m.squeeze(false);
+    wait(m, 1);
+  }
+  wait(m, 1.4);
+  expect(m.part).toBe('stomach');
+  if (to === 'stomach') return;
+  for (let i = 0; i < 5; i++) {
+    m.rock(i % 2 ? 2 : -2, 0);
+    wait(m, 0.4);
+  }
+  wait(m, 3.05);
+  expect(m.part).toBe('small');
+  if (to === 'small') return;
+  m.brush(5);
+  wait(m, 6);
+  expect(m.continue()).toBe(true);
+  wait(m, 3.4);
+  expect(m.part).toBe('large');
+}
+describe('The biscuit on a string', () => {
+  it('a whole biscuit hiccups back, the jaw separates it, saliva follows. A held hand cannot advance the scene', () => {
+    const m = new Meal();
+    m.swallow();
+    wait(m, 0.64);
+    expect(m.hiccup).toBeGreaterThan(0.7);
+    wait(m, 2);
+    expect(m.part).toBe('mouth');
+    for (let i = 0; i < 4; i++) {
+      m.chew();
+      wait(m, 0.13, true);
+      expect(m.mouth.wet).toBeLessThan(m.eaten);
+      wait(m, 0.22, true);
+    }
+    wait(m, 16, true);
+    expect(m.part).toBe('mouth');
+    expect(m.ready).toBe(true);
+    wait(m, 2.89);
+    expect(m.part).toBe('gullet');
+  });
+  it('an idle throat does not transport the food and an opposing pinch sends it partway back intact', () => {
+    const m = new Meal();
+    through(m, 'gullet');
+    wait(m, 25);
+    expect(m.down).toBe(0);
+    m.squeeze(false);
+    wait(m, 1.5);
+    const x = m.down;
+    expect(x).toBeGreaterThan(0.25);
+    m.squeeze(true);
+    wait(m, 0.65);
+    expect(m.down).toBeLessThan(x);
+    expect(m.down).toBeGreaterThan(0);
+    expect(m.eaten).toBe(4);
+    expect(m.mouth.wet).toBe(4);
+    expect(m.stomach.progress).toBe(0);
+    m.squeeze(false, 1);
+    wait(m, 4, true);
+    expect(m.part).toBe('gullet');
+    wait(m, 1.2);
+    expect(m.part).toBe('stomach');
+  });
+  it('only movement churns, only the thin intestine admits the gold and the closing press releases the residue', () => {
+    const m = new Meal();
+    through(m, 'stomach');
+    m.chew();
+    m.rock(0, 0);
+    m.brush(8);
+    wait(m, 9);
+    expect(m.stomach.progress).toBe(0);
+    expect(m.proof).toBe(false);
+    m.rock(0.85, 0);
+    const some = m.stomach.progress;
+    expect(some).toBeGreaterThan(0);
+    wait(m, 5);
+    expect(m.stomach.progress).toBe(some);
+    for (let i = 0; i < 6; i++) m.rock(1.46, 0);
+    wait(m, 4.2);
+    expect(m.part).toBe('small');
+    expect(m.small.total).toBe(5);
+    expect(m.continue()).toBe(false);
+    expect(m.proof).toBe(false);
+    m.brush(1);
+    expect(m.proof).toBe(false);
+    wait(m, 1);
+    expect(m.small.count).toBe(0);
+    expect(m.proof).toBe(true);
+    wait(m, 2);
+    expect(m.small.count).toBe(1);
+    expect(m.small.water).toBe(false);
+    m.brush(6);
+    wait(m, 90);
+    expect(m.part).toBe('small');
+    expect(m.readyToPass).toBe(true);
+    expect(m.proof).toBe(true);
+    expect(m.continue()).toBe(true);
+    wait(m, 3.1);
+    expect(m.part).toBe('large');
+    expect(m.large.water).toBe(true);
+    expect(m.proof).toBe(false);
+    expect(m.large.count).toBe(0);
+    m.brush(6);
+    wait(m, 4.4);
+    expect(m.large.count).toBe(5);
+    wait(m, 14);
+    expect(m.ended).toBe(true);
+  });
+  it('the fine bite carries its own extra supply across all five organs', () => {
+    const m = new Meal();
+    through(m, 'large', 2);
+    expect(m.small.total).toBe(7);
+    expect(m.chain.wet).toBe(6);
+    expect(m.chain.gold).toBe(5);
+    expect(m.large.count).toBe(0);
+    wait(m, 11);
+    expect(m.large.count).toBe(0);
+  });
+});
