@@ -16,14 +16,14 @@
   },
   "compact": {"high-clouds":"high-clouds-1x.webp","alpine":"alpine-1x.webp","pines":"pines-1x.webp","bench":"bench-1x.webp"},
   "decodedKiB": {
-    "1": {"full": 43095,"compact": 20926},
-    "2": {"full": 41635,"compact": 19466},
-    "3": {"full": 39970,"compact": 17801},
-    "4": {"full": 34063,"compact": 11894},
-    "5": {"full": 31433,"compact": 9264},
-    "6": {"full": 32121,"compact": 9952},
-    "7": {"full": 38255,"compact": 16085},
-    "8": {"full": 43301,"compact": 21132}
+    "1": {"full": 43552,"compact": 21382},
+    "2": {"full": 42092,"compact": 19923},
+    "3": {"full": 40427,"compact": 18258},
+    "4": {"full": 34520,"compact": 12351},
+    "5": {"full": 31890,"compact": 9721},
+    "6": {"full": 32578,"compact": 10409},
+    "7": {"full": 38711,"compact": 16542},
+    "8": {"full": 43758,"compact": 21589}
   },
   "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {

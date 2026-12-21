@@ -16,13 +16,13 @@
   },
   "compact": {"bench":"bench-1x.webp","shore":"shore-1x.webp","mist":"mist-1x.webp","bottom":"bottom-1x.webp"},
   "decodedKiB": {
-    "1": {"full": 23868,"compact": 8982},
-    "2": {"full": 27776,"compact": 12891},
-    "3": {"full": 30324,"compact": 15438},
-    "4": {"full": 43791,"compact": 25606},
-    "5": {"full": 25473,"compact": 10587},
-    "6": {"full": 25686,"compact": 10801},
-    "7": {"full": 24829,"compact": 9943}
+    "1": {"full": 24325,"compact": 9439},
+    "2": {"full": 28233,"compact": 13347},
+    "3": {"full": 30781,"compact": 15895},
+    "4": {"full": 44248,"compact": 26063},
+    "5": {"full": 25930,"compact": 11044},
+    "6": {"full": 26143,"compact": 11258},
+    "7": {"full": 25285,"compact": 10400}
   },
   "sharedUI": {"manifest":"../ui/kit.json","ids":["star-empty","star-full","replay","pulse","hand"]},
   "assets": {

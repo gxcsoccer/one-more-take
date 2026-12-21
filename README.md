@@ -6,15 +6,15 @@ A collection of Singapore Primary 4 science games for landscape touch screens.
 
 [Daylight](docs/art/grow.webp) · [Dusk](docs/art/grow-dusk.webp) · [Art guide](public/assets/grow/style.md)
 
-**Heat** opens at `?scene=heat`. Watch which end of the wooden bridge heats up, swap in a metal bar and measure both ends. Across eight experiments you can draw a copper path, protect a wax castle, wrap ice in a blanket, compare three cups, mix water, expand a metal ring and inflate a soap film. The last experiment follows one sample of water through melting, boiling and freezing.
+**Heat** opens at `?scene=heat`. Hold the flame against a wooden bridge, then swap in a metal bar and compare the two ends. Draw a copper path, protect a wax castle, choose a wrap for ice, measure a hot nail and two copper blocks, and mix water. Expand a metal ring, build a thermometer and inflate a soap film. In the last experiment, melt ice to lift a float, use steam to turn a wheel, then bring up the cold plate to freeze the same water.
 
 [Heat artwork](docs/art/heat.webp) · [Heat guide](public/assets/heat/style.md)
 
-**Matter** opens at `?scene=matter`. Test rigid solids against a round pipe, carry water through three different vessels and measure a stone by the water it displaces. The remaining experiments take you from a diving bell and a vented funnel to two pistons, a balance and a delivery belt.
+**Matter** opens at `?scene=matter`. Compare solid shapes with water that flows through any opening. Tilt a vessel and lift your finger to pause a pour. Measure two stones by displacement, lower a diving bell, vent a bottle and compare air with water under pressure. Pump air into a ball and balance it with weights. Finish by testing how to carry solids, liquids and gases on a moving belt.
 
 [Matter artwork](docs/art/matter.webp) · [Matter guide](public/assets/matter/style.md)
 
-Add `&level=4` to a world link to start on its fourth level. Tap to interrupt a demonstration. In Heat and Matter you can earn all three stars on the first try. Complete the experiment, make the comparison or protect the object, and investigate the marked readings or samples. Take as long as you like. Each world ends with six optional questions in English and Chinese. A miss gives a hint. A correct answer reveals the explanation. This device keeps the best stars, first answers, completed questions and your own question.
+Add `&level=4` to a world link to start on its fourth level. Tap to interrupt a demonstration. In Heat and Matter, the first star is for the goal. The second depends on what you protect or measure in the successful attempt. You can retry without losing it. To earn the third, try the comparisons pictured beside the eye. Tap any picture to see a two-second preview, then try it yourself. The preview leaves your experiment untouched. Take as long as you like. Each world ends with six optional questions in English and Chinese. A miss gives a hint. A correct answer reveals the explanation. This device keeps the best stars, first answers, completed questions and your own question.
 
 ## Earlier scenes
 
