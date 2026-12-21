@@ -130,7 +130,7 @@ body.lot .sheet { --u: min(1vw, 1.18vh); max-height: 88vh; }
 #slate { cursor: pointer; pointer-events: auto; }
 
 
-.slate-card.monster { background: #3a2a1a; }
+.slate-card[aria-current="true"] { background: #3a2a1a; outline: 2px solid #d5a357; }
 .sheet p.controls { font-size: calc(var(--u) * 1.75); color: #725840; }
 /* The same quiet HUD in every scene. */
 body.shoot #caption, .shoot-count { font-family: 'Chalkboard SE', 'PingFang SC', ui-rounded, system-ui, sans-serif; }

@@ -24,7 +24,13 @@ export function burst(big: string, sub: string) {
   $('burst-sub').textContent = sub;
   el.hidden = false;
 }
-export const showScenes = () => { location.search = ''; };
+export const showScenes = () => {
+  const scene = new URLSearchParams(location.search).get('scene');
+  if (scene) {
+    try { sessionStorage.setItem('omt.lot.lastScene', scene); } catch { /* Private browsing can block storage. */ }
+  }
+  location.search = '';
+};
 
 export function chrome(prefs: Settings, sceneKey: string, redraw: () => void) {
   const render = () => {

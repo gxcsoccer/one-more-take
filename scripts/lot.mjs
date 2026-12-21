@@ -71,16 +71,24 @@ try {
   await page.goto(root);
   await lot();
   assert(!paths.some((p) => /\/assets\/(hub|light|grow|models)\//.test(p)));
+  const current = page.locator('.slate-card[aria-current="true"]');
+  assert.equal(await current.count(), 0);
   await shot('scenes');
   await failOnce(root + '?scene=bath', 'slate');
   await shot('load-error');
   await page.locator('#load-scenes').tap();
   await lot();
+  assert.equal(await current.getAttribute('data-scene'), 'bath');
   const title = await page.locator('#slate-title').textContent();
   await page.locator('#btn-lang').tap();
   assert.notEqual(await page.locator('#slate-title').textContent(), title);
   await lot();
+  assert.equal(await current.getAttribute('data-scene'), 'bath');
   await shot('translated');
+  await failOnce(root + '?scene=01');
+  await page.locator('#load-scenes').tap();
+  await lot();
+  assert.equal(await current.getAttribute('data-scene'), 'monster');
   for (const [number, id] of films) {
     for (const key of [number, id]) {
       const url = root + '?scene=' + key + '&origin=bookmark' + (soft ? '&pr=.5&sm=512' : '');

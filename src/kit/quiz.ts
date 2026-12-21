@@ -2,6 +2,7 @@ import { lang, t, type Lang } from '../i18n';
 import { $, closeCard } from './hud';
 import type { counts, openBook } from './save';
 import type { Album } from './album';
+import type { Evidence } from './evidence';
 import type { Mood } from './props/reporters';
 
 type Text = Record<Lang, string>;
@@ -13,6 +14,8 @@ export interface Question {
   caption: Text;
   /** The first entry is the key. Shuffle just the display order. */
   options: (Text & { act?: () => Promise<void> | void })[];
+  /** Crossed-out guesses stay unavailable for this experiment. */
+  noRepeat?: boolean;
   nudge?: Text;
   why: Text;
 }
@@ -24,6 +27,17 @@ export function nextQuestion(questions: Question[], round: string, asked: string
   return pool.reduce((a, b) => asked.lastIndexOf(b.id) < asked.lastIndexOf(a.id) ? b : a);
 }
 
+// The saved choice is the stable English option, never its shuffled position.
+export function missedOptions(q: Question, tries: readonly Pick<Evidence, 'data'>[] = []) {
+  const out = new Set<number>();
+  if (q.noRepeat) for (const { data } of tries) {
+    if (data?.question !== q.id || data.right !== false) continue;
+    const index = q.options.findIndex(o => o.en === data.chose);
+    if (index > 0) out.add(index);
+  }
+  return out;
+}
+
 type Result = 'asking' | 'acting' | 'retry' | 'photo';
 
 /** Keep the shuffled order and the first-try history independent of the language.
@@ -32,6 +46,7 @@ export function interview(q: Question, index: number, attempts: number, album: A
   pose: (mood: Mood) => void;
   observe?: () => Text | undefined;
   lastChoice?: number;
+  tries?: Pick<Evidence, 'data'>[];
   record: (right: boolean, choice: string, attempt: number) => void;
   reveal: (right: boolean) => void;
   photo: () => Promise<string>;
@@ -44,6 +59,7 @@ export function interview(q: Question, index: number, attempts: number, album: A
     [order[i], order[j]] = [order[j], order[i]];
   }
   const answer = order.indexOf(0);
+  const discarded = missedOptions(q, on.tries);
   let state: Result = attempts ? 'retry' : 'asking', chosen = order.indexOf(on.lastChoice ?? -1);
   closeCard();
   $('modal').replaceChildren();
@@ -74,10 +90,12 @@ export function interview(q: Question, index: number, attempts: number, album: A
     question.classList.toggle('multiline', !photo && q.ask[lang].includes('\n'));
     buttons.forEach((b, i) => {
       b.querySelector('span')!.textContent = q.options[order[i]][lang];
-      b.disabled = busy || photo;
+      const out = discarded.has(order[i]);
+      const crossed = state === 'retry' && (i === chosen || out);
+      b.disabled = busy || photo || out;
       b.classList.toggle('selected', i === chosen && busy);
-      b.classList.toggle('wrong', i === chosen && state === 'retry');
-      b.querySelector('i')!.textContent = i === chosen && state === 'retry' ? '×' : 'ABCD'[i];
+      b.classList.toggle('wrong', crossed);
+      b.querySelector('i')!.textContent = crossed ? '×' : 'ABCD'[i];
     });
     el.querySelector<HTMLElement>('.opts')!.hidden = photo;
     el.querySelector<HTMLElement>('.press-result')!.hidden = !photo;
@@ -97,7 +115,7 @@ export function interview(q: Question, index: number, attempts: number, album: A
     on.pose(photo ? 'pleased' : state === 'retry' ? 'puzzled' : busy ? 'idle' : 'asking');
   }
   buttons.forEach((button, i) => { button.onclick = async () => {
-    if (state === 'acting' || state === 'photo') return;
+    if (state === 'acting' || state === 'photo' || discarded.has(order[i])) return;
     const option = q.options[order[i]];
     chosen = i;
     state = 'acting';
@@ -105,7 +123,10 @@ export function interview(q: Question, index: number, attempts: number, album: A
     // Reloading mid-demonstration must not erase a first miss. Keep both
     // the audible and visible verdicts until after the demonstration.
     const right = i === answer;
-    if (!right) on.record(false, option.en, ++attempts);
+    if (!right) {
+      if (q.noRepeat) discarded.add(order[i]);
+      on.record(false, option.en, ++attempts);
+    }
     try { await option.act?.(); }
     catch (error) { console.error(error); state = attempts ? 'retry' : 'asking'; redraw(); return; }
     let print = '';
@@ -143,7 +164,7 @@ export function pressRound(id: string, n: number, rounds: readonly string[], ban
   on.begin(q.id, lastChoice);
   const options = q.options.map((o, i) => ({ ...o, act: () => on.play(i) }));
   return interview({ ...q, options }, n, tries.length, album, {
-    ...on, lastChoice,
+    ...on, lastChoice, tries,
     record(right, chose, attempt) {
       if (right) { stats.asked++; if (attempt === 1) stats.right++; }
       book.record({ run, shot: id + '-press', kind: 'quiz', objectives: q.objectives,
