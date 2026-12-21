@@ -410,7 +410,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
 
     await level(7);
     await capture('m7a');
-    await hold(69, 157, 781);
+    await hold(69, 157, 430, 'm7tap', 864);
     for (const x of [793, 207, 512]) {
       await sw([x, 169], [874, 398], 620);
       await wait(486);
@@ -420,17 +420,21 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await sw([793, 169], [152, 510]);
     await wait(1230);
     await capture('m7rock');
-    await wait(1560);
+    await wait(2040);
     await capture('m7ontray');
     await sw([207, 169], [395, 510]);
     await wait(823);
     await capture('m7ride');
-    await wait(1940);
+    await wait(2510);
     await capture('m7cup');
     await sw([512, 169], [637, 506]);
     await wait(1080);
     await capture('m7box');
-    await wait(3650);
+    await wait(2320);
+    await capture('m7ready');
+    assert.equal((await record())[6]?.best, undefined);
+    await hold(884, 593, 155);
+    await wait(2590);
     await state(7);
     await challenge(
       /no air inside the glass/,

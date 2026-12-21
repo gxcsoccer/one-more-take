@@ -16,7 +16,7 @@ function ride(p: Delivery) {
     p.step();
     if (!p.travelling) break;
     const q = p.pose();
-    expect(p.parked * p.transition).toBeCloseTo(0, 6);
+    if (p.transition > 0) expect(p.parking).toBe(1);
     expect(Number.isFinite(q.x + q.y + q.angle)).toBe(true);
 
     if (p.current === WATER) {
@@ -25,14 +25,21 @@ function ride(p: Delivery) {
     } else if (p.current === GAS) expect(p.retained + p.released).toBe(p.air);
   }
   expect(p.travelling).toBe(false);
-  expect(step * dt).toBeCloseTo(2.5, 1);
+  expect(step * dt).toBeCloseTo(3, 1);
 }
 
 function extra(p: Delivery) {
   expect(p.down(p.level.spigot)).toBe(true);
-  for (let n = 0; n < 42; n++) p.step();
+  for (let n = 0; n < 69; n++) p.step();
   p.up();
   expect(p.water).toBe(p.level.extra);
+}
+function dispatch(p: Delivery) {
+  expect(p.complete).toBe(true);
+  expect(p.won).toBeUndefined();
+  expect(p.down(p.confirm)).toBe(true);
+  p.up();
+  p.step();
 }
 function check(p: Delivery, i: number) {
   expect(p.down(p.item(i))).toBe(true);
@@ -55,10 +62,10 @@ describe('Cargo on the bumpy conveyor', () => {
         const p = new Delivery(delivery, kit.assets);
         load(p, i, j);
         expect(p.travelling).toBe(true);
-        for (let n = 0; n < 55; n++) p.step();
+        for (let n = 0; n < 60; n++) p.step();
         expect(p.travelled).toBeGreaterThan(140);
         expect(p.pose().x).not.toBe(p.home(j).x);
-        for (let n = 0; n < 101; n++) p.step();
+        for (let n = 0; n < 131; n++) p.step();
         expect(p.travelling).toBe(false);
         expect(p.placed(i)).toBe(j >= i ? j : -1);
         if (i === WATER && j === 0) expect(p.loss).toBeGreaterThan(28);
@@ -84,6 +91,7 @@ describe('Cargo on the bumpy conveyor', () => {
       expect(p.introduction).toBe(-Infinity);
     }
     expect(p.loss).toBe(0);
+    dispatch(p);
     expect(p.won?.stars).toEqual([true, more, finds]);
   });
   it('keeps a useful failed trial, permits repacking and scores only the final manifest', () => {
@@ -104,6 +112,38 @@ describe('Cargo on the bumpy conveyor', () => {
       ride(p);
     }
     expect(p.docks).toEqual([STONE, WATER, GAS]);
+    dispatch(p);
+    expect(p.won?.stars).toEqual([true, true, true]);
+  });
+  it('can compare every cargo after loading, cancel dispatch and then top up the water', () => {
+    const p = new Delivery(delivery, kit.assets);
+    for (const i of [STONE, GAS, WATER]) {
+      load(p, i, i);
+      ride(p);
+    }
+    expect(p.down(p.confirm)).toBe(true);
+    p.up(true);
+    for (let i = 0; i < 1600; i++) p.step();
+    expect(p.guide()).toEqual([p.confirm]);
+    for (const i of [WATER, STONE, GAS]) {
+      check(p, i);
+      expect(p.docks).toEqual([STONE, WATER, GAS]);
+    }
+    expect(p.won).toBeUndefined();
+    expect(p.down(p.level.spigot)).toBe(true);
+    for (let i = 0; i < 18; i++) p.step();
+    const partial = p.water;
+    expect(partial).toBeGreaterThan(delivery.water);
+    expect(partial).toBeLessThan(delivery.extra);
+    p.move(p.level.gate);
+    for (let i = 0; i < 93; i++) p.step();
+    expect(p.water).toBe(partial);
+    p.up();
+    expect(p.complete).toBe(false);
+    extra(p);
+    load(p, WATER, 1);
+    ride(p);
+    dispatch(p);
     expect(p.won?.stars).toEqual([true, true, true]);
   });
   it('hints after eight idle seconds and never gives a carrier away', () => {
@@ -112,7 +152,8 @@ describe('Cargo on the bumpy conveyor', () => {
     expect(p.guide()).toEqual([]);
     p.step();
     p.step();
-    expect(p.guide()).toEqual([delivery.supplies[0]]);
+    expect(p.guide()[0]).toEqual(delivery.supplies[0]);
+    expect(p.guide()[1].y).toBeLessThan(395);
     load(p, STONE, 1);
     ride(p);
     expect(p.guide()).toEqual([]);

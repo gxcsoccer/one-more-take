@@ -1,4 +1,4 @@
-import { number } from './instruments';
+import { accept, number } from './instruments';
 import { type Delivery, GAS, STONE, WATER } from '../../sim/elements/sort';
 import { type Pose, gravity } from '../../sim/elements/pour';
 import { below } from '../../sim/elements/geometry';
@@ -112,9 +112,37 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
     if (item === GAS && i === 1 && (!load || !p.released)) dots(c, p, { x: q.x, y: q.y - 78 }, 107, 125);
   }
   function gate(c: Brush, p: Delivery) {
-    const { gate: q, spigot, throat, extra } = p.level;
+    const { gate: q, throat } = p.level;
     const { x, y } = q;
     const active = !!p.grip?.lifted && p.gateAt(p.grip.point);
+    if (!p.travelling) {
+      c.save();
+      c.translate(x, y);
+      c.fillStyle = active ? '#503e27ee' : '#163747c9';
+      c.beginPath();
+      c.roundRect(-109, -110, 218, 225, 38);
+      c.fill();
+      c.setLineDash([9, 7]);
+      c.strokeStyle = active ? '#ffe8a0' : '#d4f9ff';
+      c.lineWidth = 3;
+      c.stroke();
+      c.setLineDash([]);
+      // Trial station. Its three specimen lights mirror the find strip.
+      for (let i = 0; i < 3; i++) {
+        dot(c, p.observedSites.has(i) ? '#a6ffd2' : '#082735', 39 * (i - 1), 90, 9);
+        arc(c, 39 * (i - 1), 90, 9, '#a6ecdd', 2);
+      }
+      if (!p.atGate) {
+        c.save();
+        c.translate(0, -60);
+        c.scale(0.41, 0.41);
+        const next = p.active >= 0 ? p.active : [STONE, WATER, GAS].find((i) => !p.observedSites.has(i));
+        c.globalAlpha *= active ? 0.56 : 0.84;
+        if (next !== undefined) cargo(c, p, next, { x: 0, y: 0 });
+        c.restore();
+      }
+      c.restore();
+    }
     const t = p.sample;
     if (p.atGate) {
       const u = smooth((t - 0.07) / 0.59),
@@ -172,28 +200,122 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
         c.stroke();
       }
     }
+  }
+  function tap(c: Brush, p: Delivery) {
+    const { spigot, extra } = p.level;
+    const q = p.level.supplies[WATER];
+    const full = p.water >= extra;
+    const ready = p.current !== WATER && p.trial !== WATER && p.active !== WATER && p.placed(WATER) < 0;
     c.save();
-    c.lineWidth = 13;
-    c.strokeStyle = '#1b4f5b';
+    c.lineJoin = c.lineCap = 'round';
     c.beginPath();
     c.moveTo(spigot.x, spigot.y);
-    c.lineTo(spigot.x + 51, spigot.y);
+    c.arcTo(spigot.x, 52, q.x, 52, 25);
+    c.arcTo(q.x, 52, q.x, 112, 22);
+    c.lineTo(q.x, 77);
+    c.strokeStyle = '#133e52';
+    c.lineWidth = 25;
     c.stroke();
-    c.strokeStyle = '#63d6f2';
-    c.lineWidth = 6;
+    c.strokeStyle = full ? '#89acae' : '#59e3ff';
+    c.lineWidth = 12;
     c.stroke();
-    const opening = p.grip?.part === 'add';
-    if (opening) glow(c, spigot.x, spigot.y, 57, '117,241,255', 0.63);
-    draw(c, opening ? 'open' : 'hatch', spigot.x, spigot.y, 0.95);
-    c.fillStyle = '#0c374aec';
+    if (!full && !p.travelling) glow(c, spigot.x, spigot.y, 75, '255,215,99', 0.48 + 0.13 * Math.sin(p.age * 4));
+    draw(c, p.adding ? 'open' : 'hatch', spigot.x, spigot.y, 1.07);
+    if (ready) {
+      const d = p.vessels[1];
+      const k = 0.76;
+      const floor = q.y + 57;
+      const surface = floor + d.line(p.water) * k;
+      if (p.adding) {
+        c.beginPath();
+        c.moveTo(q.x, 77);
+        c.lineTo(q.x, surface);
+        c.lineWidth = 11;
+        c.strokeStyle = '#209ed9';
+        c.stroke();
+        c.lineWidth = 4;
+        c.strokeStyle = '#b4faff';
+        c.stroke();
+        draw(c, 'ripple', q.x, surface, 0.56, 0.45, 0.85);
+      } else if (!full) {
+        // A hanging drop marks the source. Only a held tap adds water.
+        c.save();
+        c.translate(q.x, 91);
+        c.scale(0.23, 0.22 + 0.022 * Math.sin(p.age * 4));
+        cargo(c, p, WATER, { x: 0, y: 0 });
+        c.restore();
+      }
+      c.save();
+      c.translate(q.x, floor);
+      c.scale(k, k);
+      glass(c, d, { x: 0, y: 0, angle: 0 }, p.water);
+      const mark = d.line(extra);
+      c.setLineDash([13, 9]);
+      c.beginPath();
+      c.moveTo(-80, mark);
+      c.lineTo(80, mark);
+      c.lineWidth = 4;
+      c.strokeStyle = full ? '#beffbe' : '#ffdf85';
+      c.stroke();
+      c.restore();
+    }
+    c.fillStyle = '#0c374af2';
     c.beginPath();
-    c.roundRect(43, 266, 242, 46, 23);
+    c.roundRect(65, 266, 248, 48, 23);
     c.fill();
-    number(c, 103, 290, p.water, 20, '#acfbff', ' ml');
-    draw(c, p.water >= extra ? 'star-full' : 'star-empty', 164, 289, 0.53);
-    number(c, 222, 290, extra, 20, '#ffe591', ' ml');
-    if (opening && p.water < extra)
-      for (let i = 0; i < 4; i++) dot(c, '#9bffff', 121 + ((i + p.age * 6) % 4) * 7, spigot.y + 4, 4);
+    number(c, 120, 290, p.water, 22, '#acfbff', ' ml');
+    draw(c, full ? 'star-full' : 'star-empty', 188, 289, 0.64);
+    number(c, 252, 290, extra, 22, '#ffe591', ' ml');
+    c.restore();
+  }
+  function manifest(c: Brush, p: Delivery) {
+    c.save();
+    c.translate(533, 305);
+    c.fillStyle = '#113448ee';
+    c.beginPath();
+    c.roundRect(-145, -38, 290, 76, 34);
+    c.fill();
+    const missing = [STONE, WATER, GAS].find((i) => p.placed(i) < 0);
+    if (missing !== undefined) {
+      c.save();
+      c.translate(-100, 0);
+      c.scale(0.36, 0.36);
+      cargo(c, p, missing, { x: 0, y: 0 });
+      c.restore();
+    } else draw(c, 'star-full', -100, 0, 0.84);
+    c.lineCap = c.lineJoin = 'round';
+    c.strokeStyle = '#fff2c9';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(-62, 0);
+    c.lineTo(-28, 0);
+    c.moveTo(-39, -10);
+    c.lineTo(-28, 0);
+    c.lineTo(-39, 10);
+    c.stroke();
+    for (let j = 0; j < 3; j++) {
+      const x = 13 + 40 * j;
+      c.save();
+      if (p.docks[j] < 0) c.setLineDash([5, 4]);
+      c.strokeStyle = p.docks[j] < 0 ? '#aad2df' : '#92ffd1';
+      c.lineWidth = 2.6;
+      c.fillStyle = p.docks[j] < 0 ? '#2a535e' : '#24745a';
+      c.beginPath();
+      c.roundRect(x - 15, -22, 30, 30, 5);
+      c.fill();
+      c.stroke();
+      if (p.docks[j] >= 0) {
+        c.beginPath();
+        c.moveTo(x - 8, -6);
+        c.lineTo(x - 2, 0);
+        c.lineTo(x + 8, -13);
+        c.stroke();
+      }
+      c.restore();
+      draw(c, 'roller', x, 21, 0.22);
+    }
+    c.fillStyle = '#ffe1a1';
+    c.fillRect(-8, 11, 122, 4);
     c.restore();
   }
   return (c: Brush, p: Delivery) => {
@@ -210,8 +332,9 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
       arc(c, q.x, q.y, 85, seen ? '#a8ffc3' : '#fff1bf', p.grip?.part === i ? 5 : 2.3);
       c.restore();
       if (p.current !== i && p.active !== i && p.trial !== i) {
-        if (complete < 0) cargo(c, p, i, q);
-        else {
+        if (complete < 0) {
+          if (i !== WATER) cargo(c, p, i, q);
+        } else {
           c.save();
           c.translate(q.x, q.y + 43);
           c.scale(0.51, 0.51);
@@ -230,16 +353,31 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
         c.stroke();
       }
     }
-    gate(c, p);
-    c.save();
-    c.globalAlpha *= p.parked;
+    tap(c, p);
+    if (!p.travelling) manifest(c, p);
+    if (!p.won) gate(c, p);
+    // Move idle holders into the rack under the belt before travelling.
+    // Their silhouettes and contents stay visible throughout the ride.
+    const z = p.parking;
     for (let i = 0; i < 3; i++) {
       if (p.bay === i) continue;
       const q = p.home(i);
       if (i === focus) glow(c, q.x, q.y - 61, 162, '255,221,111', 0.38);
-      carrier(c, p, i, q, docks[i] === p.active ? -1 : docks[i], false);
+      c.save();
+      c.translate(q.x, mix(q.y, 752, z));
+      const k = mix(1, 0.32, z);
+      c.scale(k, k);
+      carrier(
+        c,
+        p,
+        i,
+        { x: 0, y: 0, angle: 0 },
+        docks[i] === p.active || docks[i] === p.trial ? -1 : docks[i],
+        false
+      );
+      c.restore();
     }
-    c.restore();
+    if (p.complete && !p.won && p.active < 0) accept(c, p.confirm, p.grip?.part === 'confirm', p.age);
     if (p.travelling) {
       carrier(c, p, p.bay, p.pose(), p.current, true);
       if (p.current === GAS && p.released && p.escapeOrigin)

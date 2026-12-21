@@ -3,7 +3,7 @@ import { type Pour, type Pose, type Vessel, type Drop, dropY } from '../../sim/e
 import { below } from '../../sim/elements/geometry';
 import { smooth, clamp } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
-import { number, sequence, pipeRim, halo } from './instruments';
+import { accept, number, sequence, pipeRim, halo } from './instruments';
 
 export function pourGlass(art: Art) {
   const b = layer(740, 640),
@@ -255,22 +255,7 @@ export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
           number(c, 149, 1, p.displacement, 24, '#aaffc9', ' ml');
           c.restore();
         }
-        if (p.fits && !p.won) {
-          c.save();
-          c.translate(p.confirm.x, p.confirm.y);
-          glow(c, 0, 0, 87, '251,238,147', 0.53 + 0.15 * Math.sin(5 * p.age));
-          dot(c, active === 'confirm' ? '#1f7856' : '#156647', 0, 0, 50);
-          arc(c, 0, 0, 49, '#faffbf', 4);
-          c.lineCap = c.lineJoin = 'round';
-          c.strokeStyle = '#faffdb';
-          c.lineWidth = 8;
-          c.beginPath();
-          c.moveTo(-21, 1);
-          c.lineTo(-5, 17);
-          c.lineTo(24, -16);
-          c.stroke();
-          c.restore();
-        }
+        if (p.fits && !p.won) accept(c, p.confirm, active === 'confirm', p.age);
       }
     }
     c.restore();

@@ -202,7 +202,8 @@ export function tutorial(c: Brush, art: Art, p: Lab, demo?: Demonstration) {
   if (p instanceof Delivery) {
     const q = points[0];
     const phase = (p.idle - 8) % 2;
-    art.draw(c, 'hand', q.x + 7, q.y + 10 * Math.sin(phase * 4), 1, 1, 1 - smooth((phase - 1.5) * 2));
+    const h = points[1] ? smooth((phase - 0.22) / 1.16) * (points[1].y - q.y) : 10 * Math.sin(phase * 4);
+    art.draw(c, 'hand', q.x + 7, q.y + h, 1, 1, 1 - smooth((phase - 1.5) * 2));
     return;
   }
   const prompt =

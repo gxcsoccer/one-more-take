@@ -58,6 +58,18 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function paint(c: Brush, v: View, visible: Lab) {
     ground(c, visible, v);
+    // Leave the whole apparatus beside the result, including the
+    // right end of the belt, the second piston and the last weight.
+    if (visible.won && (visible instanceof Delivery || visible instanceof Pressure || visible instanceof Balance)) {
+      const k = Math.min(1.1 / v.unit, v.width / v.scale / 276, v.playBottom / v.scale / 264);
+      const left = -v.left / v.scale + 12 / v.unit;
+      const right = (v.width - v.left) / v.scale - 270 * k;
+      const fit = Math.min(1, (right - left) / 1060);
+      const t = reduced.matches ? 1 : smooth((visible.age - visible.won.at - 0.11) / 0.51);
+      const scale = 1 + (fit - 1) * t;
+      c.translate(t * Math.min(0, right - fit * 1060), (1 - scale) * 384);
+      c.scale(scale, scale);
+    }
     if (visible instanceof Bridge) objects.bridge(c, visible);
     else if (visible instanceof Forge) {
       forge(c, art, visible);
@@ -132,7 +144,12 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     draw(c, v) {
       view = v;
       c.save();
-      if (game.won && v.unit < 0.74 && v.left > 0) {
+      if (
+        game.won &&
+        v.unit < 0.74 &&
+        v.left > 0 &&
+        !(game instanceof Delivery || game instanceof Pressure || game instanceof Balance)
+      ) {
         const space = Math.max(0, v.left / v.scale - 12 / v.unit);
         const progress = reduced.matches ? 1 : smooth((game.age - game.won.at - 0.11) / 0.51);
         c.translate(-Math.min(space, 143 / v.unit) * progress, 0);

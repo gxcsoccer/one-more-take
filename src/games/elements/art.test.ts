@@ -16,7 +16,7 @@ describe('Assets used in a world', () => {
     });
     it(world + ' keeps the measured units and tolerances on its result panel', () => {
       const goals = levels.map((l) => resultScale(create(l, matterKit.assets)).label.split(' / ')[1]);
-      if (world === 'matter') expect(goals).toEqual(['3', '75±15 ml', '200 ml', '90%', '110 ml', '5 g', '105 ml']);
+      if (world === 'matter') expect(goals).toEqual(['3', '75±5 ml', '200 ml', '90%', '110 ml', '≤5 g', '105 ml']);
       else expect(goals).toEqual(['25%', '88', '≤40°C', '75%', '24 ml', '90 ml', '≤55°C', '60%']);
     });
     for (const l of levels)

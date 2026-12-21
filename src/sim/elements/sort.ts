@@ -26,8 +26,8 @@ export const STONE = 0,
 const laneStart = 145,
   laneEnd = 879;
 const track = laneEnd - laneStart;
-const stages = [0.34, 1.76, 0.4],
-  fade = 0.12;
+const stages = [0.61, 1.76, 0.63],
+  parkTime = 0.29;
 
 export class Delivery extends GridLab<DeliveryLevel> {
   readonly vessels: Vessel[];
@@ -41,6 +41,14 @@ export class Delivery extends GridLab<DeliveryLevel> {
   testAt = -1;
   water: number;
   private compressed = false;
+  private accepted = false;
+  readonly confirm = { x: 884, y: 593 };
+  get complete() {
+    return !this.atGate && !this.travelling && this.docks.every((i, j) => i === j);
+  }
+  get adding() {
+    return this.grip?.part === 'add' && near(this.grip.touch, this.level.spigot, 84) && this.water < this.level.extra;
+  }
   get sample() {
     return clamp((this.age - this.testAt) / 1.17);
   }
@@ -114,14 +122,14 @@ export class Delivery extends GridLab<DeliveryLevel> {
   get transition() {
     if (!this.travelling) return 0;
     return (
-      smooth((this.ride - fade) / (stages[0] - fade)) *
-      (1 - smooth((this.ride - stages[0] - stages[1]) / (stages[2] - fade)))
+      smooth((this.ride - parkTime) / (stages[0] - parkTime)) *
+      (1 - smooth((this.ride - stages[0] - stages[1]) / (stages[2] - parkTime)))
     );
   }
-  get parked() {
-    if (!this.travelling) return 1;
+  get parking() {
+    if (!this.travelling) return 0;
     const left = stages[0] + stages[1] + stages[2] - this.ride;
-    return 1 - smooth(Math.min(left, this.ride) / fade);
+    return smooth(Math.min(left, this.ride) / parkTime);
   }
   get travelled() {
     return this.phase * track;
@@ -162,19 +170,25 @@ export class Delivery extends GridLab<DeliveryLevel> {
     return rect(p, { x: this.level.bays[nearest], y: this.level.floor - 89 }, 278, 263) ? nearest : -1;
   }
   gateAt(p: Point) {
-    return rect(p, this.level.gate, 229, 136);
+    return rect(p, this.level.gate, 217, 228);
   }
   guide() {
     if (this.travelling || this.atGate || this.idle < 8) return [];
+    if (this.complete) return [this.confirm];
     const i = [STONE, WATER, GAS].find((i) => this.placed(i) < 0);
-    return i === undefined ? [] : [this.item(i)];
+    return i === undefined ? [] : [this.item(i), { x: this.item(i).x, y: 349 }];
   }
   pick(p: Point): Handle | undefined {
     if (this.travelling || this.atGate) {
       this.reject(p, 'roller');
       return;
     }
-    if (near(p, this.level.spigot, 53)) return ['add', this.level.spigot];
+    if (this.complete && near(p, this.confirm, 76)) return ['confirm', this.confirm];
+    if (near(p, this.level.spigot, 60)) {
+      if (this.water < this.level.extra) return ['add', this.level.spigot];
+      this.reject(p, 'cup');
+      return;
+    }
     for (const i of [STONE, WATER, GAS]) {
       const q = this.item(i);
       if (this.placed(i) >= 0 && near(p, this.level.supplies[i], 92)) return [i, this.level.supplies[i]];
@@ -192,6 +206,10 @@ export class Delivery extends GridLab<DeliveryLevel> {
     g.point = { x: clamp(g.point.x, 74, 950), y: clamp(g.point.y, 78, 704) };
   }
   drop(g: Grip) {
+    if (g.part === 'confirm') {
+      this.accepted = this.complete && near(g.touch, this.confirm, 77);
+      return;
+    }
     if (typeof g.part !== 'number') return;
     const i = g.part,
       j = this.target(g.point);
@@ -202,7 +220,8 @@ export class Delivery extends GridLab<DeliveryLevel> {
       return;
     }
     if (this.gateAt(g.point)) {
-      if (from >= 0) this.docks[from] = -1;
+      // The sample returns to its own tray after a test. All three
+      // trials stay available right up to dispatch.
       this.trial = i;
       this.testAt = this.age;
       if (i === GAS) this.field.fill({ x: 0, y: 0, w: 6, h: 4 }, M.Air);
@@ -282,7 +301,8 @@ export class Delivery extends GridLab<DeliveryLevel> {
   }
   advance() {
     if (this.won) return true;
-    if (this.grip?.part === 'add') this.water = Math.min(this.level.extra, this.water + 42 * dt);
+    if (this.accepted && this.complete) return true;
+    if (this.adding) this.water = Math.min(this.level.extra, this.water + 22 * dt);
     if (this.atGate) this.testGate();
     if (!this.travelling) return false;
     this.escape();
@@ -292,6 +312,6 @@ export class Delivery extends GridLab<DeliveryLevel> {
     if (this.successful) this.docks[this.bay] = this.current;
     this.current = this.bay = -1;
     this.idle = 0;
-    return this.docks.every((i, j) => i === j);
+    return false;
   }
 }
