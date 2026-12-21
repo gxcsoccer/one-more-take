@@ -5,7 +5,7 @@ import { Delivery } from '../../sim/elements/sort';
 import type { Demonstration } from './demonstrate';
 import { Bridge } from '../../sim/elements/bridge';
 import { smooth, centre, clamp, type Lab } from '../../sim/elements/lab';
-import { arc, dot, glow, layer, type Art, type Brush } from './art';
+import { arc, dot, glow, layer, scenery, type Art, type Brush } from './art';
 import type { View } from '../../kit/world-scene';
 function peak(c: Brush, x: number, y: number, span: number, color: string) {
   const g = c.createRadialGradient(x, y, 0, x, y, span);
@@ -52,10 +52,7 @@ export function bench(art: Art) {
       }
       draw(b, 'bench', 512, 612, stretch, 1);
     }
-    c.save();
-    c.resetTransform();
-    c.drawImage(backdrop.canvas, 0, 0);
-    c.restore();
+    scenery(c, backdrop.canvas, left);
   }
   function fire(c: Brush, t: number, boost: number) {
     const beat = 0.5 + 0.3 * Math.sin(t * 8) + 0.2 * Math.sin(t * 14);

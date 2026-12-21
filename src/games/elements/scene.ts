@@ -3,7 +3,7 @@ import type { WorldFind } from '../../kit/world-finds';
 import type { View } from '../../kit/world-scene';
 import type { Brush } from './art';
 import { worldScene } from '../../kit/world-scene';
-import type { Lab } from '../../sim/elements/lab';
+import { smooth, type Lab } from '../../sim/elements/lab';
 import { dt } from '../../sim/elements';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
@@ -55,6 +55,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
   let finds: WorldFind[] = [];
   let ghost: Demonstration | undefined;
   let view: View;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   function paint(c: Brush, v: View, visible: Lab) {
     ground(c, visible, v);
     if (visible instanceof Bridge) objects.bridge(c, visible);
@@ -130,8 +131,15 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     },
     draw(c, v) {
       view = v;
+      c.save();
+      if (game.won && v.unit < 0.74 && v.left > 0) {
+        const space = Math.max(0, v.left / v.scale - 12 / v.unit);
+        const progress = reduced.matches ? 1 : smooth((game.age - game.won.at - 0.11) / 0.51);
+        c.translate(-Math.min(space, 143 / v.unit) * progress, 0);
+      }
       paint(c, v, guide?.lab ?? game);
       tutorial(c, art, game, guide);
+      c.restore();
       hud.draw(c, game, v, finds);
     },
     settled: () => game.settled,

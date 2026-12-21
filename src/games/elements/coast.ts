@@ -1,6 +1,6 @@
 import { Air } from '../../sim/elements/air';
 import type { Lab } from '../../sim/elements/lab';
-import { layer, type Brush, type Art } from './art';
+import { layer, scenery, type Brush, type Art } from './art';
 import type { View } from '../../kit/world-scene';
 
 export function coast(art: Art) {
@@ -75,12 +75,11 @@ export function coast(art: Art) {
       }
     }
     c.save();
-    c.resetTransform();
-    c.drawImage(b.canvas, 0, 0);
+    scenery(c, b.canvas, left);
     const board = p instanceof Air ? p.blend : 1;
     if (p instanceof Air && board) {
       c.globalAlpha = board;
-      c.drawImage(dry.canvas, 0, 0);
+      scenery(c, dry.canvas, left);
     }
     c.restore();
     if (board < 1 && art.assets.surface) {
