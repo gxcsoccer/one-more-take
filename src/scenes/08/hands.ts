@@ -39,6 +39,7 @@ export function contacts(stage: Stage, l: Lorry, slate: Point, slips?: ReturnTyp
     copper: project(stage, l.copper),
     bag: pin(world(l.bag).add(v(0, Math.max(1.2, (4.8 * l.kit.wheel.position.y) / 7.6)))),
     valve: pin(world(l.kit.wheel)),
+    brim: l.receipt ? pin(world(l.receipt.brim)) : undefined,
     jug: pin(world(l.jug).add(v(0, 7.65))),
     handle: pin(world(l.jug, 'Grip')),
     tare: pin(world(l.pan, 'Tare')),
@@ -88,6 +89,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       c.reading,
       c.read,
       c.air,
+      c.wind.volume,
       c.locked,
       c.shut,
       c.zero,
@@ -125,8 +127,8 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     if (c.reading) return 'mark';
     if (c.booking.notes) return 'notes';
     if (
-      (!c.lesson || c.ready || c.arrived) &&
-      near(a.slate, c.ready || c.arrived ? 5.59 : 4.42, c.ready || c.arrived ? 5.97 : 3.02)
+      (!c.lesson || c.ready || c.canAdvance) &&
+      near(a.slate, c.ready || c.canAdvance ? 5.59 : 4.42, c.ready || c.canAdvance ? 5.97 : 3.02)
     )
       return 'slate';
     if (c.planning) {
@@ -151,8 +153,12 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       if ((goal === 'turn' || goal === 'red') && near(a.red, 7.91, 7.91, 35)) return 'red';
       if (goal === 'jug' && (near(a.jug, 5.41, 10.3) || near(a.handle, 3.2, 6.21))) return 'jug';
       if (goal === 'bag' && (near(a.bag, 8.34, 7.3) || near(a.valve, 2.6))) return 'bag';
-      if (goal === 'press' && (near(a.press, 9.5, 3.32, 32) || near(a.bag, 8, 5.83) || near(a.latch, 3.66)))
-        return 'press';
+      if (goal === 'press') {
+        // The bar rises as the tray comes forward. Keep the lower edge
+        // of its previous position tappable while the runners move.
+        const rising = c.time - c.trayAt < 0.5 && at.y > a.press.y;
+        if (near(a.press, 9.5, rising ? 5 : 3.32, 32) || near(a.bag, 8, 5.83) || near(a.latch, 3.66)) return 'press';
+      }
       return 'table';
     }
     if (c.onPan && near(a[c.onPan], 6.81, 7.1)) return c.onPan;
@@ -192,7 +198,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     const p = at(e),
       a = get(),
       role = pick(p);
-    if (c.arrived && role === 'slate') {
+    if (c.canAdvance && role === 'slate') {
       owner = e.pointerId;
       forward = true;
       return;
@@ -306,6 +312,8 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     guide.clear();
     const a = get(),
       u = unit();
+    layer.classList.toggle('van-pour', c.lesson?.role === 'jug' && c.read !== undefined);
+    layer.classList.toggle('van-press', c.lesson?.role === 'press');
     cue.clear(paused());
     if (paused()) return;
     cue.paint(a, u, !!c.grip);
@@ -372,8 +380,11 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       return;
     }
     if (c.inviteTare) {
-      const tap = c.time % 3.8;
-      if (tap > 2.35) guide.point(a.tare, a.tare, 1, smooth((tap - 2.35) / 0.27) * (1 - smooth((tap - 3.47) / 0.29)));
+      const tap = c.tareHint;
+      if (tap) {
+        const above = { x: a.tare.x + u * 2.3, y: a.tare.y - u * 4.1 };
+        guide.point(a.tare, above, 1 - tap.down, tap.opacity);
+      }
       return;
     }
     const waiting = idle - (c.zero ? 6.4 : 2);

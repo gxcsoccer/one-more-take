@@ -311,6 +311,9 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     l.kit.wheel.position.z *= seal.scale.z;
     l.kit.wheel.rotation.z = transfer * 2.35 - 2.35 * returnAir + smooth((t - c.pumped) / 0.5) * Math.PI;
     l.kit.wheel.visible = c.air === 'table';
+    // The extended tray rises on its runners so the lower edge of
+    // the uncompressed bag stays above the rim of the water tank.
+    tray.position.y = mix(tray.position.y, home.y + (out && !lidded && c.demo === undefined ? 3.1 : 0), follow);
     tray.position.z = mix(tray.position.z, home.z + (out ? 8.9 : 0), follow);
     const rise = out ? ratio * 9.6 : 5.76;
     bar.position.y = 6.029 + rise - 5.76;

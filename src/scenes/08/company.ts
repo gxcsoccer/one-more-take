@@ -1,4 +1,4 @@
-import { plate, rainCard } from './signs';
+import { plate } from './signs';
 import { t as label } from '../../i18n';
 import * as T from 'three';
 import { glow, group, hoop, oval } from '../../kit/props/workshop';
@@ -14,7 +14,6 @@ const pulse = (age: number, period: number) => Math.sin(Math.PI * clamp(age / pe
 // eyelines are the open body, the bridge and the pocket watch.
 export function company(l: Lorry, c: Loading) {
   const refill = service(l, c);
-  const record = c.lesson ? rainCard(l.jug.parent!) : undefined;
   const { driver, hat, clock, pan, sign } = l;
   const hand = part(clock, 'Long'),
     slow = part(clock, 'Short');
@@ -32,8 +31,8 @@ export function company(l: Lorry, c: Loading) {
     ...pos(pan, 'Tare')
       .add(v(0, 0.12, 1.35))
       .toArray(),
-    1.93,
-    0.14
+    1.98,
+    0.25
   );
   const buttonSize = button.scale.clone();
   const quill = group(driver, 0, 5.6, -4.4);
@@ -87,7 +86,7 @@ export function company(l: Lorry, c: Loading) {
     const overflow = !!r && r.target !== 'duck' && r.capacity < 250;
     const chosen = overflow && r?.target === 1 ? 1 : 0;
     const elapsed = r?.finished ? t - c.landed : -1;
-    record?.(c.lesson?.overflow);
+    l.receipt?.draw(c.lesson?.overflow);
     const held = !!c.lesson?.catching;
     const hold = c.planning ? 5.34 : c.lesson ? 3.82 : 3.65;
     const catching = overflow ? smooth((c.water - 137) / 58) * (1 - smooth((elapsed - hold) / 0.72)) : 0;
@@ -156,9 +155,9 @@ export function company(l: Lorry, c: Loading) {
     sign.rotation.z = signPulse * 0.096 * Math.sin(t * 12);
     sign.scale.setScalar(1 + 0.095 * signPulse);
     pulseRing.visible = c.inviteTare;
-    const ask = c.inviteTare ? (c.time % 1.27) / 1.27 : 0;
+    const ask = c.inviteTare ? (c.clock % 1.27) / 1.27 : 0;
     pulseRing.scale.setScalar(1 + 0.79 * ask);
-    invitation.opacity = 1 - smooth(ask);
+    invitation.opacity = 0.15 + 0.85 * (1 - smooth(ask));
     button.scale.copy(buttonSize).multiplyScalar(1 + 0.22 * Math.sin(Math.PI * ask) ** 2);
     button.position.z = 3.493 - 0.36 * (c.held === 'tare' ? 1 : pulse(t - c.flashed, 0.25));
     tare.visible = (!c.zero && c.demo === undefined) || t - c.flashed < 0.69;

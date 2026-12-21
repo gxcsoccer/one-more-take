@@ -74,6 +74,15 @@ body.van.shoot-paused .van-lesson {
   color: #fff2c8;
   box-shadow: 0 3px #603414;
 }
+/* Keep the fingertip at the mouth and the palm above the capacity. */
+.van-pour .guide-hand {
+  transform-origin: 27% 11%;
+  transform: translate(-27%, -11%) rotate(-111deg);
+}
+.van-press .guide-hand {
+  transform-origin: 27% 11%;
+  transform: translate(-27%, -11%) rotate(-51deg);
+}
 .van-lesson .guide-hand {
   width: max(55px, 10.6vh);
   filter: drop-shadow(0 0.3vh 0.5vh #44220cdd);

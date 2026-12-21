@@ -249,6 +249,15 @@ export class Loading {
   get inviteTare() {
     return this.wave === 2 && this.demo === undefined && !this.zero && !this.loaded && !this.moving && !this.reading;
   }
+  // A single tap is demonstrated once every eight active seconds.
+  // Only a real press can depress the switch and zero the scale.
+  get tareHint() {
+    if (!this.inviteTare || this.grip) return;
+    const t = (this.clock - 0.92) % 8;
+    if (t < 0 || t >= 2.72) return;
+    const down = smooth((t - 0.38) / 0.72) * (1 - smooth((t - 1.51) / 0.58));
+    return { down, opacity: smooth(t / 0.32) * (1 - smooth((t - 2.09) / 0.63)) };
+  }
   get loaded() {
     return this.glass || !!this.boot || this.air !== 'table' || this.water > 0.001 || !!this.breeze;
   }
@@ -602,5 +611,10 @@ export class Loading {
   }
   get arrived() {
     return this.shooting === 'bridge' && this.film > 5.86;
+  }
+  // Save on arrival. Let the keeper finish the three-second salute
+  // before offering the clapper for the next truck.
+  get canAdvance() {
+    return this.arrived && this.film >= 8.28;
   }
 }

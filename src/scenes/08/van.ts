@@ -4,7 +4,7 @@ import { windUpDuck } from '../../kit/props/duck';
 import { limit, empty } from '../../sim/van/packing';
 import { meshes } from '../../kit/assets';
 import type { Loading } from './load';
-import { balance, plate } from './signs';
+import { balance, plate, rainCard } from './signs';
 import { instruments } from './instruments';
 import { ground, lettering, part, pos, v, world, type Hang } from './props';
 
@@ -161,6 +161,7 @@ export function van(root: T.Object3D, hang: Hang, c: Loading) {
     kit,
     lids,
     balancePan,
+    receipt: c.lesson ? rainCard(root) : undefined,
     volumeLabel,
     pointerCard,
     truck,

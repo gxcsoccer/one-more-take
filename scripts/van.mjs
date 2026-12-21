@@ -115,6 +115,8 @@ export async function van({ page, root, shot, omt }) {
   };
   const next = async (n) => {
     await wait(() => window.__omt.state.shooting === 'bridge' && window.__omt.state.film >= 6.1);
+    if (n === 1) await shot('08-salute');
+    await wait(() => window.__omt.state.canAdvance);
     await delay(0.6);
     await shot('08-quay-' + n);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('omt.scene.van.v1')).checkpoint.done), n);
@@ -256,11 +258,14 @@ export async function van({ page, root, shot, omt }) {
   await wait(() => !window.__omt.state.refusing);
   await delay(1.82);
   await shot('08-shelf');
-  await drag('bag', 'shelf');
+  // Tap the minus, then where the bar was just before the tray rose.
+  const bar = (await marks()).press;
+  await tap('valve');
+  await wait(() => window.__omt.state.air === 'out');
   assert.equal((await state()).grams, 450);
-  await tap('press');
+  await page.touchscreen.tap(bar.x, bar.y);
   await delay(0.82);
-  assert.equal((await state()).ml, 380);
+  assert.equal((await state()).ml, 340);
   assert.equal((await state()).bagGrams, 30);
   assert.equal((await state()).air, 'out');
   assert.equal((await state()).goal, 'press');
@@ -279,6 +284,7 @@ export async function van({ page, root, shot, omt }) {
   await next(1);
   assert.equal((await state()).wave, 2);
   assert.equal((await state()).inviting, true);
+  await wait(() => window.__omt.state.tapHint > 0.8);
   assert.equal((await state()).grams, 760);
   await shot('08-red');
 

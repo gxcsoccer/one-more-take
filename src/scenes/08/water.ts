@@ -92,7 +92,19 @@ function delivery(l: Lorry, c: Loading, hang: Hang) {
   return () => {
     const r = c.pouring;
     actual.visible = order.visible = false;
-    if (c.demo !== undefined || c.planning || c.reading || c.eye > 0 || c.shooting || c.returning || !c.read) return;
+    // A loose prediction slip only belongs to the free reading.
+    // The first van has already shown the marked line on the jug.
+    if (
+      c.lesson ||
+      c.demo !== undefined ||
+      c.planning ||
+      c.reading ||
+      c.eye > 0 ||
+      c.shooting ||
+      c.returning ||
+      !c.read
+    )
+      return;
     if (!r || r.target === 'duck') return;
     const bay = r.target;
     const dest = l.tanks[bay].tank;

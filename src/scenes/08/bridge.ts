@@ -145,6 +145,8 @@ function suspension(root: T.Object3D) {
     draw(sag: number, film: number, won: boolean) {
       pennants.forEach((p, i) => {
         const pop = tween(film - 4.71 - i * 0.052, 0.44);
+        const flutter = won ? pop * (1 - tween(film - 7.88, 0.47)) : 0;
+        p.rotation.z = 0.43 * flutter * Math.sin(6 * film - i * 0.92);
         p.scale.y = won ? 0.07 + 0.93 * pop + 0.56 * Math.sin(Math.PI * pop) : 1;
         p.rotation.x = 0.26 + 0.49 * Math.sin(3.8 * film + i * 0.54);
       });
@@ -163,6 +165,43 @@ function suspension(root: T.Object3D) {
       }
       return height;
     },
+  };
+}
+
+// A small fan of paper above the ticket. The same flight can be
+// sampled at any frame rate, and leaves the numerals clear as it falls.
+function confetti(parent: T.Group) {
+  const count = 32;
+  const paper = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false }),
+    count
+  );
+  paper.frustumCulled = false;
+  parent.add(paper);
+  const colours = [0xffe54e, 0xee4535, 0x7dfbee, 0xfff4cf, 0xf39028];
+  const strip = new T.Object3D();
+  for (let i = 0; i < count; i++) paper.setColorAt(i, new T.Color(colours[i % colours.length]));
+  return (age: number) => {
+    paper.count = 0;
+    paper.visible = age > 0 && age < 3;
+    if (!paper.visible) return;
+    for (let i = 0; i < count; i++) {
+      const t = age - ((i * 17) % count) * 0.032;
+      if (t < 0) continue;
+      const side = i % 2 ? 1 : -1;
+      const vx = side * (2.7 + ((i * 7) % 9));
+      const vy = 11.9 + ((i * 13) % 17) * 0.47;
+      const y = 4.2 + vy * t - 11.5 * t * t;
+      if (y < -6.5) continue;
+      const size = tween(t, 0.1) * tween(y + 6.5, 5.8);
+      strip.scale.set(0.97 * size, (1.53 + (i % 4) * 0.28) * size, 1);
+      strip.position.set(4.7 * side + vx * t + Math.sin(7 * t + i), y, -1.3 - (i % 3) * 0.23);
+      strip.rotation.set(5 * t + i, 0.87 * Math.sin(6 * t + i), i + side * t * 4.17);
+      strip.updateMatrix();
+      paper.setMatrixAt(paper.count++, strip.matrix);
+    }
+    paper.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -191,6 +230,8 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
   // brass sign stays up for as long as the child wants to look.
   const clear = group(gate, 6.71, 25.78, 0.82);
   const ticket = plate(clear, v(-4.23, 0, 0), 19.95, 8.57, '#08493f', '#fff8ce');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const toss = confetti(clear);
   const tick = group(clear, 10.18, 0, 0);
   oval(tick, brass, 0, 0, 0, 4.84, 4.84, 0.51);
   oval(tick, 0x085149, 0, 0, 0.34, 4.44, 4.44, 0.44);
@@ -220,8 +261,11 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
       guard.body.rotation.y = mix(-2.81, -0.34, tween(t - 3.4, 0.98));
       guard.body.rotation.z = 0.09 * swing(t - 5.15);
       const tip = tween(t - 4.91, 0.49);
+      const wave = reduced.matches ? 0 : tween(t - 5.07, 0.49) * (1 - tween(t - 7.89, 0.38));
       salute.scale.setScalar(tween(t - 4.55, 0.35));
-      salute.rotation.z = -1.84 + 1.58 * tip + 0.088 * Math.sin(3.2 * t);
+      salute.rotation.z = -1.84 + 1.58 * tip - 0.73 * wave * Math.sin(4.6 * (t - 5.2)) ** 2;
+      guard.body.rotation.z += 0.14 * wave * Math.sin(9.2 * (t - 5.2));
+      toss(reduced.matches ? -1 : t - 5.22);
       const showSign = tween(t - 4.8, 0.54);
       ticket.write(c.payload + ' g');
       clear.scale.setScalar(0.01 + showSign + 0.19 * Math.sin(Math.PI * showSign));

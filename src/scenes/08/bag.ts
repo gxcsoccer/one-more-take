@@ -33,7 +33,9 @@ export class AirBag {
     }
     if ((g.role === 'press' && !c.locked) || g.pinched) {
       const target =
-        c.lesson && c.wind.compression === 1 ? 1 : clamp(this.notch + dy / Math.max(24, 0.068 * span), this.notch, 1);
+        g.role === 'press' && c.wind.compression === 1
+          ? 1
+          : clamp(this.notch + dy / Math.max(24, 0.068 * span), this.notch, 1);
       c.wind.press(target);
       this.rebound = c.wind.compression;
       if (target >= 0.95 && g.role === 'press' && this.struck !== c.time) {
@@ -54,7 +56,8 @@ export class AirBag {
     const c = this.c;
     const { role, hover, at } = g;
     if (c.lesson && role === 'bag') {
-      if (g.displaced && hover === 'shelf') this.slideBag();
+      // On this first truck the red minus and the bag share a grip.
+      if (!g.displaced || hover === 'shelf') this.slideBag();
       else c.reject('squeeze', at, 'shelf');
       return;
     }
@@ -66,6 +69,7 @@ export class AirBag {
       if (role === 'valve') {
         if (c.air === 'table') this.open(c.pouring?.target === 1 ? 0 : 1);
         else if (c.locked) {
+          this.notch = 0;
           c.air = 'out';
           c.locked = false;
           this.rebound = 1;
@@ -87,16 +91,17 @@ export class AirBag {
       return;
     }
     if (role === 'press') {
-      // A tap advances one of the eight physical stops. A later drag
-      // can finish from there without resetting the first measurement.
-      if (c.lesson && !g.displaced && !c.locked && c.air === 'out') {
-        c.wind.press(this.notch + 1 / 8);
+      // Three broad clicks cover the eight graduations. A drag can
+      // still visit each 20 mL mark and finish from any click.
+      if (!g.displaced && !c.locked && c.air === 'out') {
+        c.wind.press(this.notch + 3 / 8);
         this.notch = this.rebound = c.wind.compression;
         c.sound('hit', 1.05 + this.notch * 0.28);
         if (this.notch < 1) return;
       }
       if (hover === 'table' && g.displaced && !c.lesson) {
         c.air = 'table';
+        this.notch = 0;
         c.locked = false;
         c.trayAt = c.time;
         this.rebound = c.wind.compression;
@@ -118,10 +123,6 @@ export class AirBag {
         c.firstPair ??= c.samples;
         c.sound('clap', 1.27);
       } else {
-        if (!g.displaced && !c.lesson) {
-          c.wind.press(0.53);
-          this.rebound = c.wind.compression;
-        }
         this.bounce();
         c.reject('squeeze', at, 'press');
       }

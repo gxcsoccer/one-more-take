@@ -129,17 +129,14 @@ export function crew(l: Lorry, c: Loading) {
       return;
     }
     if (c.inviteTare) {
-      // This time it is the child's switch. Hop back, point and
-      // withdraw the wing. Leave a gap even at the nearest fingertip.
-      const beat = c.time % 3.8;
-      const pointOut = smooth((beat - 0.65) / 0.61) * (1 - smooth((beat - 2.17) / 0.69));
-      const step = smooth(c.time / 0.94);
-      const feet = zero.clone().add(v(10.9 + 4.6 * step, 9.9 + 2.1 * step, 2.34));
-      feet.y += 3.27 * Math.sin(Math.PI * step) + 0.39 * Math.sin(beat * 3.32);
+      // Step out of the way once. Leave the whole switch to the
+      // child's hand, even when the demonstration plays again.
+      const step = smooth(c.clock / 0.89);
+      const feet = zero.clone().add(v(9.83 + 7.7 * step, 8.2 + 3.9 * step, 2.34));
+      feet.y += 3.28 * Math.sin(Math.PI * step) + 0.24 * Math.sin(c.time * 3.32);
       at(feet, 1, 0);
-      driver.rotation.z -= 0.21 * pointOut;
-      driver.rotation.y += 0.5 * (1 - pointOut);
-      reach(driver, zero.clone().add(v(2.7, 6.3, 3.2)), pointOut);
+      driver.rotation.z += 0.18 * step + 0.048 * Math.sin(c.time * 2.68) - 0.12 * (c.tareHint?.down ?? 0);
+      driver.rotation.y += 0.24 * step;
     }
   };
 }

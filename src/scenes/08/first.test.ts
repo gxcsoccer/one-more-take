@@ -255,17 +255,33 @@ describe('First van, exactly one prop at a time', () => {
     expect(c.wind.volume).toBe(400);
     expect(c.takes).toEqual([]);
   });
-  it('keeps the first tap at 380 mL and resumes a drag from that notch', () => {
+  it('puts the bag on the press with a tap, without venting air or charging two loads', () => {
+    const { c, read, pull, tap, until } = crew();
+    read();
+    pull('jug', 'low');
+    until(() => c.wet && !c.moving);
+    c.down('bag', origin);
+    c.up(true);
+    expect(c.grams).toBe(420);
+    tap('bag');
+    expect(c.goal).toBe('press');
+    expect(c.wind.volume).toBe(400);
+    expect(c.bagGrams).toBe(30);
+    expect(c.breeze).toBeUndefined();
+    expect(c.grams).toBe(450);
+    expect(c.feedback).toBeUndefined();
+  });
+  it('keeps the first tap at 340 mL and resumes a drag from that notch', () => {
     const { c, load, wait, tap, pull } = crew();
     load();
     tap('press');
     wait(2.5);
-    expect(c.wind.volume).toBe(380);
+    expect(c.wind.volume).toBe(340);
     expect(c.feedback).toBeUndefined();
     expect(c.locked).toBe(false);
     pull('press', 'table', 85, true);
     wait(0.82);
-    expect(c.wind.volume).toBe(380);
+    expect(c.wind.volume).toBe(340);
     expect(c.bagGrams).toBe(30);
     pull('press', 'table', 83);
     expect(c.locked).toBe(true);
@@ -274,14 +290,14 @@ describe('First van, exactly one prop at a time', () => {
       { ml: 240, grams: 30 },
     ]);
   });
-  it('also reaches the same latch in eight one-notch taps', () => {
+  it('locks on the third tap with the same first and last measurements', () => {
     const { c, load, wait, tap } = crew();
     load();
-    for (let stop = 1; stop <= 8; stop++) {
+    for (const ml of [340, 280, 240]) {
       tap('press');
       wait(0.27);
-      expect(c.wind.volume).toBe(400 - 20 * stop);
-      expect(c.locked).toBe(stop === 8);
+      expect(c.wind.volume).toBe(ml);
+      expect(c.locked).toBe(ml === 240);
       expect(c.grams).toBe(450);
       expect(c.bagGrams).toBe(30);
     }
@@ -289,6 +305,31 @@ describe('First van, exactly one prop at a time', () => {
       { ml: 400, grams: 30 },
       { ml: 240, grams: 30 },
     ]);
+  });
+  it.each([4, 60])('shows one zero tap every eight seconds without changing the scale at %i fps', (fps) => {
+    const timer = { time: 0, idle: 0, progress() {} };
+    const second = new Loading(undefined, 2, 0, timer);
+    const contacts: number[] = [];
+    let landed = false;
+    for (let i = 0; i < 21 * fps; i++) {
+      timer.time = i / fps;
+      second.update(Math.min(0.1, 1 / fps));
+      const down = second.tareHint?.down === 1;
+      if (down && !landed) contacts.push(timer.time);
+      landed = down;
+    }
+    expect(contacts).toHaveLength(3);
+    expect(contacts[0]).toBeLessThan(2.4);
+    expect(contacts[1] - contacts[0]).toBeCloseTo(8);
+    expect(contacts[2] - contacts[1]).toBeCloseTo(8);
+    expect(second.grams).toBe(760);
+    timer.time = 26.14;
+    expect(second.tareHint?.down).toBe(1);
+    second.down('tare', origin);
+    expect(second.tareHint).toBeUndefined();
+    second.up();
+    expect(second.tareHint).toBeUndefined();
+    expect(second.grams).toBe(0);
   });
   it('invites a second tare without the driver pressing it again', () => {
     const second = new Loading(undefined, 2);
@@ -354,6 +395,9 @@ describe('First van, exactly one prop at a time', () => {
       expect(c.gate).toBe(1);
       until(() => c.arrived, 24);
       expect(c.takes).toEqual(['bridge']);
+      expect(c.canAdvance).toBe(false);
+      until(() => c.canAdvance);
+      expect(c.film).toBeGreaterThanOrEqual(8.22);
       expect(c.honk).toBeGreaterThan(0);
       expect(sounds.slice(-3)).toEqual(['wrap', 'quack', 'quack']);
       expect(c.grams).toBe(450);

@@ -314,6 +314,30 @@ describe('The loader calls the take', () => {
     expect(scene.air).toBe('out');
     expect(scene.grams).toBe(30);
   });
+  it('forgets the press stop when a bag is taken off the tray or the valve is reopened', () => {
+    const { scene, drag, tap, wait } = play(2);
+    tap('tare');
+    drag('bag', 'shelf');
+    tap('press');
+    expect(scene.wind.volume).toBe(340);
+    drag('press', 'table', 12);
+    wait(0.9);
+    expect(scene.air).toBe('table');
+    expect(scene.wind.volume).toBe(400);
+    drag('bag', 'shelf');
+    for (const ml of [340, 280, 240]) {
+      tap('press');
+      expect(scene.wind.volume).toBe(ml);
+      expect(scene.bagGrams).toBe(30);
+      expect(scene.locked).toBe(ml === 240);
+    }
+    tap('valve');
+    wait(0.9);
+    expect(scene.wind.volume).toBe(400);
+    tap('press');
+    expect(scene.wind.volume).toBe(340);
+    expect(scene.locked).toBe(false);
+  });
   it('a partial stroke or cancelled squeeze springs back and only release at the stop catches', () => {
     const { scene, drag, tap, wait } = play(2);
     drag('bag', undefined, 55);

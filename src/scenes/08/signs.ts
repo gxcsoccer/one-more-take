@@ -46,7 +46,10 @@ export function rainCard(parent: T.Object3D) {
   const map = print(face, paper);
   const p = paper.getContext('2d')!;
   let last = '';
-  return (catchment?: { tank: number; hat: number }) => {
+  // Anchor the fingertip to the illustrated brim on the same moving
+  // plane as the card, including its tilt and perspective.
+  const brim = group(face, (449 / 610 - 0.5) * 20.7, (0.5 - 69 / 270) * 9.17, 0);
+  function draw(catchment?: { tank: number; hat: number }) {
     stand.visible = !!catchment;
     if (!catchment) return;
     const { tank, hat } = catchment;
@@ -84,7 +87,8 @@ export function rainCard(parent: T.Object3D) {
     p.fillRect(278, 130, 54, 12);
     p.fillRect(299, 109, 12, 54);
     map.needsUpdate = true;
-  };
+  }
+  return { brim, draw };
 }
 
 export function balance(root: T.Object3D) {

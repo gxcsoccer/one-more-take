@@ -172,7 +172,7 @@ async function start() {
     else enter('live');
   }
   function advance() {
-    if (c.arrived && film.done === c.wave) fit();
+    if (c.canAdvance && film.done === c.wave) fit();
   }
   again = () => {
     const deal = (((film.deal % 6) + 1 + Math.floor(Math.random() * 5)) % 6) + (film.deal < 6 ? 6 : 0);
@@ -220,7 +220,7 @@ async function start() {
       act();
       trip.after();
       slips?.draw();
-      const replay = c.arrived;
+      const replay = c.canAdvance;
       const called = c.ready || replay;
       const paint = replay ? '➜' : called ? t('van.action') : '';
       if (paint !== call) {
@@ -315,7 +315,9 @@ async function start() {
           hover: c.grip?.hover,
           pause: paused,
           zero: c.zero,
+          canAdvance: c.canAdvance,
           inviting: c.inviteTare,
+          tapHint: c.tareHint?.down,
           grams: c.grams,
           scaleBusy: c.scaleBusy,
           boot: c.boot,

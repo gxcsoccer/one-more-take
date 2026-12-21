@@ -170,6 +170,21 @@ export function chalk(layer: HTMLElement, c: Loading, guide: Guide) {
       outline(a, wrong, slot && role === 'red');
       if (role === 'turn' && !carried && first.solid === 1 && !first.recoil) turn(a, c.grip?.rotation ?? 0);
     }
+    // While the driver refills the glass, follow the water that
+    // would not fit, then point to the mouth that can take it all.
+    if (c.returning && first.overflow && a.brim && !touching) {
+      const since = c.time - c.returned;
+      const alpha = smooth((since - 1.35) / 0.39) * (1 - smooth((since - 5.03) / 0.44));
+      if (alpha > 0) {
+        const p = smooth((since - 2.23) / 1.63);
+        const mouth = a.inlets[1];
+        // Lift clear of both capacity plates before crossing the tanks.
+        const x = a.brim.x + (mouth.x - a.brim.x) * p * p;
+        const y = mouth.y + (a.brim.y - mouth.y) * (1 - p) ** 2;
+        guide.point(a.brim, { x, y }, 1, alpha);
+      }
+      return;
+    }
     if (c.moving || touching) return;
     const age = first.waiting;
     if (role === 'turn') {
