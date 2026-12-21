@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 // while the blind is down. Compare both physical prints after the clap.
 export async function mail({ page, root, shot, phase, omt }) {
   const game = gameWait(page);
-  const earlier = () => page.evaluate(() => ['monster', 'blackout', 'wardrobe', 'bath', 'stunt', 'ice']
+  const earlier = () => page.evaluate(() => ['bath', 'stunt', 'ice']
     .map(k => localStorage.getItem('omt.scene.' + k + '.v1')));
   const wait = expr => game(`(() => { const o = window.__omt; return o && (${expr}); })()`);
   const ready = () => page.waitForFunction(() => window.__omt?.id === 'mail' && window.__omt.ready);

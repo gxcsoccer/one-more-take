@@ -7,9 +7,10 @@ export function worldBook<T = never>(
   id: string,
   count: number,
   decode?: (value: unknown) => T | null,
-  store?: Pick<Storage, 'getItem' | 'setItem'>
+  store?: Pick<Storage, 'getItem' | 'setItem'>,
+  version = 1
 ) {
-  const key = 'omt.world.' + id + '.v1';
+  const key = 'omt.world.' + id + '.v' + version;
   const records = new Map<number, Result<T>>();
   // A stale or unreadable observation must not erase earned stars
   // or prevent the remaining levels from loading.
@@ -69,8 +70,8 @@ export function positions(bank: Question[]) {
 }
 
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>;
-export function challengeBook(id: string, bank: Question[], store?: StoragePort) {
-  const key = 'omt.world.' + id + '.challenge.v1';
+export function challengeBook(id: string, bank: Question[], store?: StoragePort, version = 1) {
+  const key = 'omt.world.' + id + '.challenge.v' + version;
   const first: Record<string, number> = {},
     solved = new Set<string>();
   let note = '';
@@ -97,7 +98,7 @@ export function challengeBook(id: string, bank: Question[], store?: StoragePort)
   }
   return {
     get index() {
-      return bank.findIndex((q) => !solved.has(q.id));
+      return bank.findIndex((q) => first[q.id] === undefined || !solved.has(q.id));
     },
     get score() {
       return bank.filter((q) => first[q.id] === 0).length;

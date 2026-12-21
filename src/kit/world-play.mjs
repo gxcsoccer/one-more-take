@@ -5,7 +5,7 @@ import { preview } from 'vite';
 import { mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-export async function worldPlay(world, play) {
+export async function worldPlay(world, play, version = 1) {
   const dir = 'qa-out/' + world;
   mkdirSync(dir, { recursive: true });
   const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: false }, logLevel: 'error' });
@@ -15,9 +15,7 @@ export async function worldPlay(world, play) {
     browser = await chromium.launch({
       channel: 'chrome',
       headless: true,
-      args: mac
-        ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-software-rasterizer']
-        : [],
+      args: mac ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-software-rasterizer'] : [],
     });
     if (mac) {
       const session = await browser.newBrowserCDPSession();
@@ -68,7 +66,7 @@ export async function worldPlay(world, play) {
       await page.locator('#again img').waitFor({ state: 'attached' });
     }
     const record = (name = world) =>
-      page.evaluate((key) => JSON.parse(localStorage.getItem('omt.world.' + key + '.v1') || '[]'), name);
+      page.evaluate((key) => JSON.parse(localStorage.getItem(key) || '[]'), 'omt.world.' + name + '.v' + version);
 
     async function tap(selector, pointer = page.touchscreen) {
       const el = typeof selector === 'string' ? page.locator(selector) : selector;
@@ -122,7 +120,102 @@ export async function worldPlay(world, play) {
       await finger('End');
       await wait(60);
     }
-    await play({ page, width, height, base, url, load, record, wait, capture, tap, finger, sw, hold, grip });
+    // Resize runs outside the controlled animation clock. Verify the
+    // new backing store before reading the frame or starting a touch.
+    async function resize(w, h, event = 'resize') {
+      await page.setViewportSize({ width: w, height: h });
+      if (event !== 'resize') await page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+      await page.waitForFunction(
+        ([x, y]) => {
+          const c = document.querySelector('body>canvas');
+          return c.width === x && c.height === y;
+        },
+        [w, h],
+        { polling: 20 }
+      );
+      await wait(180);
+      const pixel = await page
+        .locator('body>canvas')
+        .evaluate((c) => Array.from(c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data));
+      assert(pixel[2] > 0, 'Expected a painted frame after resizing');
+    }
+    async function tabs(sizes) {
+      for (const [w, h] of sizes) {
+        await resize(w, h);
+        const target = await page.locator('nav button[aria-current]').boundingBox();
+        await finger('Start', [target.x + 22, target.y + 22]);
+        const rects = await page.locator('nav button,#again').evaluateAll((items) =>
+          items.map((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.width, r.height, r.left, r.right, r.top, r.bottom];
+          })
+        );
+        await finger('Cancel');
+        await wait(90);
+        assert(
+          rects.every(([a, b, l, r, t, u]) => a >= 44 && b >= 44 && l >= 0 && r <= w && t >= 0 && u <= h),
+          JSON.stringify(rects)
+        );
+        await capture('tabs-' + w);
+      }
+      await resize(width, height);
+    }
+    // The same level must remain usable after a bad decode. A pending
+    // retry must also lose to a later tab, even if it resolves last.
+    async function retry(image, target, other) {
+      const tab = (n) => 'nav button:nth-child(' + n + ')';
+      const current = () => page.locator('nav [aria-current]').textContent();
+      const initial = await current();
+      await page.route(image, (r) => r.fulfill({ contentType: 'image/webp', body: 'damaged' }), { times: 1 });
+      await tap(tab(target));
+      assert.equal(await current(), initial);
+      assert.equal(await page.locator('body>canvas').evaluate((c) => c.inert), false);
+      assert(await page.locator('#again').isVisible());
+      let release;
+      const held = new Promise((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        image,
+        async (r) => {
+          await held;
+          await r.continue();
+        },
+        { times: 1 }
+      );
+      const pending = page.waitForRequest(image);
+      await page.locator(tab(target)).click();
+      try {
+        await pending;
+        await tap(tab(other));
+      } finally {
+        release();
+      }
+      await wait(300);
+      assert.equal(await current(), String(other));
+      await tap(tab(target));
+      assert.equal(await current(), String(target));
+    }
+
+    await play({
+      resize,
+      tabs,
+      retry,
+      page,
+      width,
+      height,
+      base,
+      url,
+      load,
+      record,
+      wait,
+      capture,
+      tap,
+      finger,
+      sw,
+      hold,
+      grip,
+    });
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();
