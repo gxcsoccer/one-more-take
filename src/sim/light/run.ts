@@ -31,6 +31,7 @@ export type Symbol =
   | 'pale'
   | 'vessel'
   | 'sphere'
+  | 'flower'
   | 'seen'
   | 'hidden'
   | 'by-lamp'
@@ -70,6 +71,7 @@ export abstract class Run<T> {
   readonly dwell: number[];
   readonly foundAt: number[];
   private armed: boolean[] = [];
+  private motion = 0;
   constructor(readonly level: Plan<T>) {
     this.observed = level.comparisons.map(() => false);
     this.dwell = level.comparisons.map(() => 0);
@@ -96,8 +98,28 @@ export abstract class Run<T> {
   get compared() {
     return this.observed.every(Boolean);
   }
-  // Sight asks about the original picture. In an experiment the answer
-  // comes later, when the predicted change can actually be seen.
+  // Completing a different part of the experiment cannot answer the prompt.
+  get ready() {
+    return this.answeredAt !== undefined && this.matched;
+  }
+  get goalVisible() {
+    return this.answeredAt !== undefined;
+  }
+  get waitingForLift() {
+    return !this.result && (this.next > 0 || this.held >= 1 - 1e-8);
+  }
+  returning(i: number) {
+    return !this.locked && !this.asking && !this.observed[i] && this.armed[i] === false;
+  }
+  // Tiny finger tremors are harmless. Motion across the board, even
+  // entirely inside a large discovery region, restarts the half second.
+  protected shifted(amount: number) {
+    this.motion += Math.abs(amount);
+    if (this.motion >= 4) {
+      this.motion = 0;
+      this.dwell.fill(0);
+    }
+  }
   abstract get demonstrated(): boolean;
   abstract get prediction(): Prediction;
   abstract get matched(): boolean;
@@ -108,7 +130,6 @@ export abstract class Run<T> {
   predict(i: number) {
     if (!this.asking || !this.prediction.choices[i]) return;
     this.picked = i;
-    this.answer();
     this.armed = this.samples().map((v) => !v);
     this.idle = 0;
   }
@@ -120,9 +141,7 @@ export abstract class Run<T> {
   }
   private answer() {
     if (this.picked === undefined || this.answeredAt !== undefined) return;
-    // Fast taps may pass through a material before its fade completes.
-    // Credit the original choice on a solution even if its tick stays hidden.
-    if (!this.demonstrated && !(this.started && this.matched)) return;
+    if (!this.started || !this.demonstrated) return;
     this.answeredAt = this.age;
     this.guesses[this.index] = this.picked === this.prediction.key;
   }
@@ -143,7 +162,7 @@ export abstract class Run<T> {
   }
   protected check() {
     this.answer();
-    if (!this.matched) this.held = 0;
+    if (!this.ready) this.held = 0;
   }
   private advance() {
     this.next = 0;
@@ -161,6 +180,7 @@ export abstract class Run<T> {
     this.answeredAt = undefined;
     this.lit = this.held = this.idle = 0;
     this.dwell.fill(0);
+    this.motion = 0;
     this.setup = transition;
     this.changeStage();
     this.arrange(0);
@@ -186,7 +206,7 @@ export abstract class Run<T> {
     this.answer();
     if (!this.compared) this.observe();
     if (!this.started) return;
-    const ok = this.matched;
+    const ok = this.ready;
     this.lit = Math.max(0, Math.min(1, this.lit + dt * (ok ? 1 / 0.16 : -1 / 0.1)));
     this.held = ok ? Math.min(1, this.held + dt) : 0;
     // Even a completed hold remains a live experiment until every

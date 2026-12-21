@@ -2,7 +2,9 @@ import { dot, arc, glow, type Brush } from '../../kit/sprites';
 import type { Run, Symbol } from '../../sim/light/run';
 import { distance, type Point } from '../../sim/beam';
 import { mark, question } from './badges';
-import { at, path, stroke } from './art';
+import { blossom } from './flower';
+import { Sight } from '../../sim/light/sight';
+import { at, path, stroke, type Art } from './art';
 import { reduced } from './feedback';
 
 const gap = 148,
@@ -23,7 +25,7 @@ function token(c: Brush, s: Symbol, x: number, y: number, k: number, ink: string
   c.restore();
 }
 
-export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: number) {
+export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: number, art: Art) {
   if (p.locked) return;
   const revealed = p.answeredAt !== undefined;
   const since = p.age - (p.answeredAt ?? p.age);
@@ -47,6 +49,26 @@ export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: nu
     const x = place(n, 0).x - 178;
     c.save();
     c.translate(x, y);
+    if (p instanceof Sight) {
+      c.save();
+      c.translate(-151, 0);
+      dot(c, '#0f273bf5', 0, 0, 43);
+      arc(c, 0, 0, 43, '#ffdf89', 2);
+      if (p.promptTool === 'lamp') art.draw(c, 'lamp', 7, -6, 0.21);
+      else if (p.promptTool === 'gate') art.draw(c, 'doorway', 0, 20, 0.145);
+      else art.draw(c, 'partition', 0, 30, 0.2);
+      const from = p.handle(p.promptTool),
+        to = p.promptPoint;
+      c.save();
+      c.translate(36, 26);
+      c.rotate(Math.atan2(to.y - from.y, to.x - from.x));
+      const arrow = new Path2D('M-15 0H15M5 -9L15 0L5 9');
+      stroke(c, arrow, '#0d2436', 9);
+      stroke(c, arrow, '#ffdf89', 4);
+      c.restore();
+      stroke(c, new Path2D('M60 0H87M80 -7L87 0L80 7'), cream, 3);
+      c.restore();
+    }
     dot(c, '#0f273bf5', 0, 0, 46);
     arc(c, 0, 0, 46, '#7498a6', 1.8);
     if (silhouette) {
@@ -61,7 +83,13 @@ export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: nu
       c.setLineDash([4, 4]);
       stroke(c, path(points.map((q) => ({ x: (q.x - mx) * k, y: (q.y - my) * k }))), cream, 3);
       c.restore();
-    } else token(c, cause, 0, -2, 1.84, cream);
+    } else if (cause === 'card-left') {
+      art.draw(c, 'post-opaque', 0, 12, 0.19, 0.2);
+      token(c, 'left', 0, 25, 1.5, cream);
+    } else if (cause === 'vessel') art.draw(c, 'vessel', 0, 32, 0.408);
+    else if (cause === 'sphere') art.draw(c, 'sphere', 0, 0, 0.45);
+    else if (cause === 'flower') blossom(c, 0);
+    else token(c, cause, 0, -2, 1.84, cream);
     dot(c, '#143446', -42, -25, 19);
     arc(c, -42, -25, 18, cream, 1.8);
     c.save();
@@ -88,12 +116,21 @@ export function experiment(c: Brush, p: Run<unknown>, pressed: number, pulse: nu
         c.save();
         c.translate(a.x, y);
         const screen = new Path2D();
-        screen.roundRect(-25, -30, 50, 34, 4);
+        screen.roundRect(-31, -32, 62, 42, 5);
         c.fillStyle = '#ffedba';
         c.fill(screen);
-        c.fillStyle = '#1f2b3b';
-        c.fill(new Path2D('M-9 4V-21L-5 -25H6L10 -21V4Z'));
-        token(c, s, 0, 21, 1.5, tone);
+        stroke(c, screen, '#926747', 2);
+        const shadow = new Path2D('M-8 9V-20L-4 -25H6L9 -21V9Z');
+        const dx = s === 'left' ? -13 : 13;
+        c.save();
+        c.translate(-dx, 0);
+        c.fillStyle = '#34415942';
+        c.fill(shadow);
+        c.translate(dx * 2, 0);
+        c.fillStyle = '#10243a';
+        c.fill(shadow);
+        c.restore();
+        token(c, s, 0, 26, 1.7, tone);
         c.restore();
       } else token(c, s, a.x, y, down ? 1.7 : 2, tone);
       if (answer || (chosen && revealed)) {

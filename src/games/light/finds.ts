@@ -32,7 +32,8 @@ function sample(game: Trial | Sight, i: number, art: Art) {
     c.fillStyle = '#102b46f7';
     c.fillRect(-3000, -3200, 7000, 7600);
     if (ctl instanceof Control) projector(c, art, ctl.game, ctl, true);
-    ctl.draw(c, art);
+    if (ctl instanceof SightControl) ctl.draw(c, art, true);
+    else ctl.draw(c, art);
     c.setLineDash([10, 8]);
     const mint = '#adffed';
     if (p instanceof Trial) {
@@ -59,6 +60,10 @@ function sample(game: Trial | Sight, i: number, art: Art) {
       for (const tool of p.stage.tools) {
         const focus = p.handle(tool);
         arc(c, focus.x, focus.y, 54, mint, 4);
+        if (tool === 'lamp' && ctl instanceof SightControl) {
+          const grip = ctl.grip(tool);
+          arc(c, grip.x, grip.y, 37, mint, 3);
+        }
       }
       const q = location(p)!;
       arc(c, q.x, q.y, 61, mint, 4);
@@ -71,16 +76,26 @@ function sample(game: Trial | Sight, i: number, art: Art) {
   };
 }
 
-export function finds(game: Trial | Sight, art: Art): WorldFind[] {
+export function finds(game: Trial | Sight, art: Art, inspect?: (i: number) => void): WorldFind[] {
   const all: WorldFind[] = game.comparison.map((symbol, i) => ({
     id: symbol,
     found: game.observed[i],
     progress: game.dwell[i] * 2,
     drawIcon(c, filled) {
-      c.scale(0.88, 0.88);
+      if (!filled && game.returning(i)) {
+        c.save();
+        c.setLineDash([3, 3]);
+        arc(c, 0, 0, 16, '#ffdf90', 1.8, 0.84);
+        c.restore();
+        stroke(c, new Path2D('M-13 -9L-14 -2L-7 -3'), '#ffdf90', 2);
+        c.scale(0.65, 0.65);
+      } else c.scale(0.88, 0.88);
       mark(c, symbol, filled ? '#b7ffe9' : '#fff0c7');
     },
-    onPreview: () => sample(game, i, art),
+    onPreview: () => {
+      inspect?.(i);
+      return sample(game, i, art);
+    },
     mark: game.observed[i] ? location(game) : undefined,
   }));
   return game instanceof Sight && !game.result ? all.filter((_, i) => game.stage.examples[i]) : all;

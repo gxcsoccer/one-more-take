@@ -92,6 +92,11 @@ await worldPlay(
         .locator('nav button[aria-current="step"]')
         .filter({ hasText: String(n) })
         .waitFor();
+      assert.equal(await page.locator('nav img').count(), (n - 1) * 3);
+      assert(
+        await page.locator('nav img').evaluateAll((images) => images.every((i) => i.complete && i.naturalWidth > 0)),
+        'Earlier stars should already be decoded on entry'
+      );
       await ready();
       assert.equal(await page.locator('nav button[aria-current]').textContent(), String(n));
       const expected = Object.values(levels)
@@ -312,7 +317,7 @@ await worldPlay(
     await material(1);
     await settle('6-frost');
     await predict(2, 3);
-    await material(0, 2);
+    await material(0);
     await material(1);
     await settle();
     const blank = await patch(740, 389, 135, 76);
@@ -324,10 +329,10 @@ await worldPlay(
     await settle('6-glass-frost');
     await finish(6);
     await start(7);
-    await predict(0);
+    await predict(1);
     await drag([265, 390], [462, 526], '7-lamp', false, 2200);
     await settle('7-two-legs');
-    await predict(0);
+    await predict(1);
     await drag([525, 98], [445, 98]);
     await drag([445, 98], [535, 98]);
     await wait(600);
@@ -339,14 +344,20 @@ await worldPlay(
     await settle('7-again');
     await finish(7);
     await start(8);
-    await predict(1);
-    await drag([746, 447], [746, 605], '8-exposed', false, 3700);
+    await predict(0);
+    await drag([746, 399], [746, 557], '8-exposed', false, 3700);
     await settle('8-open');
+    await shot('8-lamp-question');
     await predict(1);
+    await page.touchscreen.tap(247, 34);
+    await wait(360);
+    await shot('8-lamp-preview');
+    await wait(1830);
+    await shot('8-lamp-marks');
     await drag([494, 431], [478, 472]);
     await wait(4520);
     await shot('8-both');
-    await predict(0);
+    await predict(1);
     await drag([173, 540], [425, 538]);
     await grip(true);
     await drag([870, 400], [870, 527], '8-last', false, 3670);
@@ -404,6 +415,11 @@ await worldPlay(
     await dialog.locator('.close').tap();
     await press('button[aria-label="Challenge"]');
     await dialog.locator('.go').tap();
+    const homeTile = page.locator('[data-world="light"] .portal.pulse');
+    await homeTile.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-world="light"] .earned').count(), 24);
+    await shot('after-cards-home');
+    await homeTile.tap();
     await ready();
     assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
     assert.equal(await page.locator('nav img').count(), 24);
@@ -435,6 +451,61 @@ await worldPlay(
     assert(await page.locator('.finish').isVisible());
     await resize(1024, 768);
     await retry('**/assets/light/cut-disc.webp', 4, 2);
+    // One uninterrupted, off-centre drag crosses both edges of the
+    // window. Read the actual lift cue in the canvas after each hold.
+    const hasLift = () =>
+      page.locator('canvas').evaluate((canvas) => {
+        const ctx = canvas.getContext('2d'),
+          m = ctx.getTransform();
+        const { data } = ctx.getImageData(m.e + 455 * m.a, m.f + 712 * m.d, 114 * m.a, 114 * m.d);
+        let mint = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i + 1] > 202 && data[i + 2] > 150 && data[i + 1] - data[i] > 55) mint++;
+        return mint > 20;
+      });
+    for (const [w, h, n, from, to] of [
+      [1024, 768, 1, lamp(225 / 316), lamp(103 / 316)],
+      [1024, 768, 3, first((294 - 124) / 288), first((626 / 2.56 - 124) / 288)],
+      [1656, 962, 4, turn(1 / 6), turn(0.6)],
+      [568, 320, 4, turn(1 / 6), turn(0.6)],
+    ]) {
+      await load(n);
+      await resize(w, h);
+      await ready();
+      await predict(n === 4 ? 0 : 1, n === 4 ? 3 : 2);
+      if (n === 4) await tapAt(105, 639);
+      const offset = ([x, y], dx) => [x + dx + 6, y - 3];
+      await finger('Start', offset(map(from), 0));
+      for (const dx of [-13, -12, -11, 13, 12, 11]) {
+        // Chrome can coalesce a touch move until the next display
+        // frame. Advance our test clock only after real event delivery.
+        const point = offset(map(to), dx);
+        await page.evaluate(() => {
+          window.lastTip = null;
+          document.addEventListener(
+            'pointermove',
+            (e) => {
+              window.lastTip = e.clientX;
+            },
+            { once: true }
+          );
+        });
+        await finger('Move', point);
+        await page.waitForFunction((x) => window.lastTip !== null && Math.abs(window.lastTip - x) < 0.01, point[0], {
+          polling: 10,
+        });
+        await wait(1370);
+        const lifted = await hasLift();
+        const inside = Math.abs(dx) <= 12;
+        if (n === 4 || lifted !== inside) await shot('band-' + n + '-' + w + '-' + dx);
+        assert.equal(lifted, inside, `level ${n} at ${w} CSS px, finger offset ${dx}`);
+      }
+      await finger('End');
+      await wait(1900);
+      assert.equal(await hasLift(), false);
+    }
+    await resize(1024, 768);
+
     // On short screens the tabs can sit beside the room only if the
     // whole left grip remains available, including the end of its rail.
     await press('nav button:nth-child(2)');

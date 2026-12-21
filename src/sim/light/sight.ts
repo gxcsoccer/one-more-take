@@ -1,6 +1,6 @@
 import { bounded, distance, inBeam, type Point, type Bounds } from '../beam';
 import { clamp } from './optics';
-import { Run, dt, tween, type Plan, type Prediction } from './run';
+import { Run, dt, type Plan, type Prediction } from './run';
 
 export interface Rect extends Point {
   w: number;
@@ -21,7 +21,7 @@ export interface Subject extends Point {
   kind: 'vessel' | 'sphere' | 'bulb';
 }
 export interface Route {
-  ask: 'vessel' | 'sphere';
+  ask: 'vessel' | 'sphere' | 'flower';
   tools: Tool[];
   examples: (Partial<Record<Tool, Point>> | null)[];
   start: Room;
@@ -157,16 +157,33 @@ export function inspect(r: Room, targets: Subject[]) {
 
 // The board and pointer limits use the same end stops.
 export const gateRange = [345, 745] as const;
-export const shutterRange = (r: Room) => (r.opening ? ([214, 590] as const) : ([211, 611] as const));
+export const shutterRange = (r: Room) => (r.opening ? ([214, 590] as const) : ([163, 563] as const));
 
 export function lampBounds(r: Room): Bounds {
   // The torch stays on the floor in front of the cabinet. It cannot
   // cover a subject, enter a jamb or be carried behind the vase.
   return { left: 120, right: 557, bottom: r.gate.y + 34, top: 625 };
 }
+function place(room: Room, tool: Tool, p: Point) {
+  if (tool === 'lamp') room.lamp = bounded(p, lampBounds(room));
+  else if (tool === 'gate') room.gate.x = clamp(p.x, ...gateRange);
+  else if (room.shield) room.shield.y = clamp(p.y - room.shield.h / 2, ...shutterRange(room));
+}
+
 export class Sight extends Run<Route> {
+  private answerKey = this.afterMove();
+  private afterMove() {
+    const room = structuredClone(this.stage.start);
+    place(room, this.promptTool, this.promptPoint);
+    const goal = inspect(room, this.stage.targets);
+    return Number(
+      this.stage.ask === 'flower'
+        ? goal.flowerSeen
+        : goal.paths[this.stage.targets.findIndex((q) => q.kind === this.stage.ask)].seen
+    );
+  }
   room: Room;
-  private previous?: Room;
+  private movedTool = false;
   targets: Subject[];
   state: ReturnType<typeof inspect>;
   fade: number[];
@@ -195,10 +212,11 @@ export class Sight extends Run<Route> {
   }
   move(tool: Tool, p: Point) {
     if (!this.stage.tools.includes(tool)) return;
-    if (tool === 'lamp') this.room.lamp = bounded(p, lampBounds(this.room));
-    else if (tool === 'gate') this.room.gate.x = clamp(p.x, ...gateRange);
-    else if (tool === 'shield' && this.room.shield)
-      this.room.shield.y = clamp(p.y - this.room.shield.h / 2, ...shutterRange(this.room));
+    const before = this.handle(tool);
+    place(this.room, tool, p);
+    const moved = distance(this.handle(tool), before);
+    this.shifted(moved);
+    if (tool === this.promptTool && moved > 0) this.movedTool = true;
     this.state = inspect(this.room, this.targets);
     this.state.paths.forEach((v, i) => {
       if (!v.seen) this.fade[i] = 0;
@@ -206,56 +224,34 @@ export class Sight extends Run<Route> {
     this.check();
   }
   protected changeStage() {
-    this.previous = this.room;
+    this.movedTool = false;
+    this.answerKey = this.afterMove();
     this.targets = structuredClone(this.stage.targets);
     this.room = structuredClone(this.stage.start);
     this.state = inspect(this.room, this.targets);
     this.fade = this.state.paths.map((q) => Number(q.seen));
     this.openness = Number(this.state.safe);
   }
-  protected arrange(t: number) {
-    const a = this.previous!,
-      b = this.stage.start,
-      f = this.room;
-    const blend = (o: Point, u: Point, v: Point) => {
-      o.x = tween(u.x, v.x, t);
-      o.y = tween(u.y, v.y, t);
-    };
-    blend(f.lamp, a.lamp, b.lamp);
-    blend(f.eye, a.eye, b.eye);
-    blend(f.gate, a.gate, b.gate);
-    f.gate.scale = tween(a.gate.scale, b.gate.scale, t);
-    if (f.flower && a.flower && b.flower) blend(f.flower, a.flower, b.flower);
-    if (f.shield && a.shield && b.shield) {
-      blend(f.shield, a.shield, b.shield);
-      f.shield.h = tween(a.shield.h, b.shield.h, t);
-      f.shield.w = tween(a.shield.w, b.shield.w, t);
-      if (b.opening) f.opening = tween(f.shield.y - 55, b.opening, t);
-    }
-    if (a.baffle || b.baffle) {
-      const u = a.baffle ?? b.baffle!,
-        v = b.baffle ?? a.baffle!;
-      const size = tween(a.baffle?.h ?? 0, b.baffle?.h ?? 0, t);
-      f.baffle =
-        size > 0 ? { x: tween(u.x, v.x, t), y: tween(u.y, v.y, t), w: tween(u.w, v.w, t), h: size } : undefined;
-    }
-    f.spread = [tween(a.spread[0], b.spread[0], t), tween(a.spread[1], b.spread[1], t)];
-    for (const v of this.stage.targets) {
-      const last = this.level.stages[this.index - 1].targets.find((q) => q.kind === v.kind);
-      if (last) blend(this.targets.find((q) => q.kind === v.kind)!, last, v);
-    }
-    this.state = inspect(f, this.targets);
-    if (t === 1) this.previous = undefined;
+  // A change of room swaps all solids, rails and rays as one picture.
+  // Interpolating the new tool over the old doorway gives a false path.
+  protected arrange() {}
+  get promptTool() {
+    return this.stage.tools[0];
   }
-  // The question asks about the opening picture. Reveal its missing
-  // path on selection, then clear the verdict as soon as anything moves.
+  get promptPoint() {
+    return (this.stage.examples[1] ?? this.stage.examples[0])![this.promptTool]!;
+  }
   get demonstrated() {
-    return !this.started;
+    if (!this.started || !this.movedTool) return false;
+    if (this.stage.ask === 'flower') return this.state.safe && !this.state.flowerSeen;
+    const i = this.targets.findIndex((q) => q.kind === this.stage.ask);
+    return this.state.paths[i].seen && this.fade[i] >= 0.95;
   }
   get prediction(): Prediction {
+    // The marked move opens a path to the requested object or closes
+    // the path from the night flower. The initial still is never scored.
     const cause = this.stage.ask;
-    const target = this.stage.targets.find((q) => q.kind === cause)!;
-    return { cause, choices: ['hidden', 'seen'], key: Number(lineOfSight(this.stage.start, target).seen) };
+    return { cause, choices: ['hidden', 'seen'], key: this.answerKey };
   }
   protected samples() {
     const { paths, safe, all, byLamp } = this.state;
@@ -264,7 +260,7 @@ export class Sight extends Run<Route> {
       return [visible && !byLamp, visible && byLamp];
     }
     const vase = paths[this.stage.targets.findIndex((q) => q.kind === 'vessel')];
-    return [vase.lit && !vase.seen, vase.seen];
+    return [vase.lit && !vase.seen, all];
   }
   example(i: number) {
     const pose = this.stage.examples[i];

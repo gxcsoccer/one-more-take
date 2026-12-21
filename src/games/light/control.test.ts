@@ -24,7 +24,7 @@ function step(c: Control | SightControl, n: number) {
 const routes = [
   [[{ x: 462, y: 526 }], [{ x: 593, y: 98 }], [{ x: 390, y: 475 }]],
   [
-    [{ x: 746, y: 605 }],
+    [{ x: 746, y: 557 }],
     [{ x: 425, y: 538 }],
     [
       { x: 425, y: 538 },

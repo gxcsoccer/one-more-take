@@ -152,23 +152,31 @@ function face(f: Frame, s: Cast) {
 }
 function nearEdge(c: Brush, p: Trial, target: Cast, current: Cast) {
   if (p.matched || p.material) return;
-  if (p.stage.axis === 'turn') {
-    if (p.cardIndex !== p.prediction.key) return;
+  if (p.stage.axis === 'turn' || p.stage.axis === 'slide') {
+    if (p.stage.axis === 'turn' && p.cardIndex !== p.prediction.key) return;
+    if (p.stage.axis === 'slide' && p.score < 0.38) return;
     // Mark the width difference on both sides of the same card.
     const edge = (s: Cast, side: number) => side * Math.max(...s.shadow.map((q) => side * q.x));
-    const base = Math.max(18, Math.min(...target.shadow.map((q) => q.y)) - 20);
+    const base = Math.max(33, Math.min(...target.shadow.map((q) => q.y)) - 20);
+    const height = clamp(18 / p.unit, 16, 32);
     for (const side of [-1, 1]) {
       const a = at(p.frame.screen, edge(target, side), base);
       const b = at(p.frame.screen, edge(current, side), base);
-      const bracket = path([{ ...a, y: a.y - 9 }, a, b, { ...b, y: b.y - 9 }], false);
-      stroke(c, bracket, '#593525', 6);
-      stroke(c, bracket, '#ffef7d', 2.75);
+      const end = { x: a.x + Math.sign(b.x - a.x || side) * Math.max(height * 0.58, Math.abs(b.x - a.x)), y: b.y };
+      const bracket = path([{ ...a, y: a.y - height }, a, end, { ...end, y: end.y - height }], false);
+      stroke(c, bracket, '#593525', 9);
+      stroke(c, bracket, '#ffef7d', 4);
+      if (p.stage.axis === 'slide') {
+        const x = edge(target, side);
+        const top = Math.max(...target.shadow.filter((q) => Math.abs(q.x - x) < 1).map((q) => q.y));
+        const line = path([at(p.frame.screen, x, base + height + 7), at(p.frame.screen, x, top)], false);
+        stroke(c, line, '#ffac3d99', 9);
+        stroke(c, line, '#fffca4', 3);
+      }
     }
     return;
   }
   if (p.score < 0.41) return;
-  const side = (a: Cast) => a.shadow.reduce((s, v) => s + v.x, 0) / a.shadow.length;
-  const dir = Math.sign(side(target) - side(current));
   const pts = target.shadow;
   c.save();
   c.lineCap = 'round';
@@ -176,7 +184,7 @@ function nearEdge(c: Brush, p: Trial, target: Cast, current: Cast) {
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i],
       b = pts[(i + 1) % pts.length];
-    if (p.measuring ? Math.min(a.y, b.y) < p.wanted - 2 : Math.sign((a.x + b.x) / 2 - side(target)) !== dir) continue;
+    if (Math.min(a.y, b.y) < p.wanted - 2) continue;
     const edge = path(
       [a, b].map((v) => at(p.frame.screen, v.x, Math.max(0, v.y))),
       false
@@ -228,7 +236,7 @@ function screen(c: Brush, art: Art, p: Trial, hideShadows: boolean) {
       stroke(c, solid, '#273747', 11);
     }
     c.restore();
-    if (p.picked === undefined) return;
+    if (!p.goalVisible) return;
     c.save();
     c.clip(goals[i]);
     c.fillStyle = '#ffea8110';
@@ -241,13 +249,21 @@ function screen(c: Brush, art: Art, p: Trial, hideShadows: boolean) {
     c.fill(goals[i]);
     c.restore();
   });
-  if (p.picked !== undefined)
+  if (p.goalVisible)
     p.target.forEach((target, i) => {
-      const poly = shadowPoints(f, target),
+      const poly = shadowPoints(f, p.ready && !p.material ? p.shadows[i] : target),
         outline = path(poly);
       c.save();
       c.lineJoin = 'round';
-      c.setLineDash([9, 9]);
+      const t = (p.age - (p.answeredAt ?? -1)) / 0.92;
+      if (!reduced.matches && t >= 0 && t < 1 && p.answeredAt !== undefined) {
+        const pulse = Math.sin(t * Math.PI);
+        c.save();
+        c.globalAlpha *= pulse * 0.58;
+        stroke(c, outline, '#ffb34c', 10 + 16 * pulse);
+        c.restore();
+      }
+      if (!p.ready) c.setLineDash([9, 9]);
       stroke(c, outline, '#75472fba', 5.7);
       stroke(c, outline, '#fffed7', 3.4);
       c.setLineDash([]);
@@ -306,11 +322,18 @@ function preview(c: Brush, art: Art, p: Trial) {
       target.shadow.map((q) => ({ x: x + (q.x - (lo + hi) / 2) * scale, y: 46 - Math.max(0, q.y) * scale }))
     );
     c.save();
-    c.globalAlpha = target.opacity;
+    c.globalAlpha = target.opacity <= densities[2] + 0.01 ? 0.245 : target.opacity;
     c.fillStyle = '#122339';
     c.fill(sample);
     c.restore();
-    stroke(c, sample, '#5b5145', 2);
+    stroke(c, sample, '#5b5145', 2.8);
+    if (target.opacity <= densities[2] + 0.01) {
+      c.save();
+      c.clip(sample);
+      c.translate(x, 0);
+      stroke(c, new Path2D('M-32 -2L16 -50M-28 9L18 -37'), '#fffbe0', 5);
+      c.restore();
+    }
     if (p.started) {
       const good = p.materialFits(i);
       c.save();
@@ -360,8 +383,8 @@ export function projector(c: Brush, art: Art, p: Trial, control: Control, ghost 
     piece(c, art, q);
     c.restore();
   }
-  if (p.measuring && !p.setup) measure(c, art, p);
-  if (p.material && !p.result && p.picked !== undefined) preview(c, art, p);
+  if (p.measuring) measure(c, art, p);
+  if (p.material && !p.result && p.goalVisible) preview(c, art, p);
   if (!hideShadows) trace(c, p, control);
   if (grip && !reduced.matches && axis === 'distance') {
     const q = control.drag?.index ? at(f.screen, 0, 16) : at(f.pieces[0].d, 0, 8);
@@ -399,7 +422,7 @@ function measure(c: Brush, art: Art, p: Trial) {
     [p.height, -1],
     [p.wanted, 1],
   ]) {
-    if (side === 1 && p.picked === undefined) continue;
+    if (side === 1 && !p.goalVisible) continue;
     const a = at(wall, side * 92, Math.min(n, 367)),
       b = at(wall, side * 23, n);
     const x = a.x + side * 7,

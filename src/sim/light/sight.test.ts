@@ -26,7 +26,7 @@ describe('straight light paths to the eye', () => {
   it('does not need the lamp to see an emitter. Either broken leg obscures the vase', () => {
     const p = new Sight(sightLevels[0]);
     expect(p.state.paths.map((q) => q.seen)).toEqual([true, false, false]);
-    expect(p.prediction).toMatchObject({ cause: 'sphere', key: 0 });
+    expect(p.prediction).toMatchObject({ cause: 'sphere', key: 1 });
     expect(p.state.lampStop).toBeDefined();
     p.predict(0);
     p.begin();
@@ -90,7 +90,7 @@ describe('straight light paths to the eye', () => {
     expect(p.openness).toBe(0);
     expect(p.state.flowerSeen).toBe(true);
     expect(p.observed).toEqual([false, false]);
-    p.move('shield', { x: 746, y: 605 });
+    p.move('shield', { x: 746, y: 557 });
     expect(p.state.clear).toBe(true);
     for (let i = 0; i < 119; i++) p.tick();
     expect(p.openness).toBeCloseTo(119 / 120);
@@ -102,13 +102,13 @@ describe('straight light paths to the eye', () => {
     expect(p.observed).toEqual([false, false]);
     for (let k = 0; k < 30; k++) p.tick(true);
     expect(p.observed).toEqual([true, false]);
-    p.move('shield', { x: 746, y: 697 });
+    p.move('shield', { x: 746, y: 649 });
     expect(p.matched).toBe(false);
     expect(p.held).toBe(0);
     for (let i = 0; i < 24; i++) p.tick();
     expect(p.openness).toBe(0);
     expect(p.observed).toEqual([true, false]);
-    p.move('shield', { x: 746, y: 520 });
+    p.move('shield', { x: 746, y: 472 });
     for (let i = 0; i < 120; i++) p.tick();
     expect(p.observed).toEqual([true, false]);
     expect(p.matched).toBe(false);
@@ -158,6 +158,11 @@ describe('straight light paths to the eye', () => {
     }
     expect(hidden.at(-1)! - hidden[0] + 1).toBe(hidden.length);
     expect(((hidden.length - 1) * 702) / 844).toBeGreaterThanOrEqual(60);
+    expect(p.observed).toEqual([false, false]);
+    for (const x of [535, 593]) {
+      p.move('gate', { x, y: 98 });
+      for (let i = 0; i < 30; i++) p.tick(true);
+    }
     expect(p.compared).toBe(true);
   });
   it('keeps every lamp solution away from all four physical stops, even without the shutter', () => {

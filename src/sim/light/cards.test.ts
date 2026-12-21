@@ -120,7 +120,7 @@ describe('the shape of the shadow', () => {
     see(45);
     expect(p.compared).toBe(true);
   });
-  it('credits the guess even if a fast double tap skips a fade, without flashing its tick', () => {
+  it('waits for the asked material even when a quick double tap skips it', () => {
     const p = new Trial({ ...levels[5], stages: [levels[5].stages[1]] });
     p.predict(p.prediction.key);
     p.begin();
@@ -128,9 +128,14 @@ describe('the shape of the shadow', () => {
     p.cycle(0);
     p.cycle(1);
     for (let i = 0; i < 12; i++) p.tick();
-    expect(p.matched).toBe(true);
-    expect(p.guesses).toEqual([true]);
+    expect(p.matched).toBe(false);
+    expect(p.guesses).toEqual([]);
     expect(p.demonstrated).toBe(false);
+    p.cycle(0);
+    p.cycle(0);
+    for (let i = 0; i < 12; i++) p.tick();
+    expect(p.ready).toBe(true);
+    expect(p.guesses).toEqual([true]);
   });
   it('does not award a face on selection and carries the angle across a card swap', () => {
     for (const stage of levels[3].stages) {
@@ -157,6 +162,7 @@ describe('the shape of the shadow', () => {
     const targets = new Set();
     for (const stage of levels[5].stages) {
       expect(stage.start.pieces.every((q) => !q.sprite.endsWith(stage.ask))).toBe(true);
+      expect(stage.goal.pieces.some((q) => q.sprite.endsWith(stage.ask))).toBe(true);
       targets.add(stage.goal.pieces.map((q) => q.sprite).join());
     }
     expect(targets.size).toBe(3);

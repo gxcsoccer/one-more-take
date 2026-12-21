@@ -37,8 +37,9 @@ function sourceMark(c: Brush, q: Point, rad: number) {
 export class SightControl extends Guide<Sight> {
   drag?: Drag;
   private pressure = 0;
+  preview?: { stage: number; index: number };
   // The four arrows sit on the actual foot of the rotated floor lamp.
-  private grip(tool: Tool) {
+  grip(tool: Tool) {
     const p = this.game,
       a = p.handle(tool);
     if (tool !== 'lamp') return a;
@@ -52,7 +53,17 @@ export class SightControl extends Guide<Sight> {
       a = p.handle(tool),
       dx = Math.abs(a.x - q.x),
       dy = Math.abs(a.y - q.y);
-    if (tool === 'lamp') return distance(a, q) < 98 || distance(this.grip('lamp'), q) < 59;
+    if (tool === 'lamp') {
+      // Map the entire sprite back to its own frame, including the
+      // rotated stand and the end of the barrel away from the grip.
+      const k = angle(p.room),
+        u = (q.x - a.x) / 0.61,
+        v = (q.y - a.y) / 0.61;
+      const x = u * Math.cos(k) + v * Math.sin(k),
+        y = -u * Math.sin(k) + v * Math.cos(k);
+      const body = x >= -151 && x <= 91 && y >= -137 && y <= 192;
+      return body || distance(a, q) < 98 || distance(this.grip('lamp'), q) < 59;
+    }
     if (tool === 'gate') return dx < 207 * p.room.gate.scale && dy < 211 && (dy < 48 || dx > 67 * p.room.gate.scale);
     return dx < 61 && dy < p.room.shield!.h / 2 + 40;
   }
@@ -99,7 +110,7 @@ export class SightControl extends Guide<Sight> {
     if (d.tool === 'shield') q.x = d.from.x;
     const before = p.state;
     p.move(d.tool, q);
-    if (distance(q, p.handle(d.tool)) > 5) this.refuse(at, true);
+    if (distance(q, p.handle(d.tool)) > 5) this.refuse(q, true);
     else if (displacement < 4 && distance(d.start, at) > 32) this.refuse(at);
     else this.warning = undefined;
     if (!before.safe && p.state.safe) this.cue('wake', 1.22);
@@ -114,7 +125,52 @@ export class SightControl extends Guide<Sight> {
     if (this.drag) this.game.idle = 0;
     this.pressure = clamp(this.pressure + dt * (this.drag?.tool === 'lamp' ? 1 / 0.09 : -1 / 0.18));
   }
-  draw(c: Brush, art: Art) {
+  private guideMove(c: Brush, tool: Tool, goal: Point, ghost: boolean) {
+    const a = this.grip(tool),
+      h = this.game.handle(tool);
+    const target = { x: a.x + goal.x - h.x, y: a.y + goal.y - h.y };
+    const d = distance(a, target);
+    if (d < 9 && !ghost) return;
+    const ink = ghost ? '#adffed' : '#ffdc85';
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    // Match both ends to the preview, so a child can align either
+    // the lit face or the four arrows on the foot of the lamp.
+    c.setLineDash([5, 7]);
+    if (tool === 'lamp' && ghost) {
+      arc(c, goal.x, goal.y, 54, '#0d2438bd', 7);
+      arc(c, goal.x, goal.y, 54, ink, 3.5);
+    }
+    const r = ghost ? (tool === 'lamp' ? 37 : 33) : Math.min(26, d * 0.3);
+    arc(c, target.x, target.y, r, '#0d2438db', 7);
+    arc(c, target.x, target.y, r, ink, 3.3);
+    c.setLineDash([]);
+    if (d > 35 && !ghost) {
+      c.translate(a.x, a.y);
+      c.rotate(Math.atan2(target.y - a.y, target.x - a.x));
+      const end = d - Math.min(5, d * 0.1);
+      if (d > 60) {
+        const line = path(
+          [
+            { x: 29, y: 0 },
+            { x: end - 6, y: 0 },
+          ],
+          false
+        );
+        c.setLineDash([5, 9]);
+        stroke(c, line, '#0d2438', 8);
+        stroke(c, line, ink, 4);
+        c.setLineDash([]);
+      }
+      const k = reduced.matches ? 0 : Math.sin(this.game.age * 4) * 3;
+      c.translate(end - 3 + k, 0);
+      const arrow = new Path2D('M-13 -10L0 0L-13 10');
+      stroke(c, arrow, '#0d2438', 10);
+      stroke(c, arrow, ink, 5);
+    }
+    c.restore();
+  }
+  draw(c: Brush, art: Art, snapshot = false) {
     const p = this.game,
       { room: r, state: s } = p,
       l = r.lamp;
@@ -186,7 +242,9 @@ export class SightControl extends Guide<Sight> {
           stroke(c, cap, '#dfb36b', 4);
         }
       }
-      partition(a, near(handle, 80));
+      // Only the part of the shutter inside the experiment is visible.
+      // Its lower edge never extends into the prediction row.
+      partition({ ...a, h: Math.min(a.h, 693 - a.y) }, near(handle, 80));
     }
     // Dots move from the source to a diffuse reflector and from there to
     // the eye. Never animate a path from the eye out into the room.
@@ -291,6 +349,14 @@ export class SightControl extends Guide<Sight> {
       else if (s.flowerStop) blocked(r.flower, s.flowerStop, reflected);
     }
     flower(c, p);
+    if (r.flower && p.stage.ask === 'flower' && p.asking) {
+      c.save();
+      c.translate(r.flower.x - 41, r.flower.y - 36);
+      dot(c, '#0d2436', 0, 0, 18);
+      arc(c, 0, 0, 18, '#ffedb7', 2);
+      question(c, '#fff1bd');
+      c.restore();
+    }
     p.targets.forEach((q, i) => {
       const v = s.paths[i],
         a = q.kind === 'sphere' ? 0.71 : q.kind === 'vessel' ? 0.52 : 0.62;
@@ -369,8 +435,9 @@ export class SightControl extends Guide<Sight> {
       if (p.matched) arc(c, x, y, 58, '#ffe387', 5, clamp(p.held));
       c.restore();
     }
-    const useful =
-      p.stage.tools.length === 1
+    const useful = !p.goalVisible
+      ? p.promptTool
+      : p.stage.tools.length === 1
         ? p.stage.tools[0]
         : !s.paths[0].seen || (!s.paths[1].seen && !s.paths[1].incoming)
           ? 'lamp'
@@ -378,6 +445,12 @@ export class SightControl extends Guide<Sight> {
     if (!p.result)
       for (const tool of p.stage.tools) {
         const a = this.grip(tool);
+        if (!snapshot && !p.locked) {
+          const i = this.preview?.stage === p.index ? this.preview.index : -1;
+          const pose = !p.observed[i] && p.stage.examples[i]?.[tool];
+          if (pose) this.guideMove(c, tool, pose, true);
+          else if (tool === p.promptTool && !p.goalVisible) this.guideMove(c, tool, p.promptPoint, false);
+        }
         if (tool === 'gate') {
           const [left, right] = gateRange;
           stroke(
@@ -413,7 +486,8 @@ export class SightControl extends Guide<Sight> {
           const t = ((p.idle - 6) % 4) / 1.9;
           const delta = Math.sin(Math.PI * clamp(t)) ** 2;
           const h = p.handle(tool);
-          const goal = p.stage.examples[r.flower ? 0 : 1]?.[tool];
+          const goal =
+            !p.goalVisible && tool === p.promptTool ? p.promptPoint : p.stage.examples[r.flower ? 0 : 1]?.[tool];
           const dx = goal ? clamp(goal.x - h.x, -62, 62) : 0;
           const dy = goal ? clamp(goal.y - h.y, -62, 62) : 0;
           art.draw(c, 'hand', a.x + delta * dx, a.y + delta * dy, 1, 1, 0.85 * ease(t / 0.2) * ease((1 - t) / 0.25));
@@ -424,7 +498,8 @@ export class SightControl extends Guide<Sight> {
       const best =
         this.drag?.tool ??
         p.stage.tools.slice().sort((a, b) => distance(q, this.grip(a)) - distance(q, this.grip(b)))[0];
-      refusal(c, this.warning, p.age, this.grip(best), best === 'shield');
+      const torch = this.warning.edge && best === 'lamp';
+      refusal(c, this.warning, p.age, torch ? l : this.grip(best), best === 'shield', torch);
     }
     c.restore();
   }

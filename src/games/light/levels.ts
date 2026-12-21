@@ -144,6 +144,6 @@ export const levels: Level[] = [
   {
     id: 6,
     comparisons: ['opaque', 'frost', 'glass'],
-    stages: [material(2, 0, 1, 1, 'frost'), material(2, 1, 1, 2, 'opaque'), material(1, 0, 2, 1, 'glass')],
+    stages: [material(2, 0, 1, 1, 'frost'), material(2, 1, 0, 2, 'opaque'), material(1, 0, 2, 1, 'glass')],
   },
 ];

@@ -29,7 +29,7 @@ const seeing: Route[] = [
   },
   {
     targets: [ball(518, 261), vase(886, 375)],
-    ask: 'sphere',
+    ask: 'vessel',
     examples: [null, { lamp: { x: 390, y: 475 } }],
     tools: ['lamp'],
     start: {
@@ -50,7 +50,7 @@ function night(both: boolean): Route {
       { lamp: { x: 425, y: 538 }, ...(both && { shield: { x: 870, y: 527 } }) },
       { lamp: { x: 478, y: 472 }, ...(both && { shield: { x: 870, y: 527 } }) },
     ],
-    ask: both ? 'sphere' : 'vessel',
+    ask: both ? 'vessel' : 'sphere',
     tools: both ? ['lamp', 'shield'] : ['lamp'],
     start: {
       gate: { x: 583, y: 350, scale: 0.92 },
@@ -73,15 +73,15 @@ export const sightLevels: SightLevel[] = [
     stages: [
       {
         tools: ['shield'],
-        ask: 'vessel',
-        examples: [{ shield: { x: 746, y: 605 } }, null],
-        targets: [vase(568, 285), ball(893, 257)],
+        ask: 'flower',
+        examples: [{ shield: { x: 746, y: 557 } }, null],
+        targets: [vase(568, 237), ball(893, 209)],
         start: {
-          lamp: { x: 470, y: 576 },
-          eye: { x: 623, y: 601 },
-          gate: { x: 568, y: 350, scale: 0.8 },
-          shield: { x: 733, y: 341, w: 26, h: 212 },
-          flower: { x: 889, y: 564 },
+          lamp: { x: 470, y: 528 },
+          eye: { x: 623, y: 553 },
+          gate: { x: 568, y: 302, scale: 0.8 },
+          shield: { x: 733, y: 293, w: 26, h: 212 },
+          flower: { x: 889, y: 516 },
           spread: [-87, 27],
         },
       },

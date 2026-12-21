@@ -20,7 +20,7 @@ export class Guide<T extends Run<unknown>> {
   ) {}
   get demo() {
     const p = this.game;
-    return !reduced.matches && !p.asking && !p.locked && !p.matched && p.idle >= 6;
+    return !reduced.matches && !p.asking && !p.locked && !p.ready && p.idle >= 6;
   }
   touch() {
     this.game.idle = 0;
@@ -38,7 +38,7 @@ export class Guide<T extends Run<unknown>> {
 
 // A stop gets one bracket at the handle. A missed touch stays visible
 // for 1.5 seconds and directs attention to the nearest working handle.
-export function refusal(c: Brush, w: Warning, now: number, handle: Point, vertical = false) {
+export function refusal(c: Brush, w: Warning, now: number, handle: Point, vertical = false, torch = false) {
   c.save();
   const q = w.lock ?? w.point,
     age = now - w.time;
@@ -46,8 +46,13 @@ export function refusal(c: Brush, w: Warning, now: number, handle: Point, vertic
   c.lineJoin = c.lineCap = 'round';
   if (w.edge) {
     c.translate(handle.x, handle.y);
-    if (vertical) c.rotate(Math.PI / 2);
-    c.scale((vertical ? q.y < handle.y : q.x < handle.x) ? -1 : 1, 1);
+    if (torch) {
+      c.rotate(Math.atan2(q.y - handle.y, q.x - handle.x));
+      c.scale(1.6, 1.6);
+    } else {
+      if (vertical) c.rotate(Math.PI / 2);
+      c.scale((vertical ? q.y < handle.y : q.x < handle.x) ? -1 : 1, 1);
+    }
     const end = new Path2D('M27 -26H36V26H27');
     stroke(c, end, '#291d24', 10);
     stroke(c, end, '#ffb477', 4);

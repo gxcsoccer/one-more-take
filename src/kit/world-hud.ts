@@ -96,11 +96,11 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     tabs.forEach((el, i) => {
       if (i + 1 === selected) el.setAttribute('aria-current', 'step');
       else el.removeAttribute('aria-current');
-      const stars = document.createElement('span');
+      // Keep already decoded stars on screen when a new level loads.
+      const stars = el.querySelector('span') ?? el.appendChild(document.createElement('span'));
       const n = nav.best(i + 1);
-      for (let j = 0; j < n; j++) stars.append(art.images['star-full'].cloneNode());
-      el.querySelector('span')?.remove();
-      el.append(stars);
+      while (stars.childElementCount > n) stars.lastElementChild!.remove();
+      while (stars.childElementCount < n) stars.append(art.images['star-full'].cloneNode());
     });
   }
   function reset(id: number) {

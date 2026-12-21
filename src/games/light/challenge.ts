@@ -127,8 +127,8 @@ export const questions: Question[] = [
       en: 'Light',
     },
     ask: {
-      zh: '灯和墙都不动，把物体从靠近墙的位置移向灯。墙上的影子会怎样？',
-      en: 'A lamp and a wall stay still. An object is moved from near the wall towards the lamp. What happens to its shadow on the wall?',
+      zh: '灯和幕布都不动，把物体从靠近幕布的位置移向灯。幕布上的影子会怎样？',
+      en: 'A lamp and a screen stay still. An object is moved from near the screen towards the lamp. What happens to its shadow on the screen?',
     },
     options: [
       {
@@ -149,12 +149,12 @@ export const questions: Question[] = [
       },
     ],
     nudge: {
-      zh: '想想手影游戏。手慢慢靠近灯时，墙上的影子会怎么变？',
+      zh: '想想手影游戏。手慢慢靠近灯时，幕布上的影子会怎么变？',
       en: 'Think of a hand shadow. What happens as your hand moves closer to the lamp?',
     },
     why: {
-      zh: '灯和墙不动时，物体越靠近灯，墙上的影子就越大。',
-      en: 'With the lamp and wall fixed, moving the object nearer the lamp makes its shadow on the wall bigger.',
+      zh: '灯和幕布不动时，物体越靠近灯，幕布上的影子就越大。',
+      en: 'With the lamp and screen fixed, moving the object nearer the lamp makes its shadow on the screen bigger.',
     },
   },
   {
@@ -202,14 +202,14 @@ export const questions: Question[] = [
     objectives: ['L04', 'L05'],
     caption: { zh: '光', en: 'Light' },
     ask: {
-      zh: '灯和木块都不动。幕布靠近木块时影子高 120 厘米，拉远后高 180 厘米。这两次测量说明了什么？',
-      en: 'The lamp and block stay still. The shadow is 120 cm tall on a screen near the block and 180 cm tall when the screen is farther away. What do the readings show?',
+      zh: '灯和卡片都不动。幕布靠近卡片时影子高 120 厘米，拉远后高 180 厘米。这两次测量说明了什么？',
+      en: 'The lamp and card stay still. The shadow is 120 cm tall on a screen near the card and 180 cm tall when the screen is farther away. What do the readings show?',
     },
     options: [
       { zh: '幕布拉远后，影子变高了', en: 'The shadow grew taller as the screen moved away' },
       { zh: '幕布拉远后，影子变矮了', en: 'The shadow grew shorter as the screen moved away' },
       { zh: '幕布拉远后，影子一样高', en: 'The shadow stayed the same height as the screen moved away' },
-      { zh: '幕布拉远后，木块变高了', en: 'The block grew taller as the screen moved away' },
+      { zh: '幕布拉远后，卡片变高了', en: 'The card grew taller as the screen moved away' },
     ],
     nudge: { zh: '比一比两次读数。尺子量的是谁的高度？', en: 'Compare the readings. What did the ruler measure?' },
     why: {
