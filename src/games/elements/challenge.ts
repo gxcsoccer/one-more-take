@@ -331,8 +331,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'A stone',
         },
         {
-          zh: '一杯牛奶',
-          en: 'A cup of milk',
+          zh: '杯子里的牛奶',
+          en: 'The milk in a cup',
         },
         {
           zh: '一枚硬币',
@@ -357,8 +357,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       round: 'matter',
       objectives: ['M02'],
       ask: {
-        zh: '两支针筒，一支装满空气，一支装满水，都堵住出口。用力推活塞，会怎样？',
-        en: 'Two syringes, one filled with air and one filled with water, have their nozzles sealed. What happens when each plunger is pushed hard?',
+        zh: '两个密封的圆筒，一个装满空气，一个装满水。分别往下压活塞，会怎样？',
+        en: 'One sealed cylinder holds air and the other holds water. What happens when you push down on each piston?',
       },
       options: [
         {
@@ -366,11 +366,11 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'The one with air can be pushed in and the one with water cannot be pushed in',
         },
         {
-          zh: '两支都能推进去',
+          zh: '两个活塞都能推进去',
           en: 'Both can be pushed in',
         },
         {
-          zh: '两支都推不动',
+          zh: '两个活塞都推不动',
           en: 'Neither can be pushed in',
         },
         {
@@ -379,12 +379,12 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
         },
       ],
       nudge: {
-        zh: '回想开阀之前，你压两个活塞时把手移动了多远。',
-        en: 'Compare how far the two handles moved before you opened the valve.',
+        zh: '想一想，活塞要往下移动，筒里的物质需要发生什么变化？',
+        en: 'What would have to happen to the space taken up by the contents for a piston to move down?',
       },
       why: {
-        zh: '活塞压下去时，空气占的空间变小了。用同样的力推，水的体积几乎不变。',
-        en: 'The piston squeezed the air into a smaller space. The same push left the volume of water almost unchanged.',
+        zh: '活塞能把空气压缩到更小的空间。实验里，水的体积一直是 160 毫升。',
+        en: 'The piston squeezes the air into a smaller space. In this experiment the volume of water stays 160 ml.',
       },
       caption: {
         zh: '物质',
@@ -418,12 +418,12 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
         },
       ],
       nudge: {
-        zh: '回想小石头落入水中前后，你比较了哪两个读数。',
-        en: 'Think about the two readings you compared before and after dropping in the stone.',
+        zh: '石头的形状不规则。哪种量法能把它凸出和凹进的地方都算进去？',
+        en: 'A stone has bumps and dents. How could you measure the space it takes up?',
       },
       why: {
-        zh: '把石头放进量筒的水里，水面上升的部分就是石头的体积，天平量的是质量。',
-        en: 'Put the stone into water in a measuring cylinder and the rise in water level is its volume. A balance measures mass.',
+        zh: '把石头完全浸入量筒的水中。读数从 180 毫升升到 200 毫升，增加的 20 毫升就是这块石头的体积。',
+        en: 'Submerge the stone in a measuring cylinder of water. If the reading rises from 180 ml to 200 ml, the stone takes up 20 ml.',
       },
       caption: {
         zh: '物质',
@@ -435,8 +435,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
       round: 'matter',
       objectives: ['M01'],
       ask: {
-        zh: '一个球打足气之后，比没打气时重了一点。这说明了什么？',
-        en: 'A ball is slightly heavier after it is pumped full of air than before. What does this show?',
+        zh: '天平两边各放一个球，刚好平衡。给其中一个球打气，天平就向那一边倾斜。这说明了什么？',
+        en: 'Two balls balance. When air is pumped into one ball, the balance tips towards it. What does this show?',
       },
       options: [
         {
@@ -452,8 +452,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
           en: 'Air has no definite shape',
         },
         {
-          zh: '球变大了所以变重',
-          en: 'The ball is heavier because it is bigger',
+          zh: '球一定变大了',
+          en: 'The ball must have grown larger',
         },
       ],
       nudge: {
@@ -461,8 +461,8 @@ export const questions: Record<'heat' | 'matter', Question[]> = {
         en: 'Compare the readings on both sides of the balance before and after pumping.',
       },
       why: {
-        zh: '给同一个球打进更多空气，球就变重了。这说明空气有质量。',
-        en: 'The same ball is heavier with more air in it. This shows that air has mass.',
+        zh: '球的大小没变，打气后质量增加了，所以天平向它倾斜。增加的质量来自空气。',
+        en: 'The ball stays the same size but has more mass after pumping. The balance tips because the extra air has mass.',
       },
       caption: {
         zh: '物质',
