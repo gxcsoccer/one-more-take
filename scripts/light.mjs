@@ -141,8 +141,8 @@ await worldPlay(
       turn = track(512, 639, 400);
     const disc = track(354, 494),
       arch = track(354);
-    // Every old address lands in Light. Previous takes and both v1 books
-    // must survive without awarding any of the new stars or answers.
+    // Direct Light links must preserve old film takes and both v1 books
+    // without awarding any of the new stars or answers.
     await page.goto(base);
     const prior = {
       'omt.scene.monster.v1': '{"take":11}',
@@ -154,15 +154,13 @@ await worldPlay(
     await page.evaluate((rows) => {
       for (const [key, value] of Object.entries(rows)) localStorage.setItem(key, value);
     }, prior);
-    for (const id of ['01', '02', '03', 'monster', 'blackout', 'wardrobe']) {
-      await page.goto(base + '?scene=' + id + '&origin=bookmark');
-      await ready();
-      const query = new URL(page.url()).searchParams;
-      assert.equal(query.get('scene'), 'light');
-      assert.equal(query.get('origin'), 'bookmark');
-      assert.equal(await page.locator('nav img').count(), 0);
-      assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
-    }
+    await page.goto(base + '?scene=light&origin=bookmark');
+    await ready();
+    const query = new URL(page.url()).searchParams;
+    assert.equal(query.get('scene'), 'light');
+    assert.equal(query.get('origin'), 'bookmark');
+    assert.equal(await page.locator('nav img').count(), 0);
+    assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
     assert.deepEqual(await answers(), {});
     await load();
     await start(1);

@@ -28,12 +28,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx vite build
-      - run: node scripts/hub.mjs
+      - run: node scripts/lot.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hub-playthrough
-          path: qa-out/hub/
+          name: lot-playthrough
+          path: qa-out/lot/
 
   scene:
     name: Play ${{ matrix.scene }}
@@ -44,6 +44,9 @@ jobs:
       matrix:
         # Twice the slowest successful job for each scene, rounded up to whole minutes.
         include:
+          - { scene: monster, minutes: 16 }
+          - { scene: blackout, minutes: 11 }
+          - { scene: wardrobe, minutes: 18 }
           - { scene: bath, minutes: 18 }
           - { scene: stunt, minutes: 35 }
           - { scene: ice, minutes: 32 }

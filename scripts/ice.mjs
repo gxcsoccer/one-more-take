@@ -7,7 +7,7 @@ export async function ice({ page, root, shot, phase, omt, drag }) {
   const game = gameWait(page);
   const priorBooks = () =>
     page.evaluate(() =>
-      ['bath', 'stunt', 'mail'].map((k) =>
+      ['monster', 'blackout', 'wardrobe', 'bath', 'stunt', 'mail'].map((k) =>
         localStorage.getItem('omt.scene.' + k + '.v1')
       )
     );

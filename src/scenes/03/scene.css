@@ -1,0 +1,42 @@
+@import '../../kit/film.css';
+#wardrobe-panel { position: absolute; inset: 0; color: #ffebc8; }
+#wardrobe-panel button, #cue, #runner-guide, #rack-hint, #shutter-timer {
+  position: absolute; transform: translate(-50%, -50%); padding: 0;
+}
+#wardrobe-panel button { background: transparent; border-radius: 1.1vh; }
+#wardrobe-panel button:focus-visible { outline: .4vh solid #fff0bb; }
+#wardrobe-panel button:disabled { cursor: default; }
+#wardrobe-panel button:enabled:active { box-shadow: inset 0 0 0 .28vh #ffd983; }
+#cue, #rack-hint {
+  font-size: min(1.82vw, 2.58vh); padding: .44em .89em; line-height: 1.18; white-space: nowrap;
+  font-weight: 740; background: #0d292deb; border: 1px solid #e1b469; border-radius: 2em;
+}
+#cue { top: 15.5vh; left: 50%; }
+#rack-hint { font-size: min(1.6vw, 2.29vh); }
+#wardrobe-panel .mask-pick {
+  display: flex; flex-direction: column; justify-content: end; align-items: center; height: max(52px, 12vh);
+}
+.mask-pick span {
+  display: block; padding: .16em .5em; color: #ffe9b9; font-size: min(1.58vw, 2.18vh);
+  background: #1d160eee; border: 1px solid #cc9454; border-radius: .54em; font-weight: 740; white-space: nowrap;
+}
+.mask-pick.chosen span { color: #341a0c; background: #ffce72; }
+#runner-guide {
+  line-height: .9; font-size: min(2.86vw, 3.87vh); letter-spacing: .07em;
+  text-shadow: 0 .11em .14em #210902, 0 0 .22em #100d0b; color: #ffe7a6; font-weight: 850;
+  text-align: center; white-space: pre;
+}
+#costume { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#costume path { stroke-width: 2.4; stroke: #ffdf79; fill: none; stroke-dasharray: 5 4; stroke-linejoin: round; stroke-linecap: round; }
+#costume path:first-child { stroke: #3a2311; stroke-width: 4.3; }
+#costume.fitted path { stroke: #45eb9c; stroke-dasharray: none; }
+#costume.fitted path:first-child { stroke: #0b3d2c; }
+#shutter-timer { height: max(5px, .85vh); border-radius: 9px; background: #4b2d1a; width: 12vw; outline: 1px solid #e7b76c; }
+#shutter-timer i { display: block; height: 100%; background: #ffd364; border-radius: 9px; }
+#wardrobe-panel #proceed, #wardrobe-panel #shout.ready { animation: glint 1.6s ease-in-out infinite; }
+@keyframes glint { 50% { box-shadow: 0 0 1.2em #ffc652b0, 0 0 0 .32vh #ffdf8a; } }
+body.wardrobe .shoot-menu { z-index: 6; }
+body.wardrobe .sheet .take-score { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  #wardrobe-panel #proceed, #wardrobe-panel #shout.ready { animation: none; box-shadow: 0 0 0 .32vh #ffdf8a; }
+}

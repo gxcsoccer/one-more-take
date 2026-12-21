@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 const server = await createServer({ server: { port: 5198, strictPort: false }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const scene = process.env.SCENE || 'bath';
+const scene = process.env.SCENE || 'monster';
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-frame-rate-limit', '--disable-gpu-vsync'] });
 const variants = process.argv.slice(2).length ? process.argv.slice(2) : ['', 'bloom=0', 'sm=1024', 'pr=1.5', 'pr=1', 'pr=1.5&bloom=0', 'pr=1.5&sm=1024'];
 for (const v of variants) {
