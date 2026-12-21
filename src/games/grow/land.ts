@@ -2,8 +2,8 @@ import { darkness, phase, shadow as ray, smooth, sun, warning, type Plant, type 
 import { dot, type Art, type Brush } from './art';
 import type { View } from '../../kit/world-scene';
 
-export function landscape(art: Art) {
-  const { draw, assets } = art;
+export function waterPockets(art: Art) {
+  const { draw } = art;
   const tile = document.createElement('canvas');
   tile.width = 328;
   tile.height = 176;
@@ -31,6 +31,11 @@ export function landscape(art: Art) {
     }
     c.restore();
   }
+  return pool;
+}
+export function landscape(art: Art) {
+  const { draw, assets } = art;
+  const pool = waterPockets(art);
   return (c: Brush, p: Plant, v: View) => {
     const half = v.left / v.scale,
       top = -v.top / v.scale,

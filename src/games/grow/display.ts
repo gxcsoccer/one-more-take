@@ -1,6 +1,8 @@
 import { challenge } from '../../kit/challenge';
 import { diagram, questions } from './challenge';
-import { capacity, clamp, mark, type Plant, type Sample, type Stars } from '../../sim/grow';
+import { waterPockets } from './land';
+import { example, finds } from './finds';
+import { capacity, clamp, mark, healthyLeaves, type Plant, type Sample, type Stars } from '../../sim/grow';
 import { worldBook } from '../../kit/world';
 import { arc, dot, glow, storeNotch, tau, type Art, type Brush } from './art';
 import { levels } from './levels';
@@ -67,24 +69,31 @@ function icon(c: Brush, art: Art, n: number, p: Plant) {
   if (!n) {
     art.draw(c, p.won ? 'flower-4' : 'flower-0', 0, 0, 0.25);
   } else if (n === 1) {
-    c.rotate(-0.71);
-    if (p.wilted) {
-      // A broken outline records a past wilt even after recovery.
-      shape(c, 'M-16 1Q-11 -9 -3 -9L-6 -2L-1 0L-7 6Q-13 5 -16 1Z', '#b26636', '#ffd895');
-      shape(c, 'M2 -10Q10 -10 16 -5Q13 6 -2 7L5 -1L0 -4Z', '#b26636', '#ffd895');
-    } else art.draw(c, 'leaf-oval-lit', -13, 0, 0.27, 0.35);
-  } else {
-    const enough = p.store >= mark(p);
-    if (enough) glow(c, 0, 0, 24, '255,201,50', 0.82);
-    if (p.won && !enough) {
-      c.scale(0.69, 0.69);
-      arc(c, 0, 0, 21, '#081729', 6);
-      arc(c, 0, 0, 21, '#d3edef91', 3.5);
-      arc(c, 0, 0, 21, '#ffcb41', 4.9, p.store / capacity);
-      storeNotch(c, art, p, false);
+    const healthy = healthyLeaves(p);
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side, 1);
+      c.rotate(-0.6);
+      c.globalAlpha *= healthy >= (side === 1 ? 2 : 1) ? 1 : 0.42;
+      art.draw(c, 'leaf-oval-lit', 0, 0, 0.165, 0.26);
+      c.restore();
     }
-    droplet(c, '#ffce2c', enough ? '#fffbc0' : '#fff2ac', enough ? 1 : 0);
+  } else {
+    shape(c, 'M-14 0Q0 -19 14 0Q0 19 -14 0Z', '#12394a', '#defff8', 2);
+    dot(c, '#ffe189', 0, 0, 5);
   }
+}
+function sugar(c: Brush, art: Art, p: Plant) {
+  const enough = p.store >= mark(p);
+  if (enough) glow(c, 0, 0, 21, '255,201,50', 0.75);
+  if (p.won && !enough) {
+    c.scale(0.63, 0.63);
+    arc(c, 0, 0, 21, '#081729', 6);
+    arc(c, 0, 0, 21, '#d3edef91', 3.5);
+    arc(c, 0, 0, 21, '#ffcb41', 4.9, p.store / capacity);
+    storeNotch(c, art, p, false);
+  }
+  droplet(c, '#ffce2c', enough ? '#fffbc0' : '#fff2ac', enough ? 1 : 0);
 }
 function evidence(c: Brush, p: Pick<Strip, 'samples'>) {
   c.save();
@@ -127,9 +136,14 @@ export function display(art: Art, choose: Choose) {
   const ask = challenge('grow', questions, (q) => (q.id === 'grow-P1' ? diagram(art) : undefined));
   const book = worldBook('grow', levels.length, decodeStrip);
 
+  const pool = waterPockets(art);
   let review: Strip | undefined;
+  let ghost: ReturnType<typeof example> | undefined;
+  let pictures: ReturnType<typeof finds>;
+  let view: View;
   const hud = worldHud(art, {
     count: levels.length,
+    edge: true,
     choose,
     challenge: ask,
     best: (id) => book.get(id)?.best ?? 0,
@@ -142,9 +156,29 @@ export function display(art: Art, choose: Choose) {
       return true;
     },
   });
-  function reset(n: number, fromTab: boolean) {
+  function reset(p: Plant, fromTab: boolean) {
+    const n = p.level.id;
+    ghost = undefined;
+    pictures = finds(
+      p,
+      (c) => sugar(c, art, p),
+      (showStore) => {
+        review = undefined;
+        const sample = example(p, showStore);
+        ghost = sample;
+        return (c) => sample.paint(c, art, view, pool);
+      }
+    );
     review = fromTab ? book.get(n)?.bestRun : undefined;
     hud.reset(n);
+  }
+  function paused(dt: number) {
+    if (!hud.step(dt)) {
+      ghost = undefined;
+      return false;
+    }
+    ghost?.tick();
+    return true;
   }
   function remember(p: Plant) {
     const stars = p.won!.stars;
@@ -152,34 +186,62 @@ export function display(art: Art, choose: Choose) {
     hud.refresh();
   }
   function draw(c: Brush, p: Plant, v: View) {
+    view = v;
     if (p.drag || p.won) review = undefined;
-    if (review) {
-      const size = clamp(1 / v.unit, 0.93, 1.35);
+    const time = p.won ? p.age - p.won.age : 0;
+    // Keep the light, water and sugar traces in view alongside the
+    // common result. Tapping the selected tab recalls the best run.
+    const record = review ?? (time > 0.52 ? p : undefined);
+    if (record) {
+      const k = Math.min(1 / v.unit, v.width / v.scale / 545, v.playBottom / v.scale / 280);
+      const x = review ? v.left / v.scale - 129 * k : 129 * k - v.left / v.scale;
+      const y = review ? -v.top / v.scale + 145 * k : (v.playBottom - v.top) / v.scale - 113 * k;
       c.save();
-      c.translate(v.left / v.scale - 134 * size, -v.top / v.scale + 143 * size);
-      c.scale(size, size);
-      c.fillStyle = '#102c3bed';
+      c.translate(x, y);
+      c.scale(k, k);
+      if (!review) c.globalAlpha *= clamp((time - 0.52) / 0.24);
+      c.fillStyle = '#102c3bf2';
       c.beginPath();
       c.roundRect(-111, -68, 222, 133, 23);
       c.fill();
-      for (let i = 0; i < 3; i++) art.draw(c, review.stars[i] ? 'star-full' : 'star-empty', 34 * (i - 1), -45, 0.64);
+      if (review) {
+        for (let i = 0; i < 3; i++)
+          art.draw(c, review.stars[i] ? 'star-full' : 'star-empty', 34 * (i - 1), -45, 0.64);
+      } else {
+        c.save();
+        c.translate(-57, -45);
+        droplet(c, '#ffce2c', '#fff2ac', 1);
+        c.restore();
+        c.fillStyle = '#ffebae';
+        c.font = '650 19px system-ui';
+        c.textAlign = 'center';
+        c.fillText(Math.floor(p.store) + ' / ' + mark(p), 5, -38);
+      }
       c.translate(0, 13);
       c.scale(1.12, 1.12);
-      evidence(c, review);
+      evidence(c, record);
       c.restore();
     }
     hud.draw(c, v, {
+      finds: pictures,
       icon: (ctx, i) => icon(ctx, art, i, p),
       result: p.won && {
         stars: p.won.stars,
-        time: p.age - p.won.age,
-        shortfall: (i) => (i === 2 ? Math.floor(p.store) + ' / ' + mark(p) : '0 / 1'),
-        detail(ctx) {
-          ctx.scale(1.25, 1.25);
-          evidence(ctx, p);
+        time,
+        shortfall: () => '',
+        margin: {
+          value: healthyLeaves(p),
+          target: 2,
+          drawItem(ctx) {
+            art.draw(ctx, 'leaf-oval-lit', -13, 0, 0.27, 0.35);
+            ctx.fillStyle = '#fff4cd';
+            ctx.font = '650 14px system-ui';
+            ctx.textAlign = 'center';
+            ctx.fillText(healthyLeaves(p) + ' / 2', 86, -19);
+          },
         },
       },
     });
   }
-  return { reset, remember, draw };
+  return { reset, remember, draw, paused, input: hud.input, height: hud.height };
 }
