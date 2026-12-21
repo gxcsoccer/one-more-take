@@ -112,7 +112,6 @@ export class Pour extends Lab<PourLevel> {
   private rockFrom?: Point;
   rockId = -1;
   prediction = -1;
-  private accepted = false;
   private liftedFrom = -1;
   private tallStream = 0;
   private split = -1;
@@ -165,9 +164,6 @@ export class Pour extends Lab<PourLevel> {
     return (
       this.rockAt >= 0 && Math.abs(this.indicated - this.level.goalMark!) < 0.01 && this.age - this.rockAt > 0.94
     );
-  }
-  get confirm() {
-    return { x: 869, y: 597 };
   }
   get comparison(): [number, number] {
     return this.relay ? [Math.max(0, this.split), this.halfway] : [this.predicted, this.level.goalMark!];
@@ -341,7 +337,7 @@ export class Pour extends Lab<PourLevel> {
     if (this.phase === 'fill' && !this.gate) return [this.valve];
     if (this.phase === 'stone')
       return this.fits
-        ? [this.confirm]
+        ? []
         : this.rockAt >= 0
           ? [this.rock]
           : this.prediction < 0
@@ -353,11 +349,6 @@ export class Pour extends Lab<PourLevel> {
   }
   pick(p: Point): Handle | undefined {
     if (this.phase === 'stone') {
-      if (near(p, this.confirm, 66)) {
-        if (this.fits) return ['confirm', this.confirm];
-        this.reject(p, 'volume-mark');
-        return;
-      }
       if (this.rockAt >= 0) {
         if (this.age - this.rockAt > 0.86 && near(p, this.rock, 85)) return ['lift', this.rock];
         this.reject(p, 'stone');
@@ -441,10 +432,6 @@ export class Pour extends Lab<PourLevel> {
     }
   }
   drop(g: Grip) {
-    if (g.part === 'confirm') {
-      this.accepted = this.fits && near(g.touch, this.confirm, 70);
-      return;
-    }
     if (g.part === 'lift') {
       if (!g.lifted || g.point.y < this.rim.y + 54 || Math.abs(g.point.x - this.vat.x) > 96) {
         if (this.liftedFrom >= 0) this.observedSites.add(1);
@@ -558,7 +545,7 @@ export class Pour extends Lab<PourLevel> {
         Math.abs(this.displacement - this.stoneVolume) < 0.01
       )
         this.observedSites.add(0);
-      return this.accepted && this.fits;
+      return this.fits;
     }
     if (this.phase === 'short') return false;
     if (this.phase === 'home') {

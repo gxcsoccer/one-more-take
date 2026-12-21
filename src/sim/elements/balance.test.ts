@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, it, expect } from 'vitest';
 import { Balance } from './balance';
 import { mass } from '../../games/elements/levels/matter';
@@ -51,7 +52,7 @@ describe('Air on a balance', () => {
     wait(p, 34);
     place(p, 4);
     expect(p.load(1)).toBe(155);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it('leaves a 2 g weight on its pan until deliberately removed, even on cancel', () => {
     const p = new Balance(mass);
@@ -70,7 +71,7 @@ describe('Air on a balance', () => {
       expect(p.pans[1]).toBe(cancel ? 1 : -1);
     }
     place(p, 4);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it.each([1, 2, 3, 4, 5])('weighs %i gram(s) but only offers the result with a full ball', (n) => {
     const p = new Balance(mass);
@@ -90,7 +91,7 @@ describe('Air on a balance', () => {
       expect(p.bonus).toBe(false);
     } else {
       expect(p.comparison).toEqual([5, 5]);
-      expect(p.won?.stars).toEqual([true, true, true]);
+      expect(finish(p)).toEqual([true, true, true]);
     }
   });
   it('can load the pan before pumping and still requires the last three strokes', () => {
@@ -104,7 +105,7 @@ describe('Air on a balance', () => {
     expect(p.observation).toEqual([0, 2]);
     inflate(p, 3);
     place(p, 2);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it('records the heaviest counterweight and never replaces a parked one', () => {
     const p = new Balance(mass);
@@ -121,7 +122,7 @@ describe('Air on a balance', () => {
     p.up();
     wait(p, 181);
     expect(p.comparison).toEqual([7, 5]);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(finish(p)).toEqual([true, false, false]);
   });
   it('cannot win while air vents through the match, and weighs the fresh fill independently', () => {
     const p = new Balance(mass);
@@ -140,7 +141,7 @@ describe('Air on a balance', () => {
     p.up();
     inflate(p, 5);
     wait(p, 143);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
     const q = new Balance(mass);
     inflate(q, 5);
     place(q, 2);

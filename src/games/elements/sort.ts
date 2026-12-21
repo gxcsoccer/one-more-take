@@ -1,4 +1,4 @@
-import { accept, number } from './instruments';
+import { number } from './instruments';
 import { type Delivery, GAS, STONE, WATER } from '../../sim/elements/sort';
 import { type Pose, gravity } from '../../sim/elements/pour';
 import { below } from '../../sim/elements/geometry';
@@ -377,7 +377,6 @@ export function sortBench(art: Art, glass: ReturnType<typeof pourGlass>) {
       );
       c.restore();
     }
-    if (p.complete && !p.won && p.active < 0) accept(c, p.confirm, p.grip?.part === 'confirm', p.age);
     if (p.travelling) {
       carrier(c, p, p.bay, p.pose(), p.current, true);
       if (p.current === GAS && p.released && p.escapeOrigin)

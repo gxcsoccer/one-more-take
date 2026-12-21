@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, it, expect } from 'vitest';
 import kit from '../../../public/assets/matter/kit.json';
 import { Solids } from './solids';
@@ -39,7 +40,7 @@ describe('Rigid shapes', () => {
     }
     expect(p.won).toBeUndefined();
     water(p, 1);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it('can test a seated block at full size without lifting it off the scale', () => {
     const p = new Solids(solids, kit.assets);
@@ -61,7 +62,7 @@ describe('Rigid shapes', () => {
     }
     expect(p.comparison).toEqual([3, 3]);
     water(p, 1);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it.each([0, 1, 2, 3])(
     'can pour after seating %i solids in any order, with no auto-finish before the last requirement',
@@ -97,7 +98,7 @@ describe('Rigid shapes', () => {
           for (let n = 0; n < 92; n++) p.step();
           if (i === 2 && after < 3) break;
         }
-        expect(p.won?.stars).toEqual([true, false, false]);
+        expect(finish(p)).toEqual([true, false, false]);
       }
     }
   );
@@ -119,7 +120,7 @@ describe('Rigid shapes', () => {
       p.up();
     }
     for (let k = 0; k < 110; k++) p.step();
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(finish(p)).toEqual([true, false, false]);
   });
 });
 it.each([true, false])('passes water through every shape independently of the solid tests (%s)', (press) => {
@@ -138,7 +139,7 @@ it.each([true, false])('passes water through every shape independently of the so
     p.up();
   }
   for (let i = 0; i < 120; i++) p.step();
-  expect(p.won?.stars).toEqual([true, press, true]);
+  expect(finish(p)).toEqual([true, press, true]);
 });
 describe('Horizontal free surfaces', () => {
   it.each(['bowl', 'flask', 'cylinder', 'bottle', 'stepped', 'cup'])(

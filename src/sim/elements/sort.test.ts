@@ -37,8 +37,7 @@ function extra(p: Delivery) {
 function dispatch(p: Delivery) {
   expect(p.complete).toBe(true);
   expect(p.won).toBeUndefined();
-  expect(p.down(p.confirm)).toBe(true);
-  p.up();
+  expect(p.finish()).toBe(true);
   p.step();
 }
 function check(p: Delivery, i: number) {
@@ -123,10 +122,9 @@ describe('Cargo on the bumpy conveyor', () => {
       load(p, i, i);
       ride(p);
     }
-    expect(p.down(p.confirm)).toBe(true);
-    p.up(true);
+    expect(p.canFinish).toBe(true);
     for (let i = 0; i < 1600; i++) p.step();
-    expect(p.guide()).toEqual([p.confirm]);
+    expect(p.won).toBeUndefined();
     for (const i of [WATER, STONE, GAS]) {
       check(p, i);
       expect(p.docks).toEqual([STONE, WATER, GAS]);

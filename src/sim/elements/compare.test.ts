@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, expect, it } from 'vitest';
 import { cups, mixLevel } from '../../games/elements/levels/heat';
 import { Cups, Mixing } from './compare';
@@ -64,7 +65,7 @@ describe('One measured sample', () => {
     }
     expect(p.ready).toBe(true);
     expect(p.water).toBeCloseTo(energy / (mass + 120), 0);
-    if (i === 1) expect(p.won?.stars).toEqual([true, true, false]);
+    if (i === 1) expect(finish(p)).toEqual([true, true, false]);
     else {
       expect(p.won).toBeUndefined();
       expect(p.canRetry).toBe(true);
@@ -89,7 +90,7 @@ describe('One measured sample', () => {
     expect(p.water).toBe(cups.cold);
     dunk(p, 1);
     expect(p.comparison).toEqual([48, 24]);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   it.each([true, false])('can temper the smaller block with the reserve (water first %s)', (before) => {
     const p = new Cups(cups);
@@ -105,7 +106,7 @@ describe('One measured sample', () => {
     expect(p.volume).toBe(168);
     expect(p.reserve).toBe(0);
     expect(p.water * 168 + p.objectHeat(2) * 48).toBeCloseTo(168 * 12 + 48 * 87, 7);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(finish(p)).toEqual([true, false, true]);
   });
 });
 function runValve(p: Mixing, i: number, t: number) {
@@ -152,8 +153,8 @@ describe('Two equal tanks', () => {
     expect(p.finished).toBe(true);
     expect(p.water(0)).toBeCloseTo((feed.temp + 10) * 0.5, 9);
     expect(p.gap).toBeLessThan(1e-8);
-    expect(!!p.won).toBe(i === 1);
-    if (i === 1) expect(p.won?.stars).toEqual([true, true, false]);
+    expect(p.canFinish).toBe(i === 1);
+    if (i === 1) expect(finish(p)).toEqual([true, true, false]);
   });
   it.each([
     [0.83, 1.16],
@@ -169,7 +170,7 @@ describe('Two equal tanks', () => {
     expect(p.water(0) * 120).toBeCloseTo(input, 7);
     runValve(p, -1, 4);
     expect(p.water(1)).toBeCloseTo((input + 1200) / 240, 8);
-    expect(p.won?.stars).toEqual([true, a < 1, true]);
+    expect(finish(p)).toEqual([true, a < 1, true]);
   });
   it('drains the previous 48 degree mixture at its own temperature before accepting more water', () => {
     const p = new Mixing(mixLevel);
@@ -193,7 +194,7 @@ describe('Two equal tanks', () => {
     runValve(p, 0, 0.38);
     runValve(p, 1, 3);
     runValve(p, -1, 4);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   it('can drain a partial tank, then start over with the gate shut', () => {
     const p = new Mixing(mixLevel);

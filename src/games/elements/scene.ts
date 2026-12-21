@@ -36,6 +36,7 @@ import { instrument } from './instruments';
 import { Demonstration } from './demonstrate';
 import { controls } from './display';
 import './challenge.css';
+import './style.css';
 
 const world = new URLSearchParams(location.search).get('scene') === 'matter' ? 'matter' : 'heat';
 const levels = world === 'heat' ? heat : matter;
@@ -56,8 +57,17 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
   let finds: WorldFind[] = [];
   let ghost: Demonstration | undefined;
   let previewAge = 0;
-  // This two-part comparison can be explored over several trials.
-  const heaterFinds = new Set<number>();
+  const attempts = new Map<number, Set<number>>();
+  const finish = document.createElement('button');
+  finish.id = 'finish-experiment';
+  finish.type = 'button';
+  finish.setAttribute('aria-label', 'Finish experiment');
+  finish.className = 'action';
+  finish.hidden = true;
+  finish.innerHTML =
+    '<svg viewBox="0 0 52 52" fill="none" aria-hidden="true"><circle cx="26" cy="27" r="22" fill="#0b3a36"/><circle cx="26" cy="25" r="21" fill="#127958" stroke="#e8ffc0" stroke-width="2.5"/><path d="M15 25l8 8 15-16" stroke="#fffed9" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  finish.onclick = () => game.finish();
+  document.body.append(finish);
   let pourIntro = -1;
   let view: View;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -112,9 +122,15 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     frame: () => ({ width: 1024, height: 768, inset: hud.height() }),
     start(id, intro) {
       const level = levels[id - 1];
-      if (game instanceof Sources) game.observedSites.forEach((n) => heaterFinds.add(n));
+      finish.hidden = true;
+      // Keep the comparisons across resets of an unfinished experiment,
+      // without restoring the apparatus, a prediction or the result.
+      if (game && world === 'heat') {
+        if (game.won) attempts.delete(game.level.id);
+        else attempts.set(game.level.id, game.observedSites);
+      }
       game = create(level, art.kit.assets);
-      if (game instanceof Sources) heaterFinds.forEach((n) => game.observedSites.add(n));
+      attempts.get(id)?.forEach((n) => game.observedSites.add(n));
       pourIntro = intro && game instanceof Pour && !game.relay ? 0 : -1;
       guide =
         intro && pourIntro < 0 && level.kind !== 'states' ? new Demonstration(level, art.kit.assets) : undefined;
@@ -143,6 +159,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     }),
     step() {
       if (hud.step(dt)) {
+        finish.hidden = true;
         previewAge += dt;
         ghost?.step();
         return;
@@ -160,6 +177,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       }
       const before = game.won;
       game.step();
+      finish.hidden = !game.canFinish;
       if (!before && game.won) hud.remember(game);
     },
     draw(c, v) {

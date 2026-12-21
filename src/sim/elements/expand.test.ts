@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, it, expect } from 'vitest';
 import { expansion } from '../../games/elements/levels/heat';
 import { Expand, expanded } from './expand';
@@ -36,7 +37,7 @@ function attach(p: Expand, cancel = false) {
   p.move(p.target);
   p.up(cancel);
 }
-function finish(p: Expand) {
+function throughGas(p: Expand) {
   attach(p);
   hold(p, 3.67);
   expect(p.pastMark).toBe(true);
@@ -120,8 +121,8 @@ describe('Thermal expansion', () => {
     expect(p.free).toBe(false);
     hold(p, 2.9, p.cooler);
     passRing(p, 0, 2.83);
-    finish(p);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    throughGas(p);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   it.each([
     [0, 2.7],
@@ -134,8 +135,8 @@ describe('Thermal expansion', () => {
     const saved = p.comparison;
     expect(saved[0] <= p.limit).toBe(ring < 4);
     expect(p.observation[0]).toBe(ball ? 2 : 1);
-    finish(p);
-    expect(p.won?.stars).toEqual([true, ring < 4, !!ball]);
+    throughGas(p);
+    expect(finish(p)).toEqual([true, ring < 4, !!ball]);
     expect(p.comparison).toEqual(saved);
   });
   it('signals the missing tube, allows cancellation, and keeps the liquid until Next', () => {
@@ -173,6 +174,6 @@ describe('Thermal expansion', () => {
     expect(p.bodies.amount[3]).toBe(1);
     p.up();
     p.step();
-    expect(p.won?.stars[0]).toBe(true);
+    expect(finish(p)[0]).toBe(true);
   });
 });

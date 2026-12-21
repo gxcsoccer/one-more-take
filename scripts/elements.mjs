@@ -37,7 +37,24 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await wait(220);
   };
 
+  async function closeLevel(n) {
+    const button = page.locator('#finish-experiment');
+    assert.equal(await page.locator('#next').isVisible(), false, 'early panel at ' + n);
+    assert.equal(await button.isVisible(), true, 'missing tick at ' + n);
+    const box = await button.boundingBox();
+    assert(box.width >= 44 && box.height >= 44);
+    for (const id of ['home', 'again']) {
+      const other = await page.locator('#' + id).boundingBox();
+      assert(other && box.x + box.width <= other.x, 'finish overlaps ' + id);
+    }
+    await capture(n + '-goal');
+    await tap('#finish-experiment');
+    await wait(1410);
+    assert.equal(await button.isVisible(), false);
+  }
   async function state(n) {
+    assert.equal((await record())[n - 1]?.best, undefined, 'score saved without a tap at ' + n);
+    await closeLevel(n);
     const entry = (await record())[n - 1];
     assert.equal(entry?.best, 3, world + ' ' + n);
     assert.deepEqual(entry, { best: 3 });
@@ -129,6 +146,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await sw([578, 592], [525, 419], 552, false);
     await hold(196, 347, 3300);
     await wait(1200);
+    await closeLevel(1);
     assert.deepEqual((await record())[0], { best: 3 });
     await level(2);
     await capture('forge-2');
@@ -371,7 +389,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await capture('m3stone');
     await wait(920);
     await capture('m3compare');
-    await hold(869, 597, 136);
+
     await wait(2560);
     await state(3);
     await level(4);
@@ -465,7 +483,7 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await wait(2320);
     await capture('m7ready');
     assert.equal((await record())[6]?.best, undefined);
-    await hold(884, 593, 155);
+
     await wait(2590);
     await state(7);
     await challenge(

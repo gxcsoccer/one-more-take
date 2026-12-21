@@ -3,7 +3,7 @@ import { type Pour, type Pose, type Vessel, type Drop, dropY } from '../../sim/e
 import { below } from '../../sim/elements/geometry';
 import { smooth, clamp } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
-import { accept, number, sequence, pipeRim, halo } from './instruments';
+import { number, sequence, pipeRim, halo } from './instruments';
 
 export function pourGlass(art: Art) {
   const b = layer(740, 640),
@@ -255,7 +255,6 @@ export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
           number(c, 149, 1, p.displacement, 24, '#aaffc9', ' ml');
           c.restore();
         }
-        if (p.fits && !p.won) accept(c, p.confirm, active === 'confirm', p.age);
       }
     }
     c.restore();

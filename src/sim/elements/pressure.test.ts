@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, it, expect } from 'vitest';
 import { Pressure } from './pressure';
 import { squeeze } from '../../games/elements/levels/matter';
@@ -60,7 +61,7 @@ describe('Pressure, compression and a travelling pulley', () => {
     }
     expect(p.density(0)).toBeCloseTo(p.density(1), 2);
     expect([p.ml(0), p.pipeVolume, p.ml(1), p.gasVolume]).toEqual([160, 10, 160, 330]);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it.each([true, false])(
     'lets the player feel the water stop and compare both readings, water first %s',
@@ -92,7 +93,7 @@ describe('Pressure, compression and a travelling pulley', () => {
       run(p, 3.1);
       expect(p.tracers).toHaveLength(96);
       expect(p.gasVolume).toBe(330);
-      expect(p.won?.stars).toEqual([true, false, true]);
+      expect(finish(p)).toEqual([true, false, true]);
     }
   );
   it('finds a rebounding gas, a resistant liquid and an extra lift without a label tap', () => {
@@ -108,7 +109,7 @@ describe('Pressure, compression and a travelling pulley', () => {
     expect(p.down(p.opening)).toBe(true);
     p.up();
     run(p, 3.7);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   it('allows both discoveries at the stop and again as the gas fills the second chamber', () => {
     const p = new Pressure(squeeze);
@@ -139,7 +140,7 @@ describe('Pressure, compression and a travelling pulley', () => {
     run(q, 4.4);
     expect(q.total).toBeCloseTo(264, 6);
     expect(q.gasVolume).toBe(330);
-    expect(q.won?.stars).toEqual([true, true, true]);
+    expect(finish(q)).toEqual([true, true, true]);
   });
   it('springs back from partial strokes and interrupted full strokes without losing air', () => {
     const p = new Pressure(squeeze);

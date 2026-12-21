@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, expect, it } from 'vitest';
 import { states } from '../../games/elements/levels/heat';
 import { States } from './states';
@@ -125,7 +126,7 @@ describe('Three states of one batch', () => {
     expect(p.reading()).toBeCloseTo(partial, -1);
     expect(p.cooling).toBe(false);
     chill(p, 'bare');
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   it('shows both plateaus and the thermal cost of keeping bare copper in contact', () => {
     const times = [];
@@ -134,7 +135,7 @@ describe('Three states of one batch', () => {
       melt(p);
       boil(p);
       times.push(chill(p, option).length);
-      expect(p.won?.stars).toEqual([true, true, option === 'mat']);
+      expect(finish(p)).toEqual([true, true, option === 'mat']);
       for (const t of [0, 100]) expect(p.runs[0].filter((k) => k === t).length).toBeGreaterThan(2);
     }
     expect(times[1] - times[0]).toBeGreaterThan(50);
@@ -149,7 +150,7 @@ describe('Three states of one batch', () => {
     expect(left).toBeGreaterThan(15);
     chill(p, 'mat');
     expect(p.comparison[0]).toBe(left);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(finish(p)).toEqual([true, false, true]);
   });
   it('rewinds only the failed stage after overheating, boiling dry or cracking the mould', () => {
     const p = new States(states);
@@ -178,6 +179,6 @@ describe('Three states of one batch', () => {
     expect(p.vapour).toBeGreaterThan(0.14);
     expect(p.comparison).toEqual(reserve);
     chill(p, 'gap');
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
 });

@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, expect, it } from 'vitest';
 import { sources } from '../../games/elements/levels/heat';
 import { Sources } from './sources';
@@ -95,7 +96,7 @@ describe('Two forms of heating', () => {
     expect(p.won).toBeUndefined();
     p.pressed = false;
     p.step();
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it('keeps optional trials on fresh pairs and conserves water in each sleeve', () => {
     const p = new Sources(sources);
@@ -116,7 +117,7 @@ describe('Two forms of heating', () => {
     cover(p);
     hold(p, 3.05);
     play(p, 1.45);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
     for (const f of p.sleeves) {
       expect(f.material.every((m) => m === M.Ice || m === M.Water)).toBe(true);
       expect(f.amount.reduce((a, b) => a + b)).toBe(256);
@@ -152,11 +153,11 @@ describe('Two forms of heating', () => {
     play(p, 0.58);
     hold(p, 1.53);
     play(p, 1.6);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
     const late = stove();
     cover(late);
     hold(late, 4.17);
-    expect(late.won?.stars).toEqual([true, false, false]);
+    expect(finish(late)).toEqual([true, false, false]);
     expect(late.retained).toBeLessThan(late.save);
     const missed = stove();
     cover(missed);
@@ -168,6 +169,6 @@ describe('Two forms of heating', () => {
     cover(missed);
     hold(missed, 3.12);
     play(missed, 1.1);
-    expect(missed.won?.stars).toEqual([true, true, false]);
+    expect(finish(missed)).toEqual([true, true, false]);
   });
 });

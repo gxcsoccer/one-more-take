@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, expect, it } from 'vitest';
 import { first } from '../../games/elements/levels/heat';
 import { dt, M, h2o } from '../elements';
@@ -75,7 +76,7 @@ describe('A finite candle', () => {
     expect(p.held.some((i) => f.material[i] === M.Ice)).toBe(false);
     p.pressed = false;
     p.step();
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
     pass(p, 8.1);
     expect(p.settled).toBe(true);
     expect(p.fuel).toBe(reserve);
@@ -100,7 +101,7 @@ describe('A finite candle', () => {
     const start = p.age;
     heat(p, 4);
     expect(p.unlockedAt! - start).toBeLessThan(4);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(finish(p)).toEqual([true, false, false]);
   });
   it('leaves at least a full second to lift after the visible cue, including after the drop', () => {
     const p = new Bridge(first);
@@ -120,7 +121,7 @@ describe('A finite candle', () => {
     expect(p.won).toBeUndefined();
     p.up();
     p.step();
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it.each([0.02, 0.53, 1.14, 2.8, first.fuel + 1])(
     'refunds any %f s wood trial and only counts a visible comparison',
@@ -136,7 +137,7 @@ describe('A finite candle', () => {
       expect(p.iceTemperature).toBe(0);
       heat(p, 2.05);
       pass(p, 1);
-      expect(p.won?.stars).toEqual([true, true, s >= 1]);
+      expect(finish(p)).toEqual([true, true, s >= 1]);
     }
   );
   it('keeps the candle spent on a wasteful successful attempt, even if both materials were compared', () => {
@@ -147,7 +148,7 @@ describe('A finite candle', () => {
     pass(p, 4);
     heat(p, 3);
     expect(p.comparison[0]).toBeLessThan(p.comparison[1]);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(finish(p)).toEqual([true, false, true]);
   });
   it.each([1, -1])('requires a hot metal tip even after the room has thawed all the ice (bar %i)', (i) => {
     const p = new Bridge(first);
@@ -162,7 +163,7 @@ describe('A finite candle', () => {
     pass(p, 0.05);
     expect(p.won).toBeUndefined();
     heat(p, 5);
-    expect(p.won?.stars[0]).toBe(true);
+    expect(finish(p)[0]).toBe(true);
   });
   it('moves on release only and carries the residual heat with the lifted beam', () => {
     const p = new Bridge(first),

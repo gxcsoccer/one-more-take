@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, it, expect } from 'vitest';
 import kit from '../../../public/assets/matter/kit.json';
 import { Pour, Vessel, transform } from './pour';
@@ -138,7 +139,7 @@ describe('A measured pour', () => {
     }
     expect(p.received).toBeCloseTo(150);
     expect(p.dest.id).toBe('cylinder');
-    expect(p.won?.stars).toEqual([true, split, finds]);
+    expect(finish(p)).toEqual([true, split, finds]);
   });
   it('has consistent units for each unscaled, non-rectangular vessel', () => {
     const c = new Vessel(kit.assets, 'cylinder');
@@ -259,7 +260,7 @@ describe('A measured pour', () => {
       expect(p.indicated).toBeCloseTo(180);
       drop(1);
       expect(p.fits).toBe(false);
-      expect(p.down(p.confirm)).toBe(false);
+      expect(p.finish()).toBe(false);
       wait(p, 3.5);
       expect(p.won).toBeUndefined();
       expect(p.down(p.rock)).toBe(true);
@@ -276,9 +277,8 @@ describe('A measured pour', () => {
       drop(0);
     }
     expect(p.prediction).toBe(guess);
-    activate(p, p.confirm);
     wait(p, 0.08);
-    expect(p.won?.stars).toEqual([true, guess === 0, both]);
+    expect(finish(p)).toEqual([true, guess === 0, both]);
   });
   it('retains every drop in a cancelled partial pour and prevents mixing two samples', () => {
     const p = new Pour(measure, kit.assets);

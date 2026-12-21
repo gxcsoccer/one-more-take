@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, it, expect } from 'vitest';
 import kit from '../../../public/assets/matter/kit.json';
 import { diving } from '../../games/elements/levels/matter';
@@ -130,7 +131,7 @@ describe('An upside down glass', () => {
     right(p);
     hold(p, 2.3);
     pour(p, false);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   it('does not reset a soaked boat while held, and can recover after release', () => {
     const p = lab();
@@ -158,7 +159,7 @@ describe('An upside down glass', () => {
     expect(p.bonus).toBe(true);
     hold(p, 2);
     pour(p, true);
-    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(finish(p)).toEqual([true, true, true]);
   });
   function tap(p: Air, q: { x: number; y: number }) {
     expect(p.down(q)).toBe(true);
@@ -213,7 +214,7 @@ describe('An upside down glass', () => {
       right(p);
       hold(p, 2);
       pour(p, interrupt);
-      expect(p.won?.stars).toEqual([true, bonus, finds]);
+      expect(finish(p)).toEqual([true, bonus, finds]);
     }
   );
 });

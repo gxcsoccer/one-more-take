@@ -283,7 +283,15 @@ export class Bridge extends IceLab<BridgeLevel> {
   // Keep each beam's thermal history in its own cells. A drag previews
   // the move. Only release displaces the section already in the slot.
   seat(index: number) {
-    if (this.unlocked || index === this.bar || index < -1 || index >= this.racks.length) return;
+    if (this.won || index === this.bar || index < -1 || index >= this.racks.length) return;
+    if (this.unlocked) {
+      this.resetIce();
+      this.started = false;
+      this.fuel = 1;
+      this.boost = 0;
+      this.relight = false;
+      this.last = -1;
+    }
     this.coastFrom = undefined;
     if (index >= 0 && this.last !== index) {
       if (this.last >= 0) {

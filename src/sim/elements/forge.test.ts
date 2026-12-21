@@ -1,3 +1,4 @@
+import { finish } from './finish-fixture';
 import { describe, expect, it } from 'vitest';
 import { path, guard } from '../../games/elements/levels/heat';
 import { Forge } from './forge';
@@ -120,7 +121,7 @@ describe('A finite copper supply', () => {
     heat(p);
     expect(p.arrival).toBeLessThan(p.otherArrival!);
     expect(p.comparison).toEqual([p.arrival, p.otherArrival]);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it.each([232, 450])('compares actual heat arrivals after replacing the route at %i', (y) => {
     const p = new Forge(path);
@@ -144,7 +145,7 @@ describe('A finite copper supply', () => {
     expect(p.unlockedAt! - t).toBeLessThan(4);
     expect(p.arrival).toBeGreaterThan(50);
     expect(p.bonus).toBe(p.beam!.length < p.control!.length);
-    expect(p.won?.stars).toEqual([true, y === 450, true]);
+    expect(finish(p)).toEqual([true, y === 450, true]);
   });
   it('warms a reversed path from the flame, independent of the starting end', () => {
     const p = new Forge(path),
@@ -168,7 +169,7 @@ describe('A finite copper supply', () => {
     expect(p.fuel).toBe(0);
     heat(p);
     expect(p.beam!.length).toBe(length);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(finish(p)).toEqual([true, false, false]);
   });
   it('returns all material when a complete route costs too much', () => {
     const p = new Forge({ ...path, stock: 48 });
@@ -226,7 +227,7 @@ describe('Protect a real wax castle', () => {
     heat(p, 1.95);
     play(p, 2);
     heat(p);
-    expect(p.won?.stars).toEqual([true, true, false]);
+    expect(finish(p)).toEqual([true, true, false]);
   });
   it('can win on cork without steering, but the wax warms too much for its bonus', () => {
     const p = new Forge(guard);
@@ -234,7 +235,7 @@ describe('Protect a real wax castle', () => {
     heat(p);
     expect(p.hottest).toBeGreaterThan(30);
     expect(p.hottest).toBeLessThan(37);
-    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(finish(p)).toEqual([true, false, false]);
   });
   it.each([0.17, 0.78, 1.45, 1.85])('a %f s metal trial costs no candle or wax on cork', (s) => {
     const p = new Forge(guard);
@@ -253,7 +254,7 @@ describe('Protect a real wax castle', () => {
     expect(p.waxHeat).toBeLessThan(warm);
     expect(p.observedSites.has(0)).toBe(false);
     heat(p);
-    expect(p.won?.stars).toEqual([true, true, s >= 1.45]);
+    expect(finish(p)).toEqual([true, true, s >= 1.45]);
     expect(p.comparison).toEqual([Math.ceil(p.hottest), p.safe]);
   });
 });

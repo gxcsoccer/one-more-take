@@ -1,23 +1,6 @@
 import { clamp, type Lab, type Point } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
-export function accept(c: Brush, at: Point, pressed: boolean, age: number) {
-  c.save();
-  c.translate(at.x, at.y);
-  glow(c, 0, 0, 87, '251,238,147', 0.53 + 0.15 * Math.sin(5 * age));
-  dot(c, pressed ? '#1f7856' : '#156647', 0, 0, 50);
-  arc(c, 0, 0, 49, '#faffbf', 4);
-  c.lineCap = c.lineJoin = 'round';
-  c.strokeStyle = '#faffdb';
-  c.lineWidth = 8;
-  c.beginPath();
-  c.moveTo(-21, 1);
-  c.lineTo(-5, 17);
-  c.lineTo(24, -16);
-  c.stroke();
-  c.restore();
-}
-
 export function number(
   c: Brush,
   x: number,

@@ -49,6 +49,18 @@ export abstract class Lab<L extends Level = Level> {
     return this.pressed || !!this.grip;
   }
   won?: { stars: Stars; at: number };
+  private met = false;
+  private requested = false;
+  // Meeting the physical goal never ends an experiment. A separate
+  // tap accepts the current successful trial, after every hand lifts.
+  get canFinish() {
+    return this.met && !this.won && !this.holding;
+  }
+  finish() {
+    if (!this.canFinish) return false;
+    this.requested = true;
+    return true;
+  }
   age = 0;
   started = false;
   idle = 0;
@@ -140,6 +152,7 @@ export abstract class Lab<L extends Level = Level> {
   }
   down(p: Point) {
     if (this.won || this.grip) return false;
+    this.requested = false;
     this.idle = 0;
     const onProbe = this.level.probe && this.catchesProbe(p);
     const fire = this.level.burner;
@@ -211,13 +224,16 @@ export abstract class Lab<L extends Level = Level> {
     if (!this.holding) this.idle += dt;
     else if (this.refusal && this.hint >= this.age - dt) this.hint = this.age + 0.72;
     if (!this.started) {
+      this.met = this.requested = false;
       this.idleStep();
       return;
     }
     this.boost = clamp(this.boost + (this.firing ? dt / 0.78 : -dt / 0.18));
     const complete = this.advance();
     if (this.channel >= 0) this.record(this.channel, this.reading());
-    if (complete && !this.holding && !this.won) {
+    this.met = complete;
+    if (!complete) this.requested = false;
+    if (this.requested && this.canFinish) {
       this.won = { stars: [true, this.bonus, this.stars()[2]], at: this.age };
     }
   }

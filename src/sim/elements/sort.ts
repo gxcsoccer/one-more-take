@@ -41,8 +41,6 @@ export class Delivery extends GridLab<DeliveryLevel> {
   testAt = -1;
   water: number;
   private compressed = false;
-  private accepted = false;
-  readonly confirm = { x: 884, y: 593 };
   get complete() {
     return !this.atGate && !this.travelling && this.docks.every((i, j) => i === j);
   }
@@ -174,7 +172,7 @@ export class Delivery extends GridLab<DeliveryLevel> {
   }
   guide() {
     if (this.travelling || this.atGate || this.idle < 8) return [];
-    if (this.complete) return [this.confirm];
+    if (this.complete) return [];
     const i = [STONE, WATER, GAS].find((i) => this.placed(i) < 0);
     return i === undefined ? [] : [this.item(i), { x: this.item(i).x, y: 349 }];
   }
@@ -183,7 +181,6 @@ export class Delivery extends GridLab<DeliveryLevel> {
       this.reject(p, 'roller');
       return;
     }
-    if (this.complete && near(p, this.confirm, 76)) return ['confirm', this.confirm];
     if (near(p, this.level.spigot, 60)) {
       if (this.water < this.level.extra) return ['add', this.level.spigot];
       this.reject(p, 'cup');
@@ -206,10 +203,6 @@ export class Delivery extends GridLab<DeliveryLevel> {
     g.point = { x: clamp(g.point.x, 74, 950), y: clamp(g.point.y, 78, 704) };
   }
   drop(g: Grip) {
-    if (g.part === 'confirm') {
-      this.accepted = this.complete && near(g.touch, this.confirm, 77);
-      return;
-    }
     if (typeof g.part !== 'number') return;
     const i = g.part,
       j = this.target(g.point);
@@ -301,7 +294,7 @@ export class Delivery extends GridLab<DeliveryLevel> {
   }
   advance() {
     if (this.won) return true;
-    if (this.accepted && this.complete) return true;
+    if (this.complete) return true;
     if (this.adding) this.water = Math.min(this.level.extra, this.water + 22 * dt);
     if (this.atGate) this.testGate();
     if (!this.travelling) return false;
@@ -312,6 +305,6 @@ export class Delivery extends GridLab<DeliveryLevel> {
     if (this.successful) this.docks[this.bay] = this.current;
     this.current = this.bay = -1;
     this.idle = 0;
-    return false;
+    return this.complete;
   }
 }
