@@ -1,0 +1,103 @@
+import * as T from 'three';
+import type { Stage } from '../../kit/stage';
+import { meshes } from '../../kit/assets';
+import { windUpDuck } from '../../kit/props/duck';
+import { point } from '../../kit/props/rig';
+import { hat, carpet, node, v, align, prop, type Load } from './props';
+import { ease, lerp, type Pose } from './pose';
+import { rim } from '../../sim/hat';
+
+// Record support vertices once in the whiskers' own frame. Their
+// contact with the carpet must survive a full bow after the jump.
+function support(model: T.Group) {
+  const points: T.Vector3[] = [];
+  for (const mesh of meshes(model)) {
+    const a = mesh.geometry.getAttribute('position');
+    const matrix = new T.Matrix4().multiplyMatrices(model.matrixWorld.clone().invert(), mesh.matrixWorld);
+    for (let i = 0; i < a.count; i++) points.push(v().fromBufferAttribute(a, i).applyMatrix4(matrix));
+  }
+  return (q: T.Quaternion, size: number) => {
+    const y = v(0, 1, 0).applyQuaternion(q.clone().invert());
+    let min = Infinity;
+    for (const a of points) min = Math.min(min, y.dot(a));
+    return rim - min * size;
+  };
+}
+export function magician(stage: Stage, load: Load) {
+  const { scene } = stage;
+  const { body, key } = windUpDuck();
+  scene.add(body);
+  body.scale.setScalar(1.054);
+  const eyes = body.children.filter((part) => Math.abs(part.position.y - 13.05) < 0.3);
+  const bowTie = prop(body, load('collar'), 'Neck', v(2.143, 8.733));
+  prop(key, load('key'), 'Seat', v(-3.611 - key.position.x, 11.229, 0.786));
+  const hair = prop(body, load('whiskers'), 'Catch', v());
+  const centre = node(hair, 'Centre');
+  const start = v(),
+    orientation = new T.Quaternion(),
+    endRotation = new T.Quaternion();
+  hair.updateWorldMatrix(true, true);
+  const height = support(hair);
+  const groom = (turn: number, wag: number) => {
+    if (hair.parent !== body) body.add(hair);
+    const side = 1 - 2 * turn,
+      a = 0.912 * side;
+    hair.scale.setScalar(1);
+    hair.rotation.set(0, Math.PI / 2 - a, 0.143 * side + wag * 0.45);
+    align(hair, 'Catch', v(7.4 + 1.993 * Math.cos(a), 11.473 + wag * 0.48, 1.894 * Math.sin(a)));
+  };
+  function fly(p: Pose) {
+    if (hair.parent === body) {
+      start.copy(point(centre));
+      scene.attach(hair);
+      orientation.copy(hair.quaternion);
+    }
+    const u = ease(p.flight),
+      b = p.bow;
+    endRotation.setFromEuler(new T.Euler(0.997 * b, 0.042, 0.033 - 0.089 * b));
+    hair.quaternion.slerpQuaternions(orientation, endRotation, u);
+    const scale = lerp(1.054, 1.316, u);
+    hair.scale.setScalar(scale);
+    const landing = carpet.clone().add(v(0, 0, 1.254 - 0.732 * b));
+    landing.y = height(endRotation, 1.316);
+    // Interpolate centres for the arc. Convert the final contact
+    // position to that same anchor before bringing it to rest.
+    const anchor = centre.position.clone().multiplyScalar(1.316).applyQuaternion(endRotation);
+    const at = start.clone().lerp(landing.add(anchor), u);
+    at.y += 4 * 3.004 * p.flight * (1 - p.flight);
+    at.z += 0.674 * Math.sin(Math.PI * p.flight);
+    align(hair, 'Centre', at);
+  }
+  return {
+    body,
+    hair,
+    key,
+    draw(p: Pose) {
+      const f = 7 * p.stride,
+        n = Math.floor(f),
+        u = f - n;
+      const e = ease(f < 6 ? 0 : f < 7 ? 0.47 * (f - 6) : 0.47 + 0.53 * p.turn);
+      const turnLift = Math.sin(Math.PI * e);
+      const step = Math.sin(Math.PI * u);
+      const distance = (33.182 * (n + ease(u))) / 7 - 0.534 * e;
+      const bow = p.flight ? 0 : p.bow,
+        duck = p.peck + bow;
+      const deck = f > 0 ? rim : p.s.lift + 1.6 * p.puff;
+      const rise = 0.409 * step ** 2 + 1.131 * turnLift ** 2 + p.bounce;
+      body.position.set(hat.x + distance, deck + rise + 0.95 * Math.abs(duck), hat.z + 0.693 * turnLift);
+      body.rotation.set(
+        0,
+        -0.316 + e * (-Math.PI + 0.52 + 0.316),
+        -0.19 * duck + 0.034 * Math.sin(f * Math.PI * 2),
+        'YXZ'
+      );
+      const blink = Math.max(0.04, 1 - 12 * Math.max(0, 0.08 - Math.abs(((p.time + 1.36) % 3.72) - 0.82)));
+      for (const eye of eyes) eye.scale.y = blink;
+      key.rotation.y = p.wind;
+      bowTie.rotation.y = 2 * Math.atan2(2.049, 2.394) * e;
+      align(bowTie, 'Neck', v(2.143, 8.733));
+      if (!p.flight) groom(e, p.moustache);
+      else fly(p);
+    },
+  };
+}
