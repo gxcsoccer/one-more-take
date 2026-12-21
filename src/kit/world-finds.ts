@@ -110,16 +110,25 @@ export function worldFinds() {
       c.restore();
     }
   }
-  function draw(c: Brush, list: readonly WorldFind[], x: number, y: number, pitch: number) {
+  function draw(
+    c: Brush,
+    list: readonly WorldFind[],
+    x: number,
+    y: number,
+    pitch: number,
+    mode: 'strip' | 'result' = 'strip'
+  ) {
     list.forEach((f, i) => {
       const earned = found.has(f.id);
       const active = preview?.id === f.id || (tap?.inside && tap.id === f.id);
       c.save();
       if (locked) c.globalAlpha *= 0.4;
       c.translate(x + pitch * i, y);
-      dot(c, earned ? '#206d68' : '#152f42', 0, 0, 19);
-      arc(c, 0, 0, 19, active ? '#fff19b' : earned ? '#a2ffe4' : '#a1c4cd', active ? 3 : 1.5);
-      if (!earned && f.progress) arc(c, 0, 0, 19, '#ffdf74', 3, Math.min(1, f.progress));
+      if (mode === 'strip') {
+        dot(c, earned ? '#206d68' : '#152f42', 0, 0, 19);
+        arc(c, 0, 0, 19, active ? '#fff19b' : earned ? '#a2ffe4' : '#a1c4cd', active ? 3 : 1.5);
+        if (!earned && f.progress) arc(c, 0, 0, 19, '#ffdf74', 3, Math.min(1, f.progress));
+      }
       c.save();
       f.drawIcon(c, earned);
       c.restore();

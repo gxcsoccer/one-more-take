@@ -1,5 +1,4 @@
-import { audioBus } from '../../kit/audio';
-import { settings } from '../../kit/save';
+import { cue } from '../../kit/sound';
 import { liftCue } from '../../kit/lift-cue';
 import { ease } from '../../sim/light/optics';
 import { worldBook, returnHome } from '../../kit/world';
@@ -40,9 +39,6 @@ worldScene('light', levels.length, dt, async (initial, choose) => {
   const art = await worldArt('light', initial);
   const backdrop = room(art);
   const book = worldBook('light', levels.length, readResult, undefined, version);
-  const bus = audioBus();
-  bus.mute(!settings().sound);
-  const cue = (name: string, rate = 1) => void bus.play(name, rate);
   const hud = worldHud(art, {
     count: levels.length,
     choose,

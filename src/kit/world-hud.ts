@@ -63,6 +63,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
   const strip = worldFinds();
   let selected = 0,
     space = 336,
+    maxZoom = 1,
     offset = 0,
     interactive = false;
   home.id = 'home';
@@ -143,20 +144,31 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
       }
       c.restore();
     }
-    // Use CSS pixels for the touch targets, including on a small board.
+    // Match the board on large windows. The same transform positions the
+    // artwork and hit boxes, with a floor of one CSS pixel per unit.
     const unit = 1 / v.unit;
+    const zoom = Math.max(1, Math.min(maxZoom, v.unit));
+    const stripUnit = zoom * unit;
     const pitch = Math.min(53, Math.max(44, (space - 168) / 3));
     const badgeWidth = Math.min(55, (space - 12 - list.length * pitch) / 3);
     const start = 14 + 3 * badgeWidth + pitch / 2;
-    strip.update(list, !!r, left + start * unit, top + (offset + 34) * unit, pitch * unit, goals.locked);
+    strip.update(
+      list,
+      !!r,
+      left + start * stripUnit,
+      top + offset * unit + 34 * stripUnit,
+      pitch * stripUnit,
+      goals.locked
+    );
     strip.effects(c);
     if (t < 0.85) {
       c.save();
       c.translate(left, top);
       c.globalAlpha *= 1 - ease((t - 0.63) / 0.22);
       if (list.length) {
-        c.scale(unit, unit);
-        c.translate(0, offset + 34);
+        c.translate(0, offset * unit);
+        c.scale(stripUnit, stripUnit);
+        c.translate(0, 34);
         c.fillStyle = '#102f41ec';
         c.beginPath();
         c.roundRect(7, -25, 12 + 3 * badgeWidth + pitch * list.length, 50, 25);
@@ -216,7 +228,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
       c.translate(-89, 24);
       goals.icon(c, 2);
       c.restore();
-      strip.draw(c, list, 22 - 27 * (list.length - 1), 24, 54);
+      strip.draw(c, list, 22 - 27 * (list.length - 1), 24, 54, 'result');
     }
     if (!r.margin && !list.length) r.detail?.(c);
     c.restore();
@@ -240,8 +252,13 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
       const w = document.body.clientWidth;
       const free = onTop ? r.left - 14 : w - 136;
       offset = free < 234 ? top || 62 : 0;
-      space = Math.min(336, offset ? w - 14 : free);
-      top = Math.max(top, offset + 62);
+      const available = offset ? w - 14 : free;
+      // Keep the strip clear of the tabs. Boards that use this inset reserve
+      // their share of the height before we know the final world transform.
+      maxZoom = Math.max(1, Math.min(1.5, available / 336));
+      space = Math.min(336, available);
+      const reserve = Math.max(1, Math.min(maxZoom, h / (768 + 62)));
+      top = Math.max(top, offset + Math.ceil(62 * reserve));
     }
     return { top, bottom: onTop ? 0 : Math.max(0, h - r.top) };
   }
