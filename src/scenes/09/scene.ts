@@ -10,7 +10,7 @@ import { Clapper } from '../../kit/props/clapper';
 import { viewfinder } from '../../kit/props/wings';
 import { audioBus } from '../../kit/audio';
 import { Album } from '../../kit/album';
-import { book, fresh, id, recordPair } from './progress';
+import { book, fresh, id, recordPair, status } from './progress';
 import { closing } from './press';
 import { ShootDays, interviewSet, type Phase } from './shoot';
 import { handleDay, moonFrame, type Day } from './days';
@@ -78,7 +78,7 @@ function take(day: Day) {
 }
 function restart() {
   press?.close();
-  film = fresh(Math.max(Date.now(), film.run + 1), film.stats.asked === 3 || film.wrapped === true);
+  film = fresh(Math.max(Date.now(), film.run + 1));
   reel = new Album(id, film.run, 'plant.album');
   shoot = new ShootDays(film, reel);
   book.write(film);
@@ -161,7 +161,7 @@ async function start() {
     return press;
   }
   openingCard = () =>
-    opening(id, book.checkpoint, film.stats.asked === 3 ? 4 : film.done, 4, (saved) => {
+    opening(id, book.checkpoint, status()?.done ?? 0, 4, (saved) => {
       if (!saved) restart();
       else if (saved.done === 3) reporters().intro();
       else take(handleDay(saved.done + 1));

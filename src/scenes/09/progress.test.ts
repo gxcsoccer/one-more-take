@@ -5,7 +5,7 @@ import { previousDay } from './test-plant';
 const shallow = { route: 1, reached: false, fed: false, seconds: 2.9 } as const;
 const deep = { route: 2, reached: true, fed: true, seconds: 2.9 } as const;
 
-it('shows a day only once, preserves attempts separately from predictions and remembers a wrap', () => {
+it('counts each day once, separates retakes from predictions and wraps after three interviews', () => {
   expect(status()).toBeNull();
   const film = fresh(101);
   book.write(film);
@@ -39,11 +39,24 @@ it('shows a day only once, preserves attempts separately from predictions and re
   film.stats.asked = 3;
   book.write(film);
   expect(status()).toEqual({ done: 4, total: 4 });
-  const replay = fresh(102, true);
+});
+
+it('shows progress for the current run after Play again, even with an earlier wrap in the log', () => {
+  const previous = fresh(202);
+  previous.plant = previousDay();
+  previous.done = 3;
+  previous.stats.asked = 3;
+  previous.stats.shots = 1;
+  book.write(previous);
+  expect(status()).toEqual({ done: 4, total: 4 });
+  const replay = fresh(203);
   book.write(replay);
   expect(replay.stats.shots).toBe(0);
-  expect(status()?.done).toBe(4);
+  expect(status()).toEqual({ done: 0, total: 4 });
   expect(book.forRun(replay.run)).toEqual([]);
+  replay.plant = previousDay();
+  recordDay(replay, 1, 19, 6, true);
+  expect(status()).toEqual({ done: 1, total: 4 });
 });
 
 it('keeps the first prediction even across a retake and a reload', () => {

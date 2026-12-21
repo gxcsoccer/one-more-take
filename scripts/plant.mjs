@@ -298,6 +298,17 @@ export async function plant({ page, root, shot, phase, omt }) {
   await phase('live');
   assert.ok((await omt('o.saved.run')) > saved.run);
   assert.equal(await omt('o.state.photos'), 0);
+  await page.reload();
+  await page.waitForSelector('#modal #go');
+  const playing = await page.locator('#modal #go').innerText();
+  assert.match(playing, /^(Continue filming|接着拍)$/);
+  await ready();
+  await wait('s.day===1 && s.time>.3');
+  assert.equal(await omt('o.state.photos'), 0);
+  await page.tap('.shoot-pause');
+  await page.tap('.shoot-scenes');
+  await page.waitForSelector('.slate-card.plant[aria-current="location"]');
+  assert.equal(await label.innerText(), playing);
   assert.deepEqual(await earlier(), books);
   await session.detach();
   console.log(

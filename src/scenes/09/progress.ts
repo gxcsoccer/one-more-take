@@ -3,8 +3,8 @@ import type { Day, Proof } from './days';
 import { viable, type Cutting } from './continuity';
 export const id = 'plant';
 export const objectives = ['P01', 'P02', 'I01'];
-export function fresh(run: number, wrapped = false) {
-  return { run, wrapped, done: 0, retakes: 0, stats: counts(), plant: undefined as Cutting | undefined };
+export function fresh(run: number) {
+  return { run, done: 0, retakes: 0, stats: counts(), plant: undefined as Cutting | undefined };
 }
 export type Shoot = ReturnType<typeof fresh>;
 export function checkpoint(raw: unknown): Shoot | null {
@@ -30,8 +30,7 @@ export const book = openBook(id, checkpoint);
 export const status = () => {
   const s = book.checkpoint;
   if (!s) return null;
-  const wrapped = s.stats.asked === 3 || s.wrapped === true;
-  return { done: wrapped ? 4 : s.done, total: 4 };
+  return { done: s.stats.asked === 3 ? 4 : s.done, total: 4 };
 };
 export function recordDay(s: Shoot, day: Day, seconds: number, food: number, wet: boolean) {
   if (s.done + 1 !== day) return;
