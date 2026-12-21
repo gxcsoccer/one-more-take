@@ -32,6 +32,11 @@ async function shoot({ page, root, shot, phase, omt }, language) {
       { timeout: 90000 }
     );
     assert.equal(await page.getAttribute('html', 'lang'), language);
+    if (!(await omt('o.stats.done')) && (await omt('o.phase')) === 'live') {
+      assert.equal(await page.locator('#modal').isVisible(), false);
+      assert.equal(await page.locator('#caption').textContent(), '');
+      return;
+    }
     assert.equal(await omt('o.phase'), 'intro');
     assert.equal(await page.locator('#modal #restart').isVisible(), !!(await omt('o.saved')));
     await page.locator('#modal #go').tap();
@@ -79,11 +84,26 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     await snapshot.dispose();
     if (paused) await page.locator('.shoot-resume').tap();
   };
-  const solve = async () => {
-    await apply(3, -1, () => window.__omt.pose.s.ice === 1);
-    await apply(4, -1, () => window.__omt.stage.unlocked);
-    await apply(1, 1, () => window.__omt.pose.s.liquid > 68);
-    await apply(2, 1, () => window.__omt.stage.mode === 'cross');
+  async function dragKey(from, to, until) {
+    await wait(() => window.__omt.stage.available);
+    const { x, y } = await omt('o.grips.' + from);
+    const end = await omt('o.grips.' + to);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(end.x, end.y, { steps: 6 });
+      await wait(until);
+    } finally {
+      await page.mouse.up();
+    }
+  }
+  const cross = () => dragKey('cold', 'pool', () => window.__omt.stage.mode === 'walk');
+  const lift = async () => {
+    await dragKey('cold', 'piston', () => window.__omt.stage.mode === 'unlock');
+    await dragKey('heat', 'air', () => window.__omt.stage.mode === 'leap');
+    await wait(() => window.__omt.pose.sink > 0.95);
+    await mode('bow');
+    await wait(() => window.__omt.pose.prize === 1 && window.__omt.pose.bow > 0.97);
   };
   await page.goto(root);
   await page.locator('.slate-card[data-scene="hat"]').waitFor();
@@ -98,55 +118,51 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   const books = await previous();
   await page.locator('.slate-card[data-scene="hat"]').tap();
   await ready();
-  await mode('toy');
+  await mode('pool');
   for (const name of ['gauge-ring', 'thermo', 'whiskers', 'lift', 'rostrum', 'clock', 'ice', 'water']) {
     assert((await omt('o.art.loaded')).includes('model:hat-' + name), name);
   }
-  await apply(1, 1, () => window.__omt.stage.rang);
-  await tap('parts[4]');
-  await tap('parts[0]');
+  // No covered fixture is live. An early release holds the actual wet
+  // patch, then lets us finish the same sheet. These cues use wall time.
+  await tap('piston');
+  assert.equal(await omt('o.stage.mode'), 'pool');
+  assert.equal(await omt('o.pose.s.ball'), 20);
+  await dragKey('cold', 'pool', () => window.__omt.stage.liquid <= 48);
+  assert.equal(await omt('o.stage.fault'), 'wet');
+  assert.equal(await omt('o.pose.s.water'), 0);
+  const left = await omt('o.stage.liquid');
+  assert(left > 0 && left <= 48);
+  await page.waitForFunction(() => window.__omt.stage.failureAge >= 1.32);
+  assert.equal(await omt('o.stage.liquid'), left);
+  await page.waitForFunction(() => window.__omt.stage.available);
+  await cross();
+  assert.equal(await omt('o.stage.liquid'), 0);
+  await lift();
   await wait(() => window.__omt.stage.arrow);
-  await after(0.74);
-  await mode('toy');
-  await next('clear', 'rehearsal', 0);
-  await mode('clear');
-  await mode('want');
-  assert.equal(await omt('o.stage.rang||o.stage.unlocked'), false);
-  await mode('live');
-  assert.equal(await omt('o.stage.obstacle'), 'lake');
-  await solve();
-  await mode('bow');
-  await next('reset', 'rehearsal', 0);
-  await mode('ready');
-  await after(0.69);
-  assert.equal(await omt('o.stage.remaining'), 60);
+  await after(0.55);
   await frame('hat-slate');
-  await mode('take');
-  await after(0.63);
-  assert.equal(await omt('o.pose.point'), 0);
-  assert.equal(await omt('o.grips.slate'), false);
-  // Interrupt a real take after the bridge freezes. The saved slate must
-  // neither start by itself nor keep solved props.
-  await apply(3, -1, () => window.__omt.pose.s.ice === 1);
+  await next('reset', 'take', 0);
+  await mode('pool');
+  assert.equal(await omt('o.stage.final'), true);
+  assert.equal(await omt('o.pose.s.ice'), 0);
+  assert.equal(await omt('o.pose.timer'), 0);
+  await cross();
   const run = await omt('o.saved.run');
+  assert.equal(await omt('o.saved.opening.step'), 'piston');
   await page.reload();
   await ready();
-  await mode('ready');
-  await after(1.55);
+  await mode('piston');
   assert.equal(await omt('o.saved.run'), run);
-  assert.equal(await omt('o.stage.remaining'), 60);
-  assert.equal(await omt('o.pose.s.ice'), 0);
-  await tap('clap');
-  await mode('take');
-  await solve();
-  await mode('bow');
-  await wait(() => window.__omt.pose.sink > 0.98);
-  await wait(() => window.__omt.pose.prize === 1 && window.__omt.pose.bow > 0.99);
+  assert.equal(await omt('o.pose.s.ice'), 1);
+  assert.equal(await omt('o.stage.final'), true);
+  await lift();
   await wait(() => window.__omt.stage.arrow);
-  assert((await omt('o.pose.earned')) > 2);
-  assert((await omt('o.stage.lamps')) > 0);
+  assert.equal(await omt('o.pose.earned'), await omt('o.stage.lamps'));
+  await after(0.53);
   await frame('hat-crown');
   await next('change', 'return', 1);
+  assert.equal(await omt("o.log.filter(e=>e.shot==='cross' && e.kind==='take').length"), 1);
+  assert.equal(await omt("o.log.filter(e=>e.shot==='cross' && e.kind==='got-shot').length"), 1);
   await mode('return');
   await leg('grip');
   assert.equal(await omt('o.saved.reel'), 'return');
@@ -351,7 +367,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   assert(enlarged.y > 0 && enlarged.y + enlarged.height < page.viewportSize().height);
   await page.locator('.read-paper').tap();
   await page.locator('#again').tap();
-  await mode('toy');
+  await mode('pool');
   assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await previous(), books);
   await page.locator('.shoot-pause').tap();
@@ -364,6 +380,6 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   console.log(
     'Hat passed',
     language,
-    'Manual claps, interrupted take, six release-time pauses, plan reload, retake, press, notebook and replay.'
+    'Wet patch, manual claps, interrupted take, release-time pauses, plan reload, retake, press, notebook and replay.'
   );
 }

@@ -39,7 +39,8 @@ export async function build(stage: Stage) {
   const { scene } = stage;
   const get = await stockroom(stage, ['soundstage', ...parts.map((n) => 'hat-' + n)]);
   const load = (name: string) => get('hat-' + name);
-  const { stars, follow } = light(stage, load, get('soundstage'));
+  const back = get('soundstage');
+  const { stars, follow } = light(stage, load, back);
   const firstProp = scene.children.length;
   const machine = apparatus(stage, load);
   const rig = theatre(stage);
@@ -90,6 +91,7 @@ export async function build(stage: Stage) {
   scene.add(company);
   return {
     load,
+    back,
     company,
     machine,
     duck,

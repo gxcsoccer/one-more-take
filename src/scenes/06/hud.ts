@@ -1093,6 +1093,7 @@ export function effects(parent: HTMLElement, film: HTMLCanvasElement) {
     if (game.toy) for (const f of h.feedback) badge(f, size, game.now);
   }
   return {
+    paint: { c, guide, arc, line, power, dot, glint, glow, sparks, shimmer, heatHaze, coldMotes, fallingStars },
     draw,
     clear: () => {
       guide.clear();

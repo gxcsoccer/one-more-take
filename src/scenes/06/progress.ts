@@ -3,10 +3,13 @@ import { isPlan, type Mark, type Subject } from './storyboard';
 import type { Trick } from './rules';
 
 export const id = 'hat';
+const openingSteps = ['pool', 'piston', 'air', 'bow'] as const;
+export type FirstSave = { step: (typeof openingSteps)[number]; filming: boolean; elapsed: number; misses: number };
 const progress = { toy: 0, rehearsal: 0, take: 0, return: 1, homeTake: 1, plan: 2, press: 3, wrap: 3 };
 export interface Save {
   run: number;
   reel: keyof typeof progress;
+  opening?: FirstSave;
   stats: ReturnType<typeof counts>;
   score: number;
   homeScore: number;
@@ -29,6 +32,18 @@ export function decode(raw: unknown): Save | null {
   const a = s.stats;
   if (!inside(a.time, 0, 1e8) || ![a.shots, a.first, a.asked, a.right].every(count)) return null;
   const n = done(s);
+  if (s.opening !== undefined) {
+    const opening = s.opening;
+    if (
+      n ||
+      !opening ||
+      !openingSteps.includes(opening.step) ||
+      opening.filming !== (s.reel === 'take') ||
+      !inside(opening.elapsed, 0, 1e8) ||
+      !count(opening.misses)
+    )
+      return null;
+  }
   if (a.first > n || a.right > a.asked || a.asked > 3 || (n < 3 && a.asked)) return null;
   if (
     // A finished take with under five seconds left saves no lamps.

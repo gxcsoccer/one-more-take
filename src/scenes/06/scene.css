@@ -66,8 +66,15 @@ body.hat #hud .guide-line,
 .hat #notebook p {
   font-size: 1em;
 }
-body.hat.shoot-live .shoot-pips {
+body.hat.shoot-live:not(.hat-first) .shoot-pips {
   display: flex;
+}
+body.hat.hat-first #caption {
+  display: none;
+}
+body.hat.hat-first .guide-hand {
+  transform-origin: 27% 11%;
+  transform: translate(-27%, -11%) rotate(-105deg);
 }
 @media (max-aspect-ratio: 1/1) {
   body.hat .opts {

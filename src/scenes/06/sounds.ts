@@ -4,10 +4,52 @@ import type { Beat } from './rules';
 export function soundtrack(enabled: () => boolean) {
   const bus = audioBus();
   const { tone } = bus;
-  function play(event: Beat, power = 1) {
+  let audience: AudioBufferSourceNode | undefined;
+  function quiet() {
+    audience?.stop();
+    audience = undefined;
+  }
+  window.addEventListener('pagehide', quiet);
+  // Several pairs of hands, each with a slightly different beat and
+  // timbre. One short buffer keeps the applause stoppable on pause.
+  function applause() {
+    const ctx = bus.context;
+    if (!ctx || ctx.state !== 'running') return;
+    quiet();
+    const rate = ctx.sampleRate;
+    const buffer = ctx.createBuffer(1, Math.floor(1.64 * rate), rate);
+    const samples = buffer.getChannelData(0);
+    for (let j = 0; j < 9; j++) {
+      const interval = 0.195 + j * 0.012,
+        brightness = 0.22 + 0.044 * j;
+      for (let t = 0.08 + j * 0.03; t < 1.45; t += interval + 0.035 * Math.random()) {
+        const onset = Math.floor(rate * t);
+        const loudness = 0.215 * Math.min(1, (1.45 - t) * 2.9);
+        let noise = 0;
+        for (let k = 0; k < rate * 0.145; k++) {
+          const age = k / rate;
+          noise += brightness * (2 * Math.random() - 1 - noise);
+          samples[onset + k] += loudness * noise * Math.exp(-38 * age) * Math.min(1, age * 1000);
+        }
+      }
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.onended = () => {
+      src.disconnect();
+      if (audience === src) audience = undefined;
+    };
+    src.start();
+    audience = src;
+  }
+  function play(event: Beat | 'applause', power = 1) {
     if (!enabled()) return;
     const up = power > 0;
     switch (event) {
+      case 'applause':
+        applause();
+        break;
       case 'squeak':
         for (let i = 0; i < 3; i++) tone(570 + i * 175, 1730 - i * 293, 0.138, 0.056, i * 0.115, 'triangle');
         break;
@@ -67,6 +109,7 @@ export function soundtrack(enabled: () => boolean) {
     }
   }
   function mute() {
+    if (!enabled()) quiet();
     bus.mute(!enabled());
   }
   return { play, mute, pluck: (dir: number) => tone(dir === 1 ? 432 : 760, dir === 1 ? 875 : 403, 0.18, 0.044) };
