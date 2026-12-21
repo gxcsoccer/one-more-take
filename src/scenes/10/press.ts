@@ -45,7 +45,12 @@ function reporter(stage: Stage, load: Load) {
     ink.fillText(t('cookie.cap'), 250, 105, 435);
     badge.needsUpdate = true;
   }
-  const beak = joint(bird.body, v(7.5, 11, 1.2));
+  // Swivel the head, bill and eyes together above the brass collar.
+  const neck = joint(bird.body, v(2.6, 10.4, 0));
+  for (const piece of [...bird.body.children]) {
+    if (piece !== neck && piece.position.y > 10 && piece.position.x > 0) neck.attach(piece);
+  }
+  const beak = joint(neck, v(4.9, 0.6, 1.2));
   const middle = joint(bird.body, v(0, 6.6, 3.4));
   function pose(f: Film) {
     const t = f.time,
@@ -80,13 +85,20 @@ function reporter(stage: Stage, load: Load) {
     bird.body.rotation.y = -0.185 + 0.035 * Math.sin(1.47 * t) - 0.17 * lift - 0.36 * no + 0.35 * shake - 0.23 * slap;
     bird.body.scale.y = 1.018 + 0.009 * Math.sin(3.49 * t) - 0.045 * flinch;
     bird.key.rotation.y = 0.72 * Math.sin(t * 1.6) + 3.44 * lift;
+    const turn = f.shakeHead;
+    neck.rotation.y = 0.84 * turn;
+    neck.rotation.z = 0.085 * turn;
     hat.scale.setScalar(1.018);
     hat.position.set(
-      2.83 * 1.018 - 2.854 * lift + 1.68 * slap - 0.48 * no,
+      2.83 * 1.018 - 2.854 * lift + 1.68 * slap - 0.48 * no - 0.42 * turn,
       15.392 * 1.018 + 0.133 * Math.sin(3.49 * t) + 8.41 * lift,
       0.475 + 0.82 * lift + 1.17 * no + 1.44 * slap
     );
-    hat.rotation.set(0.073 + lift * 0.116, -0.185 + 0.241 * lift, 0.19 + 0.57 * lift - 0.39 * no + 0.04 * shake);
+    hat.rotation.set(
+      0.073 + lift * 0.116,
+      -0.185 + 0.241 * lift + neck.rotation.y,
+      0.19 + 0.57 * lift - 0.39 * no + 0.04 * shake + neck.rotation.z
+    );
   }
   return { pose, hat, beak, middle, label, tip };
 }
@@ -129,7 +141,7 @@ export function press(stage: Stage, load: Load, p: Puppet) {
   const photos = ['Photo1', 'Photo2'].map((name) => node(tape, name) as T.Mesh);
   const old = photos.map((m) => m.material);
   const prints = new Map<number, T.CanvasTexture>();
-  const slate = new Clapper(stage, { x: -26.923239, z: 49.688, turn: 0.075, rest: 0.398, ready: 0.63 }, () =>
+  const slate = new Clapper(stage, { x: -26.923239, z: 49.688, turn: 0.075, rest: 0.45, ready: 0.63 }, () =>
     t('cookie.take')
   );
   let rest = slate.grip;
@@ -149,7 +161,9 @@ export function press(stage: Stage, load: Load, p: Puppet) {
     ctx.drawImage(image, (paper.width - paper.height) / 2, 0, paper.height, paper.height);
     if (!hit) {
       ctx.save();
-      ctx.translate(18, 117);
+      // Keep the stamp inside the square for both strip and close-up.
+      ctx.translate((paper.width - paper.height) / 2 + 22, 112);
+      ctx.scale(0.69, 0.69);
       ctx.rotate(-0.23);
       ctx.font = '900 74px system-ui';
       ctx.fillStyle = '#ffeec8';
@@ -177,11 +191,12 @@ export function press(stage: Stage, load: Load, p: Puppet) {
     box.aim(f);
     const ready = f.slate;
     if ((raised && !ready) || (f.slateDrop >= 1.22 && f.slateDrop - dt < 1.22)) slate.clap();
-    if (ready !== raised) slate.paint(ready ? t('cookie.take') : '');
     raised = ready;
     slate.update(dt, f.time, true, ready);
-    if (!raised) rest = slate.lay(1.52 - 1.08 * f.wobble('clapper', 0.72));
-    else if (f.slateDrop >= 0 && f.slateDrop < 1.49) {
+    if (!raised) {
+      const bounce = f.wobble('clapper', 0.72);
+      rest = slate.lay(f.mode === 'toy' ? 0.27 - 0.22 * bounce : 1.52 - 1.08 * bounce);
+    } else if (f.slateDrop >= 0 && f.slateDrop < 1.49) {
       const lower = ease(f.slateDrop / 0.52) * (1 - ease((f.slateDrop - 0.94) / 0.42));
       slate.lay(0.14 + 1.36 * lower);
     }
@@ -192,5 +207,6 @@ export function press(stage: Stage, load: Load, p: Puppet) {
       1.17 * f.wobble('film', 0.74) +
       0.84 * (f.mode === 'flash' ? Math.sin(Math.PI * ease(f.age / 0.83)) : 0);
   }
-  return { draw, grip, tap, box, duck, photos, develop, clear, slate };
+  const frame = (slot: number) => prints.get(slot)?.image as HTMLCanvasElement | undefined;
+  return { draw, grip, tap, box, duck, photos, develop, clear, slate, frame };
 }

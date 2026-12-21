@@ -13,7 +13,7 @@ const cream = '#fff9ce',
   golden = '#ffbf43',
   water = '#9af5ff';
 const turn = 2 * Math.PI;
-export function effects(root: HTMLElement) {
+export function effects(root: HTMLElement, frame: (slot: number) => HTMLCanvasElement | undefined) {
   const canvas = document.createElement('canvas');
   canvas.className = 'cookie-effects';
   root.append(canvas);
@@ -240,6 +240,35 @@ export function effects(root: HTMLElement) {
     }
   }
 
+  // Lift the actual strip window (including any outtake stamp) over the
+  // loupe. The journey on the puppet remains visible beside the print.
+  function enlarge(f: Film, q: Places) {
+    if (f.enlarged === undefined) return;
+    const photo = frame(f.enlarged);
+    if (!photo) return;
+    const age = f.zoomAge;
+    const lift = ease(age / 0.36);
+    const at = between(q.film[f.enlarged], q.glass, lift);
+    // Open the letterbox into the original square as it leaves the strip.
+    const crop = ((photo.width - photo.height) / 2) * lift;
+    const source = photo.width - 2 * crop;
+    const end = Math.min(2.72 * q.radius, 1.7 * (innerWidth - q.glass.x), 1.58 * q.glass.y);
+    const h = ((0.84 * q.radius * photo.height) / photo.width) * (1 - lift) + end * lift,
+      w = (h * source) / photo.height;
+    ink.save();
+    ink.globalAlpha = 1 - ease((age - 1.89) / 0.34);
+    ink.translate(at.x, at.y);
+    ink.rotate(-0.045 * lift);
+    const edge = w * 0.021;
+    ink.shadowColor = '#150a06d9';
+    ink.shadowBlur = w * 0.054;
+    ink.shadowOffsetY = w * 0.032;
+    ink.fillStyle = '#ffedc1';
+    ink.fillRect(-w / 2 - edge, -h / 2 - edge, w + 2 * edge, h + 2 * edge);
+    ink.shadowColor = 'transparent';
+    ink.drawImage(photo, crop, 0, source, photo.height, -w / 2, -h / 2, w, h);
+    ink.restore();
+  }
   function strip(f: Film, q: Places, u: number) {
     let slot: number | undefined;
     if (f.filming) slot = f.slot;
@@ -369,6 +398,7 @@ export function effects(root: HTMLElement) {
     const focus = f.wobble('focus', 1.05);
     if (focus > 0.03) ring(q.glass, q.radius * (0.97 + 0.055 * focus), 'rgba(255,231,149,' + focus + ')', 4 * u);
     names(f, q);
+    enlarge(f, q);
     if (!h.pin) gesture(f, q, u);
   }
   return { draw, clear };

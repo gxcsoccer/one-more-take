@@ -1,5 +1,6 @@
 import { count, counts, inside, openBook } from '../../kit/save';
 import type { Film } from './film';
+import type { Mark } from './insert';
 import { briefs, organs, type Pins } from './briefs';
 import type { Print } from './photo';
 
@@ -11,6 +12,7 @@ export interface Save {
   reel: (typeof reels)[number];
   wave: Film['wave'];
   bites: number;
+  start?: Mark;
   takes: number;
   pins: Pins;
   tilted?: Pins;
@@ -68,6 +70,14 @@ function validPrint(p: Print, i: number) {
   const gold = p.brief === 'gold';
   return p.hit === (gold ? p.part === 'small' && p.grains > 0 : p.part === 'large' && p.grains === 5);
 }
+function validStart(m: Mark) {
+  if (!m || !count(m.chews) || m.chews > 6) return false;
+  if (m.part === 'mouth') return true;
+  if (m.chews < 4) return false;
+  if (m.part === 'gullet') return inside(m.down, 0, 1);
+  if (m.part === 'stomach') return inside(m.flow, 0, 4 * Math.PI);
+  return m.part === 'small' && count(m.grains) && m.grains <= m.chews + 1;
+}
 export function decode(raw: unknown): Save | null {
   const s = raw as Save;
   if (!s?.stats || !reels.includes(s.reel) || ![1, 2, 3].includes(s.wave) || !count(s.run) || !s.run) return null;
@@ -89,6 +99,11 @@ export function decode(raw: unknown): Save | null {
   if (
     s.pendingPlan !== undefined &&
     (s.reel !== 'plan' || !s.takes || !isPins(s.pendingPlan) || !complete(s.pendingPlan))
+  )
+    return null;
+  if (
+    s.start !== undefined &&
+    (s.wave !== 1 || !s.bites || (s.reel !== 'ready' && s.reel !== 'page') || !validStart(s.start))
   )
     return null;
   if (s.crossed !== undefined && (!count(s.crossed) || s.crossed < 1 || s.crossed > s.chews + 1)) return null;
@@ -141,6 +156,8 @@ export function save(s: Save, f: Film, prints: Print[]) {
     s.pair = [s.prints[0].image, s.prints[1].image];
   }
   s.wave = f.wave;
+  if (f.wave === 1 && s.bites && f.start) s.start = f.start;
+  else delete s.start;
   if (f.first) s.first = { ...f.first };
   else delete s.first;
   s.pins = { ...f.pins };
@@ -170,6 +187,7 @@ export function save(s: Save, f: Film, prints: Print[]) {
 }
 export function restore(s: Save, f: Film) {
   f.wave = s.wave;
+  f.start = s.start;
   f.first = s.first && { ...s.first };
   f.pins = { ...s.pins };
   f.tilted = { ...s.tilted };
@@ -185,7 +203,7 @@ export function restore(s: Save, f: Film) {
   } else if (s.reel === 'page' && f.lastPrint?.part === 'small') {
     // Keep the spare at the same organ as the missed gold frame.
     f.rewindGold(s.chews);
-  }
+  } else if (s.reel === 'ready' && s.start) f.rewindStart();
   if (s.reel !== 'toy') f.touch();
   f.enter(s.reel === 'ready' && s.bites ? 'rolling' : s.reel);
 }

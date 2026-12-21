@@ -31,7 +31,7 @@ function frame(stage: Stage, set: SetProps, outtake = false) {
     const box = canvas.getBoundingClientRect();
     const scale = canvas.width / box.width;
     // The press photographer's little outtake is a separate wide crop of
-    // the actual wind and flying hat. Never overwrite the exposure.
+    // the actual gust. Never overwrite the exposure.
     const half = r * 1.038;
     const left = outtake ? hat.x - 0.5 * r : mid.x - half;
     const top = outtake ? Math.min(hat.y, eye.y) - 0.42 * r : mid.y - half;
@@ -345,7 +345,7 @@ export function darkroom(
     if (!sample) return;
     const item = { part, image: sample.image };
     const f = get();
-    f.duck = f.time;
+    f.tap('cap');
     f.sound('quack');
     if (preview) showNote(item, true);
     else pin(item);

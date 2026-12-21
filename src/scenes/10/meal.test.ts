@@ -87,6 +87,22 @@ describe('The biscuit on a string', () => {
     wait(m, 1.2);
     expect(m.part).toBe('stomach');
   });
+  it('one stomach tap rocks the food part way and waiting cannot finish stirring', () => {
+    const m = new Meal();
+    through(m, 'stomach');
+    m.slosh();
+    const amount = m.stomach.progress;
+    expect(amount).toBeGreaterThan(0.08);
+    expect(amount).toBeLessThan(0.25);
+    expect(m.lean).toBeGreaterThan(0);
+    wait(m, 5);
+    expect(m.stomach.progress).toBe(amount);
+    for (let i = 0; i < 10; i++) m.slosh();
+    expect(m.stomach.smooth).toBe(true);
+    wait(m, 3);
+    expect(m.part).toBe('stomach');
+    expect(m.pour()).toBe(true);
+  });
   it('only movement churns, only the thin intestine admits the gold and the closing press releases the residue', () => {
     const m = new Meal();
     through(m, 'stomach');

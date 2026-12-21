@@ -247,6 +247,57 @@ describe('The working inserts and the two negatives', () => {
     expect(f.first).toEqual({ gold: 'small', water: 'gullet' });
     expect(done(s)).toBe(2);
   });
+  it('resumes a started take from the clap and retakes there even after an outtake and reload', () => {
+    for (const part of ['mouth', 'gullet', 'stomach', 'small'] as const) {
+      const s = fresh(58);
+      let f = new Film();
+      f.enter('ready');
+      const m = closeUp(part, undefined, 5);
+      f.food = m;
+      if (part === 'mouth') m.chew();
+      if (part === 'gullet') m.squeeze(false, 0.35);
+      if (part === 'stomach') m.slosh();
+      for (let i = 0; i < 1 / dt; i++) m.step();
+      const before = [m.part, m.eaten, m.stomach.progress, m.small?.count];
+      const check = () => {
+        expect([f.need, f.food.eaten, f.food.stomach.progress, f.food.small?.count]).toEqual(before);
+        expect(f.food.down).toBeCloseTo(m.down);
+        expect([f.mode, f.lens, f.exposures]).toEqual(['rolling', part, 0]);
+      };
+      f.action();
+      s.bites++;
+      check();
+      f = resume(s, f);
+      check();
+      f.rewindGold(5);
+      const miss = expose(f);
+      f = resume(s, f, [miss]);
+      f.dismiss();
+      check();
+      f = resume(s, f);
+      check();
+    }
+  });
+  it('keeps the proof that was visible at the clap without printing it or spending a frame', () => {
+    const s = fresh(59);
+    let f = new Film();
+    f.enter('ready');
+    f.food = firstGrains(5, 2);
+    f.action();
+    s.bites++;
+    f = resume(s, f);
+    expect([f.need, f.food.small.count, f.shutterLit, f.exposures, done(s)]).toEqual(['small', 2, true, 0, 0]);
+    expect(expose(f)).toMatchObject({ hit: true, number: 1, grains: 2 });
+    for (const start of [
+      { part: 'large', chews: 4 },
+      { part: 'gullet', chews: 3, down: 0.4 },
+      { part: 'gullet', chews: 5, down: -1 },
+      { part: 'stomach', chews: 5, flow: Infinity },
+      { part: 'small', chews: 5, grains: 7 },
+      { part: 'mouth', chews: 7 },
+    ])
+      expect(decode({ ...s, start })).toBeNull();
+  });
   it('restores exploration, a raised slate, a first clap and a spent frame without extra shots', () => {
     const s = fresh(35);
     let f = resume(s, new Film());

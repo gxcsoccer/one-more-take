@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { guidanceClock } from '../../kit/guidance';
 import { Film } from './film';
+import { closeUp } from './insert';
 import { organs } from './meal';
 
 function advance(f: Film, s: number, held = false, hz = 60) {
@@ -72,7 +73,107 @@ describe('Two briefs, two plates and one bite', () => {
     advance(f, 25);
     expect(f.mode).toBe('rolling');
     expect(f.exposures).toBe(0);
-    expect(f.food.eaten).toBe(0);
+    expect(f.food.eaten).toBe(1);
+    expect(f.newBite).toBe(1);
+  });
+  it('keeps an unfinished chew and follows the swallow across the clap', () => {
+    const f = new Film();
+    f.enter('ready');
+    const meal = f.food;
+    meal.chew();
+    advance(f, 0.05);
+    f.action();
+    advance(f, 0.34);
+    expect(f.food).toBe(meal);
+    expect(meal.eaten).toBe(1);
+    const g = new Film();
+    g.enter('ready');
+    for (let i = 0; i < 4; i++) {
+      g.food.chew();
+      advance(g, 0.36);
+    }
+    g.food.swallow();
+    g.food.squeeze(false, 1);
+    advance(g, 0.41);
+    g.action();
+    expect(g.lens).toBe('gullet');
+    advance(g, 6);
+    expect([g.need, g.food.eaten, g.exposures]).toEqual(['stomach', 4, 0]);
+  });
+  it('keeps the same stirring, pouring and proof when filming begins', () => {
+    for (const stage of ['stir', 'pour', 'cross', 'proof'] as const) {
+      const f = new Film();
+      const m = closeUp(stage === 'stir' || stage === 'pour' ? 'stomach' : 'small', undefined, 5);
+      f.food = m;
+      f.enter('ready');
+      if (stage === 'stir') m.slosh();
+      else if (stage === 'pour') {
+        for (let i = 0; i < 6; i++) m.rock(1.5, 0);
+        m.pour();
+      } else m.brush(2);
+      advance(f, stage === 'proof' ? 5 : 0.56);
+      const before = [m.time, m.stomach.progress, m.small?.count, m.pressing];
+      f.choose('mouth');
+      f.action();
+      expect(f.food).toBe(m);
+      expect(f.lens).toBe(m.part);
+      expect([m.time, m.stomach.progress, m.small?.count, m.pressing]).toEqual(before);
+      expect(f.exposures).toBe(0);
+      expect(f.shutterLit).toBe(stage === 'proof');
+      advance(f, 6);
+      if (stage === 'pour') expect(f.need).toBe('small');
+      if (stage === 'cross') expect(f.shutterLit).toBe(true);
+    }
+  });
+  it('reopens the last gold close-up if rehearsal has moved on, without granting a photograph', () => {
+    for (const stage of ['moving', 'large', 'ended']) {
+      const f = new Film();
+      f.enter('ready');
+      f.food = closeUp('small', undefined, 6);
+      f.food.brush(1);
+      advance(f, 4);
+      f.food.continue();
+      if (stage !== 'moving') advance(f, 12);
+      if (stage === 'ended') {
+        f.food.brush(5);
+        advance(f, 9);
+        f.food.wrap();
+        advance(f, 9);
+        expect(f.food.ended).toBe(true);
+      }
+      f.action();
+      expect([f.wave, f.need, f.food.eaten, f.exposures, f.shutterLit]).toEqual([1, 'small', 6, 0, true]);
+      expect(f.expose()).toMatchObject({ brief: 'gold', hit: true, number: 1 });
+    }
+  });
+  it('shakes and points on an early press, and lifts the cap only for a counted shot', () => {
+    const f = new Film();
+    f.toy('cap');
+    f.toy('camera');
+    f.toyFlash();
+    advance(f, 0.52);
+    expect(f.hat).toBe(0);
+    f.enter('ready');
+    f.action();
+    f.expose();
+    advance(f, 0.36);
+    expect(f.shakeHead).toBeLessThan(-0.5);
+    expect(f.directing).toBe(true);
+    expect(f.hat).toBe(0);
+    advance(f, 0.23);
+    expect(f.shakeHead).toBeGreaterThan(0.3);
+    f.pointOut(false);
+    advance(f, 0.36);
+    expect(f.shakeHead).toBe(0);
+    expect(f.exposures).toBe(0);
+    snack(f);
+    f.food.brush(1);
+    advance(f, 4);
+    f.expose();
+    f.develop();
+    advance(f, 1.49);
+    expect(f.hat).toBeGreaterThan(0.8);
+    expect(f.shakeHead).toBe(0);
   });
   it('keeps the cue after six seconds without progress despite taps and a long hold', () => {
     const f = roll();
@@ -191,19 +292,22 @@ describe('Two briefs, two plates and one bite', () => {
       expect(f.time).toBe(clock);
       f.develop();
       advance(f, 0.82, true);
-      // The rising air is still in the throat. Only the following
-      // gust at the lips can lift the cap.
+      // A missed shot can still make a gust. The hat stays on.
       expect(f.wind).toBeCloseTo(0, 8);
       expect(f.hat).toBe(0);
       advance(f, 3.45, true);
       expect(f.wind > 0.7).toBe(n === 0);
-      expect(f.hat > 0.7).toBe(n === 0);
+      expect(f.hat).toBe(0);
       advance(f, 5, true);
       expect(f.mode).toBe('flash');
       advance(f, 24);
       expect(f.mode).toBe('flash');
       f.openPrint();
       advance(f, 0.1);
+      expect(f.enlarged).toBe(0);
+      expect(f.mode).toBe('flash');
+      advance(f, 1.2);
+      expect(f.enlarged).toBeUndefined();
       expect(f.mode).toBe('page');
       f.dismiss();
       expect(f.exposures).toBe(0);
@@ -284,8 +388,11 @@ describe('Two briefs, two plates and one bite', () => {
     expect(f.won).toBe(true);
     expect(f.food.ended).toBe(true);
     expect(f.mode).toBe('flash');
-    f.openPrint();
-    advance(f, 0.12);
+    f.openPrint(0);
+    advance(f, 0.52);
+    expect(f.enlarged).toBe(0);
+    expect(f.mode).toBe('flash');
+    advance(f, 0.8);
     f.dismiss();
     expect(f.mode).toBe('plan');
     expect(f.action()).toBe(false);
@@ -355,8 +462,9 @@ describe('Two briefs, two plates and one bite', () => {
         expect(f.time - previous).toBeGreaterThan(2.5);
         advance(f, 15);
         expect(f.mode).toBe('flash');
-        f.openPrint();
-        advance(f, 0.1);
+        f.openPrint(1);
+        expect(f.enlarged).toBe(1);
+        advance(f, 1.3);
         const expected = gold === 'small' && water === 'large';
         expect([f.mode, f.exposures, f.won], gold + ' / ' + water).toEqual(['page', 2, expected]);
         expect(f.tilted.gold).toBe(gold === 'small' ? undefined : gold);

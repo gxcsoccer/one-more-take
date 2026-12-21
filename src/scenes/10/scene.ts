@@ -41,7 +41,7 @@ let album: Album;
 let current = '';
 let insert: ReturnType<typeof interviewSet> | undefined;
 let quiz: ReturnType<typeof pressRound> | undefined;
-const overlay = effects($('hud'));
+const overlay = effects($('hud'), set.camera.frame);
 const hud = playHud([1, 2, 3], 3, pause, () => start());
 const room = darkroom(stage, set, () => film, {
   cover(open) {
@@ -230,9 +230,7 @@ function label() {
       : film.wave === 3
         ? 'plan'
         : film.bench
-          ? film.mode === 'toy'
-            ? 'name'
-            : 'practice'
+          ? 'practice'
           : film.wave === 2
             ? 'secondTitle'
             : 'assign';
@@ -247,7 +245,7 @@ function label() {
     );
   const playing = film.mode !== 'press' && film.mode !== 'wrap';
   hud.update(playing, paused, film.wave - 1, done(s), playing ? t('cookie.' + key) : '');
-  set.camera.slate.paint(film.slate ? t('cookie.take') : '');
+  set.camera.slate.paint(film.slate ? t('cookie.take') : film.mode === 'toy' ? t('cookie.drill') : '');
 }
 function translate() {
   set.camera.duck.label();
@@ -305,7 +303,7 @@ plate.className = 'cookie-caption';
 $('hud').appendChild(plate);
 function updatePlate(q: ReturnType<typeof set.points>) {
   const f = film;
-  plate.hidden = room.open || (f.lens !== f.need && f.grab != null);
+  plate.hidden = room.open || f.enlarged !== undefined || (f.lens !== f.need && f.grab != null);
   const label = t('cookie.' + f.lens);
   if (label !== plate.textContent) plate.textContent = label;
   plate.style.left = q.glass.x + 'px';
@@ -420,6 +418,7 @@ Object.assign(window, {
         mode: intro ? 'intro' : film.mode,
         waitingPrint: film.waitingPrint,
         printReady: film.printReady,
+        enlarged: film.enlarged,
         slot: film.slot,
         wanted: film.wanted,
         shutterLit: film.shutterLit,
@@ -480,6 +479,7 @@ Object.assign(window, {
         photo: film.shot?.hit,
         grabbing: !!film.grab,
         cap: film.hat,
+        shake: film.shakeHead,
       };
     },
   },

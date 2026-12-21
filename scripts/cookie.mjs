@@ -51,6 +51,10 @@ export async function cookie({ page, root, shot, omt, drag }) {
     const slot = await omt('o.stage.shot.slot');
     assert.equal(await page.locator('.cookie-cover').count(), 0);
     await tap('film[' + slot + ']');
+    assert.equal(await omt('o.stage.enlarged'), slot);
+    await after(0.44);
+    assert.equal(await omt('o.stage.mode'), 'flash');
+    assert.equal(await omt('o.stage.enlarged'), slot);
     await mode('page');
     await page.locator('.cookie-cover').waitFor();
   };
@@ -81,14 +85,16 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await page.locator('.slate-card[data-scene=cookie]').tap();
   await ready();
   await mode('toy');
+  const rehearsal = await page.locator('#caption').textContent();
+  assert.match(rehearsal, /Camera rehearsal|试拍/);
   const grips = await omt('o.grips');
   const u = grips.radius / 160;
   const organ = (i, x = 0, y = 0) => ({ x: grips.organs[i].x + x * u, y: grips.organs[i].y + y * u });
   const glass = (x = 0, y = 0) => ({ x: grips.glass.x + x * u, y: grips.glass.y + y * u });
   const reachSmall = async () => {
     await touch(organ(0));
-    assert.equal(await omt('o.pose.chews'), 0);
-    for (let i = 1; i <= 4; i++) {
+    assert.equal(await omt('o.pose.chews'), 1);
+    for (let i = 2; i <= 4; i++) {
       await touch(glass());
       await wait((n) => window.__omt.pose.chews >= n, i);
       await after(0.26);
@@ -102,7 +108,7 @@ export async function cookie({ page, root, shot, omt, drag }) {
     await part('stomach');
     await after(0.84);
     await touch(glass());
-    assert.equal(await omt('o.pose.mixed'), 0);
+    assert(await omt('o.pose.mixed > 0 && o.pose.mixed < 1'));
     for (let i = 0; i < 10 && !(await omt('o.stage.smooth')); i++) {
       const d = i % 2 ? 1 : -1;
       await drag(glass(d * 76, -15), glass(-d * 76, 15), 3);
@@ -158,7 +164,13 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await closeNote();
   await page.locator('.cookie-pin').tap();
   await closeNote();
+  await touch(organ(0));
+  await touch(glass());
+  await wait(() => window.__omt.pose.chews === 1);
+  assert.equal(await page.locator('#caption').textContent(), rehearsal);
   await clapper();
+  assert.equal(await omt('o.pose.chews'), 1);
+  assert.notEqual(await page.locator('#caption').textContent(), rehearsal);
   await tap('film[1]');
   assert.equal(await omt('o.stage.slot'), 1);
   assert(await omt('o.stage.sampleVisible'));
@@ -170,6 +182,7 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await mode('flash');
   assert(await omt('o.stage.waste'));
   await after(4.16);
+  assert.equal(await omt('o.pose.cap'), 0);
   await picture('cookie-burp');
   await print();
   assert.equal(await omt('o.stage.shot.slot'), 1);

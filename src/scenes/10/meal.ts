@@ -130,7 +130,8 @@ export class Meal {
   slosh() {
     if (this.part !== 'stomach' || this.pourAt >= 0) return;
     this.squeezeAt = this.time;
-    this.sound('juice');
+    if (!this.stomach.smooth) this.rock(0.84, 0);
+    else this.sound('juice');
   }
   pour() {
     if (this.part !== 'stomach' || !this.stomach.smooth || this.pourAt >= 0) return false;
@@ -271,7 +272,7 @@ export class Meal {
     }
   }
   // The bag rocks either way. Each displacement rolls the mixture
-  // around the wall. A stationary tap never grinds food in the stomach.
+  // around the wall. A tap rocks it once, dragging controls the distance.
   rock(dx: number, dy: number) {
     const p = this.stomach;
     if (this.part !== 'stomach' || p.smooth) return;

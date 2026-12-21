@@ -2,7 +2,7 @@ import type { guidanceClock } from '../../kit/guidance';
 import { clamp, dt, ease, type Point } from '../../sim/body';
 import { Meal, pulse, type Part, type Play, type Beat } from './meal';
 import { Show } from './story';
-import { closeUp } from './insert';
+import { closeUp, fromMark, mark, type Mark } from './insert';
 import { briefs, type Brief, type Pins } from './briefs';
 export { briefs, type Brief, type Pins } from './briefs';
 
@@ -65,9 +65,15 @@ export class Film {
   get shutterLit() {
     return this.filming && this.onTarget && (this.wave === 1 ? this.food.proof : this.food.waterProof);
   }
-  pointOut() {
+  private refused = false;
+  get shakeHead() {
+    const age = this.pointAge;
+    if (!this.refused || age >= 1.62) return 0;
+    return pulse(age / 1.62) * (Math.sin(age * 13.4) - 0.35);
+  }
+  pointOut(refused = true) {
     this.pointedAt = this.watched;
-    this.duck = this.time;
+    this.refused = refused;
     this.tap('paper');
     this.sound('quack');
     if (this.need === this.wanted && this.lens !== this.need) this.choose(this.need, false);
@@ -112,6 +118,7 @@ export class Film {
   }
   accumulator = 0;
   food: Meal;
+  start?: Mark;
   lens: Part = 'mouth';
   wave: 1 | 2 | 3 = 1;
   seen = new Set<Part>();
@@ -119,7 +126,11 @@ export class Film {
   pins: Pins = {};
   tilted: Pins = {};
   slot: 0 | 1 = 0;
-  private askedForPrint = false;
+  private openedAt = -10;
+  enlarged?: number;
+  get zoomAge() {
+    return this.time - this.openedAt;
+  }
   selected?: Brief;
   moving?: { brief: Brief; at: Point };
   show?: Show;
@@ -139,7 +150,7 @@ export class Film {
   press = false;
   snap = -10;
   burst = -10;
-  duck = -10;
+  private cheer = -10;
   lastNeed = -10;
   grab?: Point;
   constructor(
@@ -192,11 +203,7 @@ export class Film {
     return this.food.hiccup;
   }
   get hat() {
-    return Math.max(
-      pulse((this.time - this.duck) / 1.14) * 0.42,
-      pulse((this.time - this.burst - 0.16) / 3.16),
-      this.food.ended ? pulse((this.food.since - 0.51) / 1.85) * 0.74 : 0
-    );
+    return pulse((this.time - this.cheer) / 1.82) * 0.92;
   }
   get wind() {
     return Math.max(pulse((this.time - this.burst) / 2.88), this.hiccup * 0.51);
@@ -224,7 +231,7 @@ export class Film {
     return this.mode === 'flash' && this.firstPhoto ? this.age : 0;
   }
   get waitingPrint() {
-    return this.mode === 'flash' && !this.askedForPrint;
+    return this.mode === 'flash' && this.enlarged === undefined;
   }
   get printReady() {
     if (this.mode !== 'flash') return false;
@@ -237,9 +244,11 @@ export class Film {
     if (this.wave === 2 && this.won) return this.food.ended && this.food.since >= 1.94;
     return this.age >= 0.88;
   }
-  openPrint() {
-    if (!this.waitingPrint) return;
-    this.askedForPrint = true;
+  openPrint(slot?: number) {
+    if (!this.waitingPrint || !this.shot) return;
+    const print = this.roll.find((p) => (p.slot ?? p.number - 1) === slot) ?? this.shot;
+    this.enlarged = print.slot ?? print.number - 1;
+    this.openedAt = this.time;
     this.tap('film');
     this.sound('paper');
   }
@@ -271,6 +280,7 @@ export class Film {
       this.raisedAt = this.watched;
       this.raisedOn = this.actionId;
     }
+    this.enlarged = undefined;
     this.mode = mode;
     this.age = 0;
     // Offering the slate need not interrupt someone trying the puppet.
@@ -297,14 +307,19 @@ export class Film {
     this.choose('mouth', false);
   }
   clear() {
+    this.cheer = -10;
     this.roll = [];
     this.slot = 0;
-    this.askedForPrint = false;
     this.shot = undefined;
     this.pending = undefined;
     this.waste = false;
     this.show = undefined;
     this.frozen = false;
+  }
+  rewindStart() {
+    if (!this.start || !this.start.chews) return this.fresh(true);
+    this.food = fromMark(this.start, this.sound);
+    this.choose(this.food.part, false);
   }
   action() {
     if (!this.slate) return false;
@@ -327,7 +342,13 @@ export class Film {
       this.tilted = {};
       this.enter('auto');
     } else {
-      this.fresh(true);
+      const m = this.food;
+      this.start = mark(m);
+      if (m.part === 'large' || (m.part === 'small' && m.inTransit)) this.rewindStart();
+      else {
+        if (m.mouth.lastBite < 0) this.turn = this.time;
+        this.choose(m.swallowingNow ? 'gullet' : m.part, false);
+      }
       this.wave = 1;
       this.enter('rolling');
     }
@@ -364,7 +385,8 @@ export class Film {
     }
     const next = this.won || this.wave === 3;
     this.clear();
-    this.fresh(!next);
+    if (next) this.fresh();
+    else this.rewindStart();
     this.wave = next ? 3 : 1;
     this.selected = next && !this.complete ? 'gold' : undefined;
     this.enter(next ? 'plan' : 'rolling');
@@ -390,7 +412,6 @@ export class Film {
   toyFlash() {
     this.snap = this.time;
     this.sound('click');
-    this.duck = this.time;
   }
   expose() {
     if ((!this.filming && !this.pending) || this.frozen || this.exposures >= 2) return;
@@ -429,11 +450,11 @@ export class Film {
   }
   private finishShot() {
     const good = this.firstPhoto || this.won;
-    this.askedForPrint = false;
     if (this.wave === 3) for (const shot of this.roll) if (!shot.hit) this.tilted[shot.brief] = shot.part;
     this.waste = !good && !this.burped;
     if (this.waste) this.burped = true;
     this.enter('flash');
+    if (!good && this.wave !== 3) this.pointOut();
   }
   reject(at: Point, why: Fault, beat: Beat = 'knock') {
     this.fault = { at, why, time: this.time, cause: this.food.part };
@@ -445,7 +466,6 @@ export class Film {
   toy(name: Motif) {
     this.tap(name);
     if (name === 'cap' || name === 'camera') {
-      this.duck = this.time;
       this.sound('quack');
     } else this.sound(name === 'clapper' ? 'slate' : name === 'arm' ? 'wind' : 'knock');
   }
@@ -461,12 +481,12 @@ export class Film {
           this.sound('burp');
         } else if (this.won || this.firstPhoto) {
           this.sound('chime');
-          this.duck = this.time;
+          this.cheer = this.time;
         } else this.sound('wind');
       }
       // The child still decides when to carry the undigested food on.
       if (this.firstPhoto && this.need === 'small') {
-        if (this.askedForPrint && this.printReady && this.food.readyToPass) this.food.continue();
+        if (!this.waitingPrint && this.printReady && this.food.readyToPass) this.food.continue();
         this.food.step();
         if (this.food.part === 'small') return;
         this.choose('large', false);
@@ -475,7 +495,7 @@ export class Film {
         if (this.food.readyToWrap) this.food.wrap();
         this.food.step();
       }
-      if (this.askedForPrint && this.printReady && !held) {
+      if (!this.waitingPrint && this.printReady && this.zoomAge >= 1.2 && !held) {
         this.sound('print');
         this.enter('page');
       }
@@ -487,7 +507,6 @@ export class Film {
     }
     if (!this.play || this.borrowed) return;
     if (this.mode === 'toy' && this.watched >= 10 && this.seen.size >= 3 && !held) {
-      this.duck = this.time;
       this.sound('bell');
       this.enter('ready');
     }

@@ -157,7 +157,7 @@ export class Hands {
       return;
     }
     if (kind === 'paper' && f.sampleVisible) {
-      f.pointOut();
+      f.pointOut(false);
       return;
     }
     if (kind === 'shutter') {
@@ -347,7 +347,8 @@ export class Hands {
     const at = h.at;
     f.touch();
     if (f.waitingPrint) {
-      if (h.kind === 'film' && find(f, at, q) === 'film') f.openPrint();
+      if (h.kind === 'film' && find(f, at, q) === 'film')
+        f.openPrint(distance(at, q.film[0]) <= distance(at, q.film[1]) ? 0 : 1);
       return;
     }
     if (h.pinning) {
