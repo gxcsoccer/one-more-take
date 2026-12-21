@@ -1,3 +1,4 @@
+import { Solids } from '../../sim/elements/solids';
 import { Air } from '../../sim/elements/air';
 import { Balance } from '../../sim/elements/balance';
 import { Pour } from '../../sim/elements/pour';
@@ -30,6 +31,20 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
     c.quadraticCurveTo(0, 19, -14, 0);
     c.stroke();
     dot(c, n === max ? '#a4ffe0' : '#ffe398', 0, 0, 5);
+  } else if (i === 1 && p instanceof Solids) {
+    art.draw(c, 'tile', 0, 0, 0.155);
+    c.lineWidth = 2;
+    c.lineCap = 'round';
+    c.strokeStyle = '#ffdf81';
+    for (const sign of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(sign * 11, -8);
+      c.lineTo(sign * 11, 8);
+      c.moveTo(sign * 15, -4);
+      c.lineTo(sign * 11, 0);
+      c.lineTo(sign * 15, 4);
+      c.stroke();
+    }
   } else if (id === 'target-band') {
     arc(c, 0, 0, 10, '#ffe994', 2);
     arc(c, 0, 0, 6, '#ffe994', 1.6);

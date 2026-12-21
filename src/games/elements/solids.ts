@@ -126,6 +126,53 @@ export function shapes(c: Brush, art: Art, p: Solids) {
     c.translate(q.x, q.y);
     c.rotate(p.angle(i));
     draw(c, blocks[i].id, 0, 0, p.scale, p.scale, mismatch ? 0.64 : 1);
+    const spring = p.gauge(i);
+    if (spring > 0.01 || (p.fall(i) === 1 && !p.tried.has(i))) {
+      // The jaws stop at the two fixed faces. Only the spring compresses.
+      const half = p.width(i) * 0.5;
+      c.save();
+      c.globalAlpha *= Math.max(0.58, spring);
+      for (const sign of [-1, 1]) {
+        c.save();
+        c.scale(sign, 1);
+        c.translate(half + 4, 0);
+        c.strokeStyle = '#123347';
+        c.lineCap = c.lineJoin = 'round';
+        c.beginPath();
+        c.moveTo(0, -20);
+        c.lineTo(0, 20);
+        const d = 31 - 14 * spring;
+        c.moveTo(0, 0);
+        for (let j = 1; j <= 5; j++) c.lineTo((j * d) / 6, j % 2 === 0 ? 6 : -6);
+        c.lineTo(d, 0);
+        c.moveTo(d, -11);
+        c.lineTo(d, 11);
+        c.lineWidth = 7;
+        c.stroke();
+        c.strokeStyle = spring > 0.05 ? '#adfbd9' : '#ffde87';
+        c.lineWidth = 3;
+        c.stroke();
+        c.restore();
+      }
+      if (spring > 0.05) {
+        const y = -Math.max(...p.pieces[i].map((q) => -q.y)) * p.scale - 12;
+        c.strokeStyle = '#fff5bc';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(-half, y);
+        c.lineTo(half, y);
+        for (const x of [-half, half]) {
+          c.moveTo(x, y - 6);
+          c.lineTo(x, y + 6);
+        }
+        c.stroke();
+        c.font = 'bold 18px system-ui';
+        c.textAlign = 'center';
+        c.fillStyle = '#fff3bb';
+        c.fillText('=', 0, y - 3);
+      }
+      c.restore();
+    }
     c.restore();
     if (j >= 0) {
       const slot = slots[j].at;

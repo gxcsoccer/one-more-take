@@ -18,6 +18,16 @@ export class Solids extends Lab<SolidsLevel> {
   readonly where = [-1, -1, -1];
   readonly masses: number[];
   readonly pressedAt = [-Infinity, -Infinity, -Infinity];
+  private checkedAt = [-Infinity, -Infinity, -Infinity];
+  gauge(i: number) {
+    const touch = this.grip?.part === i && !this.grip.lifted;
+    const t = this.age - this.checkedAt[i];
+    return touch ? 1 : 1 - smooth((t - 0.42) / 0.47);
+  }
+  width(i: number) {
+    const x = this.pieces[i].map((q) => q.x);
+    return (Math.max(...x) - Math.min(...x)) * this.scale;
+  }
   private pouredAt = -Infinity;
   outlet = -1;
   get phase() {
@@ -88,7 +98,9 @@ export class Solids extends Lab<SolidsLevel> {
   }
   get hover() {
     const g = this.grip;
-    return !g || !g.lifted ? -1 : this.level.slots.findIndex((s) => near(s.at, g.point, 100));
+    return !g || !g.lifted || (typeof g.part === 'number' && this.where[g.part] >= 0)
+      ? -1
+      : this.level.slots.findIndex((s) => near(s.at, g.point, 100));
   }
   match(i: number, j: number) {
     return j >= 0 && fits(this.pieces[i], this.holes[j]);
@@ -101,10 +113,14 @@ export class Solids extends Lab<SolidsLevel> {
   }
   protected press(g: Grip) {
     this.started = true;
-    if (typeof g.part === 'number' && !this.tried.has(g.part)) this.pressedAt[g.part] = this.age;
+    if (typeof g.part === 'number' && this.where[g.part] < 0 && !this.tried.has(g.part))
+      this.pressedAt[g.part] = this.age;
   }
   pick(q: Point): Handle | undefined {
     if (!this.flowing && near(q, this.water, 64)) return ['water', this.water];
+    for (const [i, j] of this.where.entries()) {
+      if (j >= 0 && this.fall(i) === 1 && near(q, this.position(i), 84)) return [i, this.position(i)];
+    }
     for (const [i, b] of this.level.blocks.entries())
       if (this.where[i] === -1 && (near(q, this.position(i), 89) || near(q, this.pipe(i), 51))) return [i, b.at];
   }
@@ -123,7 +139,13 @@ export class Solids extends Lab<SolidsLevel> {
       this.outlet = j;
       return;
     }
+    if (this.where[i] >= 0) {
+      this.tried.add(i);
+      this.checkedAt[i] = this.age;
+      return;
+    }
     if (!g.lifted || near(g.point, this.pipe(i), 61)) {
+      this.checkedAt[i] = this.age;
       if (!this.clearsPipe(i, this.angle(i))) this.tried.add(i);
       this.pressedAt[i] = Math.max(this.pressedAt[i], this.age - 0.24);
       return;

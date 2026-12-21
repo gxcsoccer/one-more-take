@@ -41,6 +41,28 @@ describe('Rigid shapes', () => {
     water(p, 1);
     expect(p.won?.stars).toEqual([true, true, false]);
   });
+  it('can test a seated block at full size without lifting it off the scale', () => {
+    const p = new Solids(solids, kit.assets);
+    const widths = p.pieces.map((_, i) => p.width(i));
+    for (const [i, b] of solids.blocks.entries()) {
+      p.down(b.at);
+      p.move(solids.slots.find((s) => s.id === b.id)!.at);
+      p.up();
+      for (let t = 0; t < 96; t++) p.step();
+      const at = p.position(i),
+        load = p.load;
+      expect(p.down(at)).toBe(true);
+      for (let t = 0; t < 35; t++) p.step();
+      expect(p.gauge(i)).toBe(1);
+      expect(p.width(i)).toBe(widths[i]);
+      expect(p.position(i)).toEqual(at);
+      expect(p.load).toBe(load);
+      p.up();
+    }
+    expect(p.comparison).toEqual([3, 3]);
+    water(p, 1);
+    expect(p.won?.stars).toEqual([true, true, false]);
+  });
   it('shows the mismatch under the finger indefinitely and does not reward a rejected slot', () => {
     const p = new Solids(solids, kit.assets);
     p.down(solids.blocks[0].at);
