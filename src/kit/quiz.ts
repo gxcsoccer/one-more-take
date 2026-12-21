@@ -13,6 +13,7 @@ export interface Question {
   caption: Text;
   /** The first entry is the key. Shuffle just the display order. */
   options: (Text & { act?: () => Promise<void> | void })[];
+  nudge?: Text;
   why: Text;
 }
 

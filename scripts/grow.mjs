@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import { worldPlay } from '../src/kit/world-play.mjs';
 
-async function grow({ page, width, height, load, record, wait: advance, capture: shot, tap: press, sw, grip }) {
+async function grow({
+  resize,
+  tabs,
+  retry,
+  page,
+  width,
+  height,
+  load,
+  record,
+  wait: advance,
+  capture: shot,
+  tap: press,
+  sw,
+  grip,
+}) {
   const wait = (seconds) => advance(Math.round(seconds * 1000));
   await load();
   await wait(1.1);
@@ -125,9 +139,7 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
       await grip(false);
       // After a result stops scheduling animation frames, a resize or a
       // return from the background must still restore the painted canvas.
-      await page.setViewportSize({ width: 1180, height: 820 });
-      await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
-      await wait(5);
+      await resize(1180, 820, 'pageshow');
       const pixel = await page
         .locator('body>canvas')
         .evaluate((el) => Array.from(el.getContext('2d').getImageData(38, 100, 1, 1).data));
@@ -137,8 +149,7 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
         [568, 320],
         [844, 390],
       ]) {
-        await page.setViewportSize({ width: w, height: h });
-        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await resize(w, h);
         const anchored = await page.locator('body>canvas').evaluate((canvas) => {
           const { a, e, f } = canvas.getContext('2d').getTransform();
           const h = canvas.height / canvas.clientHeight;
@@ -152,9 +163,7 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
         });
         assert(anchored, 'Grow shifted at ' + w + ' × ' + h);
       }
-      await page.setViewportSize({ width, height });
-      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-      await wait(0.25);
+      await resize(width, height);
       await grip(true);
     }
     if (n < 6) await press('.finish button:last-child');
@@ -232,37 +241,11 @@ async function grow({ page, width, height, load, record, wait: advance, capture:
   assert.deepEqual(first.bestRun.stars, [true, true, true]);
   await shot('single-leaf');
   await press('#again');
-  // A decode failure must leave the old world playable. A retry and
-  // a quick change of mind must select only the most recent level.
-  const leaf = '**/leaf-lance-lit.webp';
-  await page.route(leaf, (r) => r.fulfill({ contentType: 'image/webp', body: 'damaged' }), { times: 1 });
-  await press('nav button:nth-child(2)');
-  assert.equal(await page.locator('nav [aria-current]').textContent(), '1');
-  assert.equal(await page.locator('body>canvas').evaluate((c) => c.inert), false);
-  let release;
-  const held = new Promise((resolve) => {
-    release = resolve;
-  });
-  await page.route(
-    leaf,
-    async (r) => {
-      await held;
-      await r.continue();
-    },
-    { times: 1 }
-  );
-  const pending = page.waitForRequest(leaf);
-  await page.locator('nav button:nth-child(2)').click();
-  try {
-    await pending;
-    await press('nav button:nth-child(3)');
-  } finally {
-    release();
-  }
-  await wait(0.3);
-  assert.equal(await page.locator('nav [aria-current]').textContent(), '3');
-  await press('nav button:nth-child(2)');
-  assert.equal(await page.locator('nav [aria-current]').textContent(), '2');
+  await retry('**/leaf-lance-lit.webp', 2, 3);
   assert.equal(await page.locator('nav img').count(), 18);
+  await tabs([
+    [568, 320],
+    [320, 700],
+  ]);
 }
 await worldPlay('grow', grow);

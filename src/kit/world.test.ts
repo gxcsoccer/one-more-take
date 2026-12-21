@@ -105,3 +105,26 @@ describe('plant challenge', () => {
     expect(JSON.parse(store.getItem('omt.world.grow.challenge.v1')).first['grow-P1']).toBe(2);
   });
 });
+
+it('isolates a new version of one world and requires answers before a score', () => {
+  const store = memory('null');
+  worldBook('grow', 6, undefined, store).save(1, 2);
+  worldBook('light', 8, undefined, store).save(1, 3);
+  const old = challengeBook('light', questions, store);
+  for (const q of questions) old.answer(q, 0);
+  const fresh = worldBook('light', 8, undefined, store, 2);
+  expect(fresh.get(1)).toBeUndefined();
+  fresh.save(1, 1);
+  expect(worldBook('light', 8, undefined, store, 2).get(1)?.best).toBe(1);
+  expect(worldBook('light', 8, undefined, store).get(1)?.best).toBe(3);
+  expect(worldBook('grow', 6, undefined, store).get(1)?.best).toBe(2);
+  expect(challengeBook('light', questions, store, 2).index).toBe(0);
+  store.setItem('omt.world.light.challenge.v2', JSON.stringify({ solved: questions.map((q) => q.id) }));
+  const next = challengeBook('light', questions, store, 2);
+  expect(next.index).toBe(0);
+  next.answer(questions[0], 1);
+  next.answer(questions[0], 0);
+  expect(challengeBook('light', questions, store, 2).index).toBe(1);
+  expect(challengeBook('light', questions, store, 2).score).toBe(0);
+  expect(challengeBook('light', questions, store).score).toBe(questions.length);
+});
