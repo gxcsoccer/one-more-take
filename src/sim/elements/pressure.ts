@@ -29,7 +29,8 @@ export class Pressure extends GridLab<PressureLevel> {
   blockedAt = -1;
   latched = false;
   rows = 0;
-  previous = 0;
+  private previous = 0;
+  private strokeAtValve = 0;
   returnAt = -1;
   private mixUntil = -1;
   private rebounding = false;
@@ -66,11 +67,14 @@ export class Pressure extends GridLab<PressureLevel> {
   get total() {
     return this.masses[0] + this.masses[1] + this.masses[2];
   }
+  get compressed() {
+    return this.open ? this.strokeAtValve : this.rows;
+  }
   get bonus() {
-    return this.latched && this.rows === this.level.stroke;
+    return this.latched && this.compressed === this.level.stroke;
   }
   get comparison(): [number, number] {
-    return [this.rows * 10, this.level.stroke * 10];
+    return [this.compressed * 10, this.level.stroke * 10];
   }
   // A row holds 10 ml. Count occupied cells rather than using the
   // original charge: after opening, the neck and second jar count too.
@@ -109,10 +113,6 @@ export class Pressure extends GridLab<PressureLevel> {
     for (const i of [0, 2]) {
       const a = this.handle(i);
       if (rect(p, { x: a.x, y: a.y + 85 }, 149, 260) || rect(p, { x: a.x, y: this.face(i) - 16 }, 235, 81)) {
-        if (i === 0 && (this.open || (this.latched && this.rows === this.level.stroke))) {
-          this.reject(p, 'hatch');
-          return;
-        }
         return [i, a];
       }
     }
@@ -140,14 +140,18 @@ export class Pressure extends GridLab<PressureLevel> {
     this.mixUntil = this.age + 0.42;
   }
   drag(g: Grip) {
-    if (g.part !== 0 || this.open) return;
-    const rows = clamp(
-      this.previous + Math.round((g.point.y - g.from.y) / this.unit),
-      this.latched ? this.previous : 0,
-      this.level.stroke
-    );
+    if (g.part !== 0) return;
+    const rows = clamp(this.previous + Math.round((g.point.y - g.from.y) / this.unit), 0, this.level.stroke);
+    if (this.open && rows !== this.rows) this.distributionAt = -1;
     while (this.rows < rows) if (!this.push()) break;
     while (this.rows > rows) this.rise();
+  }
+  protected cancel(g: Grip) {
+    if (g.part !== 0) return;
+    this.rebounding = false;
+    if (!this.latched || this.open) return;
+    while (this.rows > this.previous) this.rise();
+    while (this.rows < this.previous) if (!this.push()) break;
   }
   drop(g: Grip) {
     if (g.part === 'valve') {
@@ -156,18 +160,28 @@ export class Pressure extends GridLab<PressureLevel> {
         return;
       }
       this.field.fill(port, M.Vacuum);
+      this.strokeAtValve = this.rows;
       this.openedAt = this.age;
+      this.returnAt = this.age + 0.08;
+      this.rebounding = false;
       this.occupied[0] = w * (h - this.rows);
     } else if (g.part === 2) {
       if (g.point.y - g.from.y >= 22) this.observedSites.add(0);
       this.blockedAt = this.age;
     } else if (g.part === 0) {
       if (this.rows > 0) this.tried.add(0);
-      this.rebounding = this.rows >= 2 && this.rows < this.level.lift;
-      if (this.rows >= this.level.lift) {
-        this.latched = true;
-        this.demonstrate();
-      } else if (!g.lifted) this.reject(g.start, 'piston');
+      // An early release lets compressed gas push the piston back.
+      // At the stop a second touch unlatches it for another trial.
+      // Both handles can still be tested as the gas spreads.
+      if (this.open) {
+        this.rebounding = this.rows - this.previous >= 2;
+        return;
+      }
+      const release = this.latched && (!g.lifted || this.rows < this.previous);
+      this.latched = !release && this.rows >= this.level.lift;
+      this.rebounding = !this.latched && this.rows >= 2;
+      if (this.latched) this.demonstrate();
+      else if (!g.lifted && !release) this.reject(g.start, 'piston');
     }
   }
   private spread() {
@@ -195,17 +209,25 @@ export class Pressure extends GridLab<PressureLevel> {
       const target = n < a ? 0 : n >= b ? 2 : 0.75 + (0.5 * (n - a + 0.5)) / (b - a);
       this.tracers[n] += clamp(target - this.tracers[n], -dt * 4.8, dt * 4.8);
     }
-    if (this.open && !this.ready && Math.abs(this.density(0) - this.density(1)) < 0.04)
+    if (
+      this.open &&
+      !this.rows &&
+      !this.ready &&
+      this.gasVolume === (charge * 10) / w &&
+      Math.abs(this.density(0) - this.density(1)) < 0.04
+    )
       this.distributionAt = this.age;
   }
   advance() {
     if (this.won) return true;
-    if (!this.holding && !this.latched && this.rows && this.age >= this.returnAt) {
+    // The travelling load pays out half the piston travel. Do not
+    // freeze it at the peak once the stop releases at the valve.
+    if (this.grip?.part !== 0 && (!this.latched || this.open) && this.rows && this.age >= this.returnAt) {
       this.rise();
       if (!this.rows && this.rebounding) this.observedSites.add(1);
-      this.returnAt = this.age + 3 * dt;
+      this.returnAt = this.age + (this.open ? 5 : 3) * dt;
     }
     if (this.open || this.age < this.mixUntil) this.spread();
-    return this.ready && this.age - this.distributionAt > 0.9;
+    return this.ready && this.age - this.distributionAt > 1.15;
   }
 }

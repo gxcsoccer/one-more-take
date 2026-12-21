@@ -45,11 +45,21 @@ describe('Pressure, compression and a travelling pulley', () => {
     run(p, 0.15);
     expect(p.masses[1]).toBeGreaterThan(0);
     expect(p.ready).toBe(false);
+    expect(p.load.y).toBeGreaterThan(p.highMark);
+    expect(p.load.y).toBeLessThan(squeeze.base);
     expect(p.tracers.some((t) => t > 0 && t < 2)).toBe(true);
     run(p, 3.2);
     expect(p.ready).toBe(true);
+    expect(p.load.y).toBe(squeeze.base);
+    expect(p.rows).toBe(0);
+    expect(p.comparison).toEqual([110, 110]);
+    for (const side of [0, 2]) {
+      const count = p.tracers.filter((n) => Math.abs(n - side) < 0.01).length;
+      expect(count).toBeGreaterThanOrEqual(45);
+      expect(count).toBeLessThanOrEqual(48);
+    }
     expect(p.density(0)).toBeCloseTo(p.density(1), 2);
-    expect([p.ml(0), p.pipeVolume, p.ml(1), p.gasVolume]).toEqual([50, 10, 160, 220]);
+    expect([p.ml(0), p.pipeVolume, p.ml(1), p.gasVolume]).toEqual([160, 10, 160, 330]);
     expect(p.won?.stars).toEqual([true, true, false]);
   });
   it.each([true, false])(
@@ -81,7 +91,7 @@ describe('Pressure, compression and a travelling pulley', () => {
       p.up();
       run(p, 3.1);
       expect(p.tracers).toHaveLength(96);
-      expect(p.gasVolume).toBe(250);
+      expect(p.gasVolume).toBe(330);
       expect(p.won?.stars).toEqual([true, false, true]);
     }
   );
@@ -97,8 +107,39 @@ describe('Pressure, compression and a travelling pulley', () => {
     p.up();
     expect(p.down(p.opening)).toBe(true);
     p.up();
-    run(p, 2.9);
+    run(p, 3.7);
     expect(p.won?.stars).toEqual([true, true, true]);
+  });
+  it('allows both discoveries at the stop and again as the gas fills the second chamber', () => {
+    const p = new Pressure(squeeze);
+    push(p, 0, 212);
+    p.up();
+    expect(p.latched).toBe(true);
+    expect(p.down(p.handle(0))).toBe(true);
+    p.up();
+    run(p, 0.84);
+    expect(p.latched).toBe(false);
+    expect(p.rows).toBe(0);
+    expect(p.observedSites.has(1)).toBe(true);
+    const q = new Pressure(squeeze);
+    push(q, 0, 212);
+    q.up();
+    expect(q.down(q.opening)).toBe(true);
+    q.up();
+    run(q, 1.68);
+    expect(q.rows).toBe(0);
+    expect(q.observedSites.size).toBe(0);
+    push(q, 0, 82);
+    q.up();
+    expect(q.ready).toBe(false);
+    run(q, 0.7);
+    expect(q.observedSites.has(1)).toBe(true);
+    push(q, 2, 90);
+    q.up();
+    run(q, 4.4);
+    expect(q.total).toBeCloseTo(264, 6);
+    expect(q.gasVolume).toBe(330);
+    expect(q.won?.stars).toEqual([true, true, true]);
   });
   it('springs back from partial strokes and interrupted full strokes without losing air', () => {
     const p = new Pressure(squeeze);

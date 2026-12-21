@@ -45,7 +45,7 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
   c.fillStyle = '#ffdda3';
   c.fillRect(p.load.x - 31, p.highMark - 1.5, 62, 3);
   draw(c, 'weight', p.load.x, p.load.y);
-  if (p.latched) glow(c, p.load.x, p.load.y - 48, 87, '255,180,75', 0.37);
+  if (p.latched && !p.open) glow(c, p.load.x, p.load.y - 48, 87, '255,180,75', 0.37);
   for (let i = 0; i < 3; i++) {
     const top = p.face(i),
       x = chambers[i];
@@ -145,6 +145,45 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
     c.fill();
     number(c, x, y + 1, n, wide ? 25 : 21, wide ? '#ffdc8a' : '#d4fafc', ' ml');
   };
+  // The star measures the *decrease* in volume. Put that interval
+  // between the start and stop marks, away from the remaining volume.
+  if (!p.open) {
+    c.save();
+    const mark = p.top + p.level.stroke * p.unit;
+    const x = p.opening.x - 9;
+    const met = p.rows >= p.level.stroke;
+    c.lineCap = c.lineJoin = 'round';
+    c.strokeStyle = '#133448e8';
+    c.lineWidth = 9;
+    c.beginPath();
+    c.moveTo(chambers[0] + 94, p.top);
+    c.lineTo(x, p.top);
+    c.lineTo(x, mark);
+    c.lineTo(chambers[0] + 64, mark);
+    c.moveTo(x - 11, mark - 19);
+    c.lineTo(x, mark);
+    c.lineTo(x + 11, mark - 19);
+    c.stroke();
+    c.strokeStyle = met ? '#92ffd3' : '#ffdd86';
+    c.lineWidth = 3.6;
+    c.stroke();
+    if (p.rows > 0) {
+      c.strokeStyle = '#9cffed';
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(x, p.top);
+      c.lineTo(x, p.face(0));
+      c.stroke();
+    }
+    draw(c, p.bonus ? 'star-full' : 'star-empty', x - 2, mark - 38, 0.74);
+    c.fillStyle = '#183647f7';
+    c.beginPath();
+    c.roundRect(x - 60, p.top - 62, 120, 46, 19);
+    c.fill();
+    number(c, x, p.top - 38, p.level.stroke * 10, 24, '#ffe287', ' ml');
+    if (p.rows > 0 && !met) tag(x, p.top + 78, p.rows * 10);
+    c.restore();
+  }
   tag(chambers[2], base + 42, p.ml(2));
   if (p.open) {
     c.save();
@@ -152,17 +191,21 @@ export function pistons(c: Brush, art: Art, p: Pressure) {
     c.lineJoin = 'round';
     c.strokeStyle = '#fff2bd';
     c.beginPath();
+    c.moveTo(x, y - 39);
+    c.lineTo(x, y - 85);
+    c.stroke();
+    tag(x, y - 96, p.pipeVolume);
+    c.beginPath();
     for (const i of [0, 1]) {
       const x = chambers[i];
       c.moveTo(x, base + 31);
       c.lineTo(x, base + 61);
       c.lineTo(p.opening.x, base + 61);
     }
-    c.stroke();
+    if (p.ready) c.stroke();
     tag(chambers[0], base + 19, p.ml(0));
     tag(chambers[1], base + 19, p.ml(1));
-    tag(p.opening.x, base + 12, p.pipeVolume);
-    tag(p.opening.x, base + 61, p.gasVolume, true);
+    if (p.ready) tag(p.opening.x, base + 67, p.gasVolume, true);
     c.restore();
   } else {
     tag(chambers[0], base + 42, p.gasVolume);
