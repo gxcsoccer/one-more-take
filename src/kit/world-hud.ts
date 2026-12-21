@@ -108,7 +108,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     strip.reset();
     selected = id;
     buttons.hidden = true;
-    document.body.append(replay);
+    document.body.append(home, replay);
     next.setAttribute('aria-label', id === nav.count ? 'Challenge' : 'Next');
     refresh();
   }
@@ -199,6 +199,13 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     const x = left + v.width / v.scale - 138 * k;
     const y = top + v.playBottom / v.scale - 140 * k;
     const rowY = r.detail || list.length || r.margin ? -76 : 0;
+    // Move the play controls before the panel starts fading in. On
+    // short boards its top edge can be inside the Home button's row.
+    const panelTop = (v.playBottom / v.scale + (rowY - 34 - 140) * k) * v.unit;
+    if (replay.parentElement !== buttons) buttons.append(replay, next);
+    if (panelTop < 72) {
+      if (home.parentElement !== buttons) buttons.prepend(home);
+    } else if (home.parentElement === buttons) document.body.insertBefore(home, buttons);
     c.save();
     c.translate(x, y);
     c.scale(k, k);
@@ -233,10 +240,7 @@ export function worldHud(art: Pick<Sprites, 'images' | 'draw'>, nav: Navigation)
     if (!r.margin && !list.length) r.detail?.(c);
     c.restore();
     if (t >= 1.17) {
-      if (buttons.hidden) {
-        buttons.append(replay, next);
-        buttons.hidden = false;
-      }
+      buttons.hidden = false;
       buttons.style.left = ((x * v.scale + v.left) / v.width) * 100 + '%';
       buttons.style.top = (((y + 86 * k) * v.scale + v.top) / v.height) * 100 + '%';
     }

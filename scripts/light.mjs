@@ -112,6 +112,21 @@ await worldPlay(
       await guide(n);
       await shot(n + '-start');
     };
+    const checkResultRow = async (short) => {
+      const row = await page.locator('.finish button').evaluateAll((items) =>
+        items.map((b) => {
+          const { left, top, width, height } = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+          return { id: b.id, visible: width >= 44 && height >= 44 && b.contains(hit), left, right: left + width, top };
+        })
+      );
+      assert.deepEqual(
+        row.map((b) => b.id),
+        short ? ['home', 'again', 'next'] : ['again', 'next']
+      );
+      assert(row.every((b, i) => b.visible && (!i || (b.left >= row[i - 1].right && b.top === row[0].top))));
+      assert.equal(await page.locator('body > #home').count(), short ? 0 : 1);
+    };
     const finish = async (n) => {
       const record = (await book())[n - 1];
       if (!record) await shot(n + '-unexpected');
@@ -132,8 +147,22 @@ await worldPlay(
           await wait(110);
           assert(await page.locator('.finish').isVisible(), 'Dragging off Next must cancel the tap');
         }
+        if (n === 1) {
+          await checkResultRow(false);
+          await resize(568, 320);
+          await checkResultRow(true);
+          await shot('1-result-short');
+          await resize(844, 390);
+          await checkResultRow(false);
+          await resize(568, 320);
+          await checkResultRow(true);
+        }
         await press('#next');
         await page.locator('.finish').waitFor({ state: 'hidden' });
+        if (n === 1) {
+          assert.equal(await page.locator('body > #home, body > #again').count(), 2);
+          await resize(1024, 768);
+        }
       }
     };
     const predict = async (i, n = 2) => {
@@ -467,6 +496,12 @@ await worldPlay(
     await shot('1-goals-only');
     await resize(1180, 820, 'pageshow');
     assert(await page.locator('.finish').isVisible());
+    await resize(568, 320);
+    await checkResultRow(true);
+    await press('.finish #home');
+    await homeTile.waitFor({ state: 'visible' });
+    await homeTile.tap();
+    await ready();
     await resize(1024, 768);
     await retry('**/assets/light/cut-disc.webp', 4, 2);
     // One uninterrupted, off-centre drag crosses both edges of the
