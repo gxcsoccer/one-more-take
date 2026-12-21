@@ -30,8 +30,16 @@ export interface Mark {
   count: number;
   target: number;
 }
-export function mark(icon: string, count: number, target: number): Mark {
-  return { icon, count: Math.min(target, Math.floor(count)), target };
+// First the margin, then the pictures a child can collect in either order.
+export type Marks = [Mark, Mark, ...Mark[]];
+export function mark(icon: string, count: number, target: number, max = target): Mark {
+  return { icon, count: clamp(Math.floor(count), 0, max), target };
+}
+export function complete(m: Mark) {
+  return m.count >= m.target;
+}
+export function award([margin, ...finds]: Marks): Stars {
+  return [true, complete(margin), finds.every(complete)];
 }
 
 // A cue is drawn at the actual point of refusal. Guides and the real player
@@ -66,7 +74,10 @@ export abstract class Organ<L extends Lesson = Lesson> {
     return this.pressed || !!this.finger;
   }
   constructor(readonly level: L) {}
-  abstract marks(): [Mark, Mark];
+  get threshold(): Mark {
+    return mark(this.level.goal, Number(!!this.won), 1);
+  }
+  abstract marks(): Marks;
   abstract demo(): Gesture[];
   abstract hint(): Pair[];
   protected abstract press(p: Point): boolean;
@@ -78,8 +89,7 @@ export abstract class Organ<L extends Lesson = Lesson> {
   }
   protected finish() {
     if (this.won || this.held) return;
-    const [a, b] = this.marks();
-    this.won = { at: this.age, stars: [true, a.count >= a.target, b.count >= b.target] };
+    this.won = { at: this.age, stars: award(this.marks()) };
     this.cue = undefined;
   }
   down(p: Point) {

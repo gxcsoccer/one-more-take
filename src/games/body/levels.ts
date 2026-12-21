@@ -64,4 +64,5 @@ export const water: IntestineLevel = {
   needed: 3,
   high: 4,
 };
+export const meal = { nutrients, water, soft: chewing.soft, pockets: churning.pockets.length, high: 9 };
 export const levels = [chewing, squeezing, churning, nutrients, water];

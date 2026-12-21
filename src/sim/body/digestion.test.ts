@@ -41,8 +41,8 @@ describe('Gullet', () => {
     expect(p.won).toBeUndefined();
     push(410);
     run(p, 0.7);
-    expect(p.won?.stars).toEqual([true, false, true]);
-    expect(p.marks().map((m) => m.count)).toEqual([2, 3]);
+    expect(p.won?.stars).toEqual([true, true, true]);
+    expect(p.marks().map((m) => m.count)).toEqual([3, 2, 2]);
   });
   it('allows a stop, a reversal and cancellation but never rewards them as new contractions', () => {
     const p = new Gullet(squeezing);
@@ -52,7 +52,7 @@ describe('Gullet', () => {
     expect(p.distance).toBe(squeezing.start);
     p.move(p.where(start + 5, 190));
     p.up(true);
-    expect(p.marks().map((m) => m.count)).toEqual([0, 0]);
+    expect(p.marks().map((m) => m.count)).toEqual([0, 0, 0]);
     for (let stage = 0; stage < 2; stage++) {
       expect(p.down(p.where(start))).toBe(true);
       p.move(p.where(start + 146));
@@ -64,6 +64,30 @@ describe('Gullet', () => {
       run(p, 2);
     }
     expect(p.won?.stars).toEqual([true, true, true]);
+  });
+  it.each([
+    [
+      [146, 266],
+      [146, 266],
+      [true, false, true],
+    ],
+    [[410], [105, 110, 110, 85], [true, true, false]],
+    [
+      [105, 110, 110, 85],
+      [105, 110, 110, 85],
+      [true, false, false],
+    ],
+  ] as const)('separates best wave from both orientations %j %j', (standing, lying, stars) => {
+    const p = new Gullet(squeezing);
+    for (const sequence of [standing, lying]) {
+      for (const ds of sequence) {
+        expect(p.down(p.where(p.ring))).toBe(true);
+        p.move(p.where(p.ring + ds));
+        p.up();
+      }
+      run(p, 1.8);
+    }
+    expect(p.won?.stars).toEqual(stars);
   });
   it('shows one small squeeze on its own model and leaves it stationary', () => {
     const p = new Gullet(squeezing),
@@ -105,7 +129,9 @@ describe('Stomach', () => {
       expect(p.opening).toBe(1);
       run(p, 0.7);
       expect(p.opening).toBe(0);
-      expect(p.won?.stars).toEqual([true, true, true]);
+      expect(p.won?.stars).toEqual([true, true, false]);
+      expect(p.marks()[dir > 0 ? 1 : 2].count).toBe(22);
+      expect(p.marks()[dir > 0 ? 2 : 1].count).toBe(0);
     }
   );
   it('allows partial circles but a diameter, a short repeated arc and a long wait cannot turn food into mush', () => {
@@ -137,6 +163,17 @@ describe('Stomach', () => {
     circle(p, 1, 1.55);
     p.up();
     run(p, 2.65);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(p.won?.stars).toEqual([true, false, false]);
+  });
+  it.each([1, 1.55])('can stir both ways with or without the juice at radius %d', (r) => {
+    const p = new Stomach(churning);
+    for (const dir of [1, -1, 1]) {
+      const at = (i: number) => toWorld(churning, p.orbit((dir * i * Math.PI) / 16, r));
+      expect(p.down(at(0))).toBe(true);
+      for (let i = 1; i <= 32; i++) p.move(at(i));
+      p.up();
+    }
+    run(p, 2.66);
+    expect(p.won?.stars).toEqual([true, r === 1, true]);
   });
 });

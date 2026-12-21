@@ -6,7 +6,7 @@ import {
   distance,
   mix,
   mark,
-  type Mark,
+  type Marks,
   type Gesture,
   type Lesson,
   type Pair,
@@ -40,6 +40,7 @@ export class Mouth extends Organ<MouthLevel> {
   private part?: 'jaw' | 'food';
   private start: Point = { x: 0, y: 0 };
   private rubbed = 0;
+  private grind = 0;
   private nextBite = false;
   private contacted = false;
   private returning = 0;
@@ -67,10 +68,11 @@ export class Mouth extends Organ<MouthLevel> {
       y: mix(bite.y, opening.y, across) - 14 * Math.sin(t * Math.PI) + entering * 150,
     };
   }
-  marks(): [Mark, Mark] {
+  marks(): Marks {
     return [
       mark('saliva', this.wet + 0.04, this.level.soft),
-      mark('swipe', this.swallowing >= 0 ? this.reach : this.travel * 100, 85),
+      mark('grind', this.grind, 80),
+      mark('swipe', this.reach, 85),
     ];
   }
   demo(): Gesture[] {
@@ -166,6 +168,7 @@ export class Mouth extends Organ<MouthLevel> {
     }
     if (Math.abs(pos.x) > 260 || Math.abs(pos.y) > 215) return;
     this.rubbed += Math.min(90, distance(p, last) / this.level.zoom);
+    this.grind = Math.max(this.grind, this.rubbed);
     if (this.rubbed >= 80) {
       this.rubbed %= 80;
       this.chew();

@@ -5,7 +5,7 @@ import {
   ease,
   mark,
   distance,
-  type Mark,
+  type Marks,
   type Point,
   type Lesson,
   type Pair,
@@ -29,7 +29,8 @@ export class Stomach extends Organ<StomachLevel> {
   private low = 0;
   private high = 0;
   private angle = 0;
-  private longest = 0;
+  private clockwise = 0;
+  private anticlockwise = 0;
   readonly sectors = 24;
   readonly swept = new Set<number>();
   private laps = 0;
@@ -52,10 +53,11 @@ export class Stomach extends Organ<StomachLevel> {
   get out() {
     return ease((this.pouring - 0.18) / 1.4);
   }
-  marks(): [Mark, Mark] {
+  marks(): Marks {
     return [
       mark('juice', this.dissolved.size, this.level.pockets.length),
-      mark('loop', (this.longest * 4) / turn + 0.04, 4),
+      mark('clockwise', (this.clockwise * this.sectors) / turn + 0.001, this.sectors - 2),
+      mark('anticlockwise', (this.anticlockwise * this.sectors) / turn + 0.001, this.sectors - 2),
     ];
   }
   orbit(theta: number, r = 1): Point {
@@ -106,8 +108,10 @@ export class Stomach extends Organ<StomachLevel> {
     this.angle += d;
     this.high = Math.max(this.high, this.angle);
     this.low = Math.min(this.low, this.angle);
-    const span = this.high - this.low;
-    this.longest = Math.max(this.longest, span);
+    // Measure a turn from a preceding extreme in the same uninterrupted
+    // stroke. A reversal can earn the other direction but scrubbing cannot.
+    this.clockwise = Math.max(this.clockwise, this.angle - this.low);
+    this.anticlockwise = Math.max(this.anticlockwise, this.high - this.angle);
     // Cross sectors of the bowl, rather than accumulating path length.
     // Leave two sectors of tolerance for an imperfect circle or a lift.
     const phase = (Math.atan2(ay, ax) / turn) * this.sectors;

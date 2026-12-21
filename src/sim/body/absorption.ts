@@ -8,6 +8,7 @@ import {
   mark,
   type Point,
   type Mark,
+  type Marks,
   type Pair,
   type Gesture,
   type Lesson,
@@ -43,11 +44,18 @@ export class Intestine extends Organ<IntestineLevel> {
   particles: Particle[] = [];
   count = 0;
   missed = 0;
+  private received = [0, 0];
   lastEntry = -1;
   private grab?: { item: Particle; touch: Point; start: Point };
   private emptying = -1;
+  private exhausted = -1;
+  retried = -10;
   private departure = false;
-  constructor(level: IntestineLevel, paths: Record<string, Pair[]>) {
+  constructor(
+    level: IntestineLevel,
+    paths: Record<string, Pair[]>,
+    readonly supply = level.fractions.length
+  ) {
     super(level);
     this.water = level.region === 'large';
     this.tube = new Track(this.water ? paths.colon : paths.lumen, level.origin, level.zoom);
@@ -56,7 +64,8 @@ export class Intestine extends Organ<IntestineLevel> {
   }
   private serve() {
     const { fractions } = this.level;
-    this.particles = fractions.slice(0, fractions.length - this.count).map((f) => {
+    this.particles = Array.from({ length: this.supply }, (_, i) => {
+      const f = fractions[Math.round((i * (fractions.length - 1)) / Math.max(1, this.supply - 1))];
       const s = this.tube.length * f,
         centre = this.tube.at(s);
       const goal = this.target(centre);
@@ -70,7 +79,7 @@ export class Intestine extends Organ<IntestineLevel> {
     return this.tube.at(this.tube.length);
   }
   get total() {
-    return this.level.fractions.length;
+    return this.supply;
   }
   get ready() {
     return this.count >= this.level.needed;
@@ -87,8 +96,10 @@ export class Intestine extends Organ<IntestineLevel> {
   get available() {
     return this.particles.filter((q) => !q.pass && !q.missed);
   }
-  marks(): [Mark, Mark] {
-    return [mark(this.level.goal, this.count, this.level.high), mark(this.level.goal, this.count, this.total)];
+  marks(): Marks {
+    const high = mark(this.level.goal, this.count, this.level.high, this.total);
+    if (this.water) return [high, mark('water', this.count, this.total)];
+    return [high, mark('upper', this.received[0], 2), mark('lower', this.received[1], 2)];
   }
   // Only the exposed stretches of the vessels receive digested food.
   // The ends run behind the intestine itself on the atlas.
@@ -216,6 +227,7 @@ export class Intestine extends Organ<IntestineLevel> {
     if (!move.entered) {
       move.entered = true;
       this.count++;
+      if (goal.track) this.received[this.blood.indexOf(goal.track)]++;
       this.lastEntry = this.age;
     }
     q.pos = goal.track
@@ -256,7 +268,17 @@ export class Intestine extends Organ<IntestineLevel> {
     if (this.particles.every((q) => q.missed || q.pass?.entered)) {
       if (this.ready) {
         if (this.age - this.lastEntry > 0.61) this.emptying = this.age;
-      } else this.serve();
+      } else if (this.exhausted < 0) this.exhausted = this.age;
+      else if (this.age - this.exhausted >= 0.76) {
+        // Retry only this organ with its original incoming material.
+        this.started = false;
+        this.count = this.missed = 0;
+        this.received = [0, 0];
+        this.lastEntry = this.exhausted = -1;
+        this.idle = 0;
+        this.retried = this.age;
+        this.serve();
+      }
     }
   }
 }

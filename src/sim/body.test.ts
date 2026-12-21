@@ -42,7 +42,10 @@ describe('Mouth', () => {
     run(p, 0.3);
     expect(p.ready).toBe(true);
     expect(p.contact).toBe(0);
-    drag(p, [560, 382], [848, 385], true);
+    expect(p.down({ x: 560, y: 382 })).toBe(true);
+    p.move({ x: 848, y: 385 });
+    expect(p.marks()[2].count).toBe(0);
+    p.up(true);
     run(p, 2);
     expect(p.travel).toBe(0);
     expect(p.won).toBeUndefined();
@@ -50,7 +53,8 @@ describe('Mouth', () => {
     run(p, 0.4);
     expect(p.won).toBeUndefined();
     run(p, 0.5);
-    expect(p.won?.stars).toEqual([true, false, true]);
+    expect(p.won?.stars).toEqual([true, false, false]);
+    expect(p.marks().map((m) => m.count)).toEqual([4, 0, 85]);
   });
   it('counts contacts on a rub without turning a long press or a single fast flick into many bites', () => {
     const p = new Mouth(chewing);
@@ -84,9 +88,19 @@ describe('Mouth', () => {
     for (let i = 0; i < 520 && !guide.done; i++) guide.step();
     expect(guide.done).toBe(true);
     expect(guide.model.won?.stars).toEqual([true, true, true]);
-    expect(child.marks().map((m) => m.count)).toEqual([0, 0]);
+    expect(child.marks().map((m) => m.count)).toEqual([0, 0, 0]);
     expect(child.started).toBe(false);
     expect(child.won).toBeUndefined();
+  });
+  it('can collect both movements with only the minimum wetting', () => {
+    const p = new Mouth(chewing);
+    drag(p, [503, 509], [630, 518]);
+    run(p, 0.81);
+    tap(p, [541, 378]);
+    tap(p, [541, 378]);
+    drag(p, [557, 381], [841, 381]);
+    run(p, 1);
+    expect(p.won?.stars).toEqual([true, false, true]);
   });
   it('rewards a full push independently of waiting or retries', () => {
     const p = new Mouth(chewing);
@@ -96,7 +110,9 @@ describe('Mouth', () => {
     run(p, 1);
     expect(p.won?.stars).toEqual([true, true, false]);
     const full = new Mouth(chewing);
-    for (let i = 0; i < 6; i++) tap(full, [555, 372]);
+    drag(full, [498, 510], [632, 510]);
+    run(full, 0.7);
+    for (let i = 0; i < 4; i++) tap(full, [555, 372]);
     run(full, 115);
     full.pressed = true;
     drag(full, [557, 383], [863, 390]);

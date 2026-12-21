@@ -75,8 +75,13 @@ describe.each([nutrients, water])('$region intestine', (level) => {
     const q = p.particles[0];
     p.down(q.pos);
     p.up();
-    run(p, 75);
+    run(p, (p.tube.length / level.flow) * 0.85);
     expect(p.missed).toBeGreaterThan(0);
+    run(p, 75);
+    expect(p.retried).toBeGreaterThan(100);
+    expect(p.count).toBe(0);
+    expect(p.available.length).toBe(p.total);
+    expect(p.started).toBe(false);
     expect(p.count).toBe(0);
     expect(p.won).toBeUndefined();
     expect(p.available.length).toBeGreaterThan(0);

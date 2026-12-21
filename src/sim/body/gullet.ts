@@ -1,4 +1,4 @@
-import { Organ, clamp, dt, ease, mark, type Mark, type Gesture, type Pair, type Point, type Lesson } from '../body';
+import { Organ, clamp, dt, ease, mark, type Marks, type Gesture, type Pair, type Point, type Lesson } from '../body';
 
 export interface GulletLevel extends Lesson {
   region: 'gullet';
@@ -22,7 +22,10 @@ export class Gullet extends Organ<GulletLevel> {
   private best = [0, 0];
   lit: number[] = [];
   private waves: { s: number; at: number }[] = [];
-  constructor(level: GulletLevel) {
+  constructor(
+    level: GulletLevel,
+    private readonly uprightOnly = false
+  ) {
     super(level);
     this.distance = level.start;
   }
@@ -55,10 +58,11 @@ export class Gullet extends Organ<GulletLevel> {
   get sideIndex() {
     return this.side ? 1 : 0;
   }
-  marks(): [Mark, Mark] {
+  marks(): Marks {
     return [
-      mark('down', this.best[0], this.level.bands.length),
-      mark('right', this.best[1], this.level.bands.length),
+      mark('squeeze', Math.max(...this.best), this.level.bands.length),
+      mark('down', this.best[0], 2),
+      mark('right', this.best[1], 2),
     ];
   }
   where(s: number, x = 0): Point {
@@ -153,7 +157,7 @@ export class Gullet extends Organ<GulletLevel> {
       }
       if (this.age - this.transition >= 1.08) this.transition = -1;
     } else if (this.arrived >= 0 && this.age - this.arrived >= 0.46) {
-      if (this.side) this.finish();
+      if (this.side || this.uprightOnly) this.finish();
       else this.transition = this.age;
     }
   }
