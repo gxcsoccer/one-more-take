@@ -163,7 +163,9 @@ export class CloseUp {
     if (this.photo !== undefined || this.testing || this.exposure?.staging || this.night?.missed) return;
     if (this.night && (this.night.straight || this.night.moonUp) && this.belowFrame)
       return this.night.canReach(this.plant) ? 'frame' : 'seeds';
-    if (this.day === 1 && inFrame(this.plant) && !this.canPose && this.flight > 2.85) return 'seeds';
+    // Shade can interrupt a paid pull just below the brackets. The
+    // empty sockets explain the next leaf before the stem can rise.
+    if (this.day === 1 && this.flight > 2.85 && !this.canPose) return 'seeds';
     if (this.heat) {
       if (this.heat.shaded) return 'shade';
       if (this.heat.demand === 0 || this.plant.store < 1) return 'seeds';

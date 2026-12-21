@@ -344,6 +344,18 @@ describe('One take in the greenhouse', () => {
     expect(c.photo).toBeUndefined();
   });
 
+  it('points at the seeds even if the parasol stopped the stem just short of the frame', () => {
+    const c = parasol();
+    wait(c, 1.5);
+    expect(inFrame(c.plant)).toBe(false);
+    expect(c.demonstrationTarget).toBe('leaf');
+    expect(c.pointAt).toBe('seeds');
+    leaf(c);
+    wait(c, 3);
+    expect(c.canPose).toBe(true);
+    expect(c.pointAt).toBeUndefined();
+  });
+
   it('makes an unlit head wait even when there is enough in the seed', () => {
     const c = parasol(),
       p = c.plant;
