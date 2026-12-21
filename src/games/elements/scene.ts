@@ -77,7 +77,8 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
       p instanceof Pressure ||
       p instanceof Balance ||
       p instanceof Sources ||
-      p instanceof Cups
+      p instanceof Cups ||
+      p instanceof Mixing
     );
   }
   function paint(c: Brush, v: View, visible: Lab) {

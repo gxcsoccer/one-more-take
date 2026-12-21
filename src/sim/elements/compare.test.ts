@@ -21,7 +21,55 @@ function runValve(p: Mixing, i: number, t: number) {
   p.up();
   p.step();
 }
-describe('Two equal tanks', () => {
+function heat(p: Mixing) {
+  return p.amounts[0] * p.water(0) + p.amounts[1] * p.water(1);
+}
+describe('Mixing two tanks', () => {
+  it.each([60, 61, 67, 99, 119])('mixes %i ml with 120 ml, even after closing and reopening midway', (ml) => {
+    const p = new Mixing(mixLevel);
+    play(p, 30);
+    expect(p.water(1)).toBeGreaterThan(mixLevel.cold + 0.2);
+    expect(p.down(mixLevel.feeds[2].valve)).toBe(true);
+    for (let i = 0; i < 4 / dt && p.amounts[0] < ml; i++) p.step();
+    p.up();
+    expect(p.amounts).toEqual([ml, 120]);
+    expect(p.canJoin).toBe(true);
+    expect(p.bonus).toBe(false);
+    expect(p.down(mixLevel.join)).toBe(true);
+    play(p, 0.29);
+    p.up();
+    if (ml < 119) expect(p.amounts[0]).toBeGreaterThan(ml);
+    else expect(p.amounts).toEqual([119, 120]);
+    const paused = p.amounts.slice();
+    play(p, 0.9);
+    expect(p.amounts).toEqual(paused);
+    expect(p.down(mixLevel.join)).toBe(true);
+    const input = heat(p);
+    for (let i = 0; i < 4 / dt; i++) {
+      p.step();
+      expect(heat(p)).toBeCloseTo(input, 7);
+      expect(p.amounts[0] + p.amounts[1]).toBe(ml + 120);
+    }
+    p.up();
+    expect(p.finished).toBe(true);
+    expect(Math.abs(p.amounts[0] - p.amounts[1])).toBeLessThanOrEqual(1);
+    expect(p.water(1)).toBeCloseTo(input / (120 + ml), 8);
+    expect(p.water(0)).toBeCloseTo(p.water(1), 9);
+    expect(p.canFinish).toBe(ml <= 61);
+  });
+  it('requires the marked depth and shows how much of the hottest tank is left', () => {
+    const p = new Mixing(mixLevel);
+    expect(p.down(mixLevel.feeds[2].valve)).toBe(true);
+    while (p.taken[2] < 30) p.step();
+    expect(p.comparison).toEqual([90, 90]);
+    expect(p.bonus).toBe(true);
+    while (p.taken[2] < 59) p.step();
+    p.up();
+    expect(p.bonus).toBe(false);
+    expect(p.down(p.level.join)).toBe(false);
+    expect(p.refusal?.icon).toBe('tank');
+    expect(p.canJoin).toBe(false);
+  });
   it.each([0, 1, 2])('only a hold pours or joins feed %i, conserving energy even if interrupted', (i) => {
     const p = new Mixing(mixLevel),
       feed = mixLevel.feeds[i];
@@ -39,24 +87,26 @@ describe('Two equal tanks', () => {
     expect(p.amounts[0]).toBe(poured);
     runValve(p, i, 3);
     expect(p.full).toBe(true);
-    expect(p.water(0)).toBe(feed.temp);
-    expect(p.water(1)).toBe(mixLevel.cold);
+    expect(p.water(0)).toBeCloseTo(feed.temp, 0);
+    expect(p.water(1)).toBeCloseTo(mixLevel.cold, 0);
+    const total = heat(p);
     expect(p.joined).toBe(false);
     expect(p.down(mixLevel.join)).toBe(true);
     let gap = p.gap;
     for (let n = 0; n < 61; n++) {
       p.step();
-      expect(p.water(0) + p.water(1)).toBeCloseTo(feed.temp + 10, 9);
+      expect(heat(p)).toBeCloseTo(total, 8);
       expect(p.gap).toBeLessThan(gap);
       gap = p.gap;
     }
     p.up(true);
     play(p, 3.5);
-    expect(p.gap).toBe(gap);
+    expect(p.gap).toBeCloseTo(gap, 0);
+    const before = heat(p);
     expect(p.finished).toBe(false);
     runValve(p, -1, 4.2);
     expect(p.finished).toBe(true);
-    expect(p.water(0)).toBeCloseTo((feed.temp + 10) * 0.5, 9);
+    expect(p.water(0)).toBeCloseTo(before / 240, 9);
     expect(p.gap).toBeLessThan(1e-8);
     expect(p.canFinish).toBe(i === 1);
     if (i === 1) expect(finish(p)).toEqual([true, true, false]);
@@ -72,9 +122,11 @@ describe('Two equal tanks', () => {
     const input = p.taken.reduce((total, n, i) => total + n * p.level.feeds[i].temp, 0);
     expect(p.amounts).toEqual([120, 120]);
     expect(p.observation).toEqual([3, 3]);
-    expect(p.water(0) * 120).toBeCloseTo(input, 7);
+    expect(p.water(0)).toBeLessThan(input / 120);
+    expect(p.water(0)).toBeGreaterThan(input / 120 - 0.2);
+    const before = heat(p);
     runValve(p, -1, 4);
-    expect(p.water(1)).toBeCloseTo((input + 1200) / 240, 8);
+    expect(p.water(1)).toBeCloseTo(before / 240, 8);
     expect(finish(p)).toEqual([true, a < 1, true]);
   });
   it('drains the previous 48 degree mixture at its own temperature before accepting more water', () => {
@@ -82,19 +134,19 @@ describe('Two equal tanks', () => {
     runValve(p, 2, 3);
     runValve(p, -1, 4);
     expect(p.won).toBeUndefined();
-    expect(p.water(1)).toBeCloseTo(48, 8);
+    expect(p.water(1)).toBeCloseTo(48, 1);
     p.down(mixLevel.feeds[0].valve);
     expect(p.draining).toBe(true);
     play(p, 0.35);
     expect(p.amounts[0]).toBeGreaterThan(0);
     expect(p.amounts[0]).toBeLessThan(120);
     expect(p.amounts[0]).toBe(p.amounts[1]);
-    expect(p.water(0)).toBeCloseTo(48, 8);
+    expect(p.water(0)).toBeCloseTo(48, 1);
     expect(p.taken).toEqual([0, 0, 120]);
     p.up();
     play(p, 1.34);
     expect(p.amounts).toEqual([0, 120]);
-    expect(p.water(1)).toBe(10);
+    expect(p.water(1)).toBeCloseTo(10, 1);
     expect(p.taken).toEqual([0, 0, 0]);
     runValve(p, 0, 0.38);
     runValve(p, 1, 3);

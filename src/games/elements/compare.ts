@@ -59,11 +59,19 @@ export function comparisons(art: Art) {
         c.restore();
       }
       if (on || p.grip?.part === i) glow(c, x, y, 67, '255,200,101', 0.58);
-      if (!on && p.finished && !p.inBand) arc(c, x, y, 42 + 3 * Math.sin(p.age * 5), '#ffeb92', 3);
+
       valve(x, y, on ? 0.42 + 0.58 * p.boost : 0);
       if (i === 2) {
         const [left, save] = p.comparison;
         c.save();
+        const markY = y - (139 * save) / p.capacity;
+        c.strokeStyle = left >= save ? '#ffef96' : '#ff9372';
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(x - 72, markY);
+        c.lineTo(x + 75, markY);
+        c.stroke();
+        draw(c, p.bonus ? 'star-full' : 'star-empty', x + 78, markY, 0.58);
         c.translate(x + 112, 162);
         c.fillStyle = '#102537e6';
         c.beginPath();
@@ -102,7 +110,7 @@ export function comparisons(art: Art) {
       }
     }
     draw(c, 'sluice', x, y);
-    if (p.full && !p.joined && !p.finished && !p.draining) {
+    if (p.canJoin && !p.joined && !p.finished && p.idle > 8 && !p.tried.has(-1)) {
       const pulse = (p.age * 1.18) % 1;
       glow(c, x, y, 62, '255,174,56', 0.52);
       arc(c, x, y, 39 + pulse * 23, 'rgba(255,228,122,' + (1 - pulse) + ')', 3.7);
@@ -188,6 +196,19 @@ export function comparisons(art: Art) {
         }
         b.restore();
       });
+      if (!j) {
+        c.save();
+        const line = y - (146 * p.minimum) / p.capacity;
+        c.lineWidth = 3;
+        c.strokeStyle = '#faedb8';
+        c.beginPath();
+        c.moveTo(x - 147, line);
+        c.lineTo(x + 113, line);
+        c.setLineDash([12, 6]);
+        c.stroke();
+        number(c, x - 190, line, p.minimum, 20, '#fff5c7', ' ml');
+        c.restore();
+      }
       const label = x + dir * 72;
       if (depth > 0) degrees(c, label, 342, t, 1);
       else {
@@ -227,7 +248,7 @@ export function comparisons(art: Art) {
       c.stroke();
       c.restore();
     }
-    if (p.amounts[0] && !p.draining && !p.won && !p.joined) {
+    if (p.amounts[0] && !p.draining && !p.won) {
       const q = p.drain;
       if (p.finished) glow(c, q.x, q.y, 80, '255,149,65', 0.6);
       draw(c, 'replay', q.x, q.y, 0.94);

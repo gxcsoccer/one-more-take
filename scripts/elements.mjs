@@ -240,6 +240,12 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(5);
     await level(6);
     await capture('6-a');
+    await hold(512, 515, 1350, '6-needs-water');
+    await hold(136, 224, 1540);
+    await hold(512, 515, 410, '6-unequal', 3010, '6-weighted');
+    assert(!(await page.locator('#finish-experiment').isVisible()));
+    await hold(512, 667, 106);
+    await wait(1760);
     await hold(136, 224, 833);
     await hold(363, 224, 1167);
     await hold(590, 224, 1220);
