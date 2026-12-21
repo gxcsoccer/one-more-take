@@ -50,6 +50,9 @@ export async function cookie({ page, root, shot, omt, drag }) {
   const closeNote = async () => {
     await page.locator('.cookie-note').waitFor();
     assert.equal(await page.locator('.cookie-note input, .cookie-note textarea').count(), 0);
+    const before = await omt('o.stage.stalled');
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await omt('o.stage.stalled'), before, 'the notebook must also pause guidance');
     await page.touchscreen.tap(15, 15);
     await page.locator('.cookie-room').waitFor({ state: 'hidden' });
   };
@@ -79,7 +82,9 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await touch(organ(1));
   await touch(organ(2));
   await touch(organ(4));
-  await mode('ready');
+  // Offering the slate takes ten foreground seconds. Fast-forwarding
+  // the meal cannot make the child finish exploring early.
+  await page.waitForFunction(() => window.__omt.stage.mode === 'ready', null, { timeout: 45000 });
   await after(2);
   assert.equal(await omt('o.stage.mode'), 'ready');
   await tap('shutter');

@@ -1,12 +1,31 @@
 @import '../../kit/tabletop.css';
 
 body.cookie.tabletop.shoot-live .shoot-pause {
-  font-size: clamp(32px, min(4.7 * var(--u), 5.4vh), 51px);
+  font-size: 0;
   min-width: 64px;
   min-height: 60px;
-  color: #ffefb0;
-  line-height: 1;
-  text-shadow: 0 2px 3px #160a06bb;
+  top: max(24px, calc(var(--table-edge) - var(--table-bar) / 2));
+  display: grid;
+  place-items: center;
+}
+body.cookie.tabletop .shoot-pause::before {
+  content: '';
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(
+    90deg,
+    transparent 19%,
+    currentColor 19% 43%,
+    transparent 43% 57%,
+    currentColor 57% 81%,
+    transparent 81%
+  );
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background-size: 74% 57%;
+  background-repeat: no-repeat;
+  background-position: center;
 }
 .cookie-effects {
   position: absolute;

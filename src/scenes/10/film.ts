@@ -1,3 +1,4 @@
+import type { guidanceClock } from '../../kit/guidance';
 import { clamp, dt, ease, type Point } from '../../sim/body';
 import { Meal, pulse, type Part, type Play, type Beat } from './meal';
 import { Show } from './story';
@@ -33,11 +34,23 @@ export class Film {
   mode: Mode = 'toy';
   time = 0;
   age = 0;
-  idle = 0;
+  private touched = false;
   // Watching for no forward progress is different from watching for no
   // fingers. A string of wrong taps must not postpone the demonstration.
   private best = -1;
-  stalled = 0;
+  private readonly started: number;
+  private usefulAt = 0;
+  get watched() {
+    return this.guidance ? this.guidance.time - this.started : this.time;
+  }
+  get stalled() {
+    return this.guidance?.idle ?? this.time - this.usefulAt;
+  }
+  private progress() {
+    this.guidance?.progress();
+    this.usefulAt = this.time;
+    this.lookAt = -10;
+  }
   private track() {
     const m = this.food;
     const progress =
@@ -52,7 +65,7 @@ export class Film {
               : m.large.count;
     if (progress > this.best) {
       this.best = progress;
-      this.stalled = 0;
+      this.progress();
     }
   }
   accumulator = 0;
@@ -87,7 +100,12 @@ export class Film {
   duck = -10;
   lastNeed = -10;
   grab?: Point;
-  constructor(readonly sound: Play = () => {}) {
+  constructor(
+    readonly sound: Play = () => {},
+    private guidance?: ReturnType<typeof guidanceClock>
+  ) {
+    this.started = this.guidance?.time ?? 0;
+    this.progress();
     this.food = new Meal(sound);
   }
   get play() {
@@ -151,8 +169,8 @@ export class Film {
     return this.food.part;
   }
   get invitation() {
-    if (this.mode !== 'toy' || this.seen.size || this.food.eaten || this.age > this.idle + 0.01) return 0;
-    return pulse((this.age - 1.28) / 0.67) + pulse((this.age - 2.22) / 0.6);
+    if (this.mode !== 'toy' || this.seen.size || this.food.eaten || this.touched) return 0;
+    return pulse((this.watched - 1.28) / 0.67) + pulse((this.watched - 2.22) / 0.6);
   }
   get exposures() {
     return this.roll.length;
@@ -204,14 +222,14 @@ export class Film {
   }
   enter(mode: Mode) {
     this.mode = mode;
-    this.age = this.idle = 0;
+    this.age = 0;
     // Offering the slate need not interrupt someone trying the puppet.
-    if (mode !== 'ready' || !this.seen.size) this.stalled = 0;
+    if (mode !== 'ready' || !this.seen.size) this.progress();
     if (mode === 'rolling') this.best = -1;
     this.fault = undefined;
   }
   touch() {
-    this.idle = 0;
+    this.touched = true;
     this.fault = undefined;
   }
   choose(part: Part, manual = true) {
@@ -302,8 +320,8 @@ export class Film {
   place(brief: Brief, part: Part) {
     if (this.mode !== 'plan') return;
     if (this.tilted[brief] !== part) delete this.tilted[brief];
+    if (this.pins[brief] !== part) this.progress();
     this.pins[brief] = part;
-    this.stalled = 0;
     this.selected = briefs.find((b) => !this.pins[b]);
     this.choose(part);
     this.tap(part);
@@ -365,7 +383,6 @@ export class Film {
   private tick(held: boolean) {
     this.time += dt;
     this.age += dt;
-    this.idle = held ? 0 : this.idle + dt;
     if (this.fault && this.time - this.fault.time > 1.71) this.fault = undefined;
     if (this.mode === 'flash') {
       const beat = this.waste ? 2.87 : 0.64;
@@ -401,7 +418,7 @@ export class Film {
       return;
     }
     if (!this.play || this.borrowed) return;
-    if (this.mode === 'toy' && this.time >= 10 && this.seen.size >= 3 && !held) {
+    if (this.mode === 'toy' && this.watched >= 10 && this.seen.size >= 3 && !held) {
       this.duck = this.time;
       this.sound('bell');
       this.enter('ready');
@@ -414,7 +431,7 @@ export class Film {
       this.wetAt = this.time;
       this.sound('quack');
     }
-    if (beforeDrop < 0 && this.slateDrop >= 0) this.stalled = 0;
+    if (beforeDrop < 0 && this.slateDrop >= 0) this.progress();
     if (beforeDrop < 1.22 && this.slateDrop >= 1.22) {
       this.tap('clapper');
       this.sound('slate');
@@ -436,11 +453,8 @@ export class Film {
     )
       this.choose(this.need, false);
   }
-  step(seconds: number, held = false, elapsed = seconds) {
+  step(seconds: number, held = false) {
     if (this.frozen) return;
-    // The physics clock may be capped on a slow GPU. Demonstrations use
-    // foreground elapsed time and ignore touches that made no progress.
-    if (this.play) this.stalled += Math.max(0, elapsed);
     this.accumulator += clamp(seconds, 0, 0.1);
     while (this.accumulator >= dt - 1e-8) {
       this.accumulator -= dt;

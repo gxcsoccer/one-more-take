@@ -118,16 +118,16 @@ export function effects(root: HTMLElement) {
     const point = (p: Point, t: number, opacity = 1) =>
       guide.point(p, { x: p.x, y: p.y + 12 * u }, 0.5 - 0.5 * Math.cos(t * 7.5), opacity);
     if (f.waitingPrint && f.printReady && f.shot) {
-      point(q.film[f.shot.slot ?? f.shot.number - 1], f.age);
+      point(q.film[f.shot.slot ?? f.shot.number - 1], f.watched);
       return;
     }
     if (!f.play || f.grab || m.inTransit) return;
     if (f.slate && m.ended) {
-      if (m.since > 1.52) point({ x: q.clap.x + 61 * u, y: q.clap.y - 49 * u }, m.since);
+      if (f.stalled > 1.52) point({ x: q.clap.x + 61 * u, y: q.clap.y - 49 * u }, f.stalled);
       return;
     }
     const idle = f.stalled;
-    if (idle < 8 || (f.mode === 'toy' && f.time < 10 && !f.seen.size && idle < 9.8)) return;
+    if (idle < 8) return;
     const t = (idle - 8) % 3.44;
     if (t > 2.84) return;
     const alpha = ease((t + 0.06) / 0.22) * (1 - ease((t - 2.48) / 0.36));

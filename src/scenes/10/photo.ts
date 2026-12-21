@@ -82,7 +82,7 @@ export function darkroom(
   stage: Stage,
   set: SetProps,
   get: () => Film,
-  on: { change(): void; print(p: Print): void; pin(p: Part): void }
+  on: { cover(open: boolean): void; change(): void; print(p: Print): void; pin(p: Part): void }
 ) {
   const mask = document.createElement('div');
   mask.hidden = true;
@@ -136,10 +136,12 @@ export function darkroom(
     page.className = cls;
     mask.replaceChildren(page);
     mask.hidden = false;
+    on.cover(true);
     return page;
   };
   function close() {
     mask.hidden = true;
+    on.cover(false);
     pinOpen = false;
     mask.replaceChildren();
   }

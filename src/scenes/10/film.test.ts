@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { guidanceClock } from '../../kit/guidance';
 import { Film } from './film';
 import { organs } from './meal';
 
@@ -109,15 +110,32 @@ describe('Two briefs, two plates and one bite', () => {
     expect(f.stalled).toBeGreaterThan(12);
   });
   it('tracks real foreground time through wrong taps even at six frames per second', () => {
-    const f = roll();
+    let ms = 0;
+    const page = Object.assign(new EventTarget(), { hidden: false });
+    const clock = guidanceClock(() => ms, page);
+    const f = new Film(undefined, clock);
+    for (const part of organs.slice(0, 3)) f.discover(part);
+    ms += 10100;
+    f.step(0.075);
+    expect(f.action()).toBe(true);
+    f.choose('stomach');
     for (let i = 0; i < 66; i++) {
       f.touch();
-      f.step(0.075, false, 1 / 6);
+      ms += 1000 / 6;
+      f.step(0.075);
     }
     expect(f.stalled).toBeGreaterThan(10.7);
+    expect(f.lens).toBe('mouth');
+    expect(f.time).toBeLessThan(5.1);
+    const before = f.stalled;
+    clock.pause(true);
+    ms += 32000;
+    clock.pause(false);
+    expect(f.stalled).toBeCloseTo(before);
     f.food.chew();
     advance(f, 0.34);
     expect(f.stalled).toBeLessThan(0.34);
+    clock.dispose();
   });
   it('does not shorten play for a quick explorer or switch while holding', () => {
     const f = new Film();

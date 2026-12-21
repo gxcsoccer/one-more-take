@@ -2,6 +2,7 @@ import './scene.css';
 import { t } from '../../i18n';
 import { $, chrome, playHud } from '../../kit/hud';
 import { settings } from '../../kit/save';
+import { guidanceClock } from '../../kit/guidance';
 import { Stage } from '../../kit/stage';
 import { view } from './light';
 import { build } from './set';
@@ -24,6 +25,7 @@ document.body.classList.add('cookie', 'tabletop');
 const stage = new Stage($('stage'), view);
 const set = await build(stage);
 const prefs = settings();
+const guidance = guidanceClock();
 let paused = false;
 let clock = 0;
 const audio = soundtrack(() => prefs.sound && !paused);
@@ -34,6 +36,9 @@ let quiz: ReturnType<typeof pressRound> | undefined;
 const overlay = effects($('hud'));
 const hud = playHud([1, 2, 3], 3, pause, () => start());
 const room = darkroom(stage, set, () => film, {
+  cover(open) {
+    guidance.pause(open || paused);
+  },
   change() {
     if (film.mode === 'press') ask(s.stats.asked);
     else {
@@ -133,6 +138,7 @@ function pause(yes: boolean) {
   if (film.mode === 'press' || film.mode === 'wrap' || room.open) return;
   hands.clear();
   paused = yes;
+  guidance.pause(yes);
   hud.paused(yes);
   audio.mute();
   overlay.clear();
@@ -146,7 +152,7 @@ function start(saved?: Save) {
   set.company.visible = true;
   room.begin(s.run);
   album = new Album(id, s.run, 'cookie.toWrap');
-  film = new Film(audio.play);
+  film = new Film(audio.play, guidance);
   hands = control();
   if (saved) {
     restore(s, film);
@@ -242,7 +248,7 @@ function updatePlate(q: ReturnType<typeof set.points>) {
   plate.style.top = (rim ? q.pressure[2].y + keyRadius(q.radius) + 5 : q.glass.y + q.radius * 1.11) + 'px';
 }
 let last = performance.now();
-function advance(delta: number, elapsed = delta) {
+function advance(delta: number) {
   clock += delta;
   if (film.mode === 'press') {
     insert?.step(clock, delta);
@@ -251,7 +257,7 @@ function advance(delta: number, elapsed = delta) {
   if (film.mode !== 'wrap') {
     s.stats.time += delta;
     if (hands.held) hands.tick(set.points());
-    film.step(delta, hands.held, elapsed);
+    film.step(delta, hands.held);
     if (film.pending && !film.frozen) void room.print();
     if (current !== film.mode) {
       // A page can already be restored during this flash, before the paper rises.
@@ -280,7 +286,7 @@ function frame(now: number) {
   const delta = Math.min(0.075, elapsed);
   last = now;
   if ((!paused && !room.open) || !stage.art.ready) {
-    advance(delta, elapsed);
+    advance(delta);
     stage.render(delta);
     const props = set.points();
     room.locate(film, props);
