@@ -5,7 +5,7 @@ import { clamp, ease, lerp } from './pose';
 import { takeDuration, type Trick, type Part } from './rules';
 
 import type { Positions } from './set';
-import { type Feedback, type Hands, type Point, scale, distance } from './hands';
+import { type Feedback, type Hands, type Point, scale, distance, nameplates } from './hands';
 
 const gold = '#ffe399',
   white = '#fffae0',
@@ -174,7 +174,7 @@ export function effects(parent: HTMLElement) {
       c.font = '850 17px ui-rounded,system-ui';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(Math.round(vals[3]) + '°C', 0, 1);
+      c.fillText(game.s.steam >= 1 - 1e-9 ? '—' : Math.round(vals[3]) + '°C', 0, 1);
       c.restore();
     }
     if (!game.active && !game.holdingAir && !game.playback) return;
@@ -195,6 +195,7 @@ export function effects(parent: HTMLElement) {
       h = 31 * size;
     const minY = Math.max(0.18 * innerHeight, 0.5 * innerHeight - 0.233 * innerWidth) + h + 5;
     const maxY = q.heat.y - u * 76 - h;
+    const tags = nameplates(q);
     const labels: Point[] = [];
     for (const i of recent.slice(0, 2)) {
       const at = i === 1 && q.reverse ? q.reverse.steam : q.parts[i],
@@ -219,7 +220,9 @@ export function effects(parent: HTMLElement) {
       const clear = ([x, y]: number[]) => ({ x: clampX(at.x + x, w), y: Math.min(maxY, Math.max(minY, at.y + y)) });
       const options = candidates
         .map(clear)
-        .filter((pt) => pt.x - w > q.parts[0].x - 65 * u || pt.y > q.bell.y + 128 * u)
+        .filter(
+          (pt) => !blocks(pt, tags.ring, 66 * u, 23 * u) && (q.reverse || !blocks(pt, tags.piston, 66 * u, 23 * u))
+        )
         .filter(
           (p) =>
             !labels.some((l) => blocks(p, l, w + 5, h + 5)) &&
@@ -401,8 +404,15 @@ export function effects(parent: HTMLElement) {
       const j = game.journey;
       const a = j.age;
       if (game.mode === 'return') {
-        const target = j.leg === 'grip' ? q.parts[0] : j.leg === 'melt' ? r.key : j.leg === 'lower' ? air : tray;
-        if (!game.final && j.active && j.leg !== 'drop') {
+        const target =
+          j.leg === 'grip'
+            ? q.parts[0]
+            : j.leg === 'melt' || j.leg === 'release'
+              ? r.key
+              : j.leg === 'lower'
+                ? air
+                : tray;
+        if (!game.final && j.active && j.leg !== 'drop' && j.leg !== 'slip') {
           const k = a % 4.6;
           const tint = j.leg === 'melt' || j.leg === 'boil' ? hot : cold;
           trail(q.tip, target, (k - 0.38) / 0.93, u * 1.58);
@@ -410,6 +420,13 @@ export function effects(parent: HTMLElement) {
           if (j.leg === 'grip') chase(r.gripPath, (k - 1.78) / 1.58, u * 1.11, gold);
         }
         if (j.leg === 'melt') sparks(r.receiver, a / 0.79, u * 1.47, gold);
+        if (j.leg === 'release') {
+          sparks(r.key, (a % 2.1) / 0.92, u * 1.27, gold);
+          if (!game.final && a % 3.6 < 1.55) {
+            const k = Math.sin((Math.PI * (a % 3.6)) / 1.55);
+            guide.point({ x: r.key.x, y: r.key.y - 25 * u }, r.key, k, k);
+          }
+        }
         if (j.leg === 'drop') sparks(r.receiver, (a - 0.51) / 0.53, u * 1.45, gold);
         if (j.leg === 'boil') sparks(r.key, a / 0.87, u * 1.33, gold);
         if (j.leg === 'drop' && a > 0.96 && a < 3.28) {
@@ -423,10 +440,20 @@ export function effects(parent: HTMLElement) {
           if (j.direction < 0 && j.ice && t - j.contact < 1) coldMotes(r.key, t, u * 1.45, p.shake);
         }
         if (j.leg === 'slip') {
-          sparks(tray, (a - 0.43) / 0.74, u * 2, cold, 29);
+          sparks(r.receiver, (a - 0.54) / 0.74, u * 2, gold, 23);
+          // Leave the key and the reaching claw in view.
+          if (a > 0.69 && a < 2.7) {
+            const jolt = Math.sin(((a - 0.69) * Math.PI) / 2.01);
+            for (const side of [-1, 1]) {
+              const x = r.receiver.x + side * 58 * u,
+                y = r.receiver.y;
+              line(5 * u, red, x, y, x + side * (15 + 9 * jolt) * u, y - 14 * u);
+              line(5 * u, gold, x + side * 5 * u, y + 14 * u, x + side * (22 + 8 * jolt) * u, y + 14 * u);
+            }
+          }
           chase(r.gripPath, (a - 0.58) / 1.26, u * 1.21, gold, true);
         }
-        if (p.s.steam > 0 && (j.leg === 'boil' || j.leg === 'sail')) {
+        if ((p.s.boiling && j.leg === 'boil') || j.leg === 'sail') {
           chase(r.pipe, (t * 1.54) % 1.6, u * 1.2, white);
           glow(r.level.x, r.level.y, u * 56, cold);
         }
@@ -526,6 +553,11 @@ export function effects(parent: HTMLElement) {
         else trail(q.bell, liquid, (age - 2.05) / 0.37, u * 1.25);
         spotlight(lock ? ball : liquid, (age - 2.12) / 1.48, u * 1.15, tint);
       }
+    }
+    const closing = t - game.closing;
+    if (closing < 1.95) {
+      chase(q.red, closing / 1.36, u * 1.3, red, true);
+      sparks(q.gate, (closing - 1.06) / 0.86, u * 1.3, red);
     }
     if (game.dropped !== undefined) sparks(q.plate, (t - game.dropped - 0.39) / 0.68, u, gold);
     if (game.unlocked !== undefined) {
@@ -678,7 +710,7 @@ export function effects(parent: HTMLElement) {
         }
       }
       if (p.s.water > 29) heatHaze(tray, u, t, 0.43 * clamp((p.s.water - 29) / 64));
-      if (p.s.water === 100) boiling(q.surface, u, t);
+      if (p.s.boiling) boiling(q.surface, u, t);
       if (!q.reverse && p.s.steam > 0) condenser(q, u, t, p.s.condensing);
       if (!q.reverse && p.s.ball < 12) {
         for (const side of [-1, 1])
@@ -744,6 +776,11 @@ export function effects(parent: HTMLElement) {
       clock(q, game, p, u);
       plates.award(q, p, u);
       if (game.demo >= 0 && game.demo <= 1.95) guideStroke(q.heat, air, 1, size, game.demo);
+      if (game.toy && game.lookAgain >= 0 && !game.playCount) guideStroke(q.heat, air, 1, size, game.lookAgain);
+      if (p.slateTap) {
+        trail(q.tip, q.clap, p.slateTap, u * 1.26);
+        spotlight(q.clap, p.slateTap, 1.55 * u, gold);
+      }
       if (game.active && game.demo < 0) {
         const dir = h.show.selected,
           at = dir > 0 ? q.heat : q.cold;

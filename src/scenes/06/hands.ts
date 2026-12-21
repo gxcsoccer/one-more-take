@@ -23,6 +23,20 @@ type Finger = {
 };
 export type Feedback = { at: Point; why: Refusal; until: number; id: number };
 
+// Hit the moving plates in the same place as the painted brass.
+export function nameplates(q: Positions) {
+  const u = scale(q),
+    ring = q.parts[0],
+    piston = q.parts[4];
+  const x = Math.max(69 * u + 3, ring.x - 117 * u);
+  const y = ring.y + 88 * u;
+  const raised = piston.y < ring.y;
+  return {
+    ring: { x, y },
+    piston: { x, y: raised ? Math.min(y - 64 * u, piston.y - 20 * u) : Math.max(y + 64 * u, piston.y + 24 * u) },
+  };
+}
+
 export function aim(at: Point, q: Positions): Hit {
   const u = scale(q);
   const near = (p: Point, n: number) => distance(at, p) < Math.max(21, n * u);
@@ -32,13 +46,14 @@ export function aim(at: Point, q: Positions): Hit {
   if (near(q.cold, 92)) return 'cold';
   if (q.slate && box(q.clap, 106, q.raised ? 146 : 64, q.raised ? -30 : 0)) return 'slate';
   const ring = q.parts[0];
-  if (!q.reverse && box({ x: Math.max(69 * u + 3, ring.x - 117 * u), y: ring.y + 88 * u }, 64, 24)) return 0;
-  if (box({ x: q.plate.x, y: q.vial.y + 222 * u }, 64, 24)) return q.reverse ? 0 : 4;
+  const signs = nameplates(q);
+  if (box(signs.ring, 64, 24)) return 0;
+  if (!q.reverse && box(signs.piston, 64, 24)) return 4;
   if (box({ x: q.vial.x, y: q.vial.y + 222 * u }, 58, 24)) return 1;
   if (box({ x: q.mark.x - 219 * u, y: q.mark.y + 40 * u }, 49, 24)) return 2;
   if (q.reverse) {
     if (box(q.parts[0], 113, 131) || near(q.pin, 67)) return 0;
-    if (q.reverse.iced && box(q.reverse.key, 81, 116, 18)) return 'key';
+    if ((q.reverse.iced || q.reverse.hanging) && box(q.reverse.key, 81, 116, 18)) return 'key';
     if (near(q.reverse.receiver, 79) || box(q.reverse.level, 72, 115) || near(q.parts[3], 114)) return 3;
     if (near(q.reverse.steam, 69) || box(q.vial, 74, 191)) return 1;
   }
@@ -127,6 +142,10 @@ export class Hands {
       return;
     }
     if (!this.game.active) {
+      if (this.game.mode === 'ready' && h.carried) {
+        this.show.remind();
+        this.sound.play('tick');
+      }
       h.spent = true;
       this.reject(h, 'moving');
       return;
@@ -139,6 +158,11 @@ export class Hands {
   move(id: number, at: Point, q: Positions) {
     const h = this.active.get(id);
     if (!h) return;
+    // A carried token must come to rest. Even a slow drift of one pixel
+    // per event cancels the dwell. A finger tapping a prop still gets
+    // its normal allowance for jitter on a touch screen.
+    const drift = distance(h.at, at);
+    if (h.carried && h.on === undefined && drift >= 0.5) h.since = this.game.time;
     h.at = at;
     if (h.advancing && distance(h.from, at) > Math.max(12, 18 * scale(q))) h.advancing = false;
     if (h.spent) return;
@@ -148,7 +172,7 @@ export class Hands {
     h.from = at;
     h.since = this.game.time;
     const hit = aim(at, q);
-    if (hit === h.hover) return;
+    if (hit === h.hover && h.on !== 2) return;
     if (h.on === 'key') this.game.journey.stop();
     else if (typeof h.on === 'number') this.game.machine.stop(h.on);
     h.hover = hit;
@@ -191,7 +215,10 @@ export class Hands {
       // already have settled, even on its last target.
       else if (!h.carried || this.game.time - h.since >= 1 / 3) this.apply(h);
     }
-    if (typeof h.on === 'number' && (cancel || (h.on === 3 && this.game.time - h.since > 1 / 3)))
+    if (
+      typeof h.on === 'number' &&
+      (cancel || (h.carried && h.on === 2) || (h.on === 3 && this.game.time - h.since > 1 / 3))
+    )
       this.game.machine.stop(h.on);
     if (h.on === 'key' && (cancel || this.game.time - h.since > 1 / 3)) this.game.journey.stop();
     this.active.delete(id);

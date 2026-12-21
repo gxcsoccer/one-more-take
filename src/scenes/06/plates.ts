@@ -1,7 +1,7 @@
 import { t } from '../../i18n';
 import { clamp, ease, lerp, type Pose } from './pose';
-import { parts } from '../../sim/hat';
-import type { Point } from './hands';
+import { capacity, parts, type Part } from '../../sim/hat';
+import { nameplates, type Point } from './hands';
 import type { Positions } from './set';
 import type { Trick } from './rules';
 
@@ -38,25 +38,21 @@ export function engravings(c: CanvasRenderingContext2D) {
     c.restore();
   }
   function labels(g: Trick, q: Positions, u: number) {
-    const at = q.plate;
-    const x = at.x,
-      y = q.vial.y + 222 * u;
-    plaque(x, y, u, 127, t(q.reverse ? 'hat.part5' : 'hat.part4'));
-    if (!q.reverse) {
-      const ring = q.parts[0];
-      const px = Math.max(69 * u + 3, ring.x - 117 * u),
-        py = ring.y + 88 * u;
+    const y = q.vial.y + 222 * u;
+    const signs = nameplates(q);
+    const labelPart = (point: Point, tag: Point, key: string, edge: number) => {
       c.save();
       c.lineWidth = 3.2 * u;
       c.strokeStyle = brass;
       c.beginPath();
-      c.moveTo(ring.x - 66 * u, ring.y + 9 * u);
-      c.lineTo(px, ring.y + 39 * u);
-      c.lineTo(px, py);
+      c.moveTo(point.x - edge * u, point.y);
+      c.lineTo(tag.x, tag.y);
       c.stroke();
       c.restore();
-      plaque(px, py, u, 126, t('hat.part0'));
-    }
+      plaque(tag.x, tag.y, u, 126, t(key));
+    };
+    labelPart(q.parts[0], signs.ring, q.reverse ? 'hat.part5' : 'hat.part0', 63);
+    if (!q.reverse) labelPart(q.parts[4], signs.piston, 'hat.part4', 31);
     if (!q.reverse) plaque(q.vial.x, y, u, 115, t('hat.part1'));
     else plaque(q.vial.x, y, u, 167, t('hat.hose'));
     plaque(q.mark.x - 219 * u, q.mark.y + 40 * u, u, 98, t('hat.part2'));
@@ -73,9 +69,8 @@ export function engravings(c: CanvasRenderingContext2D) {
     c.stroke();
     c.restore();
     plaque(scaleX, water.y + 92 * u, u, 106, t('hat.part3'));
-    plaque(scaleX, scaleY, u, 123, Math.round(130 * (1 - g.s.steam)) + ' mL', '#bcfaff');
-    if (g.s.water === 100 && !g.underSteam)
-      plaque(water.x, water.y - (q.reverse ? 236 : 326) * u, u, 132, t('hat.boil'));
+    plaque(scaleX, scaleY, u, 123, Math.round(capacity * (1 - g.s.steam)) + ' mL', '#bcfaff');
+    if (g.s.boiling && !g.underSteam) plaque(water.x, water.y - (q.reverse ? 236 : 326) * u, u, 132, t('hat.boil'));
     if (q.reverse?.iced)
       plaque(q.reverse.key.x, q.reverse.key.y - 85 * u, u, 114, Math.round(g.journey.temperature) + '°C', '#aff6ff');
     plaque(q.heat.x, q.heat.y + 96 * u, u, 193, t('hat.source') + ' 100°C', cream, '#ffaf70');
@@ -83,7 +78,15 @@ export function engravings(c: CanvasRenderingContext2D) {
   }
   // The same warm wisps travel in both directions. The blue source
   // receives energy from the part, never blows "cold" into it.
-  function stream(q: Positions, point: Point, d: number, u: number, age: number, time: number) {
+  function stream(
+    q: Positions,
+    point: Point,
+    station: Part | 'key',
+    d: number,
+    u: number,
+    age: number,
+    time: number
+  ) {
     if (!d || age > 0.82 || age < 0) return;
     const a = d === 1 ? q.heat : point,
       b = d === 1 ? point : q.cold;
@@ -96,6 +99,16 @@ export function engravings(c: CanvasRenderingContext2D) {
         a.y + dy * s - 4 * s * (1 - s) * bend + offset * u * Math.cos(s * 25 - time * 4),
       ] as const;
     c.save();
+    // Keep the thermometer legible even on the short diagonal to the cold pad.
+    c.beginPath();
+    c.rect(0, 0, innerWidth, innerHeight);
+    c.rect(
+      q.sign.x - Math.max(30, 74 * u),
+      q.sign.y - Math.max(13, 37 * u),
+      Math.max(60, 148 * u),
+      Math.max(26, 74 * u)
+    );
+    c.clip('evenodd');
     const alpha = 1 - ease((age - 0.23) / 0.59);
     for (let i = 0; i < 6; i++) {
       const f = (time * 1.14 + i / 6) % 1;
@@ -115,29 +128,33 @@ export function engravings(c: CanvasRenderingContext2D) {
       lamp(x - u, y - 1.5 * u, 4.4 * u, '#fffad2');
     }
     c.globalAlpha = alpha;
-    const [x, y] = path(0.48, 0);
-    const short = Math.hypot(dx, dy) < 327 * u;
-    // Reserve a clear view of the thermometer on the short path
-    // between the tray and the cold source.
-    const captionY = Math.abs(x - q.sign.x) < 160 * u ? Math.min(y - 23 * u, q.sign.y - 79 * u) : y - 23 * u;
-    const pushAway = short || (Math.abs(x - point.x) < 111 * u && Math.abs(captionY - point.y) < 89 * u);
-    plaque(
-      pushAway ? x + (x > innerWidth * 0.5 ? -143 : 143) * u : x,
-      captionY,
-      u,
-      136,
-      t(d > 0 ? 'hat.absorb' : 'hat.lose'),
-      '#ffda8d',
-      '#f68c4a'
-    );
+    // Mount the heat label beside the receiving part. A moving centre
+    // of a long arc can be half a stage away, over the duck or the hat.
+    const offsets = {
+      key: [-130, 34],
+      0: [-143, -24],
+      1: [107, 60],
+      2: [154, 6],
+      3: [-135, 32],
+      4: [-134, point.y > q.parts[0].y ? 96 : -82],
+    }[station];
+    const x = Math.max(74 * u, Math.min(innerWidth - 74 * u, point.x + offsets[0] * u));
+    const y = Math.max(innerHeight * 0.1 + 22 * u, point.y + offsets[1] * u);
+    c.beginPath();
+    c.moveTo(point.x + Math.sign(offsets[0]) * 47 * u, point.y);
+    c.lineTo(x, y);
+    c.lineWidth = 2.4 * u;
+    c.strokeStyle = '#ffd293';
+    c.stroke();
+    plaque(x, y, u, 136, t(d > 0 ? 'hat.absorb' : 'hat.lose'), '#ffda8d', '#f68c4a');
     c.restore();
   }
   function heat(g: Trick, q: Positions, u: number) {
     const j = g.journey;
-    if (q.reverse && j.ice) stream(q, q.reverse.key, j.direction, u, g.time - j.contact, g.time);
+    if (q.reverse && j.ice) stream(q, q.reverse.key, 'key', j.direction, u, g.time - j.contact, g.time);
     for (const i of parts) {
       const at = i === 1 && q.reverse ? q.reverse.steam : q.parts[i];
-      stream(q, at, g.sign[i], u, g.time - g.lastContact[i], g.time);
+      stream(q, at, i, g.sign[i], u, g.time - g.lastContact[i], g.time);
     }
   }
   function award(q: Positions, p: Pose, u: number) {

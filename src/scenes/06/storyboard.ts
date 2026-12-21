@@ -68,7 +68,7 @@ const exposure: Record<Subject, number> = {
   2: 1.3,
   5: 2,
   6: 4.71,
-  7: 9.45,
+  7: 12.54,
   8: 2.18,
 };
 export class Playback {

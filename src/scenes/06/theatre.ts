@@ -132,9 +132,16 @@ export function theatre(stage: Stage) {
   // A brass float rides the actual meniscus and pushes the bell
   // pull up its guide. As the tube cools, gravity lowers both.
   const float = attach(outside, new T.Group(), bx, 0, stand.z + 1.45);
-  block(float, trim, v(1.58, 0), 3.51, 0.38, 0.59);
-  cast(float, new T.CylinderGeometry(1.35, 1.35, 0.51, 29), highlight, 0, 0, 0.02);
-  cast(float, new T.SphereGeometry(0.43, 14, 10), wire, 3.13, 0, 0.11);
+  block(float, trim, v(1.58, 0), 3.96, 0.58, 0.66);
+  cast(float, new T.CylinderGeometry(1.45, 1.45, 0.73, 29), highlight, 0, 0, 0.02);
+  // The moving end of the bell pull shares the gate's red and ivory bands.
+  // Its brass collar follows the float down as well as up.
+  const rodEnd = attach(float, new T.Group(), 3.13, 0, 0.28);
+  block(rodEnd, wire, v(0, -3.54), 0.87, 7.62, 0.72, 0.22);
+  for (const y of [-1.72, -3.41, -5.1]) block(rodEnd, ivory, v(0, y, 0.39), 0.92, 0.71, 0.1).rotation.z = -0.33;
+  block(rodEnd, trim, v(0, -7.23), 1.53, 0.63, 1.19, 0.23);
+  cast(rodEnd, new T.SphereGeometry(0.89, 16, 12), trim);
+  cast(rodEnd, new T.SphereGeometry(0.56, 16, 12), wire, 0, 0, 0.59);
   const post = attach(outside, new T.Group(), right, rim + 3.47, front);
   const arm = attach(post, new T.Group());
   block(arm, wire, v(-5.72), 11.69, 1.74, 0.76, 0.23);
@@ -211,9 +218,9 @@ export function theatre(stage: Stage) {
       bell.rotation.z = 0.33 * p.chime;
       trap.visible = p.open > 0.06;
       const reveal = 1 - ease(p.flight);
-      post.visible = reveal > 0.001 && p.gate < 0.999;
-      post.scale.setScalar(Math.max(0.001, reveal * (1 - ease((p.gate - 0.51) / 0.49))));
-      arm.rotation.z = -1.48 * p.gate + 0.054 * p.barShake;
+      post.visible = reveal > 0.001;
+      post.scale.setScalar(Math.max(0.001, reveal * (1 - 0.34 * ease((p.gate - 0.51) / 0.49))));
+      arm.rotation.z = -1.57 * p.gate + 0.054 * p.barShake;
       post.position.y = lerp(rim + 0.11, rim + 4.81, reveal) - 4.81 * p.gate;
     },
   };

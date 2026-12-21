@@ -114,6 +114,29 @@ describe('Free play and fingers', () => {
     g.touch();
     expect(g.demo).toBe(-1);
   });
+  it('looks down again after twelve quiet seconds but gives no free heat or timed hints', () => {
+    const g = new Trick(),
+      h = input(g);
+    pass(g, 13.18, h);
+    expect(h.show.draw(g, 1 / 60, () => false).point).toBeGreaterThan(0.98);
+    expect(g.playCount).toBe(0);
+    expect(g.s.gas).toBeLessThan(21);
+    pass(g, 12, h);
+    expect(h.show.draw(g, 1 / 60, () => false).point).toBeGreaterThan(0.98);
+    expect(g.s.gas).toBeCloseTo(20);
+    g.restart(1);
+    h.down(1, q.heat, q);
+    h.move(1, q.parts[0], q);
+    pass(g, 0.37, h);
+    expect(h.show.draw(g, 1 / 60, () => false).slateTap).toBeGreaterThan(0.9);
+    h.up(1);
+    expect(g.remaining).toBe(60);
+    expect(g.s.ring).toBe(20);
+    g.roll();
+    pass(g, 13.18, h);
+    expect(g.lookAgain).toBe(-1);
+    expect(h.show.draw(g, 1 / 60, () => false).point).toBe(0);
+  });
   it('counts distinct parts and offers the clap only after a real last lift and waits for a new tap', () => {
     const g = new Trick(),
       h = input(g);
@@ -178,6 +201,22 @@ describe('Free play and fingers', () => {
     h.up(3);
     pass(g, 0.65);
     expect(g.s.liquid).toBeGreaterThan(20);
+  });
+  it('requires a third of a second of actual rest even during a slow glide across the air cylinder', () => {
+    const g = new Trick(),
+      h = input(g);
+    h.down(9, q.heat, q);
+    h.move(9, q.parts[2], q);
+    // Tiny moves used to accumulate as a hold, then an entire pulse.
+    for (let i = 1; i <= 9; i++) {
+      pass(g, 0.19, h);
+      h.move(9, { x: q.parts[2].x + i, y: q.parts[2].y }, q);
+    }
+    h.move(9, q.parts[3], q);
+    pass(g, 0.4, h);
+    h.up(9);
+    expect(g.s.gas).toBe(20);
+    expect(g.s.water).toBeGreaterThan(20);
   });
   it('separates ball, ring, air and props even with a power selected', () => {
     for (const i of [0, 1, 2, 3, 4]) expect(aim(q.parts[i], q)).toBe(i);
@@ -386,6 +425,10 @@ describe('The clapper and the take', () => {
     expect(g.journey.ice).toBe(0);
     h.up(15);
     pass(g, 0.62);
+    expect(g.journey.leg).toBe('slip');
+    pass(g, 4);
+    expect(g.journey.leg).toBe('release');
+    g.contact('key', -1);
     expect(g.journey.leg).toBe('drop');
   });
   it('turns to the thawed edge before crossing it and keeps the gate reading live', () => {

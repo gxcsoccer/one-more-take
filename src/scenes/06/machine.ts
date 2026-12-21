@@ -108,7 +108,7 @@ export function apparatus(stage: Stage, load: Load) {
       water.visible = s.ice < 1;
       water.scale.x = 1 - s.ice;
       water.scale.y = 1 - s.steam;
-      degrees(Math.round(s.water) + '°C');
+      degrees(s.steam >= 1 - 1e-9 ? '—' : Math.round(s.water) + '°C');
     },
     measure() {
       const at = (model: typeof frame, key: string) => point(node(model, key));

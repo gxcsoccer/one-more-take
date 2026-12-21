@@ -263,11 +263,13 @@ export function returnRig(stage: Stage) {
     rig
   );
   const mouth = attach(jaws, new T.Object3D());
-  let iced = false;
+  let iced = false,
+    heldByClaw = false;
   return {
     level: () => project(stage, float),
     points: () => ({
       iced,
+      hanging: heldByClaw,
       key: project(stage, pendant.bow),
       receiver: project(stage, mouth),
       steam: project(stage, whistle.exit),
@@ -295,16 +297,17 @@ export function returnRig(stage: Stage) {
       pendant.key.position.z = lerp(0, stand.z + 3.61 - z, slide) + 6 * Math.sin(slide * Math.PI);
       reel.rotation.z = p.winch * 4.67;
       for (const { jaw, side } of clamps) {
-        jaw.position.x = side * (lerp(3.68, 1.21, p.winch) + 1.71 * ease(slide * 4));
+        jaw.position.x = side * (lerp(3.68, 1.21, Math.max(p.winch, 0.8 * p.slip)) + 1.71 * ease(slide * 4));
         jaw.rotation.z = side * (1 - p.winch) * 0.32;
       }
+      heldByClaw = p.hanging;
       iced = p.jacket > 0 && p.keyDrop < 0.05;
       pendant.draw(p.jacket * (1 - p.keyDrop));
       freezer.position.y = 14 * p.keyDrop;
-      const from = -6.04 * p.keyDrop - 5.1 * p.slip;
+      const from = -6.04 * p.keyDrop - 2.03 * p.slip;
       pendant.key.position.y = lerp(from, 9.15 - hanging.position.y, slide) + 10.7 * Math.sin(Math.PI * slide);
       pendant.key.rotation.y = turn * Math.PI;
-      pendant.key.rotation.z = 2 * Math.PI * p.slip * (1 - ease(p.claw)) - turn * 0.54;
+      pendant.key.rotation.z = -1.23 * p.slip * (1 - 0.19 * ease(p.claw)) - turn * 0.54;
       claw.visible = p.claw > 0;
       claw.position.copy(pendant.key.position).add(v(0, 5.81 + 15 * (1 - p.claw), 0.31));
       for (const { finger, side } of tongs) {

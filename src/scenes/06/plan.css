@@ -314,11 +314,12 @@
   display: none;
 }
 .hat-running .hat-slip:not(.now) {
-  opacity: 0.7;
-  filter: saturate(0.45);
+  opacity: 0.96;
+  filter: saturate(0.8);
 }
 .hat-running .hat-slip.past {
-  opacity: 0.35;
+  opacity: 0.9;
+  filter: saturate(0.5);
 }
 .hat-running .hat-slip.now {
   box-shadow: 0 0 1cqw #ffcb57;

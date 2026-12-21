@@ -5,6 +5,7 @@ body.hat #hud .guide-line,
   display: none;
 }
 .hat-particles {
+  clip-path: inset(var(--table-edge) 0 0);
   position: absolute;
   inset: 0;
   width: 100%;

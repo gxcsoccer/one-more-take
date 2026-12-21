@@ -10,6 +10,10 @@ export class Show {
   private tickle = -100;
   private spun = -100;
   private clapped = -100;
+  private reminder = -100;
+  remind() {
+    this.reminder = this.pose.time;
+  }
   private rolling = false;
   private backwards = 1;
   private winding = 0;
@@ -79,6 +83,7 @@ export class Show {
         : back && game.landed
           ? 1 - ease((age - 0.08) / 0.46)
           : 0;
+    p.hanging = false;
     p.homeward =
       p.winch =
       p.steam =
@@ -191,6 +196,15 @@ export class Show {
     this.winding += (back ? 11 : crossing ? 8 : game.toy ? 1.75 : 0.76) * dt;
     p.wind = this.winding + 2.2 * peek + Math.PI * 2 * ease(spin);
     if (game.returning) this.returnAct(game);
+    p.slateTap = p.ready ? pulse((time - this.reminder) / 0.78) : 0;
+    const look = pulse(game.lookAgain / 2.36);
+    if (look || p.slateTap) {
+      const prompt = Math.max(look, p.slateTap);
+      p.point = Math.max(p.point, prompt);
+      p.dip = 1;
+      p.peck += prompt * 0.92;
+      p.moustache += prompt * Math.sin(24 * time) * 0.73;
+    }
     if (game.arrow && game.toy) {
       p.point = ease((time % 3.5) / 0.35) * (1 - ease(((time % 3.5) - 1.12) / 0.46));
       p.dip = 1;
@@ -210,12 +224,20 @@ export class Show {
     p.keyDrop = game.journey.drop;
     p.keySpin = game.journey.seated ? 1 : leg === 'drop' ? ease((age - 0.82) / 2.36) : 0;
     p.jacket = game.journey.ice;
+    p.hanging = !p.jacket && (leg === 'grip' || leg === 'release');
     p.shake = beat((game.time - game.protest) / 1.05);
     p.peck += p.shake * 0.94;
     p.moustache += p.shake * Math.sin(game.time * 35);
     p.look += p.shake * 0.31;
     p.slip = leg === 'slip' ? p.keyDrop : 0;
-    p.claw = leg === 'slip' ? ease((age - 0.61) / 0.49) * (1 - ease((age - 1.82) / 0.37)) : 0;
+    p.claw =
+      leg === 'slip'
+        ? ease((age - 2.02) / 0.88)
+        : p.hanging
+          ? 1
+          : leg === 'drop' && game.journey.retrieved
+            ? 1 - ease(age / 0.46)
+            : 0;
     p.whistle = leg === 'sail' ? ease(age / 0.41) * (1 - ease((age - 1.48) / 1.19)) : 0;
     p.steam = leg === 'sail' ? ease(age / 0.46) * (1 - ease((age - 1.57) / 1.21)) : 0;
     p.stride = 1 - u;
@@ -281,11 +303,13 @@ export class Show {
       const gap = 18.57 + game.s.ice * 6.13;
       p.excursion = a * (water ? gap : 21.32);
       const arc = 4 * out * (1 - out) + 4 * back * (1 - back);
-      p.jump = a * (rim - p.deck) + 4.27 * arc - (water ? 3.58 * a ** 6 : 0);
+      p.jump = a * (rim - p.deck) + 3.19 * arc - (water ? 3.58 * a ** 6 : 0);
       p.pitch = (water ? 0.04 : -0.16) * a + 0.19 * Math.sin(out * Math.PI * 2) - 0.31 * Math.sin(back * Math.PI * 2);
       if (water) p.look = 0.46 * a;
       p.moustache += a * Math.sin(time * 41) * 0.95;
     }
-    if (mode === 'cross' && game.age <= 0.34) p.jump = rim - p.deck + 3.26 * beat(game.age / 0.34);
+    if (mode === 'cross' && game.age <= 0.34) p.jump = rim - p.deck + 2.68 * beat(game.age / 0.34);
+    // The launch spring and the jump share one stroke, even with two fingers.
+    if (game.jumping || mode === 'cross') p.bounce = Math.min(p.bounce, Math.max(0, rim + 2.4 - p.deck - p.jump));
   }
 }

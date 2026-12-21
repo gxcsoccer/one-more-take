@@ -1,8 +1,8 @@
-import { Machine, type Reading, type Direction } from '../../sim/hat';
+import { Machine, whistleCharge, type Reading, type Direction } from '../../sim/hat';
 import type { Beat } from './rules';
 import { clamp, ease } from './pose';
 
-export type Leg = 'grip' | 'melt' | 'drop' | 'slip' | 'boil' | 'sail' | 'lower' | 'home';
+export type Leg = 'grip' | 'melt' | 'release' | 'drop' | 'slip' | 'boil' | 'sail' | 'lower' | 'home';
 
 // The ring takes up slack in a cable. The key can only turn the valve
 // once seated. There is no deadline between closing the jaws and melting
@@ -14,6 +14,9 @@ export class Journey {
   private readonly block = new Machine();
   ice = 1;
   private recovered = false;
+  get retrieved() {
+    return this.recovered;
+  }
   get temperature() {
     return this.block.read().water;
   }
@@ -23,6 +26,9 @@ export class Journey {
     this.block.reset('ice');
   }
   touch(dir: Direction, time: number, held: boolean) {
+    // A bare key hangs from the claw after a failed catch. Cooling
+    // the ring aligns the jaws. Only a new tap can unhook the key.
+    if (this.leg === 'release' && !held) this.enter('drop', 'tick');
     if (!this.ice || this.leg === 'slip') return;
     this.contact = time;
     this.direction = dir;
@@ -37,6 +43,7 @@ export class Journey {
       this.leg === 'grip' ||
       this.leg === 'slip' ||
       this.leg === 'melt' ||
+      this.leg === 'release' ||
       this.leg === 'boil' ||
       this.leg === 'drop' ||
       this.leg === 'lower'
@@ -53,7 +60,7 @@ export class Journey {
   }
   get drop() {
     if (this.seated) return 1;
-    if (this.leg === 'slip') return ease(this.age / 0.61) * (1 - ease((this.age - 1.14) / 0.85));
+    if (this.leg === 'slip') return ease(this.age / 0.72) * (1 - ease((this.age - 2.94) / 1.18));
     return this.leg === 'drop' ? ease(this.age / 0.72) : 0;
   }
   private enter(leg: Leg, sound: Beat) {
@@ -71,27 +78,28 @@ export class Journey {
       case 'grip':
       case 'melt':
         if (!this.ice) {
-          if (held) this.enter('drop', 'tick');
-          else if (!this.recovered) {
-            this.enter('slip', 'bump');
-          }
+          if (!this.recovered) this.enter(held ? 'drop' : 'slip', held ? 'tick' : 'bump');
+          else if (held) this.enter('release', 'catch');
         } else if (held && this.leg === 'grip') this.enter('melt', 'catch');
         else if (!held && this.leg === 'melt') this.enter('grip', 'tick');
         break;
+      case 'release':
+        if (!held) this.enter('grip', 'tick');
+        break;
       case 'slip':
-        if (this.age - dt < 0.6 && this.age >= 0.6) this.sound('splash');
-        // The claw returns a bare key. A cold ring held while the claw
-        // is moving can catch it on the way up. No ice grows back.
-        if (this.age >= 2.36) {
+        if (this.age - dt < 0.72 && this.age >= 0.72) this.sound('squeak');
+        // Leave it visibly wedged across the jaws before fishing it out.
+        // The plan stops on that same failed move. Neither mode credits it.
+        if (this.age >= 4.22) {
           this.recovered = true;
-          this.enter(held ? 'drop' : 'grip', 'catch');
+          this.enter(held ? 'release' : 'grip', 'catch');
         }
         break;
       case 'drop':
         if (this.age >= 3.31) this.enter('boil', 'catch');
         break;
       case 'boil':
-        if (s.steam >= 30 / 130) {
+        if (s.steam >= whistleCharge) {
           this.enter('sail', 'whistle');
         }
         break;

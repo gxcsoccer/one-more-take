@@ -1,4 +1,4 @@
-import { Machine } from '../../sim/hat';
+import { Machine, capacity } from '../../sim/hat';
 import { clamp, ease } from './pose';
 import { rounds } from './questions';
 
@@ -22,7 +22,7 @@ export class Trial {
     return ease((this.age - 2.45) / 0.6);
   }
   get volume() {
-    return Math.round(130 * (1 - this.s.steam));
+    return Math.round(capacity * (1 - this.s.steam));
   }
   get seconds() {
     return this.elapsed;

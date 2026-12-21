@@ -69,8 +69,8 @@ describe('A take without the rehearsal prompts', () => {
   });
   it('can reset even a fully boiled toy tray and both heated metals on the fan', () => {
     const g = new Trick();
-    finger(g, 3, 1, 12);
-    expect(g.s.steam).toBeCloseTo(0.56);
+    finger(g, 3, 1, 76);
+    expect(g.s.steam).toBeCloseTo(1);
     for (const i of [4, 0] as const) g.contact(i, 1);
     g.lift();
     g.next();
@@ -93,6 +93,10 @@ describe('Return trick', () => {
     expect(g.journey.drop).toBe(0);
     expect(g.journey.leg).toBe('grip');
     finger(g, 0, -1, 1.72);
+    tick(g, 5);
+    expect(g.journey.leg).toBe('release');
+    expect(g.journey.seated).toBe(false);
+    g.contact('key', 1);
     expect(g.journey.leg).toBe('drop');
     tick(g, 3.48);
     expect(g.journey.leg).toBe('boil');
@@ -114,6 +118,10 @@ describe('Return trick', () => {
     expect(g.journey.ice).toBe(0);
     expect(g.journey.leg).toBe('slip');
     finger(g, 0, -1, 2.7);
+    expect(g.journey.leg).toBe('slip');
+    tick(g, 2);
+    expect(g.journey.leg).toBe('release');
+    g.contact('key', 1);
     expect(g.journey.leg).toBe('drop');
     expect(g.journey.ice).toBe(0);
     expect(g.s.ring).toBeLessThan(14);
@@ -123,11 +131,11 @@ describe('Return trick', () => {
       b = begin();
     finger(a, 0, -1, 1.79);
     finger(a, 'key', 1, 9.45);
-    for (const g of [a, b]) finger(g, 3, 1, 10.26);
+    for (const g of [a, b]) finger(g, 3, 1, 12.86);
     expect(a.journey.leg).toBe('sail');
     expect(b.journey.leg).toBe('grip');
     expect(a.s.steam).toBeCloseTo(b.s.steam, 4);
-    expect(130 * (1 - a.s.steam)).toBeLessThan(90);
+    expect(130 * (1 - a.s.steam)).toBeCloseTo(124.3, 0);
     for (const g of [a, b]) {
       tick(g, 0.94);
       expect(g.s.water).toBeLessThan(99);
@@ -145,9 +153,9 @@ describe('Return trick', () => {
     expect(g.s.water).toBe(0);
     finger(g, 3, 1, 5.31);
     expect(g.s.steam).toBe(0);
-    finger(g, 3, 1, 4.12);
+    finger(g, 3, 1, 7.14);
     expect(g.s.water).toBe(100);
-    expect(g.s.steam).toBeGreaterThan(0.22);
+    expect(g.s.steam * 130).toBeGreaterThanOrEqual(4);
     expect(g.journey.leg).toBe('sail');
   }
   it('leans into the jet and glides down to the low platform without a last-frame drop', () => {
@@ -229,7 +237,9 @@ describe('Return trick', () => {
     expect(g.s.ring).toBeGreaterThan(59);
     expect(g.s.liquid).toBeLessThan(20);
     expect(g.s.gas).toBeGreaterThan(21);
-    expect(g.s.water).toBeGreaterThan(0);
+    expect(g.s.water).toBe(0);
+    expect(g.s.ice).toBeGreaterThan(0);
+    expect(g.s.ice).toBeLessThan(1);
     expect(g.journey.ice).toBe(1);
     tick(g, 55.5);
     expect(g.mode).toBe('miss');

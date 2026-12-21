@@ -19,7 +19,11 @@ const roomRate = [0.37, 0.45, 0.46, 0.15, 0.4];
 // time to move on. A take loses heat a little faster than a rehearsal.
 const insulated = [0.036, 0.022, 0.46, 0.085, 0.009];
 const liquidLimit = fusion + 100;
-const reservoir = liquidLimit + boiling * 0.56;
+const reservoir = liquidLimit + boiling;
+export const capacity = 130; // mL at the start of a take
+// The whistle needs the vapour from 4 mL. The stronger stage flame
+// boils off 2 mL/s, so even a whole minute cannot empty the tray.
+export const whistleCharge = 4 / capacity;
 export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample';
 
 export class Machine {
@@ -90,21 +94,15 @@ export class Machine {
       if (i === 3) {
         const d = this.pulse[i];
         if (d > 0) this.sheet = false;
-        // Unlike the immersed props, the tray has a constant-power heater
-        // and cooler. Its effective heat capacity stays fixed as water boils
-        // away. The gauge tracks the water loss separately.
-        // With a gentle flame the interview loses 30 of its 130 mL
-        // in a minute. The ice jacket has its own smaller heater.
-        const flow =
-          rig === 'sample'
-            ? (boiling * 30) / (130 * 60)
-            : rig === 'jacket'
-              ? 6
-              : d > 0
-                ? 18
-                : f.temperature[3] > ambient
-                  ? 18
-                  : 10.5;
+        // Give the sheet the same 4.5 s melting plateau as the key.
+        // Once liquid, heat at 18 degrees per stage second, throttling
+        // back to a simmer at boiling. The effective capacity stays
+        // fixed as water is lost. The interview uses a gentler flame.
+        let flow = 18;
+        if (d < 0) flow = f.temperature[3] > ambient ? 18 : 10.5;
+        else if (rig === 'sample') flow = (boiling * 30) / (capacity * 60);
+        else if (rig === 'jacket' || (rig === 'return' && f.solid(3))) flow = 6;
+        else if (f.temperature[3] >= 100) flow = (boiling * 2) / capacity;
         this.tray(d * flow * dt);
       } else {
         f.exchange(i, this.pulse[i] > 0 ? 100 : 0, contactRate[i]);
@@ -147,6 +145,7 @@ export class Machine {
     // A full sheet melts from underneath first. It thins for about
     // 16 s on film, or 42 s in rehearsal, before the edge retreats.
     const thickness = this.field.solid(3);
+    const steam = Math.min(1, this.exhaust + Math.max(0, (this.field.energy[3] - liquidLimit) / boiling));
     return {
       ring,
       ball,
@@ -161,7 +160,8 @@ export class Machine {
       lift: rim - 7.5 * (1 - stroke),
       water,
       condensing: this.condensing,
-      steam: this.exhaust + Math.max(0, (this.field.energy[3] - liquidLimit) / boiling),
+      steam,
+      boiling: water === 100 && steam < 1 - 1e-9 && this.strokes[3] > 0 && this.pulse[3] > 0,
       thickness,
       ice: this.sheet ? Math.min(1, thickness / 0.65) : thickness,
     };

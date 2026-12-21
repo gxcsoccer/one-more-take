@@ -116,13 +116,53 @@ describe('The magician’s actual working parts', () => {
     expect(apply(m, 3, 1, 4).steam).toBe(0);
     const boil = apply(m, 3, 1, 1.4);
     expect(boil.water).toBe(100);
-    expect(boil.steam).toBeGreaterThan(0.1);
+    expect(boil.steam * 130).toBeCloseTo(1.9, 0);
     const more = apply(m, 3, 1, 2);
     expect(more.water).toBe(100);
-    expect(more.steam).toBeGreaterThan(boil.steam + 0.2);
+    expect((more.steam - boil.steam) * 130).toBeCloseTo(4, 4);
     expect(apply(m, 3, -1, 1.8).steam).toBe(0);
     expect(m.read().water).toBeLessThan(100);
     expect(apply(m, 3, -1, 10).ice).toBe(1);
+  });
+  it.each([14, 30, 60, 120])(
+    'melts the return sheet at zero and loses water throughout the full take at %i Hz',
+    (hz) => {
+      const m = new Machine();
+      m.reset('return');
+      let last = 0;
+      for (let frame = 1; frame <= 60 * hz; frame++) {
+        m.touch(3, 1, true);
+        m.step(1 / hz, false, 'return');
+        const s = m.read();
+        if (frame < 4.49 * hz) expect(s.thickness).toBeGreaterThan(0);
+        if (s.thickness > 0) expect(s.water).toBe(0);
+        if (s.water > 0) expect(s.ice).toBe(0);
+        if (frame % hz === 0 && frame >= 11 * hz) {
+          expect(s.boiling).toBe(true);
+          expect(s.water).toBe(100);
+          expect(s.steam).toBeGreaterThan(last);
+          if (last) expect(130 * (s.steam - last)).toBeCloseTo(2, 4);
+          last = s.steam;
+        }
+      }
+      expect(130 * (1 - last)).toBeGreaterThan(29);
+      expect(130 * (1 - last)).toBeLessThan(31);
+      m.stop(3);
+      m.step(4, false, 'return');
+      expect(m.read().boiling).toBe(false);
+      expect(m.read().condensing).toBe(false);
+      expect(m.read().steam).toBeCloseTo(last);
+    }
+  );
+  it('stops bubbling when an unlimited rehearsal actually runs dry', () => {
+    const m = new Machine();
+    const result = apply(m, 3, 1, 78);
+    expect(result.steam).toBeCloseTo(1);
+    expect(result.boiling).toBe(false);
+    m.stop(3);
+    m.step(2);
+    expect(m.read().condensing).toBe(true);
+    expect(m.read().steam).toBeLessThan(1);
   });
   it('cools immediately below the condenser and returns water a little at a time', () => {
     const m = new Machine();

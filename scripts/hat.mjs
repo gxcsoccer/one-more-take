@@ -132,8 +132,14 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await apply('key', 1, () => window.__omt.stage.leg === 'slip');
   async function returnHome(slipped = false) {
     if (slipped) {
-      await apply(0, -1, () => window.__omt.stage.leg === 'drop');
+      await after(1.37);
+      assert.equal(await omt('o.stage.leg'), 'slip');
+      assert((await omt('o.pose.slip')) > 0.96);
+      await apply(0, -1, () => window.__omt.stage.leg === 'release');
+      await after(1.13);
+      assert.equal(await omt('o.stage.leg'), 'release');
       assert.equal(await omt('o.stage.jacket'), 0);
+      await tap('reverse.key');
       await leg('boil');
     } else {
       await apply(0, -1, () => window.__omt.stage.leg === 'melt');
@@ -142,7 +148,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     assert.equal(await omt('o.pose.s.ice'), 1);
     await apply(3, 1, () => window.__omt.stage.leg === 'sail');
     assert.equal(await omt('o.pose.s.water'), 100);
-    assert((await omt('o.pose.s.steam')) > 0.2);
+    assert((await omt('o.pose.s.steam')) * 130 >= 4);
     await leg('lower');
     await apply(2, -1, () => window.__omt.stage.leg === 'home');
     await wait(() => window.__omt.stage.arrow);
@@ -253,10 +259,19 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     await state('asking');
     if (!n) {
       await pick(((await omt('o.quizAnswer')) + 1) % 4);
+      await state('acting');
+      assert.equal(await page.locator('#interview .opts button:enabled').count(), 0);
+      assert.equal(await page.locator('#interview .opts button:not(.selected) i').first().textContent(), '…');
       await state('retry');
+      assert(await page.locator('#interview button.wrong').isDisabled());
       await page.reload();
       await ready();
       await state('retry');
+      const crossed = page.locator('#interview button.wrong');
+      assert(await crossed.isDisabled());
+      const box = await crossed.boundingBox();
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      assert.equal(await omt('o.interview.state'), 'retry');
       assert.equal(await omt('o.interview.attempts'), 1);
     }
     await pick(await omt('o.quizAnswer'));
@@ -293,6 +308,13 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await mode('toy');
   assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await previous(), books);
+  await page.locator('.shoot-pause').tap();
+  await page.locator('.shoot-scenes').tap();
+  await page.locator('.slate-card[aria-current]').waitFor();
+  assert.deepEqual(
+    await page.locator('.slate-card[aria-current]').evaluateAll((rows) => rows.map((row) => row.dataset.scene)),
+    ['hat']
+  );
   console.log(
     'Hat passed',
     language,

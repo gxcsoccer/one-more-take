@@ -22,6 +22,8 @@ export const initial = () => ({
   slip: 0,
   claw: 0,
   jacket: 0,
+  slateTap: 0,
+  hanging: false,
   shake: 0,
   arrow: false,
   earned: 0,

@@ -1,4 +1,4 @@
-import { Machine, parts, rim, bellHeight, type Part, type Direction } from '../../sim/hat';
+import { Machine, parts, rim, bellHeight, whistleCharge, type Part, type Direction } from '../../sim/hat';
 import { clamp, ease } from './pose';
 import { Journey } from './journey';
 import { Playback, Storyboard, target, type Contact, type Mark } from './storyboard';
@@ -84,6 +84,7 @@ export class Trick {
   unlocked?: number;
   rang?: number;
   chime = -100;
+  closing = -100;
   landed = false;
   final = false;
   remaining = takeDuration;
@@ -136,6 +137,10 @@ export class Trick {
   }
   get demo() {
     return this.toy && !this.first ? this.time - demoStart : -1;
+  }
+  get lookAgain() {
+    if (((this.toy && !this.offered) || this.mode === 'live') && this.idle >= 12) return (this.idle - 12) % 12;
+    return -1;
   }
   get counterweight() {
     return this.toy && this.idle > 1.1 && this.playCount < 3 ? this.opposite : 0;
@@ -201,7 +206,7 @@ export class Trick {
     this.dropped = this.unlocked = this.rang = this.obstacle = undefined;
     this.sign.fill(0);
     this.lastContact.fill(-100);
-    this.impact = this.spray = this.vent = this.jam = this.sneeze = this.frozen = this.chime = -100;
+    this.impact = this.spray = this.vent = this.jam = this.sneeze = this.frozen = this.closing = this.chime = -100;
   }
   rehearse() {
     this.clearSet();
@@ -312,7 +317,7 @@ export class Trick {
     if (this.returning && !sustained) {
       const j = this.journey;
       const helps =
-        (part === 'key' && dir > 0 && j.leg === 'melt') ||
+        (part === 'key' && ((dir > 0 && j.leg === 'melt') || j.leg === 'release')) ||
         (part === 0 && dir < 0 && !j.seated) ||
         (part === 3 && dir > 0 && j.seated && !j.landed) ||
         (part === 2 && dir < 0 && j.landed);
@@ -369,7 +374,10 @@ export class Trick {
     }
     if (this.s.level < bellHeight) {
       this.spilling = false;
-      if (this.rang !== undefined) this.sound('tick');
+      if (this.rang !== undefined) {
+        this.closing = this.time;
+        this.sound('tick');
+      }
       this.rang = undefined;
     }
     if (this.s.level >= 21.5 && (!this.spilling || this.time - this.spray > 1.8)) {
@@ -382,7 +390,7 @@ export class Trick {
       this.sound('laugh');
     }
     if (!this.playing) return;
-    if (this.cue !== this.focus || (this.time - this.askAt > 5.6 && this.idle > 1.4)) this.ask();
+    if (this.cue !== this.focus || (this.time - this.askAt >= 12 && this.idle >= 12)) this.ask();
     if (!this.airPressed || this.s.lift < rim - 0.001) return;
     this.vent = this.time;
     this.sound('puff', -1);
@@ -445,7 +453,7 @@ export class Trick {
       case 6:
         return this.journey.seated;
       case 7:
-        return this.s.steam >= 30 / 130;
+        return this.s.steam >= whistleCharge;
       case 8:
         return this.journey.leg === 'home';
     }
