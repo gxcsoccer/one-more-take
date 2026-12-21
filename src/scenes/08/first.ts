@@ -13,6 +13,13 @@ export class FirstVan {
   private opened = false;
   private full?: number;
   private spill?: number;
+  private caught?: { tank: number; hat: number };
+  get overflow() {
+    return this.c.returning || !this.c.pouring ? this.caught : undefined;
+  }
+  get catching() {
+    return this.spill !== undefined && !this.c.returning;
+  }
   private secured?: number;
   private clap?: number;
   private missed?: number;
@@ -100,6 +107,7 @@ export class FirstVan {
     c.firstRead ??= rainML;
     c.read = rainML;
     c.readAt = c.time;
+    c.eye = 1;
     c.reading = false;
   }
   roll() {
@@ -120,7 +128,10 @@ export class FirstVan {
     // The driver keeps the upturned hat and the extra volume in view.
     // Then the tank empties and the service can tops the cylinder up.
     if (c.pouring?.finished && !c.returning && !c.wet) {
-      this.spill ??= c.clock;
+      if (this.spill === undefined) {
+        this.spill = c.clock;
+        this.caught = { tank: Math.round(c.water), hat: Math.round(c.pouring.spilled) };
+      }
       if (c.clock - this.spill >= 3.82) c.drain();
     } else this.spill = undefined;
     if (c.wet) this.full ??= c.clock;

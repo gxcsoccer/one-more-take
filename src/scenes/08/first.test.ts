@@ -5,7 +5,8 @@ const origin = { x: 25, y: 24 };
 
 function crew(fps = 60) {
   const guide = { time: 0, idle: 0, progress: () => {} };
-  const c = new Loading(undefined, 1, 0, guide);
+  const sounds: string[] = [];
+  const c = new Loading((id) => sounds.push(id), 1, 0, guide);
   function wait(t: number) {
     const frames = Math.max(1, Math.round(t * fps));
     for (let i = 0; i < frames; i++) {
@@ -44,7 +45,7 @@ function crew(fps = 60) {
     until(() => c.wet && !c.moving);
     pull('bag', 'shelf');
   }
-  return { c, guide, tap, pull, wait, until, load, fit, read };
+  return { c, guide, tap, pull, wait, until, load, fit, read, sounds };
 }
 
 describe('First van, exactly one prop at a time', () => {
@@ -143,6 +144,37 @@ describe('First van, exactly one prop at a time', () => {
     expect(c.reading).toBe(true);
     expect(c.goal).toBe('mark');
   });
+  it('stops the dolly on contact and cuts from the reading to a stable wide shot', () => {
+    const { c, wait, until, pull } = crew();
+    wait(4.74);
+    pull('turn', undefined, 141);
+    pull('red', 'slot');
+    until(() => c.reading && c.eye > 0.32);
+    const eye = c.eye;
+    expect(eye).toBeLessThan(1);
+    c.down('mark', origin);
+    wait(1.7);
+    expect(c.eye).toBe(eye);
+    c.move({ x: 25, y: 128 }, 768);
+    wait(1.7);
+    expect(c.eye).toBe(eye);
+    c.up();
+    expect(c.read).toBe(250);
+    expect(c.eye).toBe(1);
+    c.update(2, true);
+    expect(c.eye).toBe(1);
+    wait(0.52);
+    expect(c.eye).toBe(1);
+    wait(0.08);
+    expect(c.eye).toBe(0);
+    c.down('jug', origin);
+    c.move({ x: 95, y: 3 }, 768, 'tall');
+    wait(1.5);
+    expect(c.pouring).toBeUndefined();
+    c.move({ x: 183, y: 37 }, 768, 'low');
+    c.up();
+    expect(c.pouring?.target).toBe(1);
+  });
   it('reads at eye level in one gesture, including after leaving the close-up', () => {
     const { c, fit, pull, tap, until } = crew();
     fit();
@@ -176,15 +208,21 @@ describe('First van, exactly one prop at a time', () => {
     wait(3.37);
     expect(c.returning).toBe(false);
     expect(c.pouring?.total).toBeCloseTo(250);
+    expect(c.lesson?.catching).toBe(true);
+    expect(c.lesson?.overflow).toBeUndefined();
     expect(c.ready).toBe(false);
     until(() => c.returning);
+    expect(c.lesson?.catching).toBe(false);
+    expect(c.lesson?.overflow).toEqual({ tank: 200, hat: 50 });
     wait(1.55);
     expect(c.cylinder).toBeCloseTo(200);
     until(() => !c.moving);
     expect(c.grams).toBe(160);
     expect(c.cylinder).toBe(250);
     expect(c.read).toBe(250);
+    expect(c.lesson?.overflow).toEqual({ tank: 200, hat: 50 });
     pull('jug', 'low');
+    expect(c.lesson?.overflow).toBeUndefined();
     wait(2.1);
     expect(c.grams).toBeGreaterThan(160);
     expect(c.grams).toBeLessThan(420);
@@ -216,6 +254,53 @@ describe('First van, exactly one prop at a time', () => {
     expect(c.locked).toBe(false);
     expect(c.wind.volume).toBe(400);
     expect(c.takes).toEqual([]);
+  });
+  it('keeps the first tap at 380 mL and resumes a drag from that notch', () => {
+    const { c, load, wait, tap, pull } = crew();
+    load();
+    tap('press');
+    wait(2.5);
+    expect(c.wind.volume).toBe(380);
+    expect(c.feedback).toBeUndefined();
+    expect(c.locked).toBe(false);
+    pull('press', 'table', 85, true);
+    wait(0.82);
+    expect(c.wind.volume).toBe(380);
+    expect(c.bagGrams).toBe(30);
+    pull('press', 'table', 83);
+    expect(c.locked).toBe(true);
+    expect(c.firstPair).toEqual([
+      { ml: 400, grams: 30 },
+      { ml: 240, grams: 30 },
+    ]);
+  });
+  it('also reaches the same latch in eight one-notch taps', () => {
+    const { c, load, wait, tap } = crew();
+    load();
+    for (let stop = 1; stop <= 8; stop++) {
+      tap('press');
+      wait(0.27);
+      expect(c.wind.volume).toBe(400 - 20 * stop);
+      expect(c.locked).toBe(stop === 8);
+      expect(c.grams).toBe(450);
+      expect(c.bagGrams).toBe(30);
+    }
+    expect(c.firstPair).toEqual([
+      { ml: 400, grams: 30 },
+      { ml: 240, grams: 30 },
+    ]);
+  });
+  it('invites a second tare without the driver pressing it again', () => {
+    const second = new Loading(undefined, 2);
+    for (let i = 0; i < 16 * 60; i++) second.update(1 / 60);
+    expect(second.inviteTare).toBe(true);
+    expect(second.grams).toBe(760);
+    expect(second.goal).toBe('tare');
+    second.down('tare', origin);
+    second.up();
+    expect(second.inviteTare).toBe(false);
+    expect(second.zero).toBe(true);
+    expect(second.grams).toBe(0);
   });
   it('locks at the bottom even when the hand passes it, turns back and lifts immediately', () => {
     const { c, load, wait, tap } = crew();
@@ -254,7 +339,7 @@ describe('First van, exactly one prop at a time', () => {
   });
   for (const fps of [4, 15, 30, 60, 120])
     it('films only after the driver visibly closes the filled van at ' + fps + ' fps', () => {
-      const { c, guide, load, tap, pull, until } = crew(fps);
+      const { c, guide, load, pull, until, tap, sounds } = crew(fps);
       load();
       pull('press', 'table', 118);
       until(() => c.ready);
@@ -269,6 +354,8 @@ describe('First van, exactly one prop at a time', () => {
       expect(c.gate).toBe(1);
       until(() => c.arrived, 24);
       expect(c.takes).toEqual(['bridge']);
+      expect(c.honk).toBeGreaterThan(0);
+      expect(sounds.slice(-3)).toEqual(['wrap', 'quack', 'quack']);
       expect(c.grams).toBe(450);
       expect(guide.time).toBeLessThan(60);
     });

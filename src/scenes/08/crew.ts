@@ -128,21 +128,18 @@ export function crew(l: Lorry, c: Loading) {
       reach(driver, hand, f);
       return;
     }
-    if (
-      !c.planning &&
-      !c.lesson &&
-      c.demo === undefined &&
-      !c.zero &&
-      !c.loaded &&
-      !c.pumping &&
-      !c.filling &&
-      !c.reading &&
-      !c.shooting &&
-      c.eye === 0
-    ) {
-      const f = 1;
-      at(zero.clone().add(v(9.11, 6.62, 3.19)), f, 4);
-      reach(driver, zero.clone().add(v(-1.23, 4.82 + 0.58 * Math.sin(c.time * 3), 4.52)), f);
+    if (c.inviteTare) {
+      // This time it is the child's switch. Hop back, point and
+      // withdraw the wing. Leave a gap even at the nearest fingertip.
+      const beat = c.time % 3.8;
+      const pointOut = smooth((beat - 0.65) / 0.61) * (1 - smooth((beat - 2.17) / 0.69));
+      const step = smooth(c.time / 0.94);
+      const feet = zero.clone().add(v(10.9 + 4.6 * step, 9.9 + 2.1 * step, 2.34));
+      feet.y += 3.27 * Math.sin(Math.PI * step) + 0.39 * Math.sin(beat * 3.32);
+      at(feet, 1, 0);
+      driver.rotation.z -= 0.21 * pointOut;
+      driver.rotation.y += 0.5 * (1 - pointOut);
+      reach(driver, zero.clone().add(v(2.7, 6.3, 3.2)), pointOut);
     }
   };
 }

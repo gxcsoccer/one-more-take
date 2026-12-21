@@ -53,9 +53,10 @@ export async function van({ page, root, shot, omt }) {
     const a = await marks();
     const mouth = a.inlets[inlet];
     await drag('jug', mouth, true);
-    // Wait for the inlet to slide out, then make a tiny adjustment at
-    // the original drop point before lifting the finger.
+    // Neither mouth may move under a held jug. Finish with a small
+    // adjustment on the rim to exercise the release hit test.
     await wait((age) => window.__omt.state.age > age + 0.44, (await state()).age);
+    assert.deepEqual((await marks()).inlets, a.inlets);
     await finger('Move', { x: mouth.x + 1, y: mouth.y - 1 });
     assert.equal((await state()).hover, inlet ? 'low' : 'tall');
     await end();
@@ -206,12 +207,30 @@ export async function van({ page, root, shot, omt }) {
   assert.equal((await state()).reading, false);
   await shot('08-reading');
   await wait(() => !window.__omt.state.busy);
-  await drag('jug', 'tall');
-  await wait(() => window.__omt.state.spill > 49.99);
+  // Aim across one tank, then change our mind. Check both directions
+  // without letting go or reading the next target from a changed view.
+  const pour = async (from, to, target) => {
+    const before = await marks();
+    await drag('jug', from, true);
+    // Touch moves can be coalesced until the next paint. Wait for
+    // the actual first hover, then release on the opposite side.
+    await wait((bay) => window.__omt.state.hover === bay, from);
+    assert.deepEqual((await marks()).inlets, before.inlets);
+    await finger('Move', before[to]);
+    await wait((age) => window.__omt.state.age > age + 0.27, (await state()).age);
+    assert.deepEqual((await marks()).inlets, before.inlets);
+    assert.equal((await state()).hover, to);
+    await end();
+    assert.equal((await state()).pour, target);
+  };
+  await pour('low', 'tall', 0);
+  await wait(() => window.__omt.state.catching && window.__omt.state.spill > 49.99);
   assert.equal(Math.round((await state()).water), 200);
   assert.equal((await state()).grams, 368);
+  assert.equal((await state()).catching, true);
   await shot('08-in-the-cap');
   await wait(() => window.__omt.state.returning);
+  assert.deepEqual((await state()).overflow, { tank: 200, hat: 50 });
   await delay(1.45);
   assert.equal(Math.round((await state()).cylinder), 200);
   await delay(1.55);
@@ -219,7 +238,9 @@ export async function van({ page, root, shot, omt }) {
   assert.ok((await state()).cylinder > 200 && (await state()).cylinder < 250);
   await wait(() => !window.__omt.state.busy);
   assert.equal((await state()).read, 250);
-  await drag('jug', 'low');
+  assert.deepEqual((await state()).overflow, { tank: 200, hat: 50 });
+  await pour('tall', 'low', 1);
+  assert.equal((await state()).overflow, undefined);
   await wait(() => window.__omt.state.grams > 215 && window.__omt.state.grams < 410);
   await shot('08-filling');
   await wait(() => window.__omt.state.wet && !window.__omt.state.busy);
@@ -237,8 +258,10 @@ export async function van({ page, root, shot, omt }) {
   await shot('08-shelf');
   await drag('bag', 'shelf');
   assert.equal((await state()).grams, 450);
-  await tap('bag');
+  await tap('press');
   await delay(0.82);
+  assert.equal((await state()).ml, 380);
+  assert.equal((await state()).bagGrams, 30);
   assert.equal((await state()).air, 'out');
   assert.equal((await state()).goal, 'press');
   await shot('08-press');
@@ -255,6 +278,8 @@ export async function van({ page, root, shot, omt }) {
   await shot('08-bridge');
   await next(1);
   assert.equal((await state()).wave, 2);
+  assert.equal((await state()).inviting, true);
+  assert.equal((await state()).grams, 760);
   await shot('08-red');
 
   // The second truck's valve transfers the entire 30 g charge into

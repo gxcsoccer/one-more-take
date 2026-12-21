@@ -7,6 +7,7 @@ import { clamp, smooth } from '../../sim/van/geometry';
 export class AirBag {
   private struck = -1;
   private rebound = 0;
+  private notch = 0;
   private airToPress = false;
   constructor(private readonly c: Loading) {}
   begin(role: Role) {
@@ -17,8 +18,8 @@ export class AirBag {
       this.rebound = c.wind.compression;
     }
     if (role === 'press' && !c.locked && c.air === 'out') {
-      c.wind.press(0);
-      c.samples = [{ ml: c.wind.volume, grams: c.bagGrams }];
+      c.wind.press(this.notch);
+      if (!this.notch) c.samples = [{ ml: c.wind.volume, grams: c.bagGrams }];
     }
   }
   drag(g: Grip, dy: number, span: number) {
@@ -31,7 +32,8 @@ export class AirBag {
       }
     }
     if ((g.role === 'press' && !c.locked) || g.pinched) {
-      const target = c.lesson && c.wind.compression === 1 ? 1 : clamp(dy / Math.max(24, 0.068 * span));
+      const target =
+        c.lesson && c.wind.compression === 1 ? 1 : clamp(this.notch + dy / Math.max(24, 0.068 * span), this.notch, 1);
       c.wind.press(target);
       this.rebound = c.wind.compression;
       if (target >= 0.95 && g.role === 'press' && this.struck !== c.time) {
@@ -85,6 +87,14 @@ export class AirBag {
       return;
     }
     if (role === 'press') {
+      // A tap advances one of the eight physical stops. A later drag
+      // can finish from there without resetting the first measurement.
+      if (c.lesson && !g.displaced && !c.locked && c.air === 'out') {
+        c.wind.press(this.notch + 1 / 8);
+        this.notch = this.rebound = c.wind.compression;
+        c.sound('hit', 1.05 + this.notch * 0.28);
+        if (this.notch < 1) return;
+      }
       if (hover === 'table' && g.displaced && !c.lesson) {
         c.air = 'table';
         c.locked = false;
@@ -122,6 +132,7 @@ export class AirBag {
     const c = this.c;
     c.air = 'out';
     c.locked = false;
+    this.notch = 0;
     c.wind.press(0);
     this.rebound = 0;
     c.samples = [{ ml: c.wind.volume, grams: c.bagGrams }];
@@ -167,7 +178,7 @@ export class AirBag {
       }
     }
     if (!c.locked && !a && !c.pumping && c.time - c.pressAt < 0.84) {
-      c.wind.press(this.rebound * (1 - smooth((c.time - c.pressAt) / 0.57)));
+      c.wind.press(this.notch + (this.rebound - this.notch) * (1 - smooth((c.time - c.pressAt) / 0.57)));
     }
     if (a || c.time - c.pressAt < 1.25) c.wind.settle();
   }

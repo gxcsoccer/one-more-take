@@ -148,8 +148,8 @@ export function plumbing(l: Lorry, c: Loading, hang: Hang) {
     l.tanks.forEach(({ tank, fill, home, span, depth }, i) => {
       const use = r?.target === i;
       const pressing = c.planning && c.air === 'out' && c.bagBay === i;
-      const extend =
-        (use && !r?.finished) || (!c.planning && c.held === 'jug' && c.grip?.hover === (i ? 'low' : 'tall') && !r);
+      // The tray only comes forward once the receiving tank is chosen.
+      const extend = use && !r?.finished;
       const f = pressing ? 0.85 : extend ? 1 : use ? smooth(1 - (c.time - c.landed - 0.6) / 0.65) : 0;
       tank.position.z = mix(tank.position.z, home.z + 8.1 * f, 1 - Math.exp(-dt * 13));
       if (Math.abs(tank.position.z - home.z) < 0.001) tank.position.z = home.z;

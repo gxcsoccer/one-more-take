@@ -31,6 +31,62 @@ export function plate(parent: T.Object3D, at: T.Vector3, w: number, h: number, p
   return { frame, write };
 }
 
+// When the crew needs both wings for the refill, leave the result on
+// the bench with the other measurements until the child pours again.
+export function rainCard(parent: T.Object3D) {
+  const stand = group(parent, -17.6, 5.8, 44.1);
+  stand.rotation.set(-0.26, 0.11, 0.047);
+  box(stand, 0x613620, 0, 0, 0, 21.2, 9.7, 0.71, 0.33);
+  const face = new T.Mesh(new T.PlaneGeometry(20.7, 9.17));
+  face.position.z = 0.4;
+  stand.add(face);
+  const paper = document.createElement('canvas');
+  paper.width = 610;
+  paper.height = 270;
+  const map = print(face, paper);
+  const p = paper.getContext('2d')!;
+  let last = '';
+  return (catchment?: { tank: number; hat: number }) => {
+    stand.visible = !!catchment;
+    if (!catchment) return;
+    const { tank, hat } = catchment;
+    const key = tank + '/' + hat;
+    if (key === last) return;
+    last = key;
+    p.fillStyle = '#ffebbd';
+    p.fillRect(0, 0, 610, 270);
+    // Blue rain in the tall square tank and in the upturned navy cap.
+    p.fillStyle = '#195a6b';
+    p.fillRect(102, 23, 100, 133);
+    p.fillStyle = '#5ddaff';
+    p.fillRect(111, 31, 82, 116);
+    p.fillStyle = '#1a5465';
+    for (let i = 0; i < 3; i++) p.fillRect(167, 56 + 32 * i, 28, 6);
+    p.fillStyle = '#142e4b';
+    p.beginPath();
+    p.arc(449, 73, 82, 0, Math.PI);
+    p.fill();
+    p.fillRect(366, 66, 211, 18);
+    p.beginPath();
+    p.ellipse(449, 69, 83, 29, 0, 0, 2 * Math.PI);
+    p.fill();
+    p.fillStyle = '#5ddaff';
+    p.beginPath();
+    p.ellipse(449, 68, 72, 20, 0, 0, 2 * Math.PI);
+    p.fill();
+    p.fillStyle = '#c93c22';
+    p.fillRect(377, 99, 144, 13);
+    p.fillStyle = '#311c13';
+    p.font = '900 60px "Arial Rounded MT Bold", Arial, sans-serif';
+    p.textAlign = 'center';
+    p.fillText(tank + ' mL', 151, 234, 246);
+    p.fillText(hat + ' mL', 455, 234, 246);
+    p.fillRect(278, 130, 54, 12);
+    p.fillRect(299, 109, 12, 54);
+    map.needsUpdate = true;
+  };
+}
+
 export function balance(root: T.Object3D) {
   const foot = group(root, -33.54, 0, 16.12);
   spool(foot, 0x114748, 0, 0.62, 0, 5.28, 1.13);

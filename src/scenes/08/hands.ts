@@ -104,9 +104,6 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     (at: Point) =>
     (p: Point, dx: number, dy = dx, min = 22) =>
       Math.abs(at.x - p.x) <= Math.max(min, dx * unit()) && Math.abs(at.y - p.y) <= Math.max(min, dy * unit());
-  // Sliding the tray out moves its mouth away from a stationary finger.
-  // Keep both the original and the moving mouth valid for this drag.
-  let inlets: Point[] | undefined;
   function bayAt(at: Point): Role | undefined {
     const a = get(),
       near = test(at);
@@ -114,8 +111,8 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       const i = a.signs.findIndex((p) => near(p, 2.4));
       if (i >= 0) return bays[i];
     }
-    if (near(a.inlets[0], 3.55, 2.35) || (inlets && near(inlets[0], 3.55, 2.35))) return 'tall';
-    if (near(a.inlets[1], 3.74, 1.72) || (inlets && near(inlets[1], 3.74, 1.72))) return 'low';
+    if (near(a.inlets[0], 3.55, 2.35)) return 'tall';
+    if (near(a.inlets[1], 3.74, 1.72)) return 'low';
     if (near(a.slot, 8.12, 9.15)) return 'slot';
     if (!c.planning && near(a.shelf, 8, 4.37)) return 'shelf';
     if (near(a.low, 8.44, 5.65)) return 'low';
@@ -215,10 +212,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     }
     before = action();
     c.down(role, p, centre, value);
-    if (c.grip) {
-      owner = e.pointerId;
-      if (role === 'jug') inlets = a.inlets;
-    }
+    if (c.grip) owner = e.pointerId;
     guide.clear();
   }
   function move(e: PointerEvent) {
@@ -283,16 +277,16 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
         }
         return;
       }
-      if (!cancel && c.grip && dist(c.grip.at, at(e)) > 0.25) move(e);
+      // Recheck the exact release coordinates against the rendered
+      // mouths, even when the final event repeats the last move.
+      if (!cancel && c.grip && (c.held === 'jug' || dist(c.grip.at, at(e)) > 0.25)) move(e);
       c.up(cancel);
       if (!cancel && action() !== before) c.guide?.progress();
-      inlets = undefined;
       owner = undefined;
     }
   }
   function reset() {
     c.up(true);
-    inlets = undefined;
     owner = undefined;
     forward = false;
     fingers.clear();
@@ -315,6 +309,10 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     cue.clear(paused());
     if (paused()) return;
     cue.paint(a, u, !!c.grip);
+    if (c.lesson && c.held === 'jug') {
+      const bay = c.grip?.hover;
+      if (bay === 'tall' || bay === 'low') guide.mark(a.inlets[bay === 'tall' ? 0 : 1], 'spoon');
+    }
     if (c.lesson || c.refusing) return;
     if (c.moving) {
       const failed = c.run?.fault;
@@ -373,8 +371,9 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       }
       return;
     }
-    if (!c.zero && !c.loaded && idle < 2.8) {
-      guide.mark(a.tare, 'pipe');
+    if (c.inviteTare) {
+      const tap = c.time % 3.8;
+      if (tap > 2.35) guide.point(a.tare, a.tare, 1, smooth((tap - 2.35) / 0.27) * (1 - smooth((tap - 3.47) / 0.29)));
       return;
     }
     const waiting = idle - (c.zero ? 6.4 : 2);

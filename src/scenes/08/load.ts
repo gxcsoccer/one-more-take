@@ -246,6 +246,9 @@ export class Loading {
   get closedFit() {
     return this.seated && this.wet && this.air === 'in' && this.locked && !this.glass;
   }
+  get inviteTare() {
+    return this.wave === 2 && this.demo === undefined && !this.zero && !this.loaded && !this.moving && !this.reading;
+  }
   get loaded() {
     return this.glass || !!this.boot || this.air !== 'table' || this.water > 0.001 || !!this.breeze;
   }
@@ -551,9 +554,9 @@ export class Loading {
   private high = false;
   update(seconds: number, held = false) {
     this.age += seconds;
-    // A swipe which starts on the dolly-in belongs to the cylinder too.
-    if (this.reading) this.eye = Math.min(1, this.eye + seconds / 0.94);
     if (held || this.grip) return;
+    // Finish the move into the close-up only between gestures.
+    if (this.reading) this.eye = Math.min(1, this.eye + seconds / 0.94);
     this.time += seconds;
     if (this.panic && !this.high) {
       this.alarm = this.time;
@@ -570,6 +573,10 @@ export class Loading {
       }
       if (before < hit && this.film >= hit) this.sound(this.shooting === 'bridge' ? 'wrap' : 'hit');
       if (before < hit + 0.41 && this.film >= hit + 0.41) this.sound('quack', this.shooting === 'bridge' ? 1.2 : 0.7);
+      if (this.shooting === 'bridge' && before < 5.38 && this.film >= 5.38) {
+        this.honk = this.time;
+        this.sound('quack', 1.36);
+      }
       if (this.shooting !== 'bridge' && this.film > (this.onDock ? 3.84 : 8.42)) {
         this.previous = this.shooting;
         this.shooting = undefined;

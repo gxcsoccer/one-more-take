@@ -72,7 +72,9 @@ export function readMark(c: Loading, g: Grip) {
 
 export function returnToBench(c: Loading, seconds: number) {
   if (c.reading) return;
-  if (c.time - c.readAt > 0.56) c.eye = Math.max(0, c.eye - seconds / 0.76);
+  // Hold a legible reading, then cut straight to the two tanks.
+  // A half-wide view would offer a jug with misleading drop targets.
+  if (c.time - c.readAt > 0.56) c.eye = c.lesson ? 0 : Math.max(0, c.eye - seconds / 0.76);
   if (c.aimed !== undefined && c.read !== undefined && c.eye === 0) {
     c.pour(c.aimed);
     c.aimed = undefined;

@@ -142,8 +142,12 @@ function suspension(root: T.Object3D) {
   flags.add(new T.Mesh(new T.TubeGeometry(string, 42, 0.15, 6, false), trim));
   return {
     set,
-    draw(sag: number, film: number) {
-      pennants.forEach((p, i) => (p.rotation.x = 0.26 + 0.49 * Math.sin(3.8 * film + i * 0.54)));
+    draw(sag: number, film: number, won: boolean) {
+      pennants.forEach((p, i) => {
+        const pop = tween(film - 4.71 - i * 0.052, 0.44);
+        p.scale.y = won ? 0.07 + 0.93 * pop + 0.56 * Math.sin(Math.PI * pop) : 1;
+        p.rotation.x = 0.26 + 0.49 * Math.sin(3.8 * film + i * 0.54);
+      });
       waves.position.x = Math.sin(film * 1.75) * 1.1;
       const height = (x: number) => -sag * Math.max(0, 1 - (x / span) ** 2);
       for (const { slat, x } of work) {
@@ -174,7 +178,7 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
   spool(guard.body, 0x163f41, 2.71, 15.16, 0, 4.81, 2.87, 1.18);
   spool(guard.body, brass, 2.71, 14.33, 0, 4.97, 0.62);
   oval(guard.body, 0x133235, 5.42, 14.04, 0, 4.32, 0.41, 4.61);
-  box(gate, 0x10484d, 0, 5.71, 0, 4.28, 12, 3.27, 0.5);
+  const post = box(gate, 0x10484d, 0, 5.71, 0, 4.28, 12, 3.27, 0.5);
   const arm = group(gate, 0, 11.13, 1.96);
   box(arm, trim, -10, 0, 0, 27.1, 3, 1.7, 0.34);
   for (let i = 0; i < 5; i++) box(arm, 0xc22f1d, -21 + i * 4.9, 0, 0.78, 2.24, 2.97, 0.32, 0.1).rotation.z = 0.32;
@@ -183,11 +187,53 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
   const read = plate(l.truck, v(-8.82, 17.81, 12.63), 25.24, 9.45, '#102b2c', '#fff2bc');
   const zero = plate(gate, v(4.49, 31.01, 0.84), 23.37, 5.87, '#942814', '#fff7cf');
   const stop = glow(arm, 0xe53c19, -20.91, 0, 1.36, 11);
+  // At the far end the keeper turns towards the passing van. His
+  // brass sign stays up for as long as the child wants to look.
+  const clear = group(gate, 6.71, 25.78, 0.82);
+  const ticket = plate(clear, v(-4.23, 0, 0), 19.95, 8.57, '#08493f', '#fff8ce');
+  const tick = group(clear, 10.18, 0, 0);
+  oval(tick, brass, 0, 0, 0, 4.84, 4.84, 0.51);
+  oval(tick, 0x085149, 0, 0, 0.34, 4.44, 4.44, 0.44);
+  const ivory = new T.MeshBasicMaterial({ color: 0xfff9c7, toneMapped: false });
+  box(tick, ivory, -1.78, -0.97, 0.92, 3.14, 1.21, 0.46, 0.21).rotation.z = -0.84;
+  box(tick, ivory, 0.94, 0.11, 0.92, 6.33, 1.23, 0.47, 0.21).rotation.z = 0.93;
+  const shine = glow(tick, 0xffdd78, 0, 0, 1.27, 16);
+  const salute = group(guard.body, -0.08, 6.24, 3.86);
+  oval(salute, 0xffab14, 0, 3.2, 0, 1.21, 4.03, 1.05);
+  for (const i of [-1, 0, 1]) {
+    oval(salute, 0xffcf27, i * 0.72, 7.14 - Math.abs(i) * 0.29, 0, 0.78, 1.96, 0.78).rotation.z = -i * 0.17;
+  }
   return (t: number) => {
     const show = c.shooting === 'barrier';
-    gate.visible = show;
+    const pass = c.shooting === 'bridge';
+    gate.visible = show || pass;
     read.frame.visible = show && t > 0.68;
-    if (!show) return;
+    if (!gate.visible) return;
+    post.visible = arm.visible = sign.frame.visible = zero.frame.visible = show;
+    clear.visible = pass && t > 4.8;
+    salute.visible = pass && t > 4.55;
+    guard.key.rotation.y = 5 * t;
+    if (pass) {
+      // The keeper is on the far pavement throughout. The truck
+      // passes in front of him as he turns to watch it arrive.
+      gate.position.set(32.7, 0, -7.5);
+      guard.body.rotation.y = mix(-2.81, -0.34, tween(t - 3.4, 0.98));
+      guard.body.rotation.z = 0.09 * swing(t - 5.15);
+      const tip = tween(t - 4.91, 0.49);
+      salute.scale.setScalar(tween(t - 4.55, 0.35));
+      salute.rotation.z = -1.84 + 1.58 * tip + 0.088 * Math.sin(3.2 * t);
+      const showSign = tween(t - 4.8, 0.54);
+      ticket.write(c.payload + ' g');
+      clear.scale.setScalar(0.01 + showSign + 0.19 * Math.sin(Math.PI * showSign));
+      clear.rotation.z = 0.09 * swing(t - 5.21);
+      const beat = tween(t - 5.24, 1.05);
+      const blink = Math.sin(2 * Math.PI * beat) ** 2;
+      tick.scale.setScalar(1 + 0.13 * blink);
+      shine.material.opacity = 0.55 * blink;
+      return;
+    }
+    gate.position.set(-46.3, 0, 9.28);
+    guard.body.rotation.y = Math.PI + 0.28;
     const lower = tween(t - 1.78, 0.64);
     sign.write(c.payload + ' g');
     zero.write(label('van.plate.zero') + '  ×');
@@ -196,7 +242,6 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
     read.frame.rotation.z = 0.06 * swing(t - 1.78);
     arm.rotation.z = -(1 - lower) * 1.42 + 0.12 * swing(t - 2.42);
     guard.body.rotation.z = -0.24 * lower + 0.14 * swing(t - 2.26);
-    guard.key.rotation.y = 5 * t;
     stop.visible = lower > 0.9;
     stop.material.opacity = 0.36 + 0.45 * Math.sin(6 * t) ** 2;
   };
@@ -296,7 +341,7 @@ export function bridge(root: T.Object3D, hang: Hang, back: ReturnType<typeof sce
         : over
           ? 1.5 + 13.8 * tween(t - 1.79, 0.74) + 3.95 * swing(t - 2.51)
           : 2.13 * Math.sin(Math.PI * tween(t - 0.71, 4.22));
-      const height = span.draw(sag, t);
+      const height = span.draw(sag, t, c.shooting === 'bridge');
       const a = height(x - 21.94),
         b = height(x + 21.53);
       y = deckY + (a + b) / 2;

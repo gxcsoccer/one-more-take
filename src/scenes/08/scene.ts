@@ -48,7 +48,16 @@ const camera = (a: number) => {
   }
   const read = smooth(c.eye),
     pour = c.pouring;
-  const lift = pour && pour.target !== 1 ? smooth(pour.time / 0.68) * (1 - smooth((pour.time - 2.85) / 1.18)) : 0;
+  // Frame both inlets before the jug can be picked up. On the first
+  // van keep that very shot through either pour and the driver's catch.
+  const lift =
+    c.lesson && c.read !== undefined
+      ? c.wet
+        ? 1 - smooth((c.time - c.landed) / 0.71)
+        : 1
+      : pour && pour.target !== 1
+        ? smooth(pour.time / 0.68) * (1 - smooth((pour.time - 2.85) / 1.18))
+        : 0;
   const wide = Math.max(62.4, (c.planning ? 83.2 : 91.8) / a);
   const eye = cup.clone().add(v(1.56, 11.872667, 49.627));
   const focal = eye.y;
@@ -70,7 +79,7 @@ const camera = (a: number) => {
       movie * (road ? 5 : c.shooting === 'barrier' ? -71.87 : follow * 77.52) -
       (c.planning ? 0 : 1.3) * (1 - read) * (1 - movie),
     centreY: mix(
-      mix(7.433 + lift * 4.72, road ? 10.4 : 25.2, movie),
+      mix(7.433 + lift * (c.lesson ? 2.39 : 4.72), road ? 10.4 : 25.2, movie),
       eye.y + ((focal - eye.y) * eye.z) / (eye.z - cup.z),
       read
     ),
@@ -201,7 +210,9 @@ async function start() {
       // The arrow only changes the set. Once the van reaches the quay,
       // a dropped tab must resume after this take, even before the tap.
       if (phase === 'live' && c.arrived && film.done < c.wave) crossed(film, c);
-      stage.reframe(camera);
+      // The projected marks below belong to the last frame the
+      // player saw. Don't reframe until the last finger lifts.
+      if (!controls.count) stage.reframe(camera);
       if (phase === 'quiz') press?.update();
       trip.ride();
       perform();
@@ -304,6 +315,7 @@ async function start() {
           hover: c.grip?.hover,
           pause: paused,
           zero: c.zero,
+          inviting: c.inviteTare,
           grams: c.grams,
           scaleBusy: c.scaleBusy,
           boot: c.boot,
@@ -328,6 +340,8 @@ async function start() {
           amount: r?.amount,
           water: c.water,
           spill: r?.spilled,
+          catching: c.lesson?.catching,
+          overflow: c.lesson?.overflow,
           total: r?.total,
           wet: c.wet,
           air: c.air,
