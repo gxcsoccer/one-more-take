@@ -28,6 +28,7 @@ body.hat.tabletop .shoot-pause::before {
 }
 body.hat #hud .guide-line,
 .hat:not(.shoot-live) .hat-particles,
+.hat:has(> .hat-planner:not([hidden])) .hat-particles,
 .hat.shoot-paused .guide {
   display: none;
 }

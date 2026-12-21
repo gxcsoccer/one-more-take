@@ -186,9 +186,16 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await after(1.12);
   assert(await omt('o.stage.running && !o.pose.point'));
   await returnHome();
+  // The last stage frame can remain on the HUD canvas after a failed run.
+  // Keep the whole layer behind the board, including during fast playback.
+  const effects = page.locator('.hat-particles');
+  const onBoard = async () => {
+    await mode('plan');
+    assert.equal(await effects.isVisible(), false, 'no prop labels on the plan');
+  };
   assert.equal(await omt('o.saved.reel'), 'plan');
   assert.equal(await omt('o.stats.done'), 2);
-  await mode('plan');
+  await onBoard();
   assert((await omt('o.stage.homeScore')) > 0);
   const stamp = async (part, dir) => {
     await page.locator('.hat-ink[data-dir="' + dir + '"]').tap();
@@ -231,7 +238,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await stamp(2, 1);
   await page.reload();
   await ready();
-  await mode('plan');
+  await onBoard();
   assert.deepEqual(await omt('o.saved.plan.map(m=>m.part)'), [2]);
   assert.equal(await omt('o.saved.run'), run);
   assert.equal(await omt("o.log.filter(e=>e.kind==='got-shot' && e.shot==='return').length"), 1);
@@ -254,7 +261,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     return visible;
   });
   await page.locator('.hat-roll').tap();
-  await mode('plan');
+  await onBoard();
   assert.deepEqual(await feedback.jsonValue(), { roll: true, blink: true });
   await feedback.dispose();
   assert.equal(await page.locator('.hat-slip.empty.first-gap').innerText(), '4');
@@ -271,7 +278,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   const marks = await omt('o.stage.plan');
   await page.locator('.hat-roll').tap();
   await mode('flop');
-  await mode('plan');
+  await onBoard();
   assert.deepEqual(await omt('o.stage.plan'), marks);
   assert.equal(await omt('o.stage.failed'), 2);
   assert.equal(await page.locator('.hat-paper .failed').count(), 2);
@@ -281,6 +288,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await frame('hat-plan');
   await page.locator('.hat-roll').tap();
   await mode('cross');
+  assert(await effects.isVisible(), 'stage readings return with the action');
   await mode('return');
   await leg('boil');
   await leg('sail');
