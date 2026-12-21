@@ -8,7 +8,7 @@
     "1": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","rests","flame-0","flame-1","flame-2","heat-halo","burner","metal","metal-mask","wood","key","ice","ice-face","melt","droplet"],
     "2": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","flame-0","flame-1","flame-2","heat-halo","burner","key","ice","ice-face","melt","droplet","stone-block","copper-cell"],
     "3": ["high-clouds","alpine","pines","bench","flame-0","flame-1","flame-2","heat-halo","burner","key","ice","ice-face","melt","droplet","stone-block","cork-mat","metal-mat","wax-figure","wax-warm","wax-slump","wax-soft"],
-    "4": ["high-clouds","alpine","pines","bench","ice","ice-face","melt","droplet","probe","blanket","hot-plate","blanket-wrap"],
+    "4": ["high-clouds","alpine","pines","bench","ice","ice-face","melt","droplet","flame-0","blanket","hot-plate","blanket-wrap"],
     "5": ["high-clouds","alpine","pines","bench","probe","copper-block","nail","cup","cup-mask","target-band"],
     "6": ["high-clouds","alpine","pines","bench","probe","tank","tank-mask","gate","gate-open","target-band","sluice"],
     "7": ["high-clouds","alpine","pines","crag-warm","crag-cold","bench","metal","metal-mask","probe","hot-plate","ball","ring-back","ring-front","lamp-off","lamp-on","contact","tube","bulb-fluid","tube-stem","tube-bulb","flask"],

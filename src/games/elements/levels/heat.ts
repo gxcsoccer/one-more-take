@@ -73,13 +73,16 @@ export const sources: SourceLevel = {
   id: 4,
   kind: 'sources',
   goalIcon: 'droplet',
-  bonusIcon: 'blanket',
+  bonusIcon: 'ice',
+  observationIcon: 'hot-plate',
   blocks: [
     { x: 268, y: 386 },
     { x: 756, y: 386 },
   ],
-  temp: 84,
-  probe: { x: 477, y: 337 },
+  heaters: [
+    { x: 512, y: 247, temp: 66 },
+    { x: 512, y: 467, temp: 112 },
+  ],
   blanket: { x: 367, y: 656 },
   foil: { x: 657, y: 656 },
 };

@@ -1,3 +1,4 @@
+import { Sources } from '../../sim/elements/compare';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Air } from '../../sim/elements/air';
@@ -32,7 +33,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'forge':
       return l.statue ? [press(at(116, 300), 1.66, 0.46)] : [drag(at(163, 365), at(770, 365), 0.48, 0.36, 1.76)];
     case 'sources':
-      return [{ path: [l.blanket, at(363, 531), l.blanket], duration: 1.45, hold: 0.1, watch: 0.18 }];
+      return [press(l.heaters[0], 1.53, 0.36)];
     case 'cups':
       return [drag(l.items[0].at, l.cups[0], 0.1, 1.63)];
     case 'mix':
@@ -67,6 +68,7 @@ function preview(p: Lab, i: number): Move[] {
     if (b) p.move(b);
     p.up();
   }
+  if (p instanceof Sources) return [press(p.level.heaters[i], 1.56, 0.29)];
   if (p instanceof Bridge) {
     if (i !== p.bar) operate(p.position(i), centre(p.level.slot));
     return [press(p.spark, 1.46, 0.37)];

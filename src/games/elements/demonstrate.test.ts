@@ -10,7 +10,7 @@ import { Balance } from '../../sim/elements/balance';
 import { Pour } from '../../sim/elements/pour';
 
 describe('First gestures', () => {
-  for (const l of [...matter, ...heat.slice(0, 3)])
+  for (const l of [...matter, ...heat.slice(0, 4)])
     it('can see every find without changing the live lab in ' + l.kind + ' ' + l.id, () => {
       const live = new Demonstration(l, kit.assets).lab;
       for (let i = 0; i < live.observation[1]; i++) {
@@ -39,11 +39,7 @@ describe('First gestures', () => {
         expect(p.started).toBe(false);
         return;
       }
-      if (level.kind === 'sources') {
-        expect(p.started).toBe(false);
-        expect(contact).toBeGreaterThan(12);
-        return;
-      }
+      if (level.kind === 'sources') expect(p.observedSites.has(0)).toBe(true);
       if (level.kind === 'forge') {
         expect(p.won).toBeUndefined();
         expect(contact).toBeGreaterThan(12);

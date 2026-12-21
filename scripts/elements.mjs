@@ -163,14 +163,10 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
 
     await level(4);
     await capture('4-a');
+    await hold(512, 247, 965, '4-sun');
     await sw([367, 656], [268, 386]);
-    await wait(7650);
-    await sw([519, 205], [310, 289]);
-    await capture('4-insulated');
-    await sw([310, 289], [798, 289]);
-    await wait(2950);
-    await capture('4-c');
-    await wait(3900);
+    await hold(512, 467, 2700, '4-insulated', 4300, '4-recede', 3700);
+    await wait(1340);
     await state(4);
     await level(5, 4120);
     await capture('5-a');
