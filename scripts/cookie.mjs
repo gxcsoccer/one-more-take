@@ -11,7 +11,8 @@ export async function cookie({ page, root, shot, omt, drag }) {
       () =>
         window.__omt?.id === 'cookie' &&
         window.__omt.ready &&
-        !document.documentElement.classList.contains('cookie-opening'),
+        !document.documentElement.classList.contains('curtain') &&
+        getComputedStyle(document.body, '::before').visibility === 'hidden',
       null,
       { timeout: 90000 }
     );
@@ -37,6 +38,12 @@ export async function cookie({ page, root, shot, omt, drag }) {
     await page.locator('.cookie-cover footer button').nth(i).tap();
     await page.locator('.cookie-room').waitFor({ state: 'hidden' });
   };
+  const interruptOnce = (event) =>
+    page.evaluate((event) => {
+      window.addEventListener(event, () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })), {
+        once: true,
+      });
+    }, event);
   const clapper = async (to = 'rolling') => {
     await after(0.82);
     assert(await omt('o.stage.slate'));
@@ -137,15 +144,29 @@ export async function cookie({ page, root, shot, omt, drag }) {
   const live = await page
     .locator('.cookie-pair figure:last-child img')
     .evaluateAll((images) => images.map((p) => p.src));
+  // Pause in the same event as leaving the second shoot. The first
+  // camera placement must belong to the next page even before a paint.
+  await interruptOnce('click');
   await pageTurn();
-  await mode('plan');
+  assert.equal(await omt('o.paused'), true);
+  assert.equal(await omt('o.saved.reel'), 'plan');
   assert.deepEqual(await omt('o.saved.pair'), live);
+  await page.locator('.shoot-resume').tap();
+  await mode('plan');
   const pin = async (i, n) => {
     await tap('letters[' + i + ']');
     await touch(organ(n));
   };
   const wrong = { gold: 'stomach', water: 'large' };
-  await pin(0, 2);
+  await tap('letters[0]');
+  await interruptOnce('pointerup');
+  await touch(organ(2));
+  assert.equal(await omt('o.paused'), true);
+  await page.reload();
+  await ready();
+  await mode('plan');
+  assert.deepEqual(await omt('o.saved.pair'), live);
+  assert.deepEqual(await omt('o.stage.pins'), { gold: 'stomach' });
   assert.equal(await omt('o.stage.slate'), false);
   await pin(1, 4);
   assert.deepEqual(await omt('o.stage.pins'), wrong);

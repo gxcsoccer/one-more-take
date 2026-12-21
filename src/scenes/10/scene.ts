@@ -19,7 +19,7 @@ import { interviewSet } from './interview';
 import { bank, rounds } from './questions';
 import { id, book, done, fresh, restore, save, type Save } from './progress';
 
-document.body.classList.add('cookie');
+document.body.classList.add('cookie', 'tabletop');
 const stage = new Stage($('stage'), view);
 const set = await build(stage);
 const prefs = settings();
@@ -154,7 +154,7 @@ function start(saved?: Save) {
 }
 function label() {
   current = film.mode;
-  document.body.classList.toggle('cookie-take', film.filming);
+  document.body.classList.toggle('filming', film.filming);
   const key =
     film.mode === 'plan'
       ? 'plan'
@@ -300,8 +300,6 @@ function frame(now: number) {
     if (!room.open && film.mode !== 'press' && film.mode !== 'wrap') overlay.draw(film, hands, props);
     else overlay.clear();
     if (!stage.art.ready) {
-      document.documentElement.classList.add('cookie-up');
-      setTimeout(() => document.documentElement.classList.remove('cookie-opening', 'cookie-up'), 1100);
       stage.art.ready = true;
     }
   }

@@ -3,36 +3,11 @@ import type { Beat } from './meal';
 
 export function soundtrack(enabled: () => boolean) {
   const bus = audioBus();
-  let ctx: AudioContext | undefined;
-  function unlock() {
-    if (!enabled() || !window.AudioContext) return;
-    try {
-      ctx ??= new AudioContext();
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
-    } catch {
-      // A device without Web Audio can still play the scene.
-    }
-  }
-  for (const key of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(key, unlock, { capture: true });
-  function tone(hz: number, end: number, length: number, volume = 0.05, delay = 0, shape: OscillatorType = 'sine') {
-    if (!ctx || ctx.state === 'closed' || !enabled()) return;
-    const o = ctx.createOscillator(),
-      gain = ctx.createGain(),
-      at = ctx.currentTime + delay;
-    o.type = shape;
-    o.frequency.setValueAtTime(hz, at);
-    o.frequency.exponentialRampToValueAtTime(end, at + length);
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(volume, at + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
-    o.connect(gain).connect(ctx.destination);
-    o.start(at);
-    o.stop(at + length + 0.02);
-  }
+  const { tone } = bus;
 
   function grit(time: number, duration: number, centre: number, volume: number) {
-    if (!ctx || ctx.state !== 'running') return;
-    const ac = ctx;
+    const ac = bus.context;
+    if (!ac || ac.state !== 'running') return;
     const data = ac.createBuffer(1, Math.ceil(ac.sampleRate * duration), ac.sampleRate);
     const samples = data.getChannelData(0);
     for (let i = 0; i < samples.length; i++)
@@ -148,8 +123,6 @@ export function soundtrack(enabled: () => boolean) {
   }
   function mute() {
     bus.mute(!enabled());
-    if (ctx && !enabled() && ctx.state === 'running') void ctx.suspend().catch(() => {});
-    if (enabled()) unlock();
   }
   return { play, mute };
 }
