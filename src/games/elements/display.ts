@@ -45,6 +45,13 @@ function icon(c: Brush, art: Art, i: number, p: Lab) {
       c.lineTo(sign * 15, 4);
       c.stroke();
     }
+  } else if (i === 1 && p instanceof Pour && !p.relay) {
+    art.draw(c, 'stone', -3, 2, 0.29);
+    c.font = '900 19px system-ui';
+    c.fillStyle = '#ffe292';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('?', 8, -4);
   } else if (id === 'target-band') {
     arc(c, 0, 0, 10, '#ffe994', 2);
     arc(c, 0, 0, 6, '#ffe994', 1.6);

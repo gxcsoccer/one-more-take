@@ -2,7 +2,7 @@ import { dt } from '../../sim/elements';
 import { type Pour, type Pose, type Vessel, type Drop, dropY } from '../../sim/elements/pour';
 import { below } from '../../sim/elements/geometry';
 import { smooth, clamp } from '../../sim/elements/lab';
-import { glow, layer, type Brush, type Art } from './art';
+import { arc, dot, glow, layer, type Brush, type Art } from './art';
 import { number, sequence, pipeRim, halo } from './instruments';
 
 export function pourGlass(art: Art) {
@@ -88,7 +88,7 @@ export function jet(c: Brush, drops: Drop[], time: number, waterline: number) {
     const first = drops[start];
     const y = dropY(first, time);
     c.beginPath();
-    c.moveTo(first.from.x, Math.min(waterline, dropY(first, time + dt), y + 26));
+    c.moveTo(first.from.x, Math.min(waterline, dropY(first, time + dt), first.acceleration ? waterline : y + 26));
     let total = 0;
     for (let i = start; i <= end; i++) {
       const q = drops[i];
@@ -144,6 +144,7 @@ export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
         c.fillRect(q.x - radius - 9, landing, width + 18, 3);
       }
     }
+    if (!active && amount < 0.5) return;
     const top = q.y + d.line(amount) * d.scale;
     c.save();
     c.fillStyle = '#b6ffff';
@@ -172,52 +173,102 @@ export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
   function well(c: Brush, p: Pour) {
     const q = p.vat;
     const stone = p.phase === 'stone';
-    // A second, graduated tank receives the measured batch. Its base
-    // remains visible as the upper cylinder clears the mouth.
     c.save();
+    // The platform is below the glass foot, including during assembly.
     c.fillStyle = '#13314bcf';
     c.beginPath();
-    c.roundRect(q.x - 108, q.y - 18, 216, 35, 15);
+    c.roundRect(q.x - 108, q.y + 13, 216, 16, 8);
     c.fill();
     c.fillStyle = '#ffa644';
-    c.fillRect(q.x - 99, q.y + 1, 198, 4);
+    c.fillRect(q.x - 99, q.y + 15, 198, 3);
     if (stone && p.rockAt >= 0) draw(c, 'stone', p.rock.x, p.rock.y, p.stoneScale(p.rockId));
     glass(c, p.cylinder, q, p.indicated);
     scale(c, p, p.cylinder, q, p.indicated, stone);
     if (stone) {
       const mark = q.y + p.cylinder.scale * p.cylinder.line(p.level.goalMark!);
       c.fillStyle = '#ffe79a';
-      c.fillRect(q.x - 58, mark, 116, 2.7);
-      draw(c, p.bonus ? 'star-full' : 'star-empty', q.x + 84, mark - 22, 0.48);
-      badge(c, q.x + 165, mark - 22, p.level.goalMark!, true);
-      if (p.rockAt < 0) {
-        const active = p.grip?.part;
-        halo(c, q.x, p.rim.y - 42, 106, 74, !!active);
-        for (const [i] of p.stones.entries()) {
-          const { x, y } = p.stone(i);
-          if (active === 'stone' + i || p.pulse) glow(c, x, y, 96, '255,203,92', 0.52);
-          draw(c, 'stone', x, y, p.stoneScale(i));
-        }
-      } else {
+      c.fillRect(q.x - 58, mark, 116, 3);
+      badge(c, q.x + 135, mark - 31, p.level.goalMark!, true);
+      // First choice is the prediction. Keep the untried rock and the
+      // empty socket in view until the child accepts a measurement.
+      const active = p.grip?.part;
+      const asking = p.prediction < 0;
+      if (p.rockAt < 0) halo(c, q.x, p.rim.y - 42, 122, 74, !!active);
+      if (asking) {
+        badge(c, 246, 154, p.level.goalMark!, true);
+        draw(c, 'star-empty', 172, 154, 0.71);
+        dot(c, '#16374b', 326, 154, 23);
+        c.fillStyle = '#ffdd86';
+        c.font = '800 31px system-ui';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('?', 326, 154);
+      }
+      for (const [i, s] of p.stones.entries()) {
+        const { x, y } = s.at;
+        const selected = p.prediction === i || (asking && active === 'stone' + i);
+        dot(c, '#14354696', x, y, 66);
+        c.setLineDash(selected ? [] : [7, 8]);
+        arc(c, x, y, 65, selected ? '#ffdf81' : '#d9edf2', selected ? 5 : 2);
+        c.setLineDash([]);
+        if (selected) draw(c, p.tried.has(i) && p.bonus ? 'star-full' : 'star-empty', x - 55, y - 49, 0.8);
+        if (i === p.rockId) continue;
+        if (active === 'stone' + i || (p.pulse && p.rockAt < 0)) glow(c, x, y, 93, '255,203,92', 0.5);
+        const a = p.stone(i);
+        draw(c, 'stone', a.x, a.y, p.stoneScale(i));
+      }
+      if (p.rockAt >= 0) {
         const t = p.age - p.rockAt;
         const { x, y } = p.rock;
         const z = p.stoneScale(p.rockId);
         if (y > p.basinY - 21) draw(c, 'stone', x, y, z, z, 0.62);
         ripple(c, t - 0.54, q.x, p.basinY);
+        if (t > 0.86 && active !== 'lift' && !p.won) {
+          c.save();
+          c.translate(q.x, q.y - 95 + 5 * Math.sin(p.age * 4));
+          c.beginPath();
+          c.moveTo(-13, 0);
+          c.lineTo(0, -13);
+          c.lineTo(13, 0);
+          c.lineWidth = 8;
+          c.strokeStyle = '#16394c';
+          c.lineCap = c.lineJoin = 'round';
+          c.stroke();
+          c.lineWidth = 4;
+          c.strokeStyle = '#fffad2';
+          c.stroke();
+          c.restore();
+        }
         if (p.displacement >= p.stoneVolume - 0.01) {
           c.save();
-          c.translate(277, 408);
+          c.translate(265, 640);
           c.fillStyle = '#0e3348de';
           c.beginPath();
-          c.roundRect(-104, -94, 208, 185, 25);
+          c.roundRect(-194, -39, 388, 78, 25);
           c.fill();
-          number(c, 16, -60, p.indicated, 26, '#c2faff', ' ml');
-          number(c, 16, -16, p.tank, 26, '#ffe493', ' ml');
+          number(c, -135, 1, p.indicated, 23, '#c2faff', ' ml');
+          number(c, -12, 1, p.tank, 23, '#ffe493', ' ml');
           c.fillStyle = '#f4faf7';
-          c.fillRect(-77, -18, 20, 4);
-          c.fillRect(-85, 11, 170, 2);
-          draw(c, 'stone', -59, 50, 0.56);
-          number(c, 16, 52, p.displacement, 28, '#aaffc9', ' ml');
+          c.fillRect(-83, -1, 18, 3);
+          for (const dy of [-4, 4]) c.fillRect(42, dy, 18, 3);
+          draw(c, 'stone', 91, 0, z * 0.63);
+          number(c, 149, 1, p.displacement, 24, '#aaffc9', ' ml');
+          c.restore();
+        }
+        if (p.fits && !p.won) {
+          c.save();
+          c.translate(p.confirm.x, p.confirm.y);
+          glow(c, 0, 0, 87, '251,238,147', 0.53 + 0.15 * Math.sin(5 * p.age));
+          dot(c, active === 'confirm' ? '#1f7856' : '#156647', 0, 0, 50);
+          arc(c, 0, 0, 49, '#faffbf', 4);
+          c.lineCap = c.lineJoin = 'round';
+          c.strokeStyle = '#faffdb';
+          c.lineWidth = 8;
+          c.beginPath();
+          c.moveTo(-21, 1);
+          c.lineTo(-5, 17);
+          c.lineTo(24, -16);
+          c.stroke();
           c.restore();
         }
       }
@@ -285,11 +336,11 @@ export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
       badge(c, q.x + source.width + 68, q.y + source.line(p.amount), p.amount);
     }
     glass(c, source, p.pose(), p.amount, true);
-    if (!p.gate && (p.phase === 'short' || p.phase === 'fill')) {
+    if (p.canReturn) {
       // The empty jug is a return control: let the child choose when to
       // try another vessel, even after finding the correct amount.
       const q = p.handle();
-      if (p.phase === 'short') glow(c, q.x, q.y, 85, '255,196,68', 0.58);
+      if (p.phase === 'short') glow(c, q.x, q.y, 85, '255,196,68', 0.49 + 0.21 * Math.sin(6 * p.age));
       c.save();
       c.translate(q.x, q.y);
       c.fillStyle = '#132f47e6';
@@ -326,7 +377,7 @@ export function liquidBench(art: Art, glass: ReturnType<typeof pourGlass>) {
         c.strokeStyle = '#0b3437a6';
         c.stroke();
         c.lineWidth = 3;
-        c.strokeStyle = p.tooHigh ? '#ffb454' : '#fffbb2';
+        c.strokeStyle = '#fffbb2';
         c.stroke();
         c.restore();
       }

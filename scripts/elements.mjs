@@ -267,7 +267,11 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
         if (shot && i === Math.ceil(count * 0.58)) await capture(shot + '-tilt');
       }
       if (shot) await capture(shot + '-flow');
-      await wait(pause);
+      if (shot.startsWith('m2more')) {
+        await wait(985);
+        await capture(shot + '-stream');
+        await wait(pause - 985);
+      } else await wait(pause);
       await finger('End');
       await wait(80);
     };
@@ -295,38 +299,49 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     const pours = [
       [[111, 387], [435, 305], 584],
       [[155, 408], [558, 427], 711],
-      [[115, 352], [450, 264], 975],
+      [[115, 352], [450, 264], 2040],
     ];
     for (const [i, [grab, aim, ms]] of pours.entries()) {
       await tilt(grab, aim, 622, ms, 'm2-' + i);
       await wait(748);
       await capture('m2pause' + i);
-      await tilt(grab, aim, 630, 2470, 'm2more' + i);
+      await tilt(grab, aim, 630, 4370, 'm2more' + i);
       await wait(i === 2 ? 2800 : 1380);
       await capture('m2after' + i);
     }
     await state(2);
     await level(3, 3620);
     await capture('m3a');
-    await tilt([132, 273], [565, 350], 750, 1780, 'm3sample');
+    await tilt([132, 273], [565, 350], 750, 2200, 'm3sample');
     await wait(920);
     await capture('m3short');
+    await hold(73, 535, 150, 'm3wrong');
     await hold(132, 273, 152);
     await wait(580);
     await capture('m3return');
     await wait(1440);
-    await tilt([73, 535], [415, 285], 750, 2080, 'm3f');
+    await tilt([73, 535], [415, 285], 750, 2500, 'm3f');
     await wait(1450);
     await capture('m3g');
-    await hold(697, 395, 163);
-    await wait(850);
-    await capture('m3flow');
-    await wait(2460);
+    await hold(697, 395, 860, 'm3flow');
+    await wait(890);
+    await capture('m3stopped');
+    await hold(697, 395, 2900, 'm3held');
+    await wait(1520);
     await capture('m3before');
+    await hold(246, 285, 138);
+    await sw([246, 487], [620, 306], 725);
+    await wait(1300);
+    await capture('m3small');
+    assert.equal((await record())[2]?.best, undefined);
+    await hold(620, 596, 130);
     await sw([246, 285], [620, 306], 725);
     await wait(540);
     await capture('m3stone');
-    await wait(3120);
+    await wait(920);
+    await capture('m3compare');
+    await hold(869, 597, 136);
+    await wait(2560);
     await state(3);
     await level(4);
     await capture('m4a');

@@ -48,7 +48,7 @@ export const measure: PourLevel = {
   goalMark: 200,
   target: 180,
   receiver: { x: 697, y: 681 },
-  goalIcon: 'stone',
+  goalIcon: 'cylinder',
   bonusIcon: 'stone',
 };
 export const diving: AirLevel = {
