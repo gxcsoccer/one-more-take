@@ -36,7 +36,13 @@ export function interviewSet(stage: Stage, load: Load, sound: Play) {
     carry = 0;
   let trial: Trial | undefined;
   let resolve: (() => void) | undefined;
+  function settle() {
+    const done = resolve;
+    resolve = undefined;
+    done?.();
+  }
   function choose(index: number, listen: boolean) {
+    settle();
     carry = 0;
     const t = new Trial(choices[n][index], listen ? sound : undefined);
     samples.forEach((p) => {
@@ -49,6 +55,7 @@ export function interviewSet(stage: Stage, load: Load, sound: Play) {
   return {
     reporter,
     begin(id: string, lastChoice: number) {
+      settle();
       n = bank.findIndex((q) => q.id === id);
       trial = undefined;
       insert.base.visible = insert.shade.visible = true;
@@ -85,12 +92,11 @@ export function interviewSet(stage: Stage, load: Load, sound: Play) {
         carry -= dt;
       }
       insert.draw(trial.film);
-      if (trial.finished && resolve) {
-        resolve();
-        resolve = undefined;
-      }
+      if (trial.finished) settle();
     },
     hide() {
+      settle();
+      trial = undefined;
       reporter.hide();
       insert.base.visible = insert.shade.visible = false;
     },

@@ -119,6 +119,25 @@ body.cookie.shoot-paused .cookie-effects {
   overflow: auto;
   max-height: 94dvh;
 }
+.cookie-room .cookie-language {
+  position: absolute;
+  top: 1.05em;
+  right: 1.6em;
+  min-height: 44px;
+  min-width: 60px;
+  padding: 0.32em 0.65em;
+  color: #184345;
+  border: 0.1em solid #755632;
+  border-radius: 0.65em;
+  background: #fff4d5;
+  font:
+    800 max(14px, 0.9em) system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.cookie-room .cookie-language:active {
+  background: #e3c796;
+}
 .cookie-cover header {
   color: #1c3232;
   line-height: 1.56;
@@ -204,6 +223,14 @@ body.cookie.shoot-paused .cookie-effects {
 }
 .cookie-room .cookie-note {
   width: min(74vw, 66vh);
+}
+.cookie-note h2 {
+  margin: 0;
+  padding-right: 5.1em;
+  min-height: max(48px, 2.5em);
+  display: flex;
+  align-items: center;
+  text-align: left;
 }
 .cookie-note img {
   max-height: min(46vh, 59vw);

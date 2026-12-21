@@ -6,7 +6,7 @@ import { filmWait, gameWait } from './game-time.mjs';
 export async function cookie({ page, root, shot, omt, drag }) {
   const sampled = !!process.env.CI || process.env.OMT_COOKIE_CLOCK === '1';
   const wait = sampled ? filmWait(page) : gameWait(page);
-  const ready = () =>
+  const title = () =>
     page.waitForFunction(
       () =>
         window.__omt?.id === 'cookie' &&
@@ -16,6 +16,13 @@ export async function cookie({ page, root, shot, omt, drag }) {
       null,
       { timeout: 90000 }
     );
+  const ready = async () => {
+    await title();
+    assert.equal(await omt('o.phase'), 'intro');
+    assert.equal(await omt('o.seconds'), 0);
+    assert.equal(await page.locator('#restart').count(), Number(!!(await omt('!!o.saved'))));
+    await page.locator('#modal #go').tap();
+  };
   const after = async (delay) => wait((t) => window.__omt.seconds >= t, (await omt('o.seconds')) + delay);
   const mode = (name, limit) => wait((v) => window.__omt.stage.mode === v, name, limit);
   const part = (name) => wait((v) => window.__omt.stage.part === v, name);
@@ -121,6 +128,17 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await picture('cookie-miss');
   const headline = () => page.locator('.cookie-cover h1').textContent();
   const miss = await headline();
+  const toggle = () => page.locator('.cookie-room .cookie-language').tap();
+  const firstImage = await page.locator('.cookie-pair figure:last-child img').getAttribute('src');
+  const attempt = await omt('o.stats.shots');
+  const frozen = await omt('o.seconds');
+  await toggle();
+  assert.notEqual(await headline(), miss);
+  assert.equal(await page.locator('.cookie-pair figure:last-child img').getAttribute('src'), firstImage);
+  await toggle();
+  assert.equal(await headline(), miss);
+  assert.equal(await omt('o.seconds'), frozen);
+  assert.equal(await omt('o.stats.shots'), attempt);
   await pageTurn(1);
   await mode('rolling');
   assert.equal(await omt('o.stage.slot'), 0);
@@ -292,7 +310,19 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await after(0.72);
   await picture('cookie-pins');
   await clapper('auto');
+  // Replaying a submitted pair after the first automatic exposure does
+  // not add an attempt, duplicate an exposure or change the first pins.
+  await wait(() => window.__omt.stage.photos === 1);
+  const planShots = await omt('o.stats.shots');
+  await page.reload();
+  await ready();
+  await mode('plan');
+  await clapper('auto');
+  assert.equal(await omt('o.stats.shots'), planShots);
   await mode('flash', 15);
+  assert.equal(await omt("o.log.filter(e=>e.shot==='plan'&&e.kind==='take').length"), 2);
+  assert.equal(await omt("o.log.filter(e=>e.shot==='plan-gold'&&e.kind==='take').length"), 2);
+  assert.equal(await omt('o.stats.first'), 0);
   await print();
   assert.equal(await page.locator('.cookie-prints strong').count(), 0);
   assert.equal(await omt('o.stage.roll.every(p=>p.hit)'), true);
@@ -315,6 +345,10 @@ export async function cookie({ page, root, shot, omt, drag }) {
       const disabled = page.locator('#interview .opts button.wrong:disabled span');
       assert.deepEqual(await disabled.allTextContents(), [marked]);
     }
+    if (i === 2) {
+      const options = await page.locator('#interview .opts button span').allTextContents();
+      assert(!options.some((label) => /小肠|small intestine/i.test(label)));
+    }
     await choose(await omt('o.quizAnswer'));
     await interview('photo');
     assert.equal(await omt('o.interview.trial.part'), ['gullet', 'small', 'large'][i]);
@@ -328,19 +362,55 @@ export async function cookie({ page, root, shot, omt, drag }) {
   assert.equal(await omt('o.stats.bites'), 2);
   assert.deepEqual(await omt('o.saved.first'), wrong);
   assert.equal(await page.locator('.newspaper img').count(), 3);
+  const captions = await page
+    .locator('.newspaper .photo-fact')
+    .evaluateAll((list) => list.map((el) => [el.textContent, el.scrollWidth, el.clientWidth]));
+  assert.equal(captions.length, 3);
+  for (const [caption, width, available] of captions) assert(width <= available + 1, caption + ' exceeds its column');
   assert.deepEqual(await page.locator('.contact-prints img').evaluateAll((images) => images.map((p) => p.src)), live);
   await picture('cookie-paper');
   await page.locator('#notebook summary').tap();
   assert.equal(await page.locator('.cookie-log tbody tr').count(), 2);
   assert.equal(await page.locator('.answers li').count(), 3);
   await picture('cookie-notebook');
+  const finished = await omt('o.saved.run');
+  await page.reload();
+  await title();
+  assert.equal(await omt('o.phase'), 'intro');
+  const last = await page.locator('#modal #go').textContent();
+  await page.locator('#restart').tap();
+  await page.locator('#restart-back').tap();
+  assert.equal(await omt('o.saved.run'), finished);
+  await ready();
+  await mode('wrap');
+  assert.equal(await omt('o.stats.asked'), 3);
+  assert.deepEqual(await page.locator('.contact-prints img').evaluateAll((items) => items.map((p) => p.src)), live);
   await page.locator('#again').tap();
   await mode('toy');
   assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await omt('o.stage.notes'), []);
   assert.equal(await page.locator('.cookie-pin').count(), 0);
+  const fresh = await omt('o.saved.run');
+  assert(fresh > finished);
+  await page.reload();
+  await title();
+  assert.equal(await omt('o.saved.run'), fresh);
+  assert.equal(await omt('o.saved.reel'), 'toy');
+  const first = await page.locator('#modal #go').textContent();
+  assert.notEqual(first, last);
+  assert.match(first, /1.*3/);
+  await page.locator('#slate').tap();
+  const card = page.locator('.slate-card[data-scene=cookie]');
+  await card.waitFor();
+  assert.equal(await card.locator('span').textContent(), first);
+  assert.equal(await card.getAttribute('aria-current'), 'location');
+  await card.tap();
+  await ready();
+  await mode('toy');
+  assert.equal(await omt('o.saved.run'), fresh);
+  assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await previous(), before);
   console.log(
-    'Cookie passed. Practice, both slots, immediate squeeze, manual exits and prints, four loose grains over reload, five presses, reversal, two missed slides, interviews and replay.'
+    'Cookie passed. Opening, bilingual paper, spare frame, full absorption, five presses, reversal, interrupted plan, interviews, replay and scene list.'
   );
 }

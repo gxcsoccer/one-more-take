@@ -3,12 +3,11 @@ import { clamp, dt, ease, type Point } from '../../sim/body';
 import { Meal, pulse, type Part, type Play, type Beat } from './meal';
 import { Show } from './story';
 import { closeUp } from './insert';
+import { briefs, type Brief, type Pins } from './briefs';
+export { briefs, type Brief, type Pins } from './briefs';
 
 export type Mode = 'toy' | 'ready' | 'rolling' | 'flash' | 'page' | 'second' | 'plan' | 'auto' | 'press' | 'wrap';
 export type Fault = 'missing' | 'teeth' | 'rock' | 'brush' | 'behind' | 'busy' | 'desk' | 'wait' | 'shutter' | 'wet';
-export type Brief = 'gold' | 'water';
-export const briefs: Brief[] = ['gold', 'water'];
-export type Pins = Partial<Record<Brief, Part>>;
 export interface Exposure {
   part: Part;
   brief: Brief;
@@ -285,6 +284,10 @@ export class Film {
     }
     return true;
   }
+  rewindWater(chews: number) {
+    this.food = closeUp('large', this.sound, chews);
+    this.choose('large', false);
+  }
   // The editor files one gold negative, whichever exposure earned it.
   // A water outtake rewinds only the last section of that same bite.
   dismiss() {
@@ -293,8 +296,8 @@ export class Film {
       const gold = this.roll.find((p) => p.brief === 'gold' && p.hit)!;
       this.roll = [{ ...gold, number: 1 }];
       this.slot = gold.slot === 1 ? 0 : 1;
-      if (this.wave === 2) this.food = closeUp('large', this.sound, this.food.eaten);
-      this.choose('large', false);
+      if (this.wave === 2) this.rewindWater(this.food.eaten);
+      else this.choose('large', false);
       this.wave = 2;
       this.shot = undefined;
       this.waste = false;

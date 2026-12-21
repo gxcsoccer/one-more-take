@@ -4,11 +4,10 @@ import { Gullet } from '../../sim/body/gullet';
 import { Stomach } from '../../sim/body/stomach';
 import { Intestine, crossing, type Particle } from '../../sim/body/absorption';
 
-export const organs = ['mouth', 'gullet', 'stomach', 'small', 'large'] as const;
-export type Part = (typeof organs)[number];
+import { organs, type Part } from './briefs';
+export { organs, order, type Part } from './briefs';
 // Return exactly zero outside the gesture, including the far endpoint.
 export const pulse = (x: number) => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * x));
-export const order = (part: Part) => organs.indexOf(part);
 export type Beat =
   | 'chomp'
   | 'gulp'

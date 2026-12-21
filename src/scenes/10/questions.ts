@@ -6,7 +6,9 @@ export const rounds = ['push', 'vessel', 'water'] as const;
 export const choices: Part[][] = [
   ['gullet', 'mouth', 'stomach', 'small'],
   ['small', 'large', 'mouth', 'stomach'],
-  ['large', 'small', 'stomach', 'gullet'],
+  // Both intestines absorb water. The second photograph shows
+  // undigested food getting drier in the large intestine.
+  ['large', 'mouth', 'stomach', 'gullet'],
 ];
 export const bank: Question[] = rounds.map((round, n) => {
   const key = 'cookie.press.' + round;

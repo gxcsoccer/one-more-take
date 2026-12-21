@@ -14,12 +14,13 @@ import { keyRadius } from './rim';
 import { darkroom } from './photo';
 
 import './layout.css';
+import { opening } from '../../kit/cards';
 import { Album } from '../../kit/album';
 import { pressRound } from '../../kit/quiz';
 import { frontPage } from './notebook';
 import { interviewSet } from './interview';
 import { bank, rounds } from './questions';
-import { id, book, done, fresh, restore, save, type Save } from './progress';
+import { id, book, done, fresh, restore, save, beginPlan, type Save } from './progress';
 
 document.body.classList.add('cookie', 'tabletop');
 const stage = new Stage($('stage'), view);
@@ -29,7 +30,14 @@ const guidance = guidanceClock();
 let paused = false;
 let clock = 0;
 const audio = soundtrack(() => prefs.sound && !paused);
-let film: Film, hands: Hands, s: Save, album: Album;
+// Draw a silent puppet behind the title. The saved take and the
+// rehearsal clock stay untouched until the child chooses a button.
+let intro = true;
+guidance.pause(true);
+let film = new Film();
+let hands = control();
+let s = book.checkpoint ?? fresh(0);
+let album: Album;
 let current = '';
 let insert: ReturnType<typeof interviewSet> | undefined;
 let quiz: ReturnType<typeof pressRound> | undefined;
@@ -49,6 +57,13 @@ const room = darkroom(stage, set, () => film, {
   print(p) {
     const manual = film.wave !== 3;
     const shot = manual ? p.brief : 'plan-' + p.brief;
+    // A resumed strip replays both cameras, including any exposure
+    // already recorded before reload.
+    if (
+      !manual &&
+      book.forRun(s.run).some((e) => e.shot === shot && e.kind === 'take' && e.data?.attempt === s.takes)
+    )
+      return;
     book.record({
       run: s.run,
       shot,
@@ -68,7 +83,13 @@ const room = darkroom(stage, set, () => film, {
 });
 function checkpoint() {
   // An exposure belongs in the book only once its actual image is ready.
-  if (!film.frozen) save(s, film, room.photos);
+  if (!intro && !film.frozen) save(s, film, room.photos);
+}
+let interview = 0;
+function stopInterview() {
+  interview++;
+  quiz = undefined;
+  insert?.hide();
 }
 function ask(index: number) {
   if (index >= rounds.length) return finish();
@@ -78,22 +99,55 @@ function ask(index: number) {
   set.company.visible = false;
   checkpoint();
   const show = (insert ??= interviewSet(stage, set.load, audio.play));
-  quiz = pressRound(id, index, rounds, bank, album, s.run, s.stats, book, {
-    pose: (mood) => show.reporter.pose(index, mood),
-    begin: show.begin,
-    play: show.play,
-    observe: () => bank[index].nudge,
-    checkpoint,
-    reveal: (ok) => audio.play(ok ? 'chime' : 'knock'),
-    photo: show.photo,
-    next: () => ask(index + 1),
-    leave: finish,
-  });
+  // Leaving mid-act releases the demonstration promise. Only this
+  // question may grade it, save a photograph or move the reporter.
+  const round = ++interview;
+  const active = () => interview === round;
+  const marks = { ...s.stats };
+  quiz = pressRound(
+    id,
+    index,
+    rounds,
+    bank,
+    album,
+    s.run,
+    marks,
+    {
+      asked: book.asked,
+      forRun: book.forRun,
+      record: (entry) => {
+        if (active()) book.record(entry);
+      },
+    },
+    {
+      pose: (mood) => {
+        if (active()) show.reporter.pose(index, mood);
+      },
+      begin: show.begin,
+      play: show.play,
+      observe: () => bank[index].nudge,
+      checkpoint() {
+        if (!active()) return;
+        s.stats.asked = marks.asked;
+        s.stats.right = marks.right;
+        checkpoint();
+      },
+      reveal: (ok) => {
+        if (active()) audio.play(ok ? 'chime' : 'knock');
+      },
+      async photo() {
+        if (!active()) return '';
+        const image = await show.photo();
+        return active() ? image : '';
+      },
+      next: () => ask(index + 1),
+      leave: finish,
+    }
+  );
   label();
 }
 function finish() {
-  quiz = undefined;
-  insert?.hide();
+  stopInterview();
   set.company.visible = true;
   film.enter('wrap');
   audio.play('print');
@@ -110,9 +164,7 @@ function control() {
       if (!film.action()) return;
       if (mode !== 'second') room.reset();
       if (mode === 'ready') s.bites++;
-      if (mode === 'plan') {
-        s.takes++;
-        s.stats.shots++;
+      if (mode === 'plan' && beginPlan(s, film.pins)) {
         book.record({
           run: s.run,
           shot: 'plan',
@@ -135,7 +187,7 @@ function control() {
   });
 }
 function pause(yes: boolean) {
-  if (film.mode === 'press' || film.mode === 'wrap' || room.open) return;
+  if (intro || film.mode === 'press' || film.mode === 'wrap' || room.open) return;
   hands.clear();
   paused = yes;
   guidance.pause(yes);
@@ -146,9 +198,9 @@ function pause(yes: boolean) {
   label();
 }
 function start(saved?: Save) {
-  s = saved ?? fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
-  quiz = undefined;
-  insert?.hide();
+  intro = false;
+  s = saved ? structuredClone(saved) : fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
+  stopInterview();
   set.company.visible = true;
   room.begin(s.run);
   album = new Album(id, s.run, 'cookie.toWrap');
@@ -162,6 +214,13 @@ function start(saved?: Save) {
   else label();
 }
 function label() {
+  hud.label();
+  if (intro) {
+    const saved = book.checkpoint;
+    hud.update(false, false, 0, 0, '');
+    opening(id, saved, saved ? done(saved) : 0, 3, start);
+    return;
+  }
   current = film.mode;
   document.body.classList.toggle('filming', film.filming);
   const key =
@@ -185,18 +244,22 @@ function label() {
       () => start(),
       () => ask(s.stats.asked)
     );
-  hud.label();
   const playing = film.mode !== 'press' && film.mode !== 'wrap';
   hud.update(playing, paused, film.wave - 1, done(s), playing ? t('cookie.' + key) : '');
   set.camera.slate.paint(film.slate ? t('cookie.take') : '');
 }
-chrome(prefs, 'cookie.name', label);
-start(book.checkpoint ?? undefined);
+function translate() {
+  set.camera.duck.label();
+  label();
+  room.redraw();
+}
+chrome(prefs, 'cookie.name', translate);
+translate();
 $('btn-sound').addEventListener('click', audio.mute);
 const canvas = stage.renderer.domElement;
 const pos = (event: PointerEvent) => ({ x: event.clientX, y: event.clientY });
 canvas.addEventListener('pointerdown', (event) => {
-  if (paused || room.open || (!film.play && !film.waitingPrint) || event.button !== 0) return;
+  if (intro || paused || room.open || (!film.play && !film.waitingPrint) || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
   hands.down(event.pointerId, pos(event), set.points());
 });
@@ -228,8 +291,9 @@ window.addEventListener('keydown', (event) => {
   }
 });
 window.addEventListener('blur', () => hands.clear());
-window.addEventListener('pagehide', () => {
-  if (film.mode !== 'toy') checkpoint();
+window.addEventListener('pagehide', (event) => {
+  if (!intro && film.mode !== 'toy') checkpoint();
+  if (!event.persisted && quiz) stopInterview();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !room.open) pause(true);
@@ -249,6 +313,10 @@ function updatePlate(q: ReturnType<typeof set.points>) {
 }
 let last = performance.now();
 function advance(delta: number) {
+  if (intro) {
+    set.draw(film, 0);
+    return;
+  }
   clock += delta;
   if (film.mode === 'press') {
     insert?.step(clock, delta);
@@ -264,7 +332,6 @@ function advance(delta: number) {
       const developed = film.mode === 'flash' && film.wave === 3;
       if (film.mode === 'ready' || film.mode === 'page' || developed) {
         if (developed && film.won) {
-          s.stats.first = Number(s.takes === 1);
           book.record({
             run: s.run,
             shot: 'plan',
@@ -291,7 +358,7 @@ function frame(now: number) {
     const props = set.points();
     room.locate(film, props);
     updatePlate(props);
-    if (!room.open && film.mode !== 'press' && film.mode !== 'wrap') overlay.draw(film, hands, props);
+    if (!intro && !room.open && film.mode !== 'press' && film.mode !== 'wrap') overlay.draw(film, hands, props);
     else overlay.clear();
     if (!stage.art.ready) {
       stage.art.ready = true;
@@ -310,6 +377,7 @@ Object.assign(window, {
         }
       : {}),
     get phase() {
+      if (intro) return 'intro';
       return film.mode === 'press' ? 'quiz' : film.mode === 'wrap' ? 'wrap' : 'live';
     },
     get quizAnswer() {
@@ -348,7 +416,7 @@ Object.assign(window, {
     get stage() {
       const m = film.food;
       return {
-        mode: film.mode,
+        mode: intro ? 'intro' : film.mode,
         waitingPrint: film.waitingPrint,
         printReady: film.printReady,
         slot: film.slot,

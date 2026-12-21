@@ -3,7 +3,7 @@ import { Meal, type Part, type Play } from './meal';
 
 // Rewind a single biscuit to a close-up using the same contacts as the
 // wide shot. The rehearsal is silent. No organ or particle is teleported.
-export function closeUp(part: Part, sound?: Play, chews = 4, gold = 0) {
+export function closeUp(part: Part, sound?: Play, chews = 4) {
   let live = false;
   const m = new Meal((beat, pitch) => {
     if (live) sound?.(beat, pitch);
@@ -30,12 +30,10 @@ export function closeUp(part: Part, sound?: Play, chews = 4, gold = 0) {
     }
     m.pour();
     wait(2.65);
-    if (part === 'large' || gold) {
-      m.brush(part === 'large' ? m.small.total : gold);
-      wait(7.8);
-    }
   }
   if (part === 'large') {
+    m.brush(m.small.total);
+    wait(7.8);
     m.continue();
     wait(2.98);
   }

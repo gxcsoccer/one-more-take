@@ -5,7 +5,7 @@ import { closeUp } from './insert';
 import { organs } from './meal';
 import { Trial } from './trial';
 import { bank, choices } from './questions';
-import { book, decode, done, fresh, restore, save, type Save } from './progress';
+import { beginPlan, book, decode, done, fresh, restore, save, status, type Save } from './progress';
 import type { Print } from './photo';
 
 const image = 'data:image/jpeg;base64,/9j/2Q==';
@@ -16,6 +16,12 @@ function resume(s: Save, f: Film, roll: Print[] = []) {
   const next = new Film();
   restore(data!, next);
   return next;
+}
+function firstGrains(chews: number, amount: number) {
+  const m = closeUp('small', undefined, chews);
+  m.brush(amount);
+  for (let i = 0; i < 8 / dt; i++) m.step();
+  return m;
 }
 function expose(f: Film) {
   const shot = f.expose()!;
@@ -39,6 +45,10 @@ describe('The working inserts and the two negatives', () => {
   it('performs all twelve choices and holds a real final pose for the press', () => {
     const answers = ['gullet', 'small', 'large'];
     expect(bank).toHaveLength(3);
+    expect(choices[2]).not.toContain('small');
+    expect(bank[2].ask.zh).toContain('未消化的食物');
+    expect(bank[2].ask.en).toContain('undigested food');
+    expect(bank[2].why.en).toContain('small intestine');
     for (const [n, row] of choices.entries()) {
       expect(row[0]).toBe(answers[n]);
       expect(new Set(row).size).toBe(4);
@@ -72,7 +82,7 @@ describe('The working inserts and the two negatives', () => {
       const s = fresh(chews);
       s.bites = 1;
       let f = new Film();
-      f.food = closeUp('small', undefined, chews, 1);
+      f.food = firstGrains(chews, 1);
       f.enter('rolling');
       f.choose('small');
       const first = expose(f);
@@ -112,6 +122,41 @@ describe('The working inserts and the two negatives', () => {
       expect(f.roll[0]).toMatchObject({ grains: 1, hit: true });
     }
   });
+  it.each([4, 5, 6])(
+    'keeps a one-grain exposure and absorbs the whole supply at any frame rate after %i chews',
+    (chews) => {
+      for (const ticks of [[1 / 30], [1 / 60], [1 / 240], [1 / 120, 1 / 40, 1 / 60, 1 / 24, 1 / 120]]) {
+        const f = new Film();
+        f.food = closeUp('small', undefined, chews);
+        f.enter('rolling');
+        f.choose('small');
+        const advance = (seconds: number) => {
+          let i = 0;
+          while (seconds > 1e-8) {
+            const step = Math.min(seconds, ticks[i++ % ticks.length]);
+            f.step(step);
+            seconds -= step;
+          }
+        };
+        f.food.brush(1);
+        advance(3.6);
+        const first = expose(f);
+        expect([first.hit, first.grains]).toEqual([true, 1]);
+        f.openPrint();
+        advance(1.2);
+        expect(f.need).toBe('small');
+        expect(f.food.loose).toBeGreaterThan(0);
+        expect(f.food.flush).toBe(0);
+        advance(4.1);
+        expect(f.need).toBe('small');
+        expect(f.food.small.count).toBe(chews + 1);
+        advance(3);
+        expect(f.mode).toBe('page');
+        expect([f.need, f.food.loose, f.food.cores, f.lastPrint?.grains]).toEqual(['large', 0, 6 - chews, 1]);
+      }
+    }
+  );
+
   it('keeps the spare gold photo on reload during the flash, then reuses the empty slot for water', () => {
     const s = fresh(28);
     s.bites = 1;
@@ -121,7 +166,7 @@ describe('The working inserts and the two negatives', () => {
     f.openPrint();
     for (let i = 0; i < 6 / dt; i++) f.step(dt);
     f.keepShooting();
-    f.food = closeUp('small', undefined, 6, 2);
+    f.food = firstGrains(6, 2);
     f.choose('small');
     const gold = { ...expose(f), image: 'data:image/jpeg;base64,/9j/Af/Z' };
     expect([gold.number, gold.hit, f.waste]).toEqual([2, true, false]);
@@ -165,7 +210,7 @@ describe('The working inserts and the two negatives', () => {
     f.place('gold', 'small');
     f.place('water', 'large');
     expect(f.action()).toBe(true);
-    s.takes = 1;
+    expect(beginPlan(s, f.pins)).toBe(true);
     const strip: Print[] = [];
     for (let i = 0; i < 70 * 30 && f.mode === 'auto'; i++) {
       f.step(1 / 30);
@@ -192,7 +237,7 @@ describe('The working inserts and the two negatives', () => {
     expect(f.selected).toBe('gold');
     f.place('gold', 'small');
     expect(f.action()).toBe(true);
-    s.takes = 1;
+    expect(beginPlan(s, f.pins)).toBe(true);
     f = resume(s, f);
     expect(f.mode).toBe('plan');
     f.place('water', 'large');
@@ -201,6 +246,131 @@ describe('The working inserts and the two negatives', () => {
     expect(f.first).toEqual({ gold: 'small', water: 'gullet' });
     expect(done(s)).toBe(2);
   });
+  it('restores exploration, a raised slate, a first clap and a spent frame without extra shots', () => {
+    const s = fresh(35);
+    let f = resume(s, new Film());
+    expect(f.mode).toBe('toy');
+    expect(status()).toEqual({ done: 0, total: 3 });
+    f.enter('ready');
+    f = resume(s, f);
+    expect(f.slate).toBe(true);
+    expect(f.action()).toBe(true);
+    s.bites++;
+    f = resume(s, f);
+    expect(f.mode).toBe('ready');
+    expect(f.exposures).toBe(0);
+    f.action();
+    s.bites++;
+    f.slot = 1;
+    const miss = expose(f);
+    f = resume(s, f, [miss]);
+    expect([f.mode, f.burped, f.waste]).toEqual(['page', true, false]);
+    f.keepShooting();
+    expect([f.mode, f.slot]).toEqual(['rolling', 0]);
+    f = resume(s, f, [miss]);
+    expect([f.mode, f.exposures]).toEqual(['page', 1]);
+    f.keepShooting();
+    const next = expose(f);
+    f = resume(s, f, [miss, next]);
+    expect([f.mode, f.exposures]).toEqual(['page', 2]);
+    f.keepShooting();
+    expect(f.mode).toBe('page');
+    f.dismiss();
+    expect(resume(s, f).mode).toBe('ready');
+    expect(status()?.done).toBe(0);
+  });
+
+  it.each([0, 1, 2])('keeps a correct first plan after an interruption with %i exposures', (cut) => {
+    const s = fresh(41 + cut);
+    s.bites = 1;
+    let f = new Film();
+    f.wave = 3;
+    f.enter('plan');
+    f.place('gold', 'small');
+    f.place('water', 'large');
+    expect(f.action()).toBe(true);
+    expect(beginPlan(s, f.pins)).toBe(true);
+    const interrupted: Print[] = [];
+    for (let i = 0; i < 16 * 30 && interrupted.length < cut; i++) {
+      f.step(1 / 30);
+      if (f.pending) interrupted.push(expose(f));
+    }
+    expect(interrupted).toHaveLength(cut);
+    f = resume(s, f, interrupted);
+    expect([f.mode, f.exposures, done(s)]).toEqual(['plan', 0, 2]);
+    expect(f.action()).toBe(true);
+    expect(beginPlan(s, f.pins)).toBe(false);
+    const strip: Print[] = [];
+    for (let i = 0; i < 16 * 30 && f.mode === 'auto'; i++) {
+      f.step(1 / 30);
+      if (f.pending) strip.push(expose(f));
+    }
+    f = resume(s, f, strip);
+    expect([f.mode, s.takes, s.stats.shots, s.stats.first]).toEqual(['page', 1, 1, 1]);
+    expect(s.pendingPlan).toBeUndefined();
+    expect(status()).toEqual({ done: 3, total: 3 });
+    f.dismiss();
+    f = resume(s, f);
+    expect(f.mode).toBe('press');
+    s.stats.asked = 3;
+    s.stats.right = 2;
+    f.enter('wrap');
+    f = resume(s, f);
+    expect([f.mode, done(s), s.stats.right]).toEqual(['wrap', 3, 2]);
+    const again = fresh(s.run + 1);
+    f = resume(again, new Film());
+    expect([f.mode, f.first, f.exposures, again.stats.asked]).toEqual(['toy', undefined, 0, 0]);
+    expect(status()).toEqual({ done: 0, total: 3 });
+  });
+
+  it('counts a changed plan and a resubmission after a developed miss', () => {
+    const s = fresh(74);
+    s.bites = 1;
+    let f = new Film();
+    f.wave = 3;
+    f.enter('plan');
+    f.place('gold', 'stomach');
+    f.place('water', 'small');
+    f.action();
+    expect(beginPlan(s, f.pins)).toBe(true);
+    f = resume(s, f);
+    f.place('water', 'large');
+    f = resume(s, f);
+    f.action();
+    expect(beginPlan(s, f.pins)).toBe(true);
+    const strip: Print[] = [];
+    for (let i = 0; i < 16 * 30 && f.mode === 'auto'; i++) {
+      f.step(1 / 30);
+      if (f.pending) strip.push(expose(f));
+    }
+    f = resume(s, f, strip);
+    expect([f.mode, s.takes, s.stats.first]).toEqual(['page', 2, 0]);
+    f.dismiss();
+    f = resume(s, f);
+    expect(f.tilted).toEqual({ gold: 'stomach' });
+    f.action();
+    expect(beginPlan(s, f.pins)).toBe(true);
+    expect(s.takes).toBe(3);
+    expect(s.first).toEqual({ gold: 'stomach', water: 'small' });
+  });
+
+  it('uses the full supply even when a legacy checkpoint recorded one stroke', () => {
+    const s = fresh(82);
+    const saved = decode({
+      ...s,
+      bites: 1,
+      reel: 'second',
+      wave: 2,
+      crossed: 1,
+      chews: 6,
+      prints: [{ part: 'small', brief: 'gold', hit: true, number: 1, image, grains: 1 }],
+    });
+    expect(saved).toBeTruthy();
+    const f = new Film();
+    restore(saved!, f);
+    expect([f.need, f.food.small.count, f.food.loose, f.roll[0].grains]).toEqual(['large', 7, 0, 1]);
+  });
+
   it('rejects impossible shots, foreign image sources and unearned press pages', () => {
     const base = fresh(5);
     const one = {
@@ -234,6 +404,7 @@ describe('The working inserts and the two negatives', () => {
       { chews: 1e9 },
       { tilted: { gold: 'small' } },
       { crossed: 12 },
+      { pendingPlan: { gold: 'small', water: 'large' } },
     ]) {
       expect(decode({ ...base, ...change })).toBeNull();
     }

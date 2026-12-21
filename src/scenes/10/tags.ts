@@ -12,8 +12,8 @@ const homes: Record<string, [number, number]> = {
   dropper: [-67, -119],
   juice: [42, 74],
   blood: [-112, 68],
-  water: [91, -102],
-  remains: [-47, -125],
+  water: [106, -82],
+  remains: [-49, -129],
   digested: [0, 112],
 };
 

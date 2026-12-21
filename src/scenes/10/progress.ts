@@ -1,8 +1,7 @@
 import { count, counts, inside, openBook } from '../../kit/save';
-import { briefs, type Film, type Pins } from './film';
-import { organs } from './meal';
+import type { Film } from './film';
+import { briefs, organs, type Pins } from './briefs';
 import type { Print } from './photo';
-import { closeUp } from './insert';
 
 export const id = 'cookie';
 const reels = ['toy', 'ready', 'page', 'second', 'plan', 'press', 'wrap'] as const;
@@ -15,6 +14,9 @@ export interface Save {
   takes: number;
   pins: Pins;
   tilted?: Pins;
+  // The submitted cameras survive an interrupted hands-off run, even
+  // while the photographer moves a pin on the restored plan.
+  pendingPlan?: Pins;
   // Older saves recorded a partial stroke. It cannot limit absorption.
   crossed?: number;
   first?: Pins;
@@ -84,6 +86,11 @@ export function decode(raw: unknown): Save | null {
   if (!isPins(s.pins) || (s.first !== undefined && (!isPins(s.first) || !complete(s.first)))) return null;
   if (s.tilted !== undefined && (!isPins(s.tilted) || briefs.some((b) => s.tilted?.[b] && s.pins[b] !== s.tilted[b])))
     return null;
+  if (
+    s.pendingPlan !== undefined &&
+    (s.reel !== 'plan' || !s.takes || !isPins(s.pendingPlan) || !complete(s.pendingPlan))
+  )
+    return null;
   if (s.crossed !== undefined && (!count(s.crossed) || s.crossed < 1 || s.crossed > s.chews + 1)) return null;
   if (!Array.isArray(s.prints) || s.prints.length > 2 || !s.prints.every(validPrint)) return null;
   if (
@@ -115,6 +122,16 @@ export function decode(raw: unknown): Save | null {
 export const book = openBook(id, decode);
 export const status = () => book.checkpoint && { done: done(book.checkpoint), total: 3 };
 
+// Re-clapping the same interrupted plan resumes its attempt. Once the
+// page has developed, even a repeat of the same plan is a new take.
+export function beginPlan(s: Save, pins: Pins) {
+  if (!complete(pins) || briefs.every((b) => s.pendingPlan?.[b] === pins[b])) return false;
+  s.pendingPlan = { ...pins };
+  s.takes++;
+  s.stats.shots++;
+  return true;
+}
+
 // Return to a deliberate clap at an interrupted take. A released shutter
 // instead reopens its page, so a reload never grants a third frame.
 export function save(s: Save, f: Film, prints: Print[]) {
@@ -124,7 +141,8 @@ export function save(s: Save, f: Film, prints: Print[]) {
     s.pair = [s.prints[0].image, s.prints[1].image];
   }
   s.wave = f.wave;
-  s.first = f.first && { ...f.first };
+  if (f.first) s.first = { ...f.first };
+  else delete s.first;
   s.pins = { ...f.pins };
   s.tilted = { ...f.tilted };
   s.burped = f.burped;
@@ -136,11 +154,13 @@ export function save(s: Save, f: Film, prints: Print[]) {
       s.reel = 'plan';
       break;
     case 'flash':
+      if (f.wave === 3 && f.won) s.stats.first = Number(s.takes === 1);
       s.reel = 'page';
       break;
     default:
       s.reel = f.mode;
   }
+  if (s.reel !== 'plan') delete s.pendingPlan;
   s.prints = s.reel === 'page' || s.reel === 'second' ? prints.slice() : [];
   if (s.wave === 1 && s.reel === 'page' && f.firstPhoto) {
     s.chews = f.food.eaten;
@@ -161,8 +181,7 @@ export function restore(s: Save, f: Film) {
     // Both a reload during the good flash and a water retake park here.
     const gold = f.roll.find((p) => p.brief === 'gold' && p.hit)!;
     f.slot = gold.slot === 1 ? 0 : 1;
-    f.food = closeUp('large', f.sound, s.chews);
-    f.choose('large', false);
+    f.rewindWater(s.chews);
   }
   if (s.reel !== 'toy') f.touch();
   f.enter(s.reel);

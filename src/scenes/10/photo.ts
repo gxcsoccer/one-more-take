@@ -1,6 +1,6 @@
 import type { Stage } from '../../kit/stage';
 import { t } from '../../i18n';
-import { showScenes } from '../../kit/hud';
+import { $, showScenes } from '../../kit/hud';
 import type { Film, Exposure, Brief } from './film';
 import { validPhoto } from './progress';
 import { sample, compareBites } from './sample';
@@ -131,15 +131,35 @@ export function darkroom(
   let batch = 0;
   let pinOpen = false;
   const roll: Print[] = [];
-  const sheet = (cls: string) => {
+  let refresh: (() => void) | undefined;
+  const sheet = (cls: string, redraw: () => void) => {
+    refresh = redraw;
     const page = document.createElement('section');
     page.className = cls;
+    const language = document.createElement('button');
+    language.type = 'button';
+    language.className = 'cookie-language';
+    language.textContent = $('btn-lang').textContent;
+    language.onclick = () => $('btn-lang').click();
+    page.append(language);
     mask.replaceChildren(page);
     mask.hidden = false;
     on.cover(true);
     return page;
   };
+  function redraw() {
+    if (!refresh || mask.hidden) return;
+    // Reuse the current negative and callbacks without another exposure.
+    const position = mask.querySelector('section')?.scrollTop ?? 0;
+    const active = [...mask.querySelectorAll('button')].findIndex((b) => b === document.activeElement);
+    refresh();
+    const page = mask.querySelector('section')!;
+    page.style.animation = 'none';
+    page.scrollTop = position;
+    page.querySelectorAll('button')[active]?.focus({ preventScroll: true });
+  }
   function close() {
+    refresh = undefined;
     mask.hidden = true;
     on.cover(false);
     pinOpen = false;
@@ -181,7 +201,7 @@ export function darkroom(
   const issue = (peek = false) => {
     if (!roll.length) return;
     const f = get();
-    const cover = sheet('cookie-cover');
+    const cover = sheet('cookie-cover', () => issue(peek));
     const line = document.createElement('header');
     line.textContent = t('cookie.title');
     const title = document.createElement('h1');
@@ -205,7 +225,7 @@ export function darkroom(
         actual.append(stamp);
       }
       if (f.wave === 3 && !n.hit) actual.classList.add('cookie-tilt');
-      const target = figure(samples[n.brief], t('cookie.request'));
+      const target = figure(samples[n.brief], t(n.brief === 'water' ? 'cookie.bookWater' : 'cookie.request'));
       if (n.hit && n.brief === 'gold' && f.wave < 3 && f.food.small) {
         target.append(compareBites(f.food.small.total));
       }
@@ -263,7 +283,7 @@ export function darkroom(
   function showPin(part: Part) {
     const item = scraps.find((s) => s.part === part);
     if (!item) return;
-    const page = sheet('cookie-note');
+    const page = sheet('cookie-note', () => showPin(part));
     pinOpen = true;
     const footer = document.createElement('footer');
     footer.append(
@@ -294,7 +314,7 @@ export function darkroom(
     if (first) showPin(item.part);
   }
   function showNote(item: Check, question: boolean) {
-    const page = sheet('cookie-note');
+    const page = sheet('cookie-note', () => showNote(item, question));
     pinOpen = true;
     const title = document.createElement('h2');
     title.textContent = t(question ? 'cookie.bookNote' : 'cookie.practice');
@@ -367,6 +387,7 @@ export function darkroom(
       scraps = notes(run);
     },
     reset,
+    redraw,
     restore,
     tick,
     locate,

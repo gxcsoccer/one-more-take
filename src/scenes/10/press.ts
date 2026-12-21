@@ -33,14 +33,17 @@ function reporter(stage: Stage, load: Load) {
   band.width = 500;
   band.height = 193;
   const ink = band.getContext('2d')!;
-  ink.fillStyle = '#f5e0b4';
-  ink.fillRect(0, 0, 500, 193);
-  ink.fillStyle = '#142627';
-  ink.textAlign = 'center';
-  ink.textBaseline = 'middle';
-  ink.font = '1000 151px Avenir Next, system-ui,sans-serif';
-  ink.fillText('PRESS', 250, 105, 435);
-  print(node(hat, 'Press'), band);
+  const badge = print(node(hat, 'Press'), band);
+  function label() {
+    ink.fillStyle = '#f5e0b4';
+    ink.fillRect(0, 0, 500, 193);
+    ink.fillStyle = '#142627';
+    ink.textAlign = 'center';
+    ink.textBaseline = 'middle';
+    ink.font = '1000 151px Avenir Next, PingFang SC, system-ui,sans-serif';
+    ink.fillText(t('cookie.cap'), 250, 105, 435);
+    badge.needsUpdate = true;
+  }
   const beak = joint(bird.body, v(7.5, 11, 1.2));
   const middle = joint(bird.body, v(0, 6.6, 3.4));
   function pose(f: Film) {
@@ -74,7 +77,7 @@ function reporter(stage: Stage, load: Load) {
     );
     hat.rotation.set(0.073 + lift * 0.116, -0.185 + 0.241 * lift, 0.19 + 0.57 * lift - 0.39 * no + 0.04 * shake);
   }
-  return { pose, hat, beak, middle };
+  return { pose, hat, beak, middle, label };
 }
 
 function camera(stage: Stage, load: Load, p: Puppet) {
