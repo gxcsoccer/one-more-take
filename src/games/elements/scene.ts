@@ -56,14 +56,19 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
   let finds: WorldFind[] = [];
   let ghost: Demonstration | undefined;
   let previewAge = 0;
+  // This two-part comparison can be explored over several trials.
+  const heaterFinds = new Set<number>();
   let pourIntro = -1;
   let view: View;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function fitResult(p: Lab) {
+    return p instanceof Delivery || p instanceof Pressure || p instanceof Balance || p instanceof Sources;
+  }
   function paint(c: Brush, v: View, visible: Lab) {
     ground(c, visible, v);
     // Leave the whole apparatus beside the result, including the
     // right end of the belt, the second piston and the last weight.
-    if (visible.won && (visible instanceof Delivery || visible instanceof Pressure || visible instanceof Balance)) {
+    if (visible.won && fitResult(visible)) {
       const k = Math.min(1.1 / v.unit, v.width / v.scale / 276, v.playBottom / v.scale / 264);
       const left = -v.left / v.scale + 12 / v.unit;
       const right = (v.width - v.left) / v.scale - 270 * k;
@@ -107,7 +112,9 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     frame: () => ({ width: 1024, height: 768, inset: hud.height() }),
     start(id, intro) {
       const level = levels[id - 1];
+      if (game instanceof Sources) game.observedSites.forEach((n) => heaterFinds.add(n));
       game = create(level, art.kit.assets);
+      if (game instanceof Sources) heaterFinds.forEach((n) => game.observedSites.add(n));
       pourIntro = intro && game instanceof Pour && !game.relay ? 0 : -1;
       guide =
         intro && pourIntro < 0 && level.kind !== 'states' ? new Demonstration(level, art.kit.assets) : undefined;
@@ -158,12 +165,7 @@ worldScene(world, levels.length, dt, async (initial, choose) => {
     draw(c, v) {
       view = v;
       c.save();
-      if (
-        game.won &&
-        v.unit < 0.74 &&
-        v.left > 0 &&
-        !(game instanceof Delivery || game instanceof Pressure || game instanceof Balance)
-      ) {
+      if (game.won && v.unit < 0.74 && v.left > 0 && !fitResult(game)) {
         const space = Math.max(0, v.left / v.scale - 12 / v.unit);
         const progress = reduced.matches ? 1 : smooth((game.age - game.won.at - 0.11) / 0.51);
         c.translate(-Math.min(space, 143 / v.unit) * progress, 0);

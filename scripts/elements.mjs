@@ -169,10 +169,24 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
 
     await level(4);
     await capture('4-a');
-    await hold(512, 247, 965, '4-sun');
+    // The clear cover passes sunlight. Keep this discovery after a
+    // failed trial. The next pair is heated from the plates below.
+    await sw([657, 656], [268, 386]);
+    await hold(512, 247, 1040, '4-clear', 940, '4-retry');
+    await hold(512, 364, 110);
     await sw([367, 656], [268, 386]);
-    await hold(512, 467, 2700, '4-insulated', 4300, '4-recede', 3700);
-    await wait(1340);
+    await hold(512, 247, 3030, '4-shade');
+    await wait(170);
+    await hold(512, 364, 110);
+    await capture('4-stove');
+    await sw([657, 656], [268, 386]);
+    await hold(512, 467, 1210, '4-foil', 960);
+    await hold(512, 364, 110);
+    await sw([367, 656], [268, 386]);
+    await hold(512, 467, 2990, '4-insulated');
+    await wait(149);
+    await capture('4-plates');
+    await wait(1800);
     await state(4);
     await level(5, 3200);
     await capture('5-a');

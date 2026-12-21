@@ -78,9 +78,10 @@ export const sources: SourceLevel = {
     { x: 756, y: 386 },
   ],
   heaters: [
-    { x: 512, y: 247, temp: 66 },
-    { x: 512, y: 467, temp: 112 },
+    { x: 512, y: 247 },
+    { x: 512, y: 467 },
   ],
+  stove: 112,
   blanket: { x: 367, y: 656 },
   foil: { x: 657, y: 656 },
 };
