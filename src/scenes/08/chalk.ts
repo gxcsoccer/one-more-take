@@ -23,6 +23,7 @@ export function chalk(layer: HTMLElement, c: Loading, guide: Guide) {
   const canvas = document.createElement('canvas');
   canvas.className = 'van-cues';
   canvas.ariaHidden = 'true';
+  canvas.hidden = true;
   layer.prepend(canvas);
   const close = document.createElement('button');
   close.type = 'button';
@@ -41,7 +42,9 @@ export function chalk(layer: HTMLElement, c: Loading, guide: Guide) {
   layer.appendChild(close);
   const k = canvas.getContext('2d')!;
   let unit = 1;
+  let stroked = false;
   function line(width: number, color = butter) {
+    stroked = true;
     k.lineWidth = width + Math.max(2, unit * 0.42);
     k.strokeStyle = ink;
     k.stroke();
@@ -129,10 +132,11 @@ export function chalk(layer: HTMLElement, c: Loading, guide: Guide) {
     k.clearRect(0, 0, innerWidth, innerHeight);
     k.lineCap = 'round';
     k.lineJoin = 'round';
+    if (paused) canvas.hidden = true;
     close.hidden = paused || !c.reading || c.eye < 0.5;
     if (!close.hidden) close.ariaLabel = t('restart.back');
   }
-  function paint(a: Marks, u: number, touching: boolean) {
+  function draw(a: Marks, u: number, touching: boolean) {
     unit = u;
     const first = c.lesson;
     const fail = c.feedback;
@@ -193,6 +197,13 @@ export function chalk(layer: HTMLElement, c: Loading, guide: Guide) {
       const tip = { x: a.latch.x, y: a.press.y };
       drag(tip, { x: tip.x, y: tip.y + u * 7.24 }, p);
     } else if (role === 'slate' && c.ready) guide.point(a.slate);
+  }
+  function paint(a: Marks, u: number, touching: boolean) {
+    stroked = false;
+    draw(a, u, touching);
+    // A software-rendered frame can keep the previous arrow after a
+    // clear. Hide the layer itself whenever there is no chalk to show.
+    if (canvas.hidden === stroked) canvas.hidden = !stroked;
   }
   return { clear, paint };
 }

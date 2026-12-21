@@ -139,6 +139,8 @@ export async function van({ page, root, shot, omt }) {
   await meter(false);
   await shot('08-duck');
   await wait(() => window.__omt.state.goal === 'turn' && !window.__omt.state.busy);
+  const chalk = page.locator('.van-cues');
+  assert.ok(await chalk.isVisible(), 'The boot needs its curved arrow');
   await shot('08-turn');
   await tap('bag');
   await tap('jug');
@@ -243,11 +245,13 @@ export async function van({ page, root, shot, omt }) {
   await squeeze(450);
   await wait(() => window.__omt.state.ready);
   assert.equal((await state()).shut, false);
+  assert.ok(await chalk.isHidden(), 'The press arrow must leave when the latch catches');
   await shot('08-action');
   await tap('slate');
   await wait(() => window.__omt.state.gate > 0.33 && !window.__omt.state.shut);
   await shot('08-driver');
   await wait(() => window.__omt.state.shooting === 'bridge' && window.__omt.state.film > 3.74);
+  assert.ok(await chalk.isHidden(), 'Keep the press arrow off the moving van');
   await shot('08-bridge');
   await next(1);
   assert.equal((await state()).wave, 2);
