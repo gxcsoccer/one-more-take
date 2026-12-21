@@ -9,7 +9,11 @@ const q = {
   heat: { x: 289, y: 714 },
   cold: { x: 854, y: 714 },
   clap: { x: 570, y: 779 },
+  reverse: null,
   raised: false,
+  slate: true,
+  mark: { x: 570, y: 542 },
+  surface: { x: 817, y: 408 },
   tip: { x: 513, y: 425 },
   lock: { x: 949, y: 442 },
   gate: { x: 1106, y: 440 },
@@ -64,6 +68,8 @@ function rehearse() {
     finger(g, i, -1, 0.22);
     g.lift();
   }
+  expect(g.mode).toBe('clear');
+  pass(g, 3.26);
   expect(g.mode).toBe('want');
   pass(g, 5);
   expect(g.mode).toBe('live');
@@ -72,7 +78,7 @@ function rehearse() {
 function perform(g: Trick, ring = false) {
   finger(g, ring ? 0 : 4, ring ? 1 : -1, 1.64);
   finger(g, 1, 1, 1.06);
-  finger(g, 3, -1, 1.76);
+  finger(g, 3, -1, 3.1);
   expect(g.cue).toBe('air');
   finger(g, 2, 1, 0.85);
   expect(g.mode).toBe('cross');
@@ -84,7 +90,7 @@ function perform(g: Trick, ring = false) {
 function ready() {
   const g = rehearse();
   perform(g);
-  pass(g, 6.1);
+  pass(g, 7.31);
   expect(g.mode).toBe('ready');
   return g;
 }
@@ -123,10 +129,11 @@ describe('Free play and fingers', () => {
     pass(g, 0.1, h);
     const gas = g.s.gas;
     h.up(3);
-    expect(g.mode).toBe('want');
+    expect(g.mode).toBe('clear');
     expect(g.s.gas).toBe(gas);
-    expect(g.unlocked).toBeDefined();
-    expect(g.rang).toBeDefined();
+    pass(g, 3.25);
+    expect(g.mode).toBe('want');
+    expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
   });
   it('a token can cross the bellows for 300 ms or move across them slowly without heating them', () => {
     const g = new Trick(),
@@ -143,14 +150,18 @@ describe('Free play and fingers', () => {
     expect(g.s.ring).toBeLessThan(20);
     expect(g.s.gas).toBe(20);
     h.up(1);
-    // A fast drag ending on the vial still charges only the endpoint.
+    // An early lift must never convert a drag into a direct tap.
     h.down(2, q.heat, q);
     h.move(2, q.parts[2], q);
     h.move(2, q.vial, q);
     h.up(2);
     pass(g, 0.6);
-    expect(g.s.liquid).toBeGreaterThan(20);
+    expect(g.s.liquid).toBe(20);
     expect(g.s.gas).toBe(20);
+    h.down(3, q.vial, q);
+    h.up(3);
+    pass(g, 0.65);
+    expect(g.s.liquid).toBeGreaterThan(20);
   });
   it('separates ball, ring, air and props even with a power selected', () => {
     for (const i of [0, 1, 2, 3, 4]) expect(aim(q.parts[i], q)).toBe(i);
@@ -165,7 +176,7 @@ describe('Free play and fingers', () => {
     expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
     expect(g.running).toBe(false);
   });
-  it('holds two contacts through the drop and the chime and keeps them after release', () => {
+  it('holds two contacts through the drop and the chime, then springs back', () => {
     const g = new Trick(),
       h = input(g);
     h.down(1, q.heat, q);
@@ -181,9 +192,9 @@ describe('Free play and fingers', () => {
     h.up(2);
     h.up(1);
     pass(g, 10);
-    expect(g.fall).toBe(1);
-    expect(g.unlocked).toBeDefined();
-    expect(g.rang).toBeDefined();
+    expect(g.fall).toBe(0);
+    expect(g.unlocked).toBeUndefined();
+    expect(g.rang).toBeUndefined();
     expect(g.mode).toBe('toy');
   });
   it('shows a conflict and allows the blocked hand to move elsewhere', () => {
@@ -215,7 +226,7 @@ describe('The walk to the star box', () => {
       show = new Show();
     for (const i of [0, 1, 2] as const) finger(g, i, -1, 0.1);
     g.lift();
-    pass(g, 0.92);
+    pass(g, 3.24 + 0.92);
     expect(show.draw(g, 1 / 60, () => false).point).toBe(1);
     pass(g, 1.98);
     expect(g.obstacle).toBe('lake');
@@ -225,9 +236,9 @@ describe('The walk to the star box', () => {
     finger(g, 2, 1, 1.53);
     expect(g.mode).toBe('attempt');
     expect(g.obstacle).toBe('lake');
-    expect(g.s.gas).toBeGreaterThan(74);
+    expect(g.s.gas).toBeCloseTo(50);
     pass(g, 1.99);
-    finger(g, 3, -1, 1.9);
+    finger(g, 3, -1, 3.1);
     expect(g.cue).toBe('lock');
     finger(g, 2, 1, 1.43);
     expect(g.obstacle).toBe('lock');
@@ -248,7 +259,7 @@ describe('The walk to the star box', () => {
     expect(g.mode).toBe('bow');
     expect(g.s.ice).toBe(1);
   });
-  it('lets the bell ring first, even while a player is still exploring', () => {
+  it('the fan removes free play heat, ice and both open catches before rehearsal', () => {
     const g = new Trick();
     finger(g, 1, 1, 1.31);
     const rang = g.rang;
@@ -256,33 +267,32 @@ describe('The walk to the star box', () => {
     expect(g.spray).toBeGreaterThan(0);
     expect(g.s.liquid).toBeGreaterThan(70);
     finger(g, 4, -1, 1.36);
-    finger(g, 3, -1, 1.6);
-    const time = g.dropped;
+    finger(g, 3, -1, 3.1);
     g.lift();
-    pass(g, 5.1);
+    expect(g.mode).toBe('clear');
+    pass(g, 8.4);
     expect(g.mode).toBe('live');
-    expect(g.rang).toBe(rang);
-    expect(g.dropped).toBe(time);
-    expect(g.cue).toBe('air');
-    pass(g, 56);
+    expect(g.rang).toBeUndefined();
+    expect(g.unlocked).toBeUndefined();
+    expect(g.fall).toBe(0);
     expect(g.cue).toBe('lake');
-    expect(g.fall).toBe(1);
-    expect(g.rang).toBe(rang);
+    expect(temperatures(g.s)).toEqual([20, 20, 20, 20, 20]);
   });
-  it('lets the liquid ring again after cooling without lowering the barrier', () => {
+  it('lets the liquid ring again after cooling after lowering the barrier', () => {
     const g = rehearse();
     finger(g, 1, 1, 1.71);
     const once = g.rang;
     expect(g.chime).toBe(once);
     finger(g, 1, -1, 1.44);
+    expect(g.rang).toBeUndefined();
     finger(g, 1, 1, 1.41);
-    expect(g.rang).toBe(once);
+    expect(g.rang).toBeGreaterThan(once!);
     expect(g.chime).toBeGreaterThan(once!);
   });
   it('allows a second contact to ring the bell mid-jump', () => {
     const g = rehearse();
     finger(g, 4, -1, 1.72);
-    finger(g, 3, -1, 1.68);
+    finger(g, 3, -1, 3.1);
     finger(g, 2, 1, 0.63);
     expect(g.mode).toBe('attempt');
     finger(g, 1, 1, 0.85);
@@ -292,23 +302,24 @@ describe('The walk to the star box', () => {
     pass(g, 3.06);
     expect(g.mode).toBe('bow');
   });
-  it('keeps warming under a held finger while the concertina visibly vents', () => {
+  it('launches at the engraved 50 degree mark even with prolonged contact', () => {
     const g = rehearse(),
       h = input(g);
     finger(g, 0, 1, 1.2);
     finger(g, 1, 1, 1.3);
-    finger(g, 3, -1, 1.91);
+    finger(g, 3, -1, 3.1);
     h.down(1, q.parts[2], q);
-    pass(g, 0.97, h);
+    pass(g, 1.31, h);
     expect(g.mode).toBe('cross');
     const pose = h.show.draw(g, 1 / 60, () => false);
     expect(pose.vent).toBeGreaterThan(0.75);
     const hot = g.s.gas;
     pass(g, 0.47, h);
-    expect(g.s.gas).toBeGreaterThan(hot);
+    expect(hot).toBeCloseTo(50);
+    expect(g.s.gas).toBeCloseTo(hot);
     h.up(1);
     pass(g, 0.93, h);
-    expect(g.s.gas).toBeGreaterThan(40);
+    expect(g.s.gas).toBeGreaterThan(36);
   });
   it('rewinds the pin under an actual jack and changes temperatures continuously', () => {
     const g = rehearse(),
@@ -356,12 +367,12 @@ describe('The clapper and the take', () => {
     expect(g.remaining).toBeCloseTo(58.43, 1);
     h.up(3);
     perform(g, true);
-    pass(g, 3.5);
-    expect(g.mode).toBe('wrap');
-    g.reshoot();
-    expect(g.mode).toBe('reset');
-    pass(g, 4);
-    expect(g.mode).toBe('ready');
+    const score = g.lamps;
+    pass(g, 2);
+    expect(new Show().draw(g, 0, () => false).lights).toBe(score);
+    pass(g, 3.4);
+    expect(g.mode).toBe('change');
+    expect(g.score).toBe(score);
   });
   it('lets the weight finish falling even when the last lamp goes out mid-drop', () => {
     const g = ready();
@@ -378,7 +389,7 @@ describe('The clapper and the take', () => {
     expect(g.mode).toBe('ready');
     expect(g.unlocked).toBeDefined();
   });
-  it('keeps progress after timeout, pulls the curtain and waits for a fresh tap', () => {
+  it('pulls the curtain, cools a timed-out set and waits for a fresh tap', () => {
     const g = ready();
     g.roll();
     finger(g, 4, -1, 1.7);
@@ -393,12 +404,13 @@ describe('The clapper and the take', () => {
     expect(g.mode).toBe('ready');
     expect(g.remaining).toBe(takeDuration);
     expect(g.misses).toBe(1);
-    expect(g.unlocked).toBeDefined();
+    expect(g.unlocked).toBeUndefined();
     g.roll();
-    finger(g, 3, -1, 1.58);
+    finger(g, 4, -1, 1.58);
+    finger(g, 3, -1, 3.1);
     finger(g, 1, 1, 1.09);
     finger(g, 2, 1, 0.83);
-    pass(g, 7);
-    expect(g.mode).toBe('wrap');
+    pass(g, 8);
+    expect(g.mode).toBe('change');
   });
 });

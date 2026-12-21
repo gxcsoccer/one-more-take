@@ -1,0 +1,141 @@
+// Three reels on the film set. Drive only the controls visible to a
+// player. Slow renderers wait on the clamped film clock, never wall time.
+import assert from 'node:assert/strict';
+import { gameWait } from './game-time.mjs';
+
+export async function hat({ page, root, shot, phase, omt }) {
+  const wait = gameWait(page);
+  const mode = (m) => wait((v) => window.__omt.stage.mode === v, m);
+  const leg = (m) => wait((v) => window.__omt.stage.leg === v, m);
+  const after = async (delta) => wait((t) => window.__omt.seconds >= t, (await omt('o.seconds')) + delta);
+  const ready = () =>
+    page.waitForFunction(() => window.__omt?.id === 'hat' && window.__omt.ready, null, { timeout: 90000 });
+  const tap = async (where) => {
+    const p = await omt('o.grips.' + where);
+    await page.touchscreen.tap(p.x, p.y);
+  };
+  async function apply(part, dir, until) {
+    await tap(dir > 0 ? 'heat' : 'cold');
+    const { x, y } = await omt('o.grips.parts[' + part + ']');
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      await wait(until, undefined, 16);
+    } finally {
+      await page.mouse.up();
+    }
+  }
+  const solve = async () => {
+    await apply(3, -1, () => window.__omt.pose.s.ice === 1);
+    await apply(4, -1, () => window.__omt.stage.unlocked);
+    await apply(1, 1, () => window.__omt.pose.s.liquid > 68);
+    await apply(2, 1, () => window.__omt.stage.mode === 'cross');
+  };
+  await page.goto(root);
+  const previous = () =>
+    page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('omt.scene.') && !k.startsWith('omt.scene.hat.'))
+        .sort()
+        .map((k) => [k, localStorage.getItem(k)])
+    );
+  const books = await previous();
+  await page.locator('.slate-card[data-scene="hat"]').tap();
+  await ready();
+  await mode('toy');
+  for (const name of ['gauge-ring', 'thermo', 'whiskers', 'lift', 'rostrum', 'clock', 'ice', 'water']) {
+    assert((await omt('o.art.loaded')).includes('model:hat-' + name), name);
+  }
+  await apply(1, 1, () => window.__omt.stage.rang);
+  await tap('parts[4]');
+  await tap('parts[0]');
+  await mode('clear');
+  await mode('want');
+  assert.equal(await omt('o.stage.rang||o.stage.unlocked'), false);
+  await mode('live');
+  assert.equal(await omt('o.stage.obstacle'), 'lake');
+  await solve();
+  await mode('ready');
+  await after(0.69);
+  assert.equal(await omt('o.stage.remaining'), 60);
+  await shot('hat-slate');
+  await tap('clap');
+  await mode('take');
+  await after(0.63);
+  assert.equal(await omt('o.pose.point'), 0);
+  assert.equal(await omt('o.grips.slate'), false);
+  await solve();
+  await mode('bow');
+  await wait(() => window.__omt.pose.prize === 1 && window.__omt.pose.bow > 0.68);
+  assert((await omt('o.stage.lamps')) > 0);
+  await shot('hat-crown');
+  await mode('return');
+  await leg('grip');
+  assert.equal(await omt('o.saved.reel'), 'return');
+  await shot('hat-return');
+  await apply(3, 1, () => window.__omt.stage.leg === 'slip');
+  await leg('grip');
+  await apply(0, -1, () => window.__omt.stage.leg === 'melt');
+  await apply(3, 1, () => window.__omt.stage.leg === 'sail');
+  assert.equal(await omt('o.pose.s.water'), 100);
+  assert((await omt('o.pose.s.steam')) > 0.2);
+  await leg('lower');
+  await apply(2, -1, () => window.__omt.stage.leg === 'home');
+  await mode('plan');
+  const stamp = async (part, dir) => {
+    await page.locator('.hat-ink[data-dir="' + dir + '"]').tap();
+    await page.locator('.hat-subject[data-part="' + part + '"]').tap();
+  };
+  await stamp(2, 1);
+  await stamp(3, -1);
+  await stamp(1, 1);
+  assert(await page.locator('.hat-roll').isDisabled());
+  await stamp(4, -1);
+  const marks = await omt('o.stage.plan');
+  await page.locator('.hat-roll').tap();
+  await mode('flop');
+  await mode('plan');
+  assert.deepEqual(await omt('o.stage.plan'), marks);
+  await page.locator('[data-ticket="0"]').tap();
+  await stamp(2, 1);
+  await shot('hat-plan');
+  await page.locator('.hat-roll').tap();
+  await mode('cross');
+  await phase('quiz');
+  assert.equal(await omt('o.stats.done'), 3);
+  assert.equal(await omt('o.stage.takes'), 2);
+  for (let n = 0; n < 3; n++) {
+    const state = (want) => wait((v) => window.__omt.interview?.state === v, want);
+    const pick = (i) => page.locator('#interview .opts [data-i="' + i + '"]').tap();
+    await state('asking');
+    if (!n) {
+      await pick(((await omt('o.quizAnswer')) + 1) % 4);
+      await state('retry');
+      await page.reload();
+      await ready();
+      await state('retry');
+      assert.equal(await omt('o.interview.attempts'), 1);
+    }
+    await pick(await omt('o.quizAnswer'));
+    await state('photo');
+    assert.equal(await omt('o.interview.photos'), n + 1);
+    if (n === 2) {
+      assert.equal(await omt('o.interview.trial.volume'), 100);
+      await after(0.51);
+      await shot('hat-press');
+    }
+    await page.locator('#interview #go').tap();
+  }
+  await phase('wrap');
+  assert.equal(await omt('o.stats.right'), 2);
+  assert.equal(await omt('o.stats.asked'), 3);
+  assert.equal(await page.locator('.newspaper img').count(), 3);
+  await shot('hat-paper');
+  await page.locator('#again').tap();
+  await mode('toy');
+  assert.equal(await omt('o.stats.done'), 0);
+  assert.deepEqual(await previous(), books);
+  console.log(
+    'Hat passed. Fan reset, crossing, crown, missed key, steam return, prediction retake, three interviews, reload and replay.'
+  );
+}

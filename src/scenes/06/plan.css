@@ -1,0 +1,279 @@
+.hat-planner,
+.hat-running,
+.hat-paper,
+.hat-pencil {
+  --ivory: #fff0ca;
+  --amber: #ffcf79;
+  --aqua: #76e6f2;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  font-family: 'Chalkboard SE', 'PingFang SC', ui-rounded, system-ui, sans-serif;
+}
+.hat-planner:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  padding-top: var(--hat-edge);
+  padding-bottom: max(0px, calc(var(--hat-edge) - var(--hat-bar)));
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 48% 53%, #09313de8, #04080ffb);
+}
+.hat-paper {
+  width: min(95vw, 134vh);
+  aspect-ratio: 1000/640;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  background:
+    linear-gradient(90deg, #bdecff0d 1px, transparent 1px) 0 0 / 2.5% 100%,
+    linear-gradient(#bdecff0d 1px, transparent 1px) 0 0 / 100% 3.90625%,
+    radial-gradient(ellipse at 46% 35%, #125371, #0d3148 80%);
+  border: 3px solid #8fbea9;
+  outline: 1px solid #8fb2a2;
+  outline-offset: -9px;
+  border-radius: 0.85em;
+  box-shadow:
+    0 9px 0 #0b1722,
+    0 25px 50px #02060ba1;
+}
+.hat-paper button {
+  position: relative;
+  margin: 0;
+  font: inherit;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--ivory);
+  cursor: pointer;
+  touch-action: none;
+}
+.hat-paper button:focus-visible {
+  outline: 3px solid var(--amber);
+}
+.hat-paper button:disabled {
+  cursor: default;
+}
+.hat-paper svg,
+.hat-pencil svg,
+.hat-running svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.hat-paper button.hat-subject {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+}
+.hat-part-name {
+  width: 88%;
+  display: block;
+  border-radius: 2em;
+  padding: 0.31em 0;
+  font-size: clamp(12px, 2.65cqw, 5.3vh);
+  line-height: 1.15;
+  font-weight: 750;
+  color: var(--ivory);
+  background: #071f31ab;
+  border: 1.6px solid #9ad0d7a6;
+}
+.hat-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  right: -0.1cqw;
+  top: var(--spot);
+  border: 0.33cqw solid var(--ivory);
+  height: 6cqw;
+  min-width: 6cqw;
+  padding: 0 0.84cqw;
+  box-sizing: border-box;
+  border-radius: 9cqw;
+  font-size: 4.1cqw;
+  font-weight: 800;
+  line-height: 1;
+  background: var(--ink, #082334);
+  box-shadow: 0 0.4cqw 0.45cqw #06131c9c;
+  transform: rotate(4deg);
+}
+.hat-stamp svg {
+  width: 4.3cqw;
+  margin-left: 0.39cqw;
+}
+.hat-subject.empty .hat-stamp {
+  --ink: #082334;
+  border-style: dashed;
+  color: var(--amber);
+}
+.hat-subject:is(:focus-visible, .hover, :hover) .hat-stamp {
+  transform: scale(1.12);
+  box-shadow: 0 0 1.5cqw #fff4bfaa;
+}
+.hat-subject:not(.empty) .hat-part-name {
+  border-color: var(--tint);
+}
+.hat-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  position: absolute;
+  inset: 73% 1.7% 3.1%;
+  border-top: 2px dashed #b2d1bfab;
+  padding-top: 1cqw;
+}
+.hat .warm {
+  --ink: #ba442c;
+  --tint: #ffc58b;
+}
+.hat .cool {
+  --ink: #105ea1;
+  --tint: #94edff;
+}
+.hat-paper .hat-ink {
+  width: 9.3cqw;
+  height: 9.3cqw;
+  padding: 0.95cqw;
+  border-radius: 50%;
+  border: 0.37cqw solid var(--tint);
+  background: radial-gradient(ellipse at 42% 25%, #ffffff45, transparent 68%), var(--ink);
+  box-shadow: 0 0.46cqw #0a1c27;
+}
+.hat-paper .hat-ink[aria-pressed='true'] {
+  outline: 0.36cqw solid var(--ivory);
+  outline-offset: 0.55cqw;
+  box-shadow: 0 0 2.4cqw var(--tint);
+}
+.hat-order {
+  display: flex;
+  gap: 0.83cqw;
+}
+.hat-order .hat-slip,
+.hat-running .hat-slip {
+  overflow: hidden;
+  width: 9.57cqw;
+  height: 11.13cqw;
+  position: relative;
+  border: 0.24cqw solid var(--tint, #93c1c9);
+  border-radius: 1.1cqw;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  color: var(--ivory);
+  background: var(--ink, #153345);
+  box-shadow: 0 0.39cqw #061827;
+  font-size: 2.35cqw;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.hat-order .hat-slip.empty {
+  color: #a0cbd3;
+  opacity: 1;
+  border-style: dashed;
+  background: #092337aa;
+  box-shadow: none;
+  font-size: 4.2cqw;
+}
+.hat-slip:not(.empty) b {
+  position: absolute;
+  top: 0.2cqw;
+  left: 0.69cqw;
+}
+.hat-slip svg {
+  width: 5.37cqw;
+  margin: 0.41cqw 0 0.45cqw 1.5cqw;
+}
+.hat-order .hat-slip:is(.hover, :enabled:hover) {
+  transform: translateY(-0.55cqw);
+  border-color: #fff;
+}
+.hat-undo {
+  width: 6.18cqw;
+}
+.hat-roll {
+  width: 13.38cqw;
+}
+.hat-tools :is(.hat-undo, .hat-roll):disabled {
+  opacity: 0.38;
+  filter: grayscale(0.6);
+}
+.hat-roll:enabled {
+  filter: drop-shadow(0 0 0.82cqw #faca6d7c);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hat-roll:enabled {
+    animation: hat-roll 1.8s infinite ease-in-out;
+  }
+  @keyframes hat-roll {
+    48% {
+      filter: drop-shadow(0 0 1.46cqw #ffd268d9) brightness(1.22);
+    }
+  }
+}
+.hat-pencil:not([hidden]) {
+  position: fixed;
+  z-index: 7;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: clamp(57px, 8vw, 100px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 0.35em;
+  color: var(--ivory);
+  border: 3px solid var(--tint);
+  background: var(--ink);
+  font-size: clamp(12px, 1.8vw, 20px);
+  font-weight: 800;
+}
+.hat-pencil::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: conic-gradient(white var(--rest, 0turn), transparent 0);
+  mask: radial-gradient(closest-side, transparent 87%, black 89%);
+}
+.hat-running:not([hidden]) {
+  container-type: inline-size;
+  position: fixed;
+  left: 50%;
+  top: min(90vh, calc(50vh + 30vw));
+  transform: translate(-50%, -50%);
+  width: min(74vw, 93vh);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.81cqw;
+  pointer-events: none;
+}
+.hat-running .hat-slip {
+  height: 9.76cqw;
+  width: 10.33cqw;
+  font-size: 2.24cqw;
+}
+.hat-running .hat-slip:not(.now) {
+  opacity: 0.7;
+  filter: saturate(0.45);
+}
+.hat-running .hat-slip.past {
+  opacity: 0.35;
+}
+.hat-running .hat-slip.now {
+  box-shadow: 0 0 1cqw #ffcb57;
+  transform: translateY(-1.31cqw);
+  border-color: #ffefb8;
+}
+.hat-running .hat-slip svg {
+  width: 4.6cqw;
+  margin: 0.25cqw 0 0.39cqw 1.51cqw;
+}

@@ -34,6 +34,14 @@ export function soundtrack(enabled: () => boolean) {
     if (!enabled()) return;
     const up = power > 0;
     switch (event) {
+      case 'squeak':
+        for (let i = 0; i < 3; i++) tone(570 + i * 175, 1730 - i * 293, 0.138, 0.056, i * 0.115, 'triangle');
+        break;
+      case 'whistle':
+        tone(490, 1370, 0.46, 0.1);
+        tone(1340, 1740, 0.81, 0.079, 0.29);
+        tone(2060, 2400, 0.78, 0.03, 0.32);
+        break;
       case 'ring':
         for (const ratio of [1, 2.54, 4.08])
           tone(480 * ratio, ratio * (up ? 401 : 632), 0.56 / Math.sqrt(ratio), 0.074 / ratio);

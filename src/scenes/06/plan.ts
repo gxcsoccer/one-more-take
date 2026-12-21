@@ -1,0 +1,230 @@
+import './plan.css';
+import { t } from '../../i18n';
+import { subjects, type Mark, type Subject } from './storyboard';
+import { planDrawing, powerIcon, clapper } from './drawing';
+import type { Direction } from '../../sim/hat';
+import type { Trick } from './rules';
+import type { Soundtrack } from './sounds';
+
+const layout: Record<Subject, [number, number, number, number]> = {
+  4: [105, 29, 145, 40],
+  1: [237, 43, 125, 54],
+  2: [481, 210, 198, 237],
+  3: [705, 154, 168, 161],
+};
+const icon = (d: Direction) => powerIcon(d > 0);
+const polarity = (d: Direction) => (d > 0 ? 'warm' : 'cool');
+const colourName = (d: Direction) => t(d > 0 ? 'hat.hot' : 'hat.cold');
+const name = (part: Subject) => t('hat.part' + part);
+const undo =
+  '<svg viewBox="0 0 48 48" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12 16h14a11 11 0 0 1 0 22h-8m0-31-9 9 9 9"/></svg>';
+type Drag = {
+  pointer: number;
+  x: number;
+  y: number;
+  since: number;
+  atX: number;
+  atY: number;
+  moved: boolean;
+  part?: Subject;
+  ticket?: number;
+};
+
+export function planner(music: Soundtrack, changed: () => void, roll: () => void) {
+  const veil = document.createElement('div');
+  veil.className = 'hat-planner';
+  const paper = document.createElement('div');
+  paper.className = 'hat-paper';
+  const token = document.createElement('div');
+  token.className = 'hat-pencil';
+  const strip = document.createElement('div');
+  strip.className = 'hat-running';
+  veil.append(paper, token);
+  document.body.append(veil, strip);
+  veil.hidden = strip.hidden = token.hidden = true;
+  const history: Mark[][] = [];
+  let direction: Direction = 1,
+    drag: Drag | undefined,
+    game: Trick;
+  function select(dir: Direction) {
+    direction = dir;
+    music.pluck(dir);
+    paper
+      .querySelectorAll('button[data-dir]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-dir')) === dir)));
+  }
+  function cancel() {
+    drag = undefined;
+    token.hidden = true;
+    paper.querySelectorAll('.hover').forEach((b) => b.classList.remove('hover'));
+  }
+  function slips(marks: Mark[], editing: boolean) {
+    return subjects
+      .map((_, i) => {
+        const m = marks[i];
+        const body = m
+          ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) + '<span>' + name(m.part) + '</span>'
+          : '<b>' + String(i + 1) + '</b>';
+        const attrs = 'class="hat-slip ' + (m ? polarity(m.dir) : 'empty') + '"';
+        if (!editing) return '<div ' + attrs + '>' + body + '</div>';
+        return (
+          '<button ' +
+          attrs +
+          ' data-ticket="' +
+          i +
+          '" ' +
+          (m ? 'aria-label="' + t('hat.remove', { part: name(m.part) }) + '"' : 'disabled') +
+          '>' +
+          body +
+          '</button>'
+        );
+      })
+      .join('');
+  }
+  function render() {
+    const b = game.board;
+    const points = subjects
+      .map((part) => {
+        const [x, y, w, h] = layout[part],
+          i = b.marks.findIndex((m) => m.part === part);
+        const m = b.marks[i];
+        const badge = m ? '<b>' + String(i + 1) + '</b>' + icon(m.dir) : '?';
+        const desc = m ? String(i + 1) + ' · ' + name(part) + ' · ' + colourName(m.dir) : name(part);
+        return `<button class="hat-subject ${m ? polarity(m.dir) : 'empty'}" data-part="${part}" aria-label="${desc}"
+        style="left:${(x - w / 2) / 10}%;top:${y / 6.4}%;width:${w / 10}%;height:${(440 - y) / 6.4}%;--spot:${(h - y) / 10}cqw">
+        <span class="hat-stamp">${badge}</span><span class="hat-part-name">${name(part)}</span></button>`;
+      })
+      .join('');
+    const tools = ([1, -1] as const)
+      .map(
+        (d) =>
+          `<button class="hat-ink ${polarity(d)}" data-dir="${d}" aria-label="${colourName(d)}" aria-pressed="${d === direction}">${icon(d)}</button>`
+      )
+      .join('');
+    paper.innerHTML =
+      planDrawing +
+      points +
+      `<div class="hat-tools">${tools}<div class="hat-order">${slips(b.marks, true)}</div>
+      <button class="hat-undo" aria-label="${t('hat.undo')}" ${history.length ? '' : 'disabled'}>${undo}</button>
+      <button class="hat-roll" aria-label="${t('hat.record')}" ${b.ready ? '' : 'disabled'}>${clapper}</button></div>`;
+  }
+  function edit(action: () => void) {
+    history.push(game.board.marks.slice());
+    if (history.length > 32) history.shift();
+    action();
+    render();
+    music.play('tick');
+    changed();
+  }
+  const mark = (part: Subject) => edit(() => game.board.mark(part, direction));
+  const buttonAt = (x: number, y: number) =>
+    document.elementFromPoint(x, y)?.closest<HTMLButtonElement>('.hat-paper button');
+  paper.addEventListener('pointerdown', (e) => {
+    if (drag || e.button !== 0 || veil.hidden) return;
+    const b = buttonAt(e.clientX, e.clientY);
+    if (!b || b.disabled) return;
+    const { dir, ticket } = b.dataset;
+    if (dir === undefined && ticket === undefined) return;
+    if (dir) select(Number(dir) as Direction);
+    drag = {
+      pointer: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      atX: e.clientX,
+      atY: e.clientY,
+      moved: false,
+      since: game.time,
+      ticket: ticket === undefined ? undefined : Number(ticket),
+    };
+    b.setPointerCapture(e.pointerId);
+  });
+  paper.addEventListener('pointermove', (e) => {
+    if (!drag || drag.pointer !== e.pointerId) return;
+    const d = drag,
+      x = e.clientX,
+      y = e.clientY;
+    if (!d.moved && Math.hypot(d.x - x, d.y - y) < 6) return;
+    d.moved = true;
+    const b = buttonAt(x, y);
+    const subject = b?.dataset.part;
+    const part = subject === undefined ? undefined : (Number(subject) as Subject);
+    if (d.part !== part || Math.hypot(x - d.atX, y - d.atY) > 6) {
+      d.part = part;
+      d.since = game.time;
+      d.atX = x;
+      d.atY = y;
+    }
+    const m = d.ticket === undefined ? undefined : game.board.marks[d.ticket];
+    token.className = 'hat-pencil ' + polarity(m?.dir ?? direction);
+    token.innerHTML = m ? name(m.part) : icon(direction);
+    token.hidden = false;
+    token.style.left = x + 'px';
+    token.style.top = y + 'px';
+    paper.querySelectorAll('.hover').forEach((el) => el.classList.remove('hover'));
+    if (d.ticket === undefined ? part !== undefined : b?.dataset.ticket !== undefined) b?.classList.add('hover');
+  });
+  paper.addEventListener('pointercancel', cancel);
+  paper.addEventListener('pointerup', (e) => {
+    if (!drag || drag.pointer !== e.pointerId) return;
+    const d = drag;
+    cancel();
+    if (!d.moved) return;
+    const b = buttonAt(e.clientX, e.clientY);
+    if (d.ticket !== undefined) {
+      const to = Number(b?.dataset.ticket);
+      const from = d.ticket;
+      if (to !== from && game.board.marks[to]) edit(() => game.board.move(from, to));
+    } else if (d.part !== undefined && game.time - d.since >= 1 / 3) mark(d.part);
+    // Replace the dragged element before a synthetic click can be
+    // delivered to it by Safari. A short drag never erases a ticket.
+    render();
+  });
+  paper.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest('button');
+    if (!b || b.disabled || veil.hidden || game.mode !== 'plan') return;
+    const { part, ticket, dir } = b.dataset;
+    if (dir !== undefined) {
+      if (e.detail === 0) select(Number(dir) as Direction);
+    } else if (part !== undefined) mark(Number(part) as Subject);
+    else if (ticket !== undefined)
+      edit(() => {
+        game.board.marks.splice(Number(ticket), 1);
+      });
+    else if (b.classList.contains('hat-undo')) {
+      const old = history.pop();
+      if (old) {
+        game.board.marks = old;
+        render();
+        changed();
+        music.play('tick');
+      }
+    } else if (b.classList.contains('hat-roll')) roll();
+  });
+  window.addEventListener('blur', cancel);
+  return {
+    show(g: Trick, paused: boolean) {
+      if (game !== g) {
+        history.length = 0;
+        direction = 1;
+      }
+      game = g;
+      cancel();
+      veil.hidden = paused || g.mode !== 'plan';
+      strip.hidden = paused || !g.playback || !(g.playing || g.jumping);
+      if (!veil.hidden) render();
+      if (!strip.hidden) strip.innerHTML = slips(g.board.marks, false);
+    },
+    step() {
+      if (drag && drag.moved && drag.ticket === undefined) {
+        const q = drag.part === undefined ? 0 : Math.min(1, (game.time - drag.since) * 3);
+        token.style.setProperty('--rest', q + 'turn');
+      }
+      if (strip.hidden) return;
+      const current = game.playback?.index ?? -1;
+      Array.from(strip.children).forEach((e, i) => {
+        e.classList.toggle('now', current === i);
+        e.classList.toggle('past', current > i);
+      });
+    },
+  };
+}

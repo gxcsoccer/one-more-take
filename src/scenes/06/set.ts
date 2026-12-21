@@ -1,6 +1,8 @@
+import { Group } from 'three';
 import type { Stage } from '../../kit/stage';
 import { stockroom } from '../../kit/props/rig';
 import { Clapper } from '../../kit/props/clapper';
+import { returnRig } from './return';
 import { theatre } from './theatre';
 import { apparatus } from './machine';
 import { magician } from './magician';
@@ -37,8 +39,10 @@ export async function build(stage: Stage) {
   const get = await stockroom(stage, ['soundstage', ...parts.map((n) => 'hat-' + n)]);
   const load = (name: string) => get('hat-' + name);
   const { stars, follow } = light(stage, load, get('soundstage'));
+  const firstProp = scene.children.length;
   const machine = apparatus(stage, load);
   const rig = theatre(stage);
+  const reverse = returnRig(stage);
   const duck = magician(stage, load);
   const wings = [load('curtain'), load('curtain')];
   scene.add(...wings);
@@ -59,25 +63,31 @@ export async function build(stage: Stage) {
     snow = node(cold, 'Key');
   const warmHit = node(hot, 'Press'),
     coldHit = node(cold, 'Press');
-  const clap = new Clapper(stage, { x: 0.38, z: 43.62, turn: -0.086, rest: 0.52, ready: 0.695 }, () => '');
+  const clap = new Clapper(stage, { x: 0.38, z: 43.62, turn: -0.086, rest: 0.47, ready: 0.502 }, () => '');
   let slatePoint = clap.grip;
   await clap.dress();
   clap.paint('');
   let lastSlate = -1,
-    raised = false;
+    raised = false,
+    slate = false;
   const duckPoint = (x: number, y: number) => {
     const pt = duck.body.localToWorld(v(x, y, 0));
     return stage.toClient(pt.x, pt.y, pt.z);
   };
   for (const base of [hot, cold]) shadow(stage, base.position, 11, 10);
-  shadow(stage, v(0.38, 0, 40.42), 15, 8);
+  const slateShadow = shadow(stage, v(0.38, 0, 36.42), 14, 7);
   const silver = node(machine.pin, 'Shaft');
   const onShaft = () => {
     const pos = silver.localToWorld(v(0, 4.14, 0));
     return stage.toClient(pos.x, pos.y, pos.z);
   };
   const targets = [node(machine.ring, 'Face'), node(machine.column, 'Meniscus'), node(machine.chamber, 'Tag')];
+  const company = new Group();
+  company.add(...scene.children.slice(firstProp));
+  scene.add(company);
   return {
+    load,
+    company,
     machine,
     duck,
     stars,
@@ -88,8 +98,10 @@ export async function build(stage: Stage) {
         cold: project(stage, coldHit),
         clap: slatePoint,
         raised,
+        slate,
         tip: project(stage, duck.tip),
         ...rig.points(),
+        reverse: machine.pin.visible ? null : reverse.points(),
         // Point to the top of the tray. Its mounting socket is lower
         // and would put the glint over the printed temperature.
         parts: [...targets.map((o) => project(stage, o)), stage.toClient(bridge.x, rim, bridge.z), onShaft()],
@@ -105,6 +117,8 @@ export async function build(stage: Stage) {
         brim: project(stage, node(machine.silk, 'Deck')),
         vial: stage.toClient(-21.2531, 11.76, 13.22),
         vent: project(stage, node(machine.column, 'Top')),
+        mark: stage.toClient(-0.28, 9.1, 27.47),
+        surface: project(stage, node(machine.water, 'Surface')),
         duct: project(stage, node(machine.chamber, 'Pointer')),
         carpet: project(stage, node(machine.dais, 'Bow')),
       };
@@ -112,6 +126,7 @@ export async function build(stage: Stage) {
     draw(p: Pose, dt: number) {
       machine.draw(p);
       rig.draw(p);
+      reverse.draw(p);
       duck.draw(p);
       follow.intensity = Math.max(3.8 * p.curtain, 1.27 * p.turn + 0.62 * p.applause);
       for (const [i, w] of wings.entries()) {
@@ -121,13 +136,17 @@ export async function build(stage: Stage) {
       }
       if (lastSlate < 0 && p.slate >= 0) clap.clap();
       raised = p.raised > 0.34;
-      clap.place(lerp(0.38, 6.45, p.raised), 43.62);
-      clap.update(dt, p.time, true, p.ready || (p.slate >= 0 && p.slate < 0.18));
+      slate = p.boardVisible;
+      const slateX = lerp(0.38, 6.6, p.raised);
+      slateShadow.visible = slate;
+      slateShadow.position.set(slateX, 0, 36.42 + 1.52 * p.raised);
+      clap.place(slateX, 40.53 - 2.57 * p.raised);
+      clap.update(dt, p.time, slate, p.ready || (p.slate >= 0 && p.slate < 0.18));
       slatePoint = clap.lay(lerp(Math.PI / 2, 0.176, p.raised));
       lastSlate = p.slate;
       clock.visible = p.timer > 0;
-      clock.position.y = 26.381 - 5.439 + 16 * p.hoist;
-      clock.position.x = 26.211078;
+      clock.position.y = 26.381 - 5.439 + 0.91 * p.hoist;
+      clock.position.x = 26.211078 - 32.74 * p.hoist;
       lamps.forEach((l, i) => (l.visible = i < p.lights));
       flame.position.z = -0.332 * p.heat;
       snow.position.z = -0.332 * p.chill;

@@ -4,7 +4,13 @@ import { v } from './props';
 
 // Built in the same coordinate system as the pins. A glint follows
 // samples of the actual curve, including after a resize or camera change.
-export function drive(stage: Stage, points: T.Vector3[], material: T.MeshStandardMaterial, chain = false) {
+export function drive(
+  stage: Stage,
+  points: T.Vector3[],
+  material: T.MeshStandardMaterial,
+  chain = false,
+  parent: T.Object3D = stage.scene
+) {
   const path = new T.CatmullRomCurve3(points);
   const length = path.getLength();
   const n = Math.ceil(length / 0.94);
@@ -23,11 +29,11 @@ export function drive(stage: Stage, points: T.Vector3[], material: T.MeshStandar
       links.setMatrixAt(i, pivot.matrix);
     }
     links.castShadow = true;
-    stage.scene.add(links);
+    parent.add(links);
   } else {
     const cable = new T.Mesh(new T.TubeGeometry(path, n * 2, 0.188, 10, false), material);
     cable.castShadow = true;
-    stage.scene.add(cable);
+    parent.add(cable);
   }
   const route = path.getSpacedPoints(68);
   return () => route.map((p) => stage.toClient(p.x, p.y, p.z));

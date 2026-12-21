@@ -12,63 +12,192 @@ import { Show } from './show';
 import { effects } from './hud';
 import { soundtrack } from './sounds';
 
+import { Album } from '../../kit/album';
+import { pressRound } from '../../kit/quiz';
+import { bank, rounds } from './questions';
+import { frontPage } from './finale';
+import { interviewSet } from './press';
+import { planner } from './plan';
+import { id, book, fresh, restore, save, done, type Save } from './progress';
+
 const stage = new Stage($('stage'), view);
 const production = await build(stage);
-const waves = [{ targets: [{}] }],
+const waves = [{ targets: [{}] }, { targets: [{}] }, { targets: [{ blind: true }] }],
   run = new Run(waves, 0.1);
 const prefs = settings();
 const music = soundtrack(() => prefs.sound && !run.paused);
-const hud = playHud(waves, 1, pause, start);
+const hud = playHud(waves, 3, pause, start);
 const fx = effects($('hud'));
 const canvas = stage.renderer.domElement;
-const again = document.createElement('button');
-again.className = 'hat-again';
-again.hidden = true;
-again.innerHTML =
-  '<svg viewBox="0 0 56 56"><path d="M13 23a17 17 0 1 1 0 12M13 10v14h14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-again.onclick = () => {
-  if (game.mode !== 'wrap' || run.paused) return;
-  hands.clear();
-  run.open(0, 0);
-  game.reshoot();
-  label();
-};
-$('hud').append(again);
 
-let game: Trick, show: Show, hands: Hands;
-let shown: Trick['mode'];
+let game: Trick, show: Show, hands: Hands, s: Save;
+let shown: Trick['mode'], leg: Trick['journey']['leg'];
+let clock = 0;
+let crossing: Record<string, number> = {},
+  boiler: Record<string, number> = {};
+let album: Album;
+let insert: ReturnType<typeof interviewSet> | undefined;
+let quiz: ReturnType<typeof pressRound> | undefined;
+const plan = planner(music, checkpoint, () => {
+  if (run.paused || game.mode !== 'plan' || !game.board.ready) return;
+  hands.clear();
+  game.record();
+  run.move();
+  run.submit();
+  s.stats.shots++;
+  evidence('plan', 'take', { marks: JSON.stringify(game.board.marks), attempt: game.takes });
+  checkpoint();
+  label();
+});
+function checkpoint() {
+  save(s, game);
+}
+function evidence(
+  shot: 'cross' | 'return' | 'plan',
+  kind: 'take' | 'got-shot',
+  data: Record<string, number | string | boolean>
+) {
+  book.record({ run: s.run, shot, kind, objectives: shot === 'plan' ? ['I03', 'T05', 'T06'] : ['T05', 'T06'], data });
+}
 function pause(on: boolean) {
+  if (!run.playing) return;
   hands.clear();
   run.paused = on;
   hud.paused(on);
   music.mute();
   fx.clear();
+  if (on && !game.toy) checkpoint();
   label();
 }
 function label() {
   shown = game.mode;
   hud.label();
-  const rolling = game.running || (game.final && game.mode === 'cross');
+  const rolling = game.final && (game.playing || game.jumping || game.mode === 'cross' || game.mode === 'bow');
   document.body.classList.toggle('hat-take', rolling);
-  const completed = game.mode === 'wrap';
-  again.hidden = !completed || run.paused;
-  again.setAttribute('aria-label', t('again'));
-  const caption = game.toy || completed ? 'hat.name' : rolling ? 'hat.take' : 'hat.trick';
-  hud.update(true, run.paused, run.waveIx, 0, t(caption));
+  const caption = game.toy
+    ? 'hat.name'
+    : game.returning
+      ? 'hat.return'
+      : game.mode === 'flop'
+        ? 'hat.flop'
+        : game.mode === 'plan'
+          ? 'hat.plan'
+          : rolling
+            ? 'hat.take'
+            : 'hat.trick';
+  hud.update(run.playing, run.paused, run.waveIx, done(s), run.playing ? t(caption) : '');
+  plan.show(game, run.paused);
+  if (run.phase === 'wrap') paper();
+  else if (run.phase === 'quiz') quiz?.redraw();
 }
-function start() {
-  run.open(0, 0);
+function paper() {
+  frontPage(s, album, start, () => ask(s.stats.asked));
+}
+function finish() {
+  quiz = undefined;
+  insert?.hide();
+  game.finish();
+  production.company.visible = true;
+  run.phase = 'wrap';
+  s.reel = 'wrap';
+  music.play('wrap');
+  checkpoint();
+  label();
+}
+function ask(n: number) {
+  if (n >= rounds.length) {
+    finish();
+    return;
+  }
+  run.phase = 'quiz';
+  s.reel = 'press';
+  if (game.mode !== 'press') game.press();
+  hands.clear();
+  fx.clear();
+  checkpoint();
+  production.company.visible = false;
+  const demo = (insert ??= interviewSet(stage, production.load, music));
+  quiz = pressRound(id, n, rounds, bank, album, s.run, s.stats, book, {
+    pose: (mood) => demo.reporter.pose(n, mood),
+    begin: demo.begin,
+    play: demo.play,
+    observe: () => bank[n].nudge,
+    checkpoint,
+    reveal: (right) => music.play(right ? 'trill' : 'bump'),
+    photo: demo.photo,
+    next: () => ask(n + 1),
+    leave: finish,
+  });
+  label();
+}
+function start(saved?: Save) {
+  s = saved ?? fresh(Math.max(Date.now(), (book.checkpoint?.run ?? 0) + 1));
+  album = new Album(id, s.run, 'hat.wait');
+  quiz = undefined;
+  insert?.hide();
+  production.company.visible = true;
   game = new Trick(music.play);
   show = new Show();
   hands = new Hands(game, show, music);
+  if (saved) restore(s, game);
+  leg = game.journey.leg;
+  run.open(game.wave - 1, 0);
+  if (!saved && book.checkpoint) checkpoint();
+  if (game.mode === 'wrap') run.phase = 'wrap';
+  if (game.mode === 'press') ask(s.stats.asked);
+  else label();
+}
+function transition() {
+  const mode = game.mode;
+  if (mode === 'clear') s.reel = 'rehearsal';
+  if (mode === 'ready') s.reel = 'take';
+  if (mode === 'take' && shown === 'ready') {
+    s.stats.shots++;
+    evidence('cross', 'take', { attempt: game.misses + 1 });
+  }
+  if (mode === 'cross' && game.final && game.wave === 1) {
+    const { ring, ball, liquid, gas, ice } = game.s;
+    crossing = { ring, ball, liquid, gas, ice };
+  }
+  if (mode === 'change') {
+    s.reel = 'return';
+    run.open(1, 0);
+    if (!game.misses) s.stats.first++;
+    evidence('cross', 'got-shot', { ...crossing, bulbs: game.score, seconds: game.remaining });
+  }
+  if (mode === 'return') {
+    if (game.journey.leg === 'sail') boiler = { steam: game.s.steam, water: game.s.water };
+    if (game.journey.leg === 'home') evidence('return', 'got-shot', { ...boiler, gas: game.s.gas });
+    if (game.journey.leg === 'slip' || game.journey.leg === 'drop') {
+      s.stats.shots++;
+      evidence('return', 'take', { gripped: game.journey.leg === 'drop', ring: game.s.ring, water: game.s.water });
+    }
+  }
+  if (mode === 'plan') {
+    if (shown === 'return') {
+      s.reel = 'plan';
+      if (book.forRun(s.run).filter((e) => e.shot === 'return' && e.kind === 'take').length === 1) s.stats.first++;
+    }
+    run.open(2, 0);
+  }
+  if (mode === 'press') {
+    s.reel = 'press';
+    if (game.takes === 1) s.stats.first++;
+    evidence('plan', 'got-shot', { attempt: game.takes, marks: JSON.stringify(game.board.marks) });
+    ask(0);
+    return;
+  }
+  leg = game.journey.leg;
+  checkpoint();
   label();
 }
+
 document.body.classList.add('hat');
 chrome(prefs, 'hat.name', label);
-start();
+start(book.checkpoint ?? undefined);
 $('btn-sound').addEventListener('click', music.mute);
 canvas.addEventListener('pointerdown', (e) => {
-  if (run.paused || e.button !== 0) return;
+  if (run.paused || e.button !== 0 || !run.playing || game.wave === 3) return;
   canvas.setPointerCapture(e.pointerId);
   hands.down(e.pointerId, { x: e.clientX, y: e.clientY }, production.points());
   run.move();
@@ -92,14 +221,23 @@ function frame(now: number) {
   last = now;
   // A tab hidden during loading must reveal its pause menu on return.
   if (!run.paused || !unveiled) {
-    hands.tick();
-    game.step(dt, hands.held);
-    if (!hands.held) run.tick(dt, game.final && ((game.mode === 'bow' && game.age > 0.75) || game.mode === 'wrap'));
-    if (shown !== game.mode) label();
-    const p = show.draw(game, dt, (dir) => hands.has(dir));
-    production.draw(p, dt);
+    clock += dt;
+    if (run.playing) {
+      s.stats.time += dt;
+      hands.tick();
+      game.step(dt, hands.held);
+      if (shown !== game.mode || (game.returning && leg !== game.journey.leg)) transition();
+      plan.step();
+    }
+    if (run.phase === 'quiz') {
+      insert?.step(clock, dt);
+    } else {
+      const p = show.draw(game, dt, (dir) => hands.has(dir));
+      production.draw(p, dt);
+    }
     stage.render(dt);
-    fx.draw(game, hands, production.points());
+    if (run.playing && game.mode !== 'plan') fx.draw(game, hands, production.points());
+    else fx.clear();
     if (!unveiled) {
       unveiled = true;
       document.documentElement.classList.add('hat-up');
@@ -111,7 +249,28 @@ function frame(now: number) {
 }
 Object.assign(window, {
   __omt: {
-    id: 'hat',
+    id,
+    get seconds() {
+      return clock;
+    },
+    get wave() {
+      return game.wave - 1;
+    },
+    get saved() {
+      return structuredClone(book.checkpoint);
+    },
+    get stats() {
+      return { ...s.stats, done: done(s) };
+    },
+    get log() {
+      return structuredClone(book.forRun(s.run));
+    },
+    get quizAnswer() {
+      return quiz?.answer ?? -1;
+    },
+    get interview() {
+      return quiz && { ...quiz.status, photos: album.prints.filter(Boolean).length, trial: insert?.sample };
+    },
     get ready() {
       return stage.art.ready;
     },
@@ -127,6 +286,13 @@ Object.assign(window, {
     get stage() {
       return {
         mode: game.mode,
+        plan: game.board.marks.map((m) => ({ ...m })),
+        entry: game.playback?.index,
+        takes: game.takes,
+        wave: game.wave,
+        leg: game.journey.leg,
+        legAge: game.journey.age,
+        score: game.score,
         cue: game.cue,
         time: game.time,
         age: game.age,

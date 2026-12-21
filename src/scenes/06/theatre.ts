@@ -1,35 +1,14 @@
 import * as T from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { brass, cast, attach, block, rod } from './brass';
 import type { Stage } from '../../kit/stage';
 import { rim } from '../../sim/hat';
 import { v, carpet, stand, project } from './props';
 import { ease, lerp, type Pose } from './pose';
 import { drive } from './cord';
 
-const brass = (color: number, emissive: number, metalness = 0.44) =>
-  new T.MeshStandardMaterial({
-    color,
-    emissive,
-    roughness: 0.29,
-    metalness,
-  });
-function attach<TObject extends T.Object3D>(parent: T.Object3D, obj: TObject, x = 0, y = 0, z = 0) {
-  parent.add(obj);
-  obj.position.set(x, y, z);
-  return obj;
-}
-function cast(parent: T.Object3D, g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) {
-  const mesh = attach(parent, new T.Mesh(g, m), x, y, z);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
-}
-function block(root: T.Object3D, m: T.Material, at: T.Vector3, w: number, h: number, d: number, r = 0.12) {
-  return cast(root, new RoundedBoxGeometry(w, h, d, 2, r), m, at.x, at.y, at.z);
-}
-const rod = (r: number, ...path: T.Vector3[]) => new T.TubeGeometry(new T.CatmullRomCurve3(path), 36, r, 10, false);
-
 export function theatre(stage: Stage) {
   const { scene } = stage;
+  const outside = attach(scene, new T.Group());
   const trim = brass(0xffd364, 0x652d02);
   const highlight = brass(0xffe28c, 0x935415);
   const dark = brass(0x392437, 0x1a0706);
@@ -72,7 +51,10 @@ export function theatre(stage: Stage) {
     for (const y of [-4.42, 4.42]) cast(lining, stamp, trim, x, y, 0.08).scale.setScalar(0.69);
   // A working padlock with a split shackle hangs from the lid. The
   // counterweight withdraws its bolt, then pulls it along the left rail.
-  const catchBar = attach(scene, new T.Group(), left, rim, front);
+  const trap = attach(scene, new T.Group(), x, rim + 0.063, z);
+  cast(trap, new T.CircleGeometry(5.85, 56), new T.MeshBasicMaterial({ color: 0x170c20 })).rotation.x = -Math.PI / 2;
+  cast(trap, new T.TorusGeometry(5.85, 0.22, 10, 56), trim).rotation.x = Math.PI / 2;
+  const catchBar = attach(outside, new T.Group(), left, rim, front);
   const bolt = attach(catchBar, new T.Group());
   cast(
     bolt,
@@ -84,7 +66,7 @@ export function theatre(stage: Stage) {
   block(catchBar, highlight, v(0, -0.35, 0.65), 3.51, 2.64, 0.28, 0.18);
   cast(catchBar, new T.CircleGeometry(0.51, 28), dark, 0, 0, 0.81);
   cast(catchBar, new T.CylinderGeometry(0.18, 0.42, 1.21, 4), dark, 0, -0.64, 0.82).rotation.y = Math.PI / 4;
-  const plate = attach(scene, new T.Group(), stand.x, 4.16, stand.z + 1.08);
+  const plate = attach(outside, new T.Group(), stand.x, 4.16, stand.z + 1.08);
   cast(plate, new T.CylinderGeometry(1.72, 1.96, 0.46, 36), trim);
   cast(plate, new T.CylinderGeometry(1.96, 1.76, 0.16, 36), highlight, 0, 0.24);
   cast(plate, new T.TorusGeometry(1.44, 0.132, 9, 40), dark, 0, 0.32).rotation.x = Math.PI / 2;
@@ -106,13 +88,14 @@ export function theatre(stage: Stage) {
       v(stand.x, 4.21, stand.z + 1.42),
     ],
     trim,
-    true
+    true,
+    outside
   );
 
   // A rolled lip, stepped shoulder and swinging tongue sit directly on
   // the liquid's top stop. The crimson bell pull leads to the striped arm.
   const bx = -21.2531;
-  const bell = attach(scene, new T.Group(), bx, 26.84, stand.z);
+  const bell = attach(outside, new T.Group(), bx, 26.84, stand.z);
   const profile = [
     [0.07, 0],
     [0.74, -0.08],
@@ -146,7 +129,7 @@ export function theatre(stage: Stage) {
   cast(bell, new T.TorusGeometry(0.55, 0.24, 10, 24), trim, 0, 0.39);
   cast(bell, new T.CylinderGeometry(0.24, 0.24, 2.77, 16), dark, 0, -4.48);
   cast(bell, new T.SphereGeometry(0.84, 24, 16), wire, 0, -5.54);
-  const post = attach(scene, new T.Group(), right, rim + 3.47, front);
+  const post = attach(outside, new T.Group(), right, rim + 3.47, front);
   const arm = attach(post, new T.Group());
   block(arm, wire, v(-5.72), 11.69, 1.74, 0.76, 0.23);
   for (let i = 1; i < 7; i++) {
@@ -163,7 +146,7 @@ export function theatre(stage: Stage) {
   cast(signal, new T.SphereGeometry(0.29, 12, 8), highlight, 0, -0.98, 0.42);
   // The end of the cord winds onto the same axle even when the arm
   // has folded out of the way. Its ruby stays lit after the chime.
-  const hub = attach(scene, new T.Group(), right, rim - 1.14, front);
+  const hub = attach(outside, new T.Group(), right, rim - 1.14, front);
   cast(hub, new T.CylinderGeometry(1.19, 1.19, 1.21, 28), trim).rotation.x = Math.PI / 2;
   cast(hub, new T.TorusGeometry(0.87, 0.116, 8, 32), dark, 0, 0, 0.61);
   const ruby = brass(0xcf1633, 0x3e0713, 0.24);
@@ -175,6 +158,14 @@ export function theatre(stage: Stage) {
       v(right, 2.26, front + 0.05),
       v(right - 1.22, 0.36, 28.96),
       v(right - 4.2, 0.34, 30.4),
+      v(16.48, 0.34, 30.44),
+      v(11.6, 0.34, 32.15),
+      v(10.76, 0.34, 40.76),
+      v(8.1, 0.34, 42.56),
+      v(-6.1, 0.34, 42.56),
+      v(-8.66, 0.34, 40.86),
+      v(-9.1, 0.34, 32.15),
+      v(-12.62, 0.34, 30.56),
       v(-15.62, 0.34, 30.4),
       v(-18.14, 0.38, 28.64),
       v(-18.14, 0.46, 21.41),
@@ -183,7 +174,9 @@ export function theatre(stage: Stage) {
       v(-18.91, 27.22, stand.z),
       v(bx, 27.22, stand.z),
     ],
-    wire
+    wire,
+    false,
+    outside
   );
   const fan = windMachine(scene, trim, dark);
   return {
@@ -198,6 +191,7 @@ export function theatre(stage: Stage) {
     }),
     draw(p: Pose) {
       fan.draw(p);
+      outside.visible = p.homeward === 0;
       plate.position.y = 4.56 - 0.38 * ease((p.fall - 9.5) / 1.4);
       lid.rotation.x = -Math.PI * 1.45 * p.open;
       ruby.emissive.setRGB(0.095 + 1.56 * p.gate, 0.003 + 0.153 * p.gate, 0.011 + 0.034 * p.gate);
@@ -207,11 +201,12 @@ export function theatre(stage: Stage) {
       bolt.rotation.z = -0.96 * p.unlock;
       bolt.position.x = -1.13 * p.unlock;
       bell.rotation.z = 0.33 * p.chime;
-      const reveal = ease((p.open - 0.61) / 0.39) * (1 - ease(p.flight));
+      trap.visible = p.open > 0.06;
+      const reveal = 1 - ease(p.flight);
       post.visible = reveal > 0.001 && p.gate < 0.999;
       post.scale.setScalar(Math.max(0.001, reveal * (1 - ease((p.gate - 0.51) / 0.49))));
       arm.rotation.z = -1.48 * p.gate + 0.054 * p.barShake;
-      post.position.y = lerp(rim + 0.11, rim + 3.47, reveal) - 3.45 * p.gate;
+      post.position.y = lerp(rim + 0.11, rim + 4.81, reveal) - 4.81 * p.gate;
     },
   };
 }

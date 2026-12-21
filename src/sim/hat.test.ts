@@ -64,10 +64,10 @@ describe('The magician’s actual working parts', () => {
   });
   it('keeps 0 °C on both sides of the phase change, never refreezing hot water', () => {
     const m = new Machine();
-    const half = apply(m, 3, -1, 0.93);
+    const half = apply(m, 3, -1, 1.87);
     expect(half.water).toBe(0);
     expect(half.ice).toBeCloseTo(0.5, 1);
-    const ice = apply(m, 3, -1, 1);
+    const ice = apply(m, 3, -1, 1.21);
     expect(ice.ice).toBe(1);
     expect(ice.water).toBe(0);
     m.step(11);
@@ -76,7 +76,7 @@ describe('The magician’s actual working parts', () => {
     const melt = apply(m, 3, 1, 0.16);
     expect(melt.water).toBe(0);
     expect(melt.ice).toBeLessThan(1);
-    expect(apply(m, 3, 1, 2).water).toBeGreaterThan(60);
+    expect(apply(m, 3, 1, 5.2).water).toBeGreaterThan(60);
     for (let n = 0; n < 100; n++) {
       m.step(0.2);
       expect(m.read().ice).toBe(0);
@@ -85,7 +85,7 @@ describe('The magician’s actual working parts', () => {
   });
   it('melts a complete sheet in the room without a hidden heater', () => {
     const m = new Machine();
-    apply(m, 3, -1, 2);
+    apply(m, 3, -1, 3);
     m.step(25);
     const partial = m.read();
     expect(partial.water).toBe(0);
@@ -95,6 +95,34 @@ describe('The magician’s actual working parts', () => {
     expect(m.read().ice).toBe(0);
     expect(m.read().water).toBeGreaterThan(0);
     expect(m.read().water).toBeLessThan(20);
+  });
+  it('cools from 75 through liquid readings, then stays at zero across the front', () => {
+    const m = new Machine();
+    apply(m, 3, 1, 3.06);
+    let prev = m.read().water;
+    expect(prev).toBeCloseTo(75, 0);
+    for (let i = 0; i < 24; i++) {
+      const s = apply(m, 3, -1, 0.25);
+      expect(prev - s.water).toBeLessThanOrEqual(4.51);
+      if (i < 15) expect(s.ice).toBe(0);
+      if (i >= 17) expect(s.water).toBe(0);
+      if (i === 19) expect(s.ice).toBeCloseTo(0.55, 1);
+      prev = s.water;
+    }
+    expect(m.read().ice).toBe(1);
+  });
+  it('holds at 100 while steam leaves the tray and recovers it at the cold plate', () => {
+    const m = new Machine();
+    expect(apply(m, 3, 1, 4).steam).toBe(0);
+    const boil = apply(m, 3, 1, 1.4);
+    expect(boil.water).toBe(100);
+    expect(boil.steam).toBeGreaterThan(0.1);
+    const more = apply(m, 3, 1, 2);
+    expect(more.water).toBe(100);
+    expect(more.steam).toBeGreaterThan(boil.steam + 0.2);
+    expect(apply(m, 3, -1, 1.8).steam).toBe(0);
+    expect(m.read().water).toBeLessThan(100);
+    expect(apply(m, 3, -1, 8).ice).toBe(1);
   });
   it('uses the same two baths, with five thermal responses and no artificial cutoffs', () => {
     const m = new Machine();

@@ -75,12 +75,13 @@ export function apparatus(stage: Stage, load: Load) {
     water,
     draw(p: Pose) {
       const { s } = p;
+      pin.visible = column.visible = !p.homeward;
       // The simulation compares real diameters. Exaggerate the visible
       // play of the brass rim, including the spring of the pin on a jam.
       const spread = clamp((s.ring - 20) / 22) - clamp((20 - s.ring) / 20);
       const bore = 1 + spread * 0.19 + 0.16 * p.ring + 0.23 * p.jack;
       opening.scale.set(bore, 1 + 0.15 * Math.abs(p.ring), bore);
-      const ball = 1.21 * (1 + 0.17 * (clamp((s.ball - 20) / 24) - clamp((20 - s.ball) / 20)) + 0.09 * p.ball);
+      const ball = 1.21 * (1 + 0.68 * clamp((s.ball - 20) / 36) - 0.36 * clamp((20 - s.ball) / 20) + 0.19 * p.ball);
       shaft.scale.set(ball, 1, ball);
       foot.scale.set(1 / ball, 1, 1 / ball);
       pin.position.y = pinTop - p.fall + p.jam * 0.48 * Math.abs(Math.cos(p.time * 18)) + 0.66 * p.rattle;
@@ -106,6 +107,7 @@ export function apparatus(stage: Stage, load: Load) {
       ice.scale.x = s.ice;
       water.visible = s.ice < 1;
       water.scale.x = 1 - s.ice;
+      water.scale.y = 1 - s.steam;
       degrees(Math.round(s.water) + '°C');
     },
     measure() {

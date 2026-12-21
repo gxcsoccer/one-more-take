@@ -1,5 +1,7 @@
 import { Machine, parts, rim, bellHeight, type Part, type Direction } from '../../sim/hat';
 import { clamp, ease } from './pose';
+import { Journey } from './journey';
+import { Playback, Storyboard } from './storyboard';
 export type { Part } from '../../sim/hat';
 
 export type Mode =
@@ -13,6 +15,12 @@ export type Mode =
   | 'ready'
   | 'take'
   | 'miss'
+  | 'clear'
+  | 'change'
+  | 'return'
+  | 'plan'
+  | 'flop'
+  | 'press'
   | 'wrap';
 export type Need = 'lock' | 'bell' | 'lake' | 'air';
 type Obstacle = Exclude<Need, 'air'>;
@@ -34,6 +42,8 @@ export type Beat =
   | 'tick'
   | 'chime'
   | 'bump'
+  | 'squeak'
+  | 'whistle'
   | 'splash';
 export const takeDuration = 60;
 export const demoStart = 1.05,
@@ -46,6 +56,15 @@ const soundOf: Beat[] = ['ring', 'column', 'puff', 'freeze', 'ring'];
 
 export class Trick {
   mode: Mode = 'toy';
+  wave: 1 | 2 | 3 = 1;
+  score = 0;
+  readonly board = new Storyboard();
+  playback?: Playback;
+  takes = 0;
+  journey: Journey;
+  private spring = 0;
+  private raisedFrom = 0;
+  private raising = false;
   readonly machine = new Machine();
   s = this.machine.read();
   time = 0;
@@ -81,7 +100,9 @@ export class Trick {
   impact = -100;
   askAt = -100;
   frozen = -100;
-  constructor(private sound: (event: Beat, power?: number) => void = () => {}) {}
+  constructor(private sound: (event: Beat, power?: number) => void = () => {}) {
+    this.journey = new Journey(sound);
+  }
   get toy() {
     return this.mode === 'toy';
   }
@@ -95,13 +116,17 @@ export class Trick {
     return this.mode === 'cross' || this.mode === 'bow';
   }
   get active() {
-    return this.toy || this.playing || this.jumping;
+    return (
+      this.toy ||
+      (this.wave === 1 && (this.playing || this.jumping)) ||
+      (this.mode === 'return' && this.journey.active)
+    );
   }
   get running() {
-    return this.final && (this.mode === 'take' || this.mode === 'attempt');
+    return this.final && this.wave === 1 && (this.mode === 'take' || this.mode === 'attempt');
   }
   get resetting() {
-    return this.mode === 'reset';
+    return this.mode === 'reset' || this.mode === 'clear';
   }
   get demo() {
     return this.toy && !this.first ? this.time - demoStart : -1;
@@ -116,9 +141,16 @@ export class Trick {
     return this.explored.slice();
   }
   get lamps() {
-    return this.final ? Math.ceil((12 * this.remaining) / takeDuration) : 0;
+    return this.final && this.wave === 1 ? Math.ceil((12 * this.remaining) / takeDuration) : 0;
+  }
+  get returning() {
+    return this.mode === 'return' || this.mode === 'change';
+  }
+  get lifting() {
+    return this.raising;
   }
   get fall() {
+    if (this.raising) return this.raisedFrom * (1 - ease((this.time - this.spring) / 0.86));
     if (this.dropped === undefined) return 0;
     const down = clamp((this.time - this.dropped) / 0.43) ** 2;
     return this.resetting ? down * (1 - ease((this.age - 1.08) / 1.13)) : down;
@@ -135,15 +167,57 @@ export class Trick {
   }
   get showingNeed() {
     return (
-      this.playing ||
-      (this.jumping && this.time - this.impact < 1.69 && this.obstacle === this.cue && this.cue !== 'lake')
+      !this.final &&
+      (this.playing ||
+        (this.jumping && this.time - this.impact < 1.69 && this.obstacle === this.cue && this.cue !== 'lake'))
     );
   }
   get jumpAge() {
     return this.age - (this.mode === 'want' ? pointTime : 0);
   }
-  reshoot() {
-    if (this.mode === 'wrap') this.enter('reset');
+  private clearSet() {
+    this.machine.reset();
+    this.s = this.machine.read();
+    this.landed = this.raising = this.spilling = false;
+    this.dropped = this.unlocked = this.rang = this.obstacle = undefined;
+    this.sign.fill(0);
+    this.lastContact.fill(-100);
+    this.impact = this.spray = this.vent = this.jam = this.sneeze = this.frozen = this.chime = -100;
+  }
+  rehearse() {
+    this.clearSet();
+    this.enter('want');
+  }
+  // Restoring a reel starts with its own props, never a saved half-jump.
+  restart(wave: 1 | 2 | 3) {
+    this.clearSet();
+    this.final = true;
+    this.wave = wave;
+    this.playback = undefined;
+    if (wave === 1) this.ready();
+    else if (wave === 2) {
+      this.journey = new Journey(this.sound);
+      this.landed = true;
+      this.enter('change');
+    } else this.enter('plan');
+  }
+  record() {
+    if (this.mode !== 'plan' || !this.board.ready) return;
+    this.clearSet();
+    this.takes++;
+    this.playback = new Playback(this.board.marks.map((m) => ({ ...m })));
+    this.enter('take');
+    this.sound('clap');
+  }
+  press() {
+    this.clearSet();
+    this.wave = 3;
+    this.final = true;
+    this.playback = undefined;
+    this.enter('press');
+  }
+  finish() {
+    this.enter('wrap');
   }
   private enter(mode: Mode) {
     this.mode = mode;
@@ -158,7 +232,7 @@ export class Trick {
   // Only an actual last finger lifting can change free play into rehearsal.
   lift() {
     if (this.toy && this.playCount >= 3) {
-      this.enter('want');
+      this.enter('clear');
       this.sound('laugh');
     }
   }
@@ -168,12 +242,22 @@ export class Trick {
     this.sound('clap');
   }
   ask() {
-    if (!this.playing) return;
+    if (!this.playing || this.final) return;
     this.focus = this.cue;
     this.askAt = Math.max(this.time, (this.unlocked ?? -100) + 1.19, (this.rang ?? -100) + 1.03);
   }
   contact(part: Part, dir: Direction, sustained = false) {
     if (!this.active && !(this.holdingAir && sustained && part === 2 && dir > 0)) return;
+    if (this.returning && !this.working(part)) return;
+    this.pulse(part, dir, sustained);
+  }
+  working(part: Part) {
+    if (!this.returning) return true;
+    const leg = this.journey.leg;
+    if (leg === 'lower') return part === 2;
+    return part === 3 || (part === 0 && (leg === 'grip' || leg === 'melt'));
+  }
+  private pulse(part: Part, dir: Direction, sustained: boolean) {
     this.lastContact[part] = this.time;
     if (sustained && this.playing && part === 2 && dir > 0 && !this.blocker) this.airPressed = true;
     if (!sustained) {
@@ -190,7 +274,10 @@ export class Trick {
       this.sign[part] = dir;
       this.struck[part] = this.time;
       this.sound(part === 3 && dir === 1 ? 'thaw' : soundOf[part], dir);
-      if (((part === 0 && dir < 0) || (part === 4 && dir > 0)) && this.dropped === undefined) this.jam = this.time;
+      if (((part === 0 && dir < 0) || (part === 4 && dir > 0)) && this.dropped === undefined && !this.returning) {
+        this.jam = this.time;
+        this.sound('squeak');
+      }
       if (part === 2) {
         this.airPressed = dir > 0 && this.playing;
         if (dir < 0) this.sneeze = this.time;
@@ -199,22 +286,33 @@ export class Trick {
     this.machine.touch(part, dir, sustained);
   }
   private mechanisms(previousLevel: number) {
-    // Both catches belong to the set. Either can be tripped first, even
-    // before the duck asks. The plate holds the chest open once tripped.
-    if (this.dropped === undefined && this.s.fits) {
-      this.dropped = this.time;
+    // Remove the pressure on either mechanism and its return spring
+    // closes it again. Reversing a stroke also works mid-air.
+    if (this.raising && this.time - this.spring >= 0.86) this.raising = false;
+    if (!this.s.fits && this.dropped !== undefined) {
+      this.raisedFrom = this.fall;
+      this.dropped = this.unlocked = undefined;
+      this.raising = true;
+      this.spring = this.time;
+      this.sound('tick');
+    } else if (this.s.fits && this.dropped === undefined) {
+      this.dropped = this.time - 0.43 * Math.sqrt(this.fall);
+      this.raising = false;
       this.sound('catch');
     }
-    if (this.fall === 1 && this.unlocked === undefined) {
+    if (this.dropped !== undefined && this.fall === 1 && this.unlocked === undefined) {
       this.unlocked = this.time;
       this.sound('catch');
     }
     if (previousLevel < bellHeight && this.s.level >= bellHeight) {
-      this.rang ??= this.time;
-      this.chime = this.time;
+      this.rang = this.chime = this.time;
       this.sound('chime');
     }
-    if (this.s.level < bellHeight) this.spilling = false;
+    if (this.s.level < bellHeight) {
+      this.spilling = false;
+      if (this.rang !== undefined) this.sound('tick');
+      this.rang = undefined;
+    }
     if (this.s.level >= 21.5 && (!this.spilling || this.time - this.spray > 1.8)) {
       this.spilling = true;
       this.spray = this.time;
@@ -295,16 +393,32 @@ export class Trick {
       this.sign[2] = 1;
       this.sound('puff');
     }
-    this.machine.step(dt, this.resetting && this.age >= 0.55 && this.age < 2.97);
+    if (this.mode === 'press' || this.mode === 'wrap' || this.mode === 'plan') return;
+    if (this.playing || this.jumping) {
+      this.playback?.step(dt, (m, held) => this.pulse(m.part, m.dir, held));
+    }
+    if (this.mode === 'change') {
+      this.machine.touch(0, 1, true);
+      this.machine.touch(3, -1, true);
+      this.machine.touch(2, 1, true);
+    }
+    const rig = this.returning ? 'return' : this.toy ? 'bench' : this.final ? 'take' : 'rehearsal';
+    this.machine.step(dt, this.resetting && this.age >= 0.42, rig);
     const before = this.s;
     this.s = this.machine.read();
     if (before.ice < 1 && this.s.ice === 1) {
       this.frozen = this.time;
       this.sound('freeze');
     }
+    if (this.s.steam > 0 && !before.steam) this.sound('hiss');
     if (this.running) this.count(dt);
     // A plate still descending when time expires keeps its momentum.
-    if (this.active || this.mode === 'miss' || this.mode === 'ready') this.mechanisms(before.level);
+    if (this.playing || this.jumping || this.toy || this.mode === 'miss' || this.mode === 'ready')
+      this.mechanisms(before.level);
+    if (this.mode === 'take' && this.playback?.end && this.playback.age > 0.75) {
+      this.enter('flop');
+      this.sound('miss');
+    }
     switch (this.mode) {
       case 'attempt':
       case 'want':
@@ -324,23 +438,46 @@ export class Trick {
         }
         break;
       case 'bow':
-        if (!this.beatIndex && this.age >= 1.11) {
+        if (!this.beatIndex && this.age >= 1.81) {
           this.beatIndex++;
           this.sound('bow');
         }
-        if (this.age > (this.final ? 3.25 : 2.65) && !held) {
-          this.enter(this.final ? 'wrap' : 'reset');
-          if (this.final) this.sound('wrap');
+        if (this.age > (this.final ? 4.72 : 3.71) && !held) {
+          if (!this.final) this.enter('reset');
+          else if (this.wave === 1) {
+            this.score = this.lamps;
+            this.restart(2);
+          } else this.press();
         }
         break;
       case 'reset':
-        if (this.age >= 3.18) {
-          this.landed = false;
-          this.dropped = this.unlocked = this.rang = undefined;
-          this.spilling = false;
-          this.sign.fill(0);
-          this.ready();
+      case 'clear':
+        if (this.age >= 3.24) {
+          const start = this.mode === 'clear';
+          this.clearSet();
+          if (start) this.enter('want');
+          else this.ready();
         }
+        break;
+      case 'change':
+        if (this.age >= 3.02) {
+          this.machine.stop(0);
+          this.machine.stop(2);
+          this.machine.stop(3);
+          this.enter('return');
+          this.sound('trill');
+        }
+        break;
+      case 'return':
+        this.journey.step(dt, this.machine, this.s);
+        if (this.journey.leg === 'home' && this.journey.age >= 2.91 && !held) this.restart(3);
+        break;
+      case 'flop':
+        if (!this.beatIndex && this.age > 0.47) {
+          this.beatIndex++;
+          this.sound('laugh');
+        }
+        if (this.age >= 3.53) this.restart(3);
         break;
       case 'miss':
         if (!this.beatIndex && this.age > 0.44) {

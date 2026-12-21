@@ -1,0 +1,73 @@
+import { count, counts, inside, openBook } from '../../kit/save';
+import { isPlan, type Mark } from './storyboard';
+import type { Trick } from './rules';
+
+export const id = 'hat';
+const progress = { toy: 0, rehearsal: 0, take: 0, return: 1, plan: 2, press: 3, wrap: 3 };
+export interface Save {
+  run: number;
+  reel: keyof typeof progress;
+  stats: ReturnType<typeof counts>;
+  score: number;
+  plan: Mark[];
+  takes: number;
+  misses: number;
+}
+export function fresh(run: number): Save {
+  return { run, reel: 'toy', stats: counts(), score: 0, plan: [], takes: 0, misses: 0 };
+}
+export const done = (s: Save) => progress[s.reel];
+export function decode(raw: unknown): Save | null {
+  const s = raw as Save;
+  if (!s?.stats || typeof s.reel !== 'string' || !Object.hasOwn(progress, s.reel) || !count(s.run) || !s.run)
+    return null;
+  if (!isPlan(s.plan) || !count(s.score) || s.score > 12 || !count(s.takes) || !count(s.misses)) return null;
+  const a = s.stats;
+  if (!inside(a.time, 0, 1e8) || ![a.shots, a.first, a.asked, a.right].every(count)) return null;
+  const n = done(s);
+  if (a.first > n || a.right > a.asked || a.asked > 3 || (n < 3 && a.asked)) return null;
+  if (
+    n > 0 !== s.score > 0 ||
+    (n < 2 && (s.takes || s.plan.length)) ||
+    (n === 3 && (!s.takes || s.plan.length !== 4))
+  )
+    return null;
+  return s;
+}
+export const book = openBook(id, decode);
+export const status = () => book.checkpoint && { done: done(book.checkpoint), total: 3 };
+export function save(s: Save, g: Trick) {
+  s.plan = g.board.marks.map((m) => ({ ...m }));
+  s.score = g.score;
+  s.takes = g.takes;
+  s.misses = g.misses;
+  book.write(structuredClone(s));
+}
+export function restore(s: Save, g: Trick) {
+  g.score = s.score;
+  g.takes = s.takes;
+  g.misses = s.misses;
+  g.board.marks = s.plan.map((m) => ({ ...m }));
+  switch (s.reel) {
+    case 'toy':
+      break;
+    case 'rehearsal':
+      g.rehearse();
+      break;
+    case 'take':
+      g.restart(1);
+      break;
+    case 'return':
+      g.restart(2);
+      break;
+    case 'plan':
+      g.restart(3);
+      break;
+    case 'press':
+      g.press();
+      break;
+    case 'wrap':
+      g.finish();
+      break;
+  }
+}

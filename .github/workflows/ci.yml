@@ -51,6 +51,7 @@ jobs:
           - { scene: bath, minutes: 18 }
           - { scene: stunt, minutes: 35 }
           - { scene: ice, minutes: 32 }
+          - { scene: hat, minutes: 25 }
           - { scene: mail, minutes: 19 }
     steps:
       - uses: actions/checkout@v4

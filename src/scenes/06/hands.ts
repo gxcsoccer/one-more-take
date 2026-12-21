@@ -15,6 +15,7 @@ type Finger = {
   dir: Direction;
   hover: Hit;
   since: number;
+  carried: boolean;
   on?: Hit;
   spent: boolean;
   block?: Refusal;
@@ -28,7 +29,12 @@ export function aim(at: Point, q: Positions): Hit {
     Math.abs(p.x - at.x) < Math.max(21, w * u) && Math.abs(p.y + dy * u - at.y) < Math.max(21, h * u);
   if (near(q.heat, 92)) return 'heat';
   if (near(q.cold, 92)) return 'cold';
-  if (box(q.clap, 106, q.raised ? 146 : 64, q.raised ? -30 : 0)) return 'slate';
+  if (q.slate && box(q.clap, 106, q.raised ? 146 : 64, q.raised ? -30 : 0)) return 'slate';
+  if (q.reverse) {
+    if (box(q.parts[0], 113, 131) || near(q.pin, 67)) return 0;
+    if (box(q.reverse.key, 91, 119) || near(q.reverse.receiver, 79) || box(q.reverse.level, 72, 115)) return 3;
+    if (near(q.reverse.steam, 62)) return 'stars';
+  }
   // A duck is a toy, including when a powered finger lands on it.
   // No part of its silhouette ever heats the hidden cylinder.
   if (near(q.duck, 67) || near(q.head, 84) || near(q.tip, 35) || box(q.belly, 138, 75)) return 'quack';
@@ -73,6 +79,10 @@ export class Hands {
     const key = h.hover;
     if (!this.game.active || h.spent) return;
     if (typeof key === 'number') {
+      if (!this.game.working(key)) {
+        this.reject(h, 'moving');
+        return;
+      }
       const other = [...this.active.values()].find((f) => f !== h && f.on === key && !f.spent);
       if (other) {
         this.reject(h, 'taken');
@@ -92,7 +102,16 @@ export class Hands {
     const hit = aim(at, q);
     const first = this.active.values().next().value;
     const dir = hit === 'heat' ? 1 : hit === 'cold' ? -1 : first ? (first.dir === 1 ? -1 : 1) : this.show.selected;
-    const h: Finger = { id, at, from: at, dir, hover: hit, since: this.game.time, spent: false };
+    const h: Finger = {
+      id,
+      at,
+      from: at,
+      dir,
+      hover: hit,
+      since: this.game.time,
+      carried: hit === 'heat' || hit === 'cold',
+      spent: false,
+    };
     this.active.set(id, h);
     this.game.touch();
     if (hit === 'slate' && this.game.mode === 'ready') {
@@ -109,15 +128,16 @@ export class Hands {
     if (hit === 'heat' || hit === 'cold') {
       this.show.pick(dir);
       this.sound.pluck(dir);
-    } else this.apply(h);
+    } else if (typeof hit !== 'number') this.apply(h);
   }
   move(id: number, at: Point, q: Positions) {
     const h = this.active.get(id);
     if (!h) return;
     h.at = at;
     if (h.spent) return;
-    const moved = distance(h.from, at) > Math.max(5, 8 * scale(q));
+    const moved = distance(h.from, at) > Math.max(2, 2.4 * scale(q));
     if (!moved) return;
+    h.carried = true;
     h.from = at;
     h.since = this.game.time;
     const hit = aim(at, q);
@@ -151,7 +171,9 @@ export class Hands {
     if (!h) return;
     if (!cancel && !h.spent && h.on === undefined && !h.block) {
       if (h.hover === 'desk') this.reject(h, 'empty');
-      else this.apply(h);
+      // Only a direct tap may pulse on release. A dragged token must
+      // already have settled, even on its last target.
+      else if (!h.carried || this.game.time - h.since >= 1 / 3) this.apply(h);
     }
     if (cancel && typeof h.on === 'number') this.game.machine.stop(h.on);
     this.active.delete(id);

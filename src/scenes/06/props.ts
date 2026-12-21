@@ -35,6 +35,7 @@ export function shadow(stage: Stage, at: T.Vector3, width: number, depth: number
   contactShadow(layer, width, depth, 0);
   const m = meshes(layer)[0].material as T.MeshBasicMaterial;
   m.opacity = 0.38;
+  return layer;
 }
 
 export function glass(parent: T.Group, name: string, order: number) {

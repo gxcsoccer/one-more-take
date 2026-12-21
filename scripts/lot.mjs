@@ -11,6 +11,7 @@ const films = [
   ['03', 'wardrobe'],
   ['04', 'bath'],
   ['05', 'ice'],
+  ['06', 'hat'],
   ['07', 'mail'],
   ['11', 'stunt'],
 ];

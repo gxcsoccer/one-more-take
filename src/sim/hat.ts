@@ -1,4 +1,4 @@
-import { Field, M, ambient, dt } from './elements/materials';
+import { Field, M, ambient, dt, fusion, boiling } from './elements/materials';
 import { column, expanded, pressure } from './elements/expansion';
 
 // The glass, air cylinder and brasswork share one room. Every part
@@ -11,22 +11,39 @@ export const travel = 10.9715; // silver pin to the lower stop, cm
 export const bore = (t: number) => 40 * expanded(t, 0.0002, 10);
 export const sphere = (t: number) => 40.012 * expanded(t, 0.0002, 10);
 export const bellHeight = 20.5;
+export const launchMark = 50;
 const media = [M.Metal, M.Water, M.Air, M.Water, M.Metal] as const;
 const contactRate = [1.54, 1.02, 0.89, 0.76, 2.13];
 const roomRate = [0.37, 0.45, 0.46, 0.15, 0.4];
+// Insulating sleeves on the working set give even a single finger
+// time to move on. A take loses heat a little faster than a rehearsal.
+const insulated = [0.036, 0.022, 0.46, 0.085, 0.009];
+const liquidLimit = fusion + 100;
+const reservoir = liquidLimit + boiling * 0.56;
+export type Rig = 'bench' | 'rehearsal' | 'take' | 'return';
 
 export class Machine {
   private field = new Field(parts.length, 1);
   private accumulator = 0;
   private readonly strokes = parts.map(() => 0);
   private readonly pulse = parts.map(() => 0);
-  private readonly hot = (7 * (273.15 + 50)) / (273.15 + ambient);
+  private readonly hot = (7 * (273.15 + launchMark)) / (273.15 + ambient);
   private sheet = false;
   constructor() {
+    this.reset();
+  }
+  reset(tray?: 'ice' | 'boiling') {
+    this.sheet = false;
+    this.accumulator = 0;
+    this.strokes.fill(0);
     for (const i of parts) this.field.put(i, media[i], ambient);
+    if (tray === 'ice') {
+      this.field.put(3, M.Ice, 0);
+      this.sheet = true;
+    } else if (tray === 'boiling') this.field.put(3, M.Water, 100);
   }
   // A tap imparts a short pulse. Sustaining contact keeps the same source
-  // applied. All five parts approach the very same 0 and 100 degree baths.
+  // applied. The tray also accepts heat at its two phase boundaries.
   touch(i: Part, dir: Direction, sustained = false) {
     this.pulse[i] = dir;
     this.strokes[i] = Math.max(this.strokes[i], sustained ? 0.09 : 0.86);
@@ -34,29 +51,48 @@ export class Machine {
   stop(i: Part) {
     this.strokes[i] = 0;
   }
-  private tick(i: Part, fan: boolean) {
+  // The steam is trapped in a condenser above the tray. During boiling
+  // heat moves water out of the tray, with the temperature pinned at
+  // 100. Cooling returns those drops before the thermometer falls.
+  private tray(delta: number) {
+    const f = this.field;
+    let next = Math.max(0, Math.min(reservoir, f.energy[3] + delta));
+    for (const edge of [0, fusion, liquidLimit]) if (Math.abs(next - edge) < 1e-9) next = edge;
+    f.heat(3, next - f.energy[3]);
+  }
+  private tick(i: Part, fan: boolean, rig: Rig) {
     const f = this.field;
     if (fan) {
       this.stop(i);
-      f.exchange(i, ambient, 2.16);
+      const delta = (media[i] === M.Water ? fusion : 0) + ambient - f.energy[i] * f.inverse[i];
+      f.heat(i, (Math.sign(delta) * Math.min(Math.abs(delta), 65 * dt)) / f.inverse[i]);
     } else if (this.strokes[i] > 0) {
       this.strokes[i] -= dt;
-      if (i === 3 && this.pulse[i] < 0) {
-        // The cold plate can also extract latent heat at zero. At the
-        // lower stop there is no energy left to take out of this tray.
-        f.heat(i, -Math.min(f.energy[i], ((31 + f.temperature[i] * 0.8) * dt) / f.inverse[i]));
+      if (i === 3) {
+        const d = this.pulse[i];
+        if (d > 0) this.sheet = false;
+        this.tray(d * (d < 0 && f.energy[3] > liquidLimit ? 52 : 18) * dt);
       } else {
         f.exchange(i, this.pulse[i] > 0 ? 100 : 0, contactRate[i]);
+        // The relief valve vents at the engraved launch line.
+        if (i === 2 && rig !== 'bench' && f.temperature[i] > launchMark) {
+          f.heat(i, (launchMark - f.temperature[i]) / f.inverse[i]);
+        }
       }
     } else {
-      f.exchange(i, ambient, i === 3 && f.solid(i) > 0 ? 0.03 : roomRate[i]);
+      const rate = rig === 'bench' ? roomRate[i] : insulated[i] * (rig === 'rehearsal' && i !== 2 ? 0.42 : 1);
+      if (i === 3 && f.energy[3] > liquidLimit) this.tray(-12 * dt);
+      else if (rig === 'return' && (i === 0 || i === 2 || (i === 3 && f.solid(3) > 0))) {
+        // Stove, raised lift and ice jacket have their own stops.
+        return;
+      } else f.exchange(i, ambient, i === 3 && f.solid(i) > 0 ? 0.03 : rate);
     }
   }
-  step(seconds: number, fan = false) {
+  step(seconds: number, fan = false, rig: Rig = 'bench') {
     this.accumulator += seconds;
     while (this.accumulator >= dt - 1e-9) {
       this.accumulator -= dt;
-      for (const i of parts) this.tick(i, fan);
+      for (const i of parts) this.tick(i, fan, rig);
       const thickness = this.field.solid(3);
       if (thickness >= 1) this.sheet = true;
       if (!thickness) this.sheet = false;
@@ -89,6 +125,7 @@ export class Machine {
       bellows: 1.2 + 6.35 * stroke,
       lift: rim - 7.5 * (1 - stroke),
       water,
+      steam: Math.max(0, (this.field.energy[3] - liquidLimit) / boiling),
       thickness,
       ice: this.sheet ? Math.min(1, thickness / 0.65) : thickness,
     };
