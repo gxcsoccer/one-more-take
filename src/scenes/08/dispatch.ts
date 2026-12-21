@@ -15,11 +15,18 @@ export class Dispatch {
   get boot() {
     return this.bootTicket === 'heel' ? 'red' : 'copper';
   }
+  private showing?: number;
+  private returning?: number;
   get holding() {
-    return this.cue === 'return' && !this.c.shooting && !this.c.shut && this.age < 4.22;
+    return (
+      this.cue === 'return' &&
+      !this.c.shooting &&
+      !this.c.shut &&
+      (this.showing === undefined || this.c.clock - this.showing < 4.22)
+    );
   }
   get retreat() {
-    return Math.max(0, this.age - 4.22);
+    return this.returning === undefined ? 0 : Math.max(0, this.c.time - this.returning);
   }
   constructor(private readonly c: Loading) {
     this.at = c.time;
@@ -118,7 +125,11 @@ export class Dispatch {
           c.shut = false;
           this.at = c.time;
         }
+        // Count from the first unobstructed frame. Physics can run slower
+        // than the active clock, especially while the shutter is rising.
+        if (c.gate < 0.25) this.showing ??= c.clock;
         if (this.holding) return;
+        this.returning ??= c.time;
         if (this.retreat > 0.86 && c.pouring && !c.returning) c.drain();
         if (this.retreat > 1.18) {
           c.boot = undefined;
@@ -128,7 +139,7 @@ export class Dispatch {
         }
         if (this.retreat > 2.67 && !c.pouring) {
           c.booking.fault = this.fault;
-          c.booking.returned = c.time;
+          c.booking.returned = c.clock;
           c.turns.red = 1;
           c.other = false;
           c.read = undefined;

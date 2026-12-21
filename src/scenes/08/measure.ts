@@ -6,6 +6,15 @@ export const refill = { start: 1.72, pour: 3.18, end: 5.64 };
 // A drag names the receiving tank. A reading names the line the driver
 // expects to reach. Neither changes the amount actually in the glass.
 export function liftJug(c: Loading, g: Grip) {
+  if (c.lesson) {
+    if (c.read === undefined) {
+      c.reading = true;
+      c.level = 0;
+    } else if (g.displaced && (g.hover === 'tall' || g.hover === 'low')) {
+      c.pour(g.hover === 'tall' ? 0 : 1);
+    } else c.reject('rim', g.at, 'jug');
+    return;
+  }
   if (g.hover === 'grams') {
     c.glass = true;
     c.weightAt = c.time;
@@ -28,7 +37,6 @@ export function liftJug(c: Loading, g: Grip) {
     if (g.hover !== 'tall' && g.hover !== 'low') return c.reject('rim', g.at, 'jug');
     const bay = g.hover === 'tall' ? 0 : 1;
     if (c.breeze?.bay === bay) return c.reject('rim', g.at, 'bag');
-    if (!c.wants && c.read === undefined) return c.pour(bay, true);
     if (c.read !== undefined) return c.pour(bay);
     c.aimed = bay;
   }
@@ -42,6 +50,8 @@ export function readMark(c: Loading, g: Grip) {
   if (g.displaced) {
     c.level = c.level >= 0.48 ? 1 : 0;
     if (c.level !== g.level) c.sound('wake', 1.25);
+    if (c.lesson && c.level === 1) c.lesson.read();
+    else if (c.lesson) c.reject('measure', g.at, 'jug');
     return;
   }
   if (g.mark === 'outside') {
@@ -50,7 +60,7 @@ export function readMark(c: Loading, g: Grip) {
     c.readAt = c.time - 1;
     return;
   }
-  if (c.level < 1 || !g.mark || c.eye < 0.86) {
+  if (c.lesson || c.level < 1 || !g.mark || c.eye < 0.86) {
     c.reject('measure', g.at, 'jug');
     return;
   }
@@ -76,7 +86,7 @@ export function advanceRain(c: Loading) {
     if (r.finished) {
       c.landed = c.weightAt = c.time;
       if (c.wet) c.sound('wake', 1.17);
-      else if (!c.trial || r.spilled > 0.01) {
+      else {
         c.flap = c.wrongAt = c.time;
         c.sound('quack', 0.76);
       }
@@ -84,8 +94,7 @@ export function advanceRain(c: Loading) {
   }
   if (c.returning && c.time - c.returned > (r!.spilled > 0.001 ? refill.end : 1.54)) {
     c.pouring = undefined;
-    c.read = undefined;
-    c.trial = false;
+    if (!c.lesson) c.read = undefined;
     c.last = c.time;
   }
 }

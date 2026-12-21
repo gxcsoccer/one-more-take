@@ -30,6 +30,7 @@ export function wing(parent: T.Object3D) {
 export function crew(l: Lorry, c: Loading) {
   const { driver, truck } = l;
   const reach = wing(l.jug.parent!);
+  const point = wing(l.jug.parent!);
   const at = (feet: T.Vector3, f: number, lift = 9) => {
     driver.position.lerp(truck.worldToLocal(feet), f);
     driver.position.y += Math.sin(f * Math.PI) * lift;
@@ -38,6 +39,7 @@ export function crew(l: Lorry, c: Loading) {
   };
   return () => {
     reach(driver);
+    point(driver);
     const grab = world(l.kit.pull);
     const zero = world(l.pan, 'Tare');
     const task = c.retake;
@@ -62,7 +64,7 @@ export function crew(l: Lorry, c: Loading) {
       const back = smooth((t - 9.96) / 1.37);
       const f = enter * (1 - back);
       const feet = grab.clone().add(v(9.4, -6.6, 2.5));
-      feet.lerp(zero.clone().add(v(6.8, 1.1, 4.72)), settle);
+      feet.lerp(zero.clone().add(v(8.72, 6.11, 3.62)), settle);
       feet.lerp(world(l.tray, 'Bag').add(v(10.51, -2.77, 8.45)), lift);
       at(feet, f);
       const push = smooth((t - 4.24) / 0.59) * (1 - smooth((t - 5.17) / 0.82));
@@ -76,11 +78,40 @@ export function crew(l: Lorry, c: Loading) {
       reach(driver, tip, f);
       return;
     }
-    if (c.swapping) {
-      const t = c.swapTime;
-      const f = smooth((t - 0.26) / 0.78) * (1 - smooth((t - 3.41) / 1.04));
-      const boot = world(l.copper).add(v(3.72, 0.5, 0));
-      reach(driver, boot, f);
+    if (c.refusing || (c.lesson && c.lesson.start < c.lesson.release + 0.57)) {
+      const no = c.refusing;
+      const t = no ? c.refusalAge : c.lesson!.start;
+      const f = no
+        ? smooth(t / 0.37) * (1 - smooth((t - 3.47) / 0.5))
+        : smooth((t - 0.08) / 0.72) * (1 - smooth((t - c.lesson!.release) / 0.57));
+      const tap = no ? 1 : smooth((t - c.lesson!.tap + 0.28) / 0.28);
+      // Stay above the dial. Both the changing number and needle are
+      // visible underneath the driver as the wing lands on the switch.
+      at(zero.clone().add(v(8.57, 6.3, 3.22)), f, 4.23);
+      const stop = zero.clone().add(v(0, 3.61 * (1 - tap), 1.62));
+      reach(driver, stop, f);
+      if (no) {
+        driver.rotation.y += 0.4 * Math.sin(t * 14) * f;
+        const load = c.shut
+          ? world(l.kit.pull)
+          : c.boot
+            ? world(l.slot, 'Stop')
+            : c.breeze
+              ? world(l.tanks[c.breeze.bay].tank, 'Full')
+              : c.air !== 'table'
+                ? world(l.bag, 'Wind')
+                : c.glass
+                  ? world(l.jug, 'Grip')
+                  : world(l.tanks[c.pouring?.target === 0 ? 0 : 1].tank, 'Full');
+        point(driver, load.add(v(0, 0.46 * Math.cos(6 * t), 4)), f);
+      }
+      return;
+    }
+    if (c.lesson?.shutting) {
+      const age = c.lesson.shutting;
+      const f = smooth(age / 0.64) * (1 - smooth((age - 1.99) / 0.79));
+      at(grab.clone().add(v(9.4, -5.63, 3.36)), f, 6.8);
+      reach(driver, grab, f);
       return;
     }
     if (c.onDock || c.run?.cue === 'door' || c.run?.opening !== undefined) {
@@ -99,7 +130,8 @@ export function crew(l: Lorry, c: Loading) {
     }
     if (
       !c.planning &&
-      c.wants &&
+      !c.lesson &&
+      c.demo === undefined &&
       !c.zero &&
       !c.loaded &&
       !c.pumping &&
@@ -108,9 +140,9 @@ export function crew(l: Lorry, c: Loading) {
       !c.shooting &&
       c.eye === 0
     ) {
-      const f = c.gesture < 0 ? 1 : smooth((c.gesture - 5.8) / 0.72);
-      at(zero.clone().add(v(9.38, 1.03, 5.24)), f, 4);
-      reach(driver, zero.clone().add(v(-1.23, 4.6 + 0.58 * Math.sin(c.time * 3), 4.52)), f);
+      const f = 1;
+      at(zero.clone().add(v(9.11, 6.62, 3.19)), f, 4);
+      reach(driver, zero.clone().add(v(-1.23, 4.82 + 0.58 * Math.sin(c.time * 3), 4.52)), f);
     }
   };
 }

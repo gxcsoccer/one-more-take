@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { box, brass, glow, group, oval, spool, trim } from '../../kit/props/workshop';
 import { windUpDuck } from '../../kit/props/duck';
-import { limit } from '../../sim/van/packing';
+import { t as label } from '../../i18n';
 import { plate } from './signs';
 import { mix, smooth, type Loading } from './load';
 import { ground, part, v, world, type Hang, type scenery } from './props';
@@ -181,6 +181,7 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
   oval(arm, brass, 0, 0, 1, 2.43, 2.43, 1.31);
   const sign = plate(gate, v(4.49, 24, 0.42), 23.37, 8.82, '#fff2c8', '#a82315');
   const read = plate(l.truck, v(-8.82, 17.81, 12.63), 25.24, 9.45, '#102b2c', '#fff2bc');
+  const zero = plate(gate, v(4.49, 31.01, 0.84), 23.37, 5.87, '#942814', '#fff7cf');
   const stop = glow(arm, 0xe53c19, -20.91, 0, 1.36, 11);
   return (t: number) => {
     const show = c.shooting === 'barrier';
@@ -189,6 +190,7 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
     if (!show) return;
     const lower = tween(t - 1.78, 0.64);
     sign.write(c.payload + ' g');
+    zero.write(label('van.plate.zero') + '  ×');
     read.write(c.grams + ' g');
     read.frame.scale.setScalar(tween(t - 0.68, 0.52));
     read.frame.rotation.z = 0.06 * swing(t - 1.78);
@@ -200,60 +202,9 @@ function checkpoint(span: T.Group, l: Lorry, c: Loading) {
   };
 }
 
-// A pop-up model over the truck links all three goods with the
-// crossing. Its red load makes the span bow in the driver's story.
-function model(root: T.Object3D, c: Loading) {
-  const rack = group(root, -7, 35.69, 5.1);
-  for (const x of [-18, 18]) {
-    box(rack, 0x0f4b52, x, 3.25, 0, 1.84, 13.79, 2.4, 0.27);
-    for (const y of [-2.12, 1.04, 8.42]) box(rack, brass, x, y, 0, 2.68, 0.74, 2.92, 0.18);
-    oval(rack, trim, x, 11.08, 0, 0.89, 0.89, 0.89);
-  }
-  const roof = (x: number) => 4.47 + 5.66 * (x / 18) ** 2;
-  const line = new T.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => v((i - 8) * 2.25, roof((i - 8) * 2.25), 0)));
-  rack.add(new T.Mesh(new T.TubeGeometry(line, 32, 0.28, 8), brass));
-  const road = Array.from({ length: 17 }, (_, i) => {
-    const x = (i - 8) * 2.25;
-    const pin = box(rack, brass, x, 0, 0, 0.17, 1, 0.23);
-    const plinth = box(rack, 0x194349, x, 0, 1.8, 2.29, 1.21, 3.75, 0.08);
-    return { pin, plinth, x };
-  });
-  const toy = group(rack);
-  box(toy, 0x0f6864, -1.4, 3.3, 0, 7.24, 4.63, 2.76, 0.32);
-  box(toy, 0xe54a32, 3.53, 2.55, 0, 2.61, 3.49, 2.75, 0.26);
-  box(toy, brass, -0.1, 1.34, 0, 10.89, 0.66, 3.38, 0.18);
-  for (const x of [-3.07, 2.8]) {
-    oval(toy, 0x231912, x, 1, 1.61, 1.17, 1.17, 0.67);
-    oval(toy, trim, x, 1, 2.29, 0.61, 0.61, 0.26);
-  }
-  const reading = plate(toy, v(-1.29, 3.41, 1.56), 7.23, 3.18);
-  const sign = plate(rack, v(24, 6.88, 0), 11.77, 4.43, '#fff3d2', '#9f1a12');
-  sign.write(limit + ' g');
-  return () => {
-    rack.visible = c.preview > 0;
-    if (!rack.visible) return;
-    const step = c.gesture;
-    rack.scale.setScalar(c.preview);
-    const crossed = tween(step - 5.48, 0.58);
-    const drop = 3.94 * crossed;
-    reading.write((step < 5.48 ? limit : limit + 60) + ' g');
-    const sag = (x: number) => -drop * Math.max(0, 1 - (x / 18) ** 2);
-    road.forEach(({ pin, plinth, x }) => {
-      plinth.position.y = sag(x);
-      plinth.rotation.z = Math.atan((2 * drop * x) / (18 * 18));
-      pin.position.y = (roof(x) + sag(x)) / 2;
-      pin.scale.y = roof(x) - sag(x);
-    });
-    const x = mix(-13, 0, tween(step - 4.04, 1.41));
-    toy.position.set(x, 0.76 + sag(x), 3.21);
-    toy.rotation.z = 0.21 * swing((step - 6.03) * 2);
-  };
-}
-
 export function bridge(root: T.Object3D, hang: Hang, back: ReturnType<typeof scenery>, l: Lorry, c: Loading) {
   const span = suspension(root);
   const barrier = checkpoint(span.set, l, c);
-  const preview = model(root, c);
   const reverse = [-1, 1].map((z) => glow(l.truck, 0xff4512, -32.67, 7.8, z * 9.6, 7.8));
   // A little timber landing for the slate, below the far shore.
   const quay = group(root, 35.87, 0, 43);
@@ -301,7 +252,6 @@ export function bridge(root: T.Object3D, hang: Hang, back: ReturnType<typeof sce
     const road = c.shooting === 'spill';
     const stopped = c.shooting === 'barrier';
     barrier(t);
-    preview();
     const backing = !!c.shooting && !c.onDock && c.shooting !== 'bridge' && c.film > 5.23;
     for (const light of reverse) {
       light.visible = backing;
@@ -387,7 +337,7 @@ export function bridge(root: T.Object3D, hang: Hang, back: ReturnType<typeof sce
         from.lerp(to, k).add(v(0, arc * Math.sin(k * Math.PI), 0));
       for (const [i, s] of shadows.entries()) s.visible = [boot, water, air][i] > 0.64;
       l.bag.position.copy(landing(world(l.tray, 'Bag'), v(5, 0.52, 24), air, 6.3));
-      part(l.bag, 'Seal').scale.y = mix(c.wind.volume / 400, 1, air);
+      part(l.bag, 'Seal').scale.y = c.wind.volume / 400;
       l.bag.rotation.set(-air * 0.038, 0.12 * air, -0.19 * Math.sin(air * Math.PI * 2));
       const crate = truck.localToWorld(low.home.clone());
       low.tank.position.copy(truck.worldToLocal(landing(crate, v(-13, 1.87, 29), water, 7)));

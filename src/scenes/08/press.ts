@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { lang, t } from '../../i18n';
+import { bilingual, lang, t } from '../../i18n';
 import { answerMarks, firstAnswers, wrap as newspaper } from '../../kit/cards';
 import { labels, goods, isBay, letter } from './tickets';
 import { Album } from '../../kit/album';
@@ -47,7 +47,6 @@ export function closing(
     c.air = round === 0 ? 'out' : 'table';
     c.wind = new Wind();
     c.locked = false;
-    c.first = undefined;
     c.gate = 0;
     c.shut = false;
     c.weightAt = c.time;
@@ -77,6 +76,7 @@ export function closing(
           if (round === 2) c.onPan = 'copper';
         }
       },
+      observe: () => (round === 0 ? bilingual('van.press.wind.observe') : undefined),
       pose(mood) {
         cast.pose(round, mood);
       },

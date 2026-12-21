@@ -9,7 +9,6 @@ import {
   empty,
   lidded,
   tanks,
-  alternate,
   cherry,
   type Tanks,
   limit,
@@ -28,6 +27,7 @@ import { placeBoot } from './boots';
 import { advanceRain, liftJug, readMark, refill, returnToBench } from './measure';
 import { Retake } from './retake';
 import { Dispatch } from './dispatch';
+import { FirstVan } from './first';
 
 export type Wave = 1 | 2 | 3;
 export type Shot = 'bridge' | 'barrier' | 'over' | 'spill' | 'balloon' | 'snag';
@@ -38,6 +38,7 @@ export type Role =
   | 'grams'
   | 'pan'
   | 'shelf'
+  | 'turn'
   | Boot
   | 'jug'
   | 'bag'
@@ -65,7 +66,7 @@ export interface Grip {
   mark?: number | 'outside';
   hover?: Role;
   stroke: number;
-  story: number;
+  rotation: number;
   pinched: boolean;
   level: number;
 }
@@ -76,7 +77,8 @@ export class Loading {
   age = 0;
   last = 0;
   demo?: number;
-  first?: number;
+  private readonly opening?: FirstVan;
+  private refused = unset;
   readonly tanks: Tanks;
   readonly booking: Tickets;
   run?: Dispatch;
@@ -89,7 +91,6 @@ export class Loading {
   wrongAt = unset;
   returned = unset;
   level = 0;
-  trial = false;
 
   pumped = unset;
   private readonly bag = new AirBag(this);
@@ -105,9 +106,6 @@ export class Loading {
   turns = { red: -1, copper: 0 };
   boot?: Boot;
   other = false;
-  bench?: Point;
-  swapped = unset;
-  bootSet = unset;
   weightAt = unset;
   flashed = unset;
   flap = unset;
@@ -141,7 +139,8 @@ export class Loading {
     readonly deal = 0,
     readonly guide?: Pick<ReturnType<typeof guidanceClock>, 'time' | 'idle' | 'progress'>
   ) {
-    this.tanks = wave === 1 ? tanks : wave === 3 ? (deal >= 6 ? alternate : lidded) : cherry;
+    if (wave === 1) this.opening = new FirstVan(this);
+    this.tanks = wave === 1 ? tanks : wave === 3 ? lidded : cherry;
     this.other = wave === 2;
     this.turns.copper = 2;
     if (wave > 1) this.turns.red = 1;
@@ -156,8 +155,17 @@ export class Loading {
   }
   // The theatre uses active wall time. In a headless model the supplied
   // steps are the only source of elapsed time.
-  get story() {
-    return this.grip?.story ?? Math.max(0, (this.guide?.time ?? this.time) - (this.wave === 1 ? 10 : 0));
+  get clock() {
+    return this.guide?.time ?? this.time;
+  }
+  get lesson() {
+    return this.demo === undefined ? this.opening : undefined;
+  }
+  get refusing() {
+    return this.clock - this.refused < 3.98;
+  }
+  get refusalAge() {
+    return this.clock - this.refused;
   }
   get idle() {
     return this.guide?.idle ?? this.time - this.last;
@@ -168,33 +176,8 @@ export class Loading {
     const f = this.idle % 12;
     return smooth((f - 0.34) / 0.68) * (1 - smooth((f - 6.46) / 0.76));
   }
-  get wants() {
-    return this.demo === undefined && (this.wave !== 1 || (this.guide?.time ?? this.time) >= 10);
-  }
   get seated() {
     return !!this.boot && bootFits(this.turns[this.boot] - (this.wave > 1 ? 2 : 0));
-  }
-  get gesture() {
-    // The first call runs even when nobody has touched the table.
-    const story = this.story;
-    const p = this.first === undefined ? story % 19 : story - this.first;
-    if (this.wave !== 1 || !this.wants || this.moving || this.reading || p >= 12.26) return -1;
-    // Four gestures, then show the passing and overloaded models at
-    // full size for a little over three active seconds apiece.
-    if (p < 4.62) return p / 1.1;
-    if (p < 7.97) return mix(4.2, 5.48, (p - 4.62) / 3.35);
-    if (p < 11.39) return mix(5.48, 6.34, (p - 7.97) / 3.42);
-    return mix(6.34, 7, (p - 11.39) / 0.87);
-  }
-  get preview() {
-    const f = this.gesture;
-    return smooth((f - 3.42) / 0.78) * (1 - smooth((f - 6.34) / 0.66));
-  }
-  get swapTime() {
-    return (this.time - this.swapped) * 0.72;
-  }
-  get swapping() {
-    return this.swapTime < 4.55;
   }
   get held() {
     return this.grip?.role;
@@ -215,9 +198,7 @@ export class Loading {
     return this.returned >= 0 && !!this.pouring;
   }
   get wet() {
-    return (
-      !!this.pouring?.finished && this.water >= rainML - 0.001 && !this.trial && this.read === rainML && !this.returning
-    );
+    return !!this.pouring?.finished && this.water >= rainML - 0.001 && this.read === rainML && !this.returning;
   }
   get filling() {
     return !!this.pouring && (!this.pouring.finished || this.returning);
@@ -250,7 +231,8 @@ export class Loading {
     return (
       !!this.run ||
       !!this.shooting ||
-      this.swapping ||
+      !!this.lesson?.changing ||
+      this.refusing ||
       this.pumping ||
       this.unloading ||
       this.filling ||
@@ -286,8 +268,13 @@ export class Loading {
   set zero(correct: boolean) {
     this.offset = correct ? empty : 0;
   }
-  tare() {
-    this.offset = empty + this.payload;
+  tare(at: Point = { x: 0, y: 0 }) {
+    if (this.loaded) {
+      this.refused = this.clock;
+      this.reject('zero', at, 'tare');
+      return;
+    }
+    this.offset = empty;
     this.flashed = this.weightAt = this.time;
     this.sound('wake', 1.31);
   }
@@ -309,11 +296,11 @@ export class Loading {
     return this.grams > limit;
   }
   get ready() {
-    return this.canFilm && (this.planning || (this.shut && this.closedFit && this.zero));
+    return this.canFilm && (this.planning || ((!!this.lesson || this.shut) && this.closedFit && this.zero));
   }
   private get canFilm() {
     return (
-      (this.planning ? this.booking.ready && !this.booking.notes : this.full && this.wants) &&
+      (this.planning ? this.booking.ready && !this.booking.notes : this.full && this.demo === undefined) &&
       !this.moving &&
       !this.reading
     );
@@ -328,6 +315,7 @@ export class Loading {
           : 0.63;
   }
   get goal(): Role {
+    if (this.lesson) return this.lesson.role;
     if (this.planning)
       return this.booking.notes
         ? 'notes'
@@ -347,16 +335,25 @@ export class Loading {
     return 'door';
   }
   reject(cause: Cause, where: Point, part = this.goal) {
-    this.feedback = { cause, at: this.time, where, part };
+    this.feedback = { cause, at: this.clock, where, part };
     this.flap = this.time;
     this.sound('miss', 1.1);
   }
   down(role: Role, point: Point, from = point, mark?: number | 'outside') {
     if (role === 'press' && (this.air === 'table' || this.planning || this.shut)) return;
     if (role === 'bag' && (this.air !== 'table' || this.planning)) return;
-    if (this.grip || this.moving || (this.reading && role !== 'mark')) return;
-    // Keep the same framing under a finger during a repeated opening.
-    this.first ??= Math.floor(this.story / 19) * 19;
+    const duringReveal =
+      role === 'tare' &&
+      this.lesson &&
+      this.boot &&
+      this.read === undefined &&
+      !this.reading &&
+      !this.pouring &&
+      !this.refusing &&
+      this.eye === 0;
+    if (this.grip || (this.moving && !duringReveal) || (this.reading && role !== 'mark')) return;
+    if (this.lesson && !this.lesson.allows(role)) return;
+    if (role === 'turn' && !this.lesson) return;
     this.last = this.time;
     this.feedback = undefined;
     this.grip = {
@@ -368,7 +365,7 @@ export class Loading {
       mark,
       pinched: false,
       stroke: this.gate,
-      story: this.story,
+      rotation: 0,
       level: this.level,
     };
     if (role === 'pan') this.panAt = this.time;
@@ -389,9 +386,15 @@ export class Loading {
     if (!g.displaced && dist(g.start, at) < 5) return;
     const dy = at.y - g.start.y,
       dx = at.x - g.start.x;
-    if (g.role === 'bag' && !g.displaced && !this.breeze) g.pinched = dy > 0 && dy > Math.abs(dx) * 1.25;
+    if (g.role === 'bag' && !g.displaced && !this.breeze && !this.lesson)
+      g.pinched = dy > 0 && dy > Math.abs(dx) * 1.25;
     g.displaced = true;
     g.hover = hover;
+    if (g.role === 'turn') {
+      // One quarter turn. Follow either the arc or its straight chord.
+      g.rotation = clamp(dy / Math.max(38, span * 0.187));
+      return;
+    }
     if (g.role === 'mark') {
       this.level = clamp(g.level + dy / Math.max(40, span * 0.095));
       return;
@@ -418,6 +421,7 @@ export class Loading {
       if (role === 'mark') this.level = g.level;
       return;
     }
+    if (this.lesson && (role === 'red' || role === 'turn')) return this.lesson.place(g);
     if (this.flat && (role === 'bag' || role === 'valve')) return this.bag.pump(g);
     if (role === 'slate') {
       if (!g.displaced) this.shoot(at);
@@ -434,7 +438,7 @@ export class Loading {
     }
     if (role === 'mark') return readMark(this, g);
     if (role === 'tare') {
-      if (!g.displaced) this.tare();
+      if (!g.displaced) this.tare(at);
       return;
     }
     if (role === 'grams') {
@@ -468,10 +472,7 @@ export class Loading {
       }
       return;
     }
-    if (role === 'duck') {
-      if (this.canSwap) this.offer();
-      return;
-    }
+    if (role === 'duck') return;
     if (
       this.shut &&
       (isBay(role) ||
@@ -507,8 +508,7 @@ export class Loading {
     this.trayAt = this.time;
     this.sound('clap', 1.37);
   }
-  pour(target: Target, trial = false) {
-    this.trial = trial;
+  pour(target: Target) {
     this.pouring = new Rain(target, this.tanks);
     this.returned = this.landed = unset;
     this.sound('stir', 1.14);
@@ -517,27 +517,6 @@ export class Loading {
     this.glass = false;
     this.returned = this.time;
     this.sound('stir', 1.4);
-  }
-  private get canSwap() {
-    return (
-      this.wants &&
-      this.boot === 'red' &&
-      this.seated &&
-      !this.other &&
-      !this.shut &&
-      !this.moving &&
-      !this.breeze &&
-      !this.reading &&
-      !this.planning &&
-      this.story > 12.26 &&
-      this.gesture < 0
-    );
-  }
-  private offer() {
-    this.other = true;
-    this.turns.copper = 0;
-    this.swapped = this.flap = this.time;
-    this.sound('quack', 1.24);
   }
   private shoot(at: Point) {
     this.clapped = this.time;
@@ -550,7 +529,8 @@ export class Loading {
     if (this.planning) {
       this.booking.fault = this.booking.picked = undefined;
       this.run = new Dispatch(this);
-    } else this.roll();
+    } else if (this.lesson) this.lesson.roll();
+    else this.roll();
   }
   roll() {
     this.shooting = !this.seated
@@ -567,16 +547,6 @@ export class Loading {
     this.film = 0;
     this.takes.push(this.shooting);
     this.feedback = undefined;
-  }
-  private bell = -1;
-  private cueDriver() {
-    const point = Math.floor(this.gesture);
-    if (point === this.bell) return;
-    this.bell = point;
-    if (point === 0) {
-      this.flap = this.honk = this.time;
-      this.sound('quack', 0.71);
-    } else if (point >= 1) this.sound(point === 5 ? 'wake' : 'quack', [1.1, 1.31, 1.5, 0.83, 0.92, 1.2, 0.63][point]);
   }
   private high = false;
   update(seconds: number, held = false) {
@@ -608,23 +578,17 @@ export class Loading {
       }
       return;
     }
-    this.cueDriver();
-    if (this.swapping && this.swapTime >= 3.04 && this.boot === 'red') {
-      this.boot = 'copper';
-      this.weightAt = this.time;
-      this.sound('hit', 0.72);
-    }
-    if (this.canSwap && this.time - Math.max(this.last, this.bootSet) > 1.9 && this.gate < 0.05) this.offer();
     returnToBench(this, seconds);
     this.run?.step();
     this.retake?.step();
-    this.gate += ((this.shut ? 1 : 0) - this.gate) * Math.min(1, seconds * 9);
+    if (!this.lesson) this.gate += ((this.shut ? 1 : 0) - this.gate) * Math.min(1, seconds * 9);
     this.remainder += seconds;
     while (this.remainder >= dt) {
       advanceRain(this);
       this.bag.tick();
       this.remainder -= dt;
     }
+    this.lesson?.step();
   }
   get onDock() {
     return this.shooting === 'snag' || this.shooting === 'balloon';

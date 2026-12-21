@@ -10,6 +10,7 @@ import { plate } from './signs';
 import { carried } from './hands';
 import { mix, smooth, type Loading } from './load';
 import { plumbing } from './water';
+import { covers } from './covers';
 
 function windTrails(l: Lorry, c: Loading) {
   const air = group(l.dock);
@@ -26,9 +27,22 @@ function windTrails(l: Lorry, c: Loading) {
   });
   const along = v(0, 1, 0);
   const ribbon = new T.MeshBasicMaterial({ color: 0xbbfff1, transparent: true, opacity: 0.9, depthWrite: false });
-  const ring = new T.TorusGeometry(0.63, 0.084, 7, 22, Math.PI * 1.68);
-  const flecks = Array.from({ length: 30 }, () => {
-    const m = new T.Mesh(ring, ribbon);
+  // Air moves in every direction in the tank. No rising round bubbles.
+  const shape = new T.Shape();
+  shape.moveTo(-1.2, -0.18);
+  for (const [x, y] of [
+    [0, -0.18],
+    [0, -0.58],
+    [0.93, 0],
+    [0, 0.58],
+    [0, 0.18],
+    [-1.2, 0.18],
+  ])
+    shape.lineTo(x, y);
+  const arrow = new T.ShapeGeometry(shape);
+  ribbon.side = T.DoubleSide;
+  const flecks = Array.from({ length: 15 }, () => {
+    const m = new T.Mesh(arrow, ribbon);
     m.renderOrder = 8;
     air.add(m);
     return m;
@@ -43,8 +57,8 @@ function windTrails(l: Lorry, c: Loading) {
       valve = world(l.kit.wheel);
     hose.v0.copy(l.dock.worldToLocal(valve));
     hose.v3.copy(l.dock.worldToLocal(world(tank, 'Inlet')));
-    hose.v1.copy(hose.v0).add(v(18.46, -1.76, 2));
-    hose.v2.copy(hose.v3).add(v(16.8, 18.3, 7.24));
+    hose.v1.copy(hose.v0).add(v(20.91, 18.42, -6.13));
+    hose.v2.copy(hose.v3).add(v(15.24, 15.7, 7.24));
     let previous = hose.v0;
     links.forEach((link, i) => {
       const next = hose.getPoint((i + 1) / links.length);
@@ -70,14 +84,15 @@ function windTrails(l: Lorry, c: Loading) {
         .add(
           v(
             (Math.sin(swirl) * width * 0.412 + Math.sin(i * 15) * fly * 6) * scale,
-            height * (0.068 + 0.86 * ((f + t * 0.21) % 1) * full) * scale + fly * 21,
+            height * (0.5 + 0.387 * Math.sin(i * 5.29 + t * 1.63) * full) * scale + fly * 21,
             1.57 + Math.sin(i) * 0.51 + fly * 5
           )
         );
       const point = hose.getPoint(clamp(enter / 0.64));
       mesh.position.copy(point.lerp(l.dock.worldToLocal(inside), smooth((enter - 0.64) / 0.36)));
-      mesh.rotation.z = swirl;
-      mesh.scale.setScalar(0.44 + (i % 4) * 0.11 + fly * 0.78);
+      mesh.rotation.z =
+        enter < 0.73 ? 1.84 : fly > 0 ? 1.57 : Math.atan2(Math.cos(i * 5.29 + t * 1.63), Math.cos(swirl));
+      mesh.scale.setScalar(0.72 + (i % 4) * 0.09 + fly * 0.56);
     });
   };
 }
@@ -91,12 +106,10 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
   const rails = [part(tray, 'RailL'), part(tray, 'RailR')];
   const water = plumbing(l, c, hang),
     air = windTrails(l, c);
-  const rest = foot.clone();
+  const uncover = c.lesson && covers(l, c.lesson);
   const tag = hang(l.red.parent!, 'slip', 'Pin');
   lettering(tag, 'Print', bootML + ' mL');
   tag.scale.setScalar(1.04);
-  const glow = new T.PointLight(0xffdc67, 0, 18);
-  l.red.parent!.add(glow);
   const heel = [
     [6.36, 0],
     [5.88, 4.21],
@@ -116,37 +129,23 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     plate(notebook, v(0, y, 0), 12.79, 3.12, i ? '#ffedcb' : '#123836', i ? '#352216' : '#ffeabf')
   );
   entries[0].write('mL    |    g');
-  const solid = plate(l.red.parent!, v(), 6.97, 2.45, '#803326', '#ffe9be');
+  const solid = plate(l.red.parent!, v(), c.lesson ? 14.4 : 6.97, 2.45, '#803326', '#ffe9be');
   const copper = plate(l.copper, v(), 9.64, 2.42, '#773c18', '#fff4d1');
   const liquid = plate(l.jug, v(0, 0.98, 3.63), 10.7, 2.37, '#0a5367', '#ffe9be');
   const gas = plate(l.bag, v(0, 1.55, 3.92), 11.6, 2.45, '#0b554b', '#ffe9be');
   const charge = plate(l.bag, v(0, 5, 3.91), 9.51, 2.7);
   const pressLabel = plate(bar, v(0, 1.37, 1.35), 8.47, 2.4, '#813526', '#fff2ce');
-  const volume = plate(l.pointerCard, v(0, 2.54, 0.72), 7.33, 2.35, '#134d4c', '#ffe9be');
-  let drop = c.bench;
+  const weight = plate(l.dock, v(), 6.48, 2.66, '#09413a', '#fff5ca');
   const doorSwing = (s: number) => Math.sin(s * 13) * smooth(1 - s / 0.64);
   return (dt: number) => {
     const t = c.time,
       g = c.grip;
     const follow = 1 - Math.exp(-dt * 14);
-    if (c.bench !== drop) {
-      drop = c.bench;
-      if (drop) {
-        // Intersect the heel ray with the worktop, leaving the clapper and
-        // the other props within reach. No rescaling to fit a new position.
-        const ray = stage.frontPoint(drop.x, drop.y, foot.z);
-        const z = ray.z + ((foot.y - ray.y) * (stage.camera.position.z - ray.z)) / (stage.camera.position.y - ray.y);
-        rest.z = clamp(z, 42, 46);
-        rest.x = clamp(stage.frontPoint(drop.x, drop.y, rest.z).x, -17.2, -16.74);
-      } else rest.copy(foot);
-    }
     const held = (item: 'red' | 'copper' | 'bag' | 'jug') => g?.role === item && g.displaced && !g.pinched;
     function drag(o: T.Object3D, y: number, z = 52) {
       const p = carried(c);
       o.position.copy(stage.frontPoint(p.x, p.y, z)).sub(v(0, y, 0));
     }
-    const cue = Math.floor(c.gesture);
-    const pose = cue < 0 ? 0 : Math.sin(Math.PI * (c.gesture - cue)) ** 2;
     const film = c.film;
     const puff = c.shooting === 'balloon' ? smooth((film - 0.94) / 0.34) * (1 - smooth((film - 2.14) / 1.15)) : 0;
     const push = c.onDock ? smooth((film - 0.58) / 0.52) * (1 - smooth((film - 2.41) / 0.39)) : 0;
@@ -161,15 +160,15 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     const named = c.run && c.booking.slips[c.run.bootTicket];
     const miscast = !!c.run && named !== 'slot';
     const berth = world(l.tanks[named === 'tall' ? 0 : 1].tank, 'Inlet').add(v(3.76, 1.48, 7.8));
-    const swap = c.swapTime;
-    const gleam = smooth((swap - 0.48) / 0.76) * (1 - smooth((swap - 2.4) / 0.71));
-    glow.intensity = 38 * gleam;
     tag.visible = solid.frame.visible = false;
     const deck = l.balancePan;
     notebook.visible = c.wave === 1 && c.demo === undefined && c.air !== 'table' && !c.shooting && c.eye < 0.65;
     if (notebook.visible) {
       for (const i of [0, 1]) {
-        const row = (c.firstPair ?? c.samples)[i];
+        const row =
+          i === 1 && !c.firstPair && c.air === 'out'
+            ? { ml: c.wind.volume, grams: c.bagGrams }
+            : (c.firstPair ?? c.samples)[i];
         entries[i + 1].write(row ? row.ml + '  |  ' + row.grams : '–    |    –');
       }
     }
@@ -180,6 +179,7 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     bench.scale.x = weighing ? 1.08 : 0.34;
     if (weighing) deck.foot.position.set(-20.1, 9.4, 35);
     deck.foot.visible =
+      !c.lesson &&
       (weighing || c.demo === undefined) &&
       !c.planning &&
       (!c.shooting || c.onDock || (c.shooting !== 'bridge' && c.film > 6.91)) &&
@@ -189,18 +189,22 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     deck.dish.rotation.z = 0.14 * rattle;
     deck.dish.position.y += Math.abs(rattle) * 0.09;
     deck.write(c.panGrams + ' g');
-    solid.write(label('van.plate.solid'));
+    solid.write(label('van.plate.solid') + (c.lesson ? '  ·  ' + bootML + ' mL' : ''));
+    if (c.lesson && c.lesson.solid === 1 && !c.boot && !held('red')) {
+      solid.frame.visible = true;
+      solid.frame.position.copy(foot).add(v(1.32, -4.41, 9.24));
+      solid.frame.rotation.x = -0.21;
+    }
     liquid.write(label('van.plate.liquid'));
     gas.write(label('van.plate.gas'));
     copper.write(label('van.plate.copper'));
     copper.frame.visible =
-      !c.planning && c.boot !== 'copper' && !c.swapping && !held('copper') && !c.shooting && c.demo === undefined;
+      !c.planning && c.boot !== 'copper' && c.other && !held('copper') && !c.shooting && c.demo === undefined;
     if (copper.frame.visible) {
       copper.frame.position.copy(l.copper.worldToLocal(world(l.copper).add(v(0.1, 1.77, 3.96))));
       copper.frame.quaternion.copy(l.copper.getWorldQuaternion(new T.Quaternion())).invert();
     }
     pressLabel.write(label('van.plate.lid'));
-    volume.write(label('van.plate.volume'));
     liquid.frame.visible = c.eye < 0.1 && (!c.pouring || (c.pouring.finished && t - c.landed > 0.74));
     const lidded = c.planning && c.air !== 'table';
     const vessel = l.tanks[c.bagBay];
@@ -220,7 +224,8 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
         onSet(o) &&
         (!c.planning || (c.run ? id === c.run.boot : aboard)) &&
         (!c.shut || !aboard || c.gate < 0.95);
-      const turn = (c.turns[id] * Math.PI) / 2;
+      const angle = c.turns[id] + (id === 'red' && g?.role === 'turn' ? g.rotation : 0);
+      const turn = (angle * Math.PI) / 2;
       const size = aboard && !carrying ? scale : 1;
       const sizeNow = mix(o.scale.x, size, follow);
       o.scale.setScalar(sizeNow);
@@ -228,25 +233,17 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
       if (!c.seated) slot.z += (10.23 + push * 5.25) * scale;
       const step = ((c.turns[id] % 4) + 4) % 4;
       const [bottom, contact] = heel[step];
-      const place = id === 'red' ? rest.clone() : v(-4.03, bottom, 48.25);
-      place.y = bottom + (cue === 0 && id === 'red' ? pose * 3.9 : 0);
+      const place = id === 'red' ? foot.clone() : v(-4.03, bottom, 48.25);
+      place.y = bottom + (g?.role === 'turn' ? 2.4 * Math.sin(g.rotation * Math.PI) : 0);
       if (weighing) place.set(id === 'red' || c.onPan ? -6.91 : 5.83, bottom + 9.41, 35);
       if (c.onPan === id) place.copy(world(deck.dish)).add(v(0, bottom + 0.48, 0));
       if (c.planning && !aboard && c.run?.cue === 'heel') o.scale.setScalar(smooth(c.run.age / 0.37));
       if (carrying) drag(o, 0, 39.3);
-      else if (c.swapping) {
-        if (id === 'copper') {
-          const from = world(l.driver).add(v(-6.35, 6.79, 5.1));
-          const f = smooth((swap - 2.08) / 0.99);
-          o.position.copy(from).lerp(slot, f);
-          o.position.y += 2.56 * Math.sin(f * Math.PI);
-          o.scale.setScalar(scale * smooth((swap - 0.43) / 0.59));
-          glow.position.copy(o.position).add(v(1, 2, 4));
-        } else {
-          const f = smooth((swap - 1.61) / 1.16);
-          o.position.copy(slot).lerp(place, f);
-          o.position.y += 6 * Math.sin(Math.PI * f);
-        }
+      else if (c.lesson?.recoil && id === 'red') {
+        const f = c.lesson.recoil;
+        o.position.copy(place).lerp(slot, f);
+        o.position.y += Math.sin(Math.PI * f) * 6.32;
+        o.position.z += Math.sin(Math.PI * f) * 11.65;
       } else if (launched && id === c.retake?.boot) {
         o.position.copy(slot).lerp(place, unload);
         o.position.y += 12 * fling;
@@ -264,11 +261,11 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
         o.position.y += 6 * Math.sin(Math.PI * f);
       } else o.position.lerp(aboard ? slot : place, c.shooting ? 1 : follow);
       // The boot swings from the hand until the heel meets the stop.
-      const free = carrying && g!.hover !== 'slot' ? 0.431 : 0;
+      const free = !c.lesson && carrying && g!.hover !== 'slot' ? 0.431 : 0;
       const tilt = aboard && !c.seated ? 0.06 * doorSwing(t - c.snag) + 0.14 * push : 0;
       o.rotation.y = mix(o.rotation.y, aboard && !c.seated ? -0.55 : 0, follow);
       o.rotation.x = mix(o.rotation.x, aboard && !c.seated ? -0.39 : 0, follow);
-      o.rotation.z = mix(o.rotation.z, turn + free, follow) + tilt;
+      o.rotation.z = g?.role === 'turn' ? turn : mix(o.rotation.z, turn + free, follow) + tilt;
       if (Math.abs(o.rotation.z - turn) < 0.0004) o.rotation.z = turn;
       if (launched && id === c.retake?.boot) o.rotation.z += fling * 0.36;
       l.shadows[i].visible = o.visible && !aboard && c.onPan !== id;
@@ -282,7 +279,7 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
         c.onPan !== id &&
         !c.planning &&
         !c.shooting &&
-        !c.swapping
+        !c.lesson
       ) {
         tag.visible = true;
         tag.position.copy(o.position).add(v(0.3, -3.36, 3.44));
@@ -297,11 +294,11 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     const returnAir = shot?.back === undefined ? 0 : smooth((t - shot.back) / 0.88);
     const airRatio = c.wind.volume / airML;
     const fraction = shot ? mix(1, airRatio, transfer * (1 - returnAir)) : airRatio;
-    const breath = c.first === undefined && !out ? 0.014 * Math.sin(t * 3.2) : 0;
+    const breath = c.air === 'table' && !c.breeze && !c.locked && !c.held ? 0.014 * Math.sin(t * 3.2) : 0;
     const ratio = Math.max(0.115, fraction + breath + puff * 0.41 - bagPress * 0.24);
     gas.frame.visible = c.air === 'table' && !shot && !c.pumping && !c.flat && ratio > 0.46;
     const squeeze = c.air === 'table' && (c.held === 'bag' || c.wind.compression > 0);
-    charge.frame.visible = !!shot || c.pumping || c.flat || squeeze || (lidded && !c.shut);
+    charge.frame.visible = !shot && (c.pumping || c.flat || squeeze || (lidded && !c.shut));
     charge.frame.position.y = squeeze ? 9.6 * ratio + 1.67 : Math.max(1.31, 4.61 * ratio);
     charge.write(c.wind.volume + ' mL');
     seal.scale.set(
@@ -325,12 +322,21 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     l.kit.latch.visible = c.gate < 0.3;
     pressLabel.frame.visible = out && !puff;
     gauge.visible = out && !puff;
-    l.pointerCard.position.set(-gauge.position.x, rise * 0.5 + 0.05, 1.76);
-    l.pointerCard.scale.setScalar(1.15);
+    l.pointerCard.position.set(3.16 - gauge.position.x, rise * 0.5 + 0.28, 1.76);
+    l.pointerCard.scale.setScalar(0.99);
     l.volumeLabel(c.wind.volume + ' mL');
     const free = pack.clone();
 
-    if (cue === 2) free.x -= pose * 2.35;
+    // Close the shelf with the shutter. It cannot poke through the slats.
+    l.tray.visible = l.shelf.visible = !c.planning && (!c.lesson || c.lesson.gas > 0) && c.gate < 0.94;
+    weight.frame.visible = !c.shooting && !c.planning && !c.shut && (out || !!shot) && c.eye < 0.1;
+    if (weight.frame.visible) {
+      const here = shot
+        ? world(l.tanks[shot.bay].tank, 'Full').add(v(shot.bay ? 3.08 : 0, shot.bay ? -0.18 : -3.85, 4.5))
+        : world(l.pointerCard).add(v(-7.04, 0, 0.07));
+      weight.frame.position.copy(l.dock.worldToLocal(here));
+      weight.write(c.bagGrams + ' g');
+    }
     const size = c.air === 'table' ? 1 : scale;
     bag.scale.setScalar(mix(bag.scale.x, size, follow));
     const shelf = lidded ? world(vessel.tank, 'Base') : world(tray, 'Bag');
@@ -361,7 +367,6 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     if (!c.pouring || (c.pouring.finished && t - c.landed > 0.72)) {
       const dest = cup.clone();
       if (c.demo === 1) dest.set(-16.91, 9.17, 35);
-      if (cue === 1) dest.y += pose * 4;
       if (c.glass) dest.copy(world(l.pan, 'Reading')).add(v(-9.54, 1.82, 3.01));
       if (held('jug')) drag(l.jug, 7.65, 39.7);
       else l.jug.position.lerp(dest, c.reading ? 1 : follow);
@@ -369,5 +374,6 @@ export function cargo(stage: Stage, l: Lorry, c: Loading, hang: Hang) {
     l.shadows[3].visible = l.jug.visible && !c.glass && (!c.pouring || c.pouring.finished);
     l.shadows[3].position.set(l.jug.position.x, 0, l.jug.position.z);
     l.spills.visible = false;
+    uncover?.(!!c.lesson);
   };
 }

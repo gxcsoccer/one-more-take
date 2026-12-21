@@ -57,7 +57,7 @@ describe('The booking desk', () => {
       expect(c.run).toBeDefined();
       return c;
     };
-    s.slips = { heel: 'slot', wind: 'low', rain: 'tall' };
+    s.slips = { heel: 'slot', wind: 'tall', rain: 'low' };
     depart(s);
     const resumed = checkpoint(JSON.parse(JSON.stringify(s)))!;
     const c = depart(resumed);
@@ -120,8 +120,8 @@ describe('The booking desk', () => {
             if (c.arrived) {
               wins++;
               expect(slot).toBe('heel');
-              expect(deal >= 6 ? tall : low).toBe('wind');
-              expect(deal >= 6 ? low : tall).toBe('rain');
+              expect(tall).toBe('wind');
+              expect(low).toBe('rain');
               expect(c.grams).toBe(450);
               expect(crossed(desk, c)).toBe(true);
               expect(crossed(desk, c)).toBe(false);
@@ -132,7 +132,7 @@ describe('The booking desk', () => {
               const fault = c.booking.fault!;
               if (booked.heel && booked.heel !== 'slot') expect(['heel', 'copperBoot']).toContain(fault);
               else if (booked.copperBoot && booked.copperBoot !== 'slot') expect(fault).toBe('copperBoot');
-              else if ((deal >= 6 ? tall : low) === 'rain') expect(fault).toBe('rain');
+              else if (tall === 'rain') expect(fault).toBe('rain');
               else {
                 heavy++;
                 expect(fault).toBe('copperBoot');

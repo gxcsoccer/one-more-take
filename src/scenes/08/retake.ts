@@ -1,7 +1,6 @@
 import { refill } from './measure';
 import type { Loading } from './load';
 import { rainML, type Boot, type Target } from '../../sim/van/packing';
-import { clamp } from '../../sim/van/geometry';
 
 // A retake uses the same boot, bag and tank the child picked. A spill
 // needs fresh rain, a faulty tare needs an empty platform and a reload.
@@ -39,8 +38,7 @@ export class Retake {
       if (!this.cleared && t >= 1.49) {
         c.boot = undefined;
         c.air = 'table';
-        c.locked = false;
-        c.wind.press(0);
+        // The bag stays clipped at 240 mL while the driver clears the scale.
         c.sound('hop', 1.1);
         this.cleared = true;
       }
@@ -64,9 +62,7 @@ export class Retake {
     }
     if (this.weighing) {
       if (c.air === 'table') c.air = 'out';
-      c.wind.press(clamp((t - reload - 0.68) / 1.41));
-      if (!c.locked && t > reload + 2.15) {
-        c.locked = true;
+      if (c.air === 'out' && t > reload + 2.15) {
         c.pressAt = c.time;
         c.sound('clap', 1.28);
         c.stow();

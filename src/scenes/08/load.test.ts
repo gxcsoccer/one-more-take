@@ -25,11 +25,10 @@ function play(wave: Wave = 1, deal = 0) {
   const pack = () => {
     tap('tare');
     wait(16);
-    drag('jug', 'low');
+    drag('jug', 'tall');
     line();
     wait(4.18);
-    drag('red', 'slot');
-    tap('red');
+    drag('copper', 'slot');
     wait(8.62);
     drag('bag', 'shelf');
     wait(0.78);
@@ -41,24 +40,39 @@ function play(wave: Wave = 1, deal = 0) {
 }
 
 describe('The loader calls the take', () => {
-  it('uses the kit clock for the opening and the ticket call even when frames are slow', () => {
+  it('uses the active clock for a visible empty tare, even across a slow frame', () => {
     const guide = { time: 0, idle: 0, progress: () => {} };
-    const set = new Loading(undefined, 1, 0, guide);
-    const plan = new Loading(undefined, 3, 0, guide);
-    guide.time = guide.idle = 4.2;
-    set.update(0.1);
-    plan.update(0.1);
+    const c = new Loading(undefined, 1, 0, guide),
+      plan = new Loading(undefined, 3, 0, guide);
+    const tick = (at: number) => {
+      guide.time = guide.idle = at;
+      c.update(0.1);
+      plan.update(0.1);
+    };
+    tick(1);
+    expect(c.grams).toBe(760);
+    tick(1.3);
+    expect(c.zero).toBe(true);
+    expect(c.lesson!.mass).toBe(760);
+    tick(1.52);
+    expect(c.lesson!.mass).toBeGreaterThan(0);
+    expect(c.lesson!.mass).toBeLessThan(760);
+    tick(1.77);
+    expect(c.lesson!.mass).toBe(0);
+    expect(c.moving).toBe(true);
+    tick(3.76);
     expect(plan.briefing).toBe(1);
-    expect(set.wants).toBe(false);
-    guide.time = guide.idle = 10.3;
-    set.update(0.1);
-    expect(set.time).toBeCloseTo(0.2);
-    expect(set.wants).toBe(true);
-    expect(set.gesture).toBeGreaterThan(0);
+    expect(c.moving).toBe(true);
+    tick(4.56);
+    expect(c.goal).toBe('turn');
+    expect(c.moving).toBe(false);
+    expect(c.time).toBeCloseTo(0.6);
+    tick(10);
     expect(plan.briefing).toBe(0);
+    expect(c.lesson!.waiting).toBeGreaterThan(5);
   });
   it('cannot press an empty tray, even if a stale pointer targets it directly', () => {
-    const { scene, drag, wait } = play();
+    const { scene, drag, wait } = play(2);
     drag('press', undefined, 70);
     expect(scene.locked).toBe(false);
     expect(scene.wind.volume).toBe(400);
@@ -81,19 +95,11 @@ describe('The loader calls the take', () => {
       { ml: 240, grams: 30 },
     ]);
   });
-  it('has free play, no idle deadline and no advance during a grip or a second contact', () => {
-    const { scene, wait, tap } = play();
-    wait(9.8);
-    expect(scene.wants).toBe(false);
-    wait(0.8);
-    expect(scene.wants).toBe(true);
-    expect(scene.gesture).toBeGreaterThanOrEqual(0);
-    wait(4.55);
-    expect(scene.preview).toBeGreaterThan(0);
-    const lens = scene.preview;
+
+  it('holds the load during an actual grip or second contact, with no idle deadline', () => {
+    const { scene, wait, tap } = play(2);
     scene.down('bag', point);
     wait(4);
-    expect(scene.preview).toBe(lens);
     expect(scene.wind.volume).toBe(280);
     scene.up();
     wait(60);
@@ -110,8 +116,8 @@ describe('The loader calls the take', () => {
     expect(scene.time).toBe(t);
     expect(scene.takes).toEqual([]);
   });
-  it('measures the crooked heel and tares only when the red button is pressed', () => {
-    const { scene, drag, tap, wait } = play();
+  it('rejects a loaded zero even with a crooked boot, and never gives a negative mass', () => {
+    const { scene, drag, tap, wait, line } = play(2);
     expect(scene.grams).toBe(760);
     drag('red', 'slot');
     expect(scene.payload).toBe(160);
@@ -128,25 +134,28 @@ describe('The loader calls the take', () => {
     tap('grams');
     expect(scene.grams).toBe(920);
     tap('tare');
-    expect(scene.grams).toBe(0);
-    expect(scene.unloading).toBe(false);
-    wait(2.45);
+    expect(scene.grams).toBe(920);
+    expect(scene.refusing).toBe(true);
+    expect(scene.feedback?.cause).toBe('zero');
+    wait(3.2);
+    expect(scene.refusing).toBe(true);
     expect(scene.zero).toBe(false);
-    expect(scene.boot).toBe('red');
+    wait(1);
     drag('red', 'table');
-    expect(scene.grams).toBe(-160);
+    expect(scene.grams).toBe(760);
     tap('tare');
     expect(scene.zero).toBe(true);
     expect(scene.grams).toBe(0);
     drag('jug', 'grams');
     expect(scene.grams).toBe(330);
     tap('jug');
-    drag('jug', 'tall');
+    drag('jug', 'low');
+    line();
     wait(4.2);
     drag('jug', 'grams');
     expect(scene.grams).toBe(278);
     tap('jug');
-    tap('tall');
+    tap('low');
     wait(1.52);
     expect(scene.cylinder).toBeCloseTo(200);
     expect(scene.topUp).toBe(0);
@@ -199,7 +208,7 @@ describe('The loader calls the take', () => {
     expect(scene.pouring).toBeUndefined();
     expect(scene.moving).toBe(false);
   });
-  for (const wave of [1, 2] as const)
+  for (const wave of [2] as const)
     for (const ml of [150, 200, 250, 300])
       for (const bay of [0, 1] as const) {
         it('pours the real 250 mL into the chosen tank ' + bay + ' for reading ' + ml + ' on van ' + wave, () => {
@@ -218,21 +227,14 @@ describe('The loader calls the take', () => {
           expect(scene.wet).toBe(ml === 250 && retained === 250);
         });
       }
-  it('keeps a misread ticket beside the real pour until the child takes the cylinder back', () => {
-    const { scene, drag, tap, wait, line } = play();
+  it('keeps the misread ticket on the second truck until the tank is emptied', () => {
+    const { scene, drag, tap, wait, line } = play(2);
     tap('tare');
     drag('jug', 'low');
-    wait(4.1);
-    expect(scene.reading).toBe(false);
-    expect(scene.water).toBeCloseTo(250);
-    expect(scene.wet).toBe(false);
-    tap('low');
-    wait(6.22);
-    drag('jug', 'tall');
     tap('mark', 250);
     expect(scene.read).toBeUndefined();
     line(200);
-    expect(scene.pouring?.target).toBe(0);
+    expect(scene.pouring?.target).toBe(1);
     wait(1.5);
     const ml = scene.water;
     expect(ml).toBeGreaterThan(0);
@@ -252,24 +254,24 @@ describe('The loader calls the take', () => {
     wait(2.45);
     expect(scene.cylinder).toBe(250);
     expect(scene.grams).toBe(0);
-    drag('jug', 'low');
+    drag('jug', 'tall');
     line(300);
     wait(4.6);
-    expect(scene.pouring?.target).toBe(1);
+    expect(scene.pouring?.target).toBe(0);
     expect(scene.water).toBeCloseTo(250);
     expect(scene.grams).toBe(260);
     expect(scene.wet).toBe(false);
-    tap('low');
+    tap('tall');
     wait(2);
-    drag('jug', 'low');
+    drag('jug', 'tall');
     line();
     wait(4.3);
-    expect(scene.pouring?.target).toBe(1);
+    expect(scene.pouring?.target).toBe(0);
     expect(scene.wet).toBe(true);
     expect(scene.water).toBeCloseTo(250);
   });
   it('answers the bag immediately and distinguishes a closed tank, suction and venting to the air', () => {
-    const { scene, tap, drag, wait } = play();
+    const { scene, tap, drag, wait } = play(2);
     scene.down('bag', point);
     expect(scene.wind.volume).toBeLessThan(400);
     scene.up();
@@ -283,9 +285,9 @@ describe('The loader calls the take', () => {
     for (const bay of ['low', 'tall'] as const) {
       drag('bag', bay);
       wait(3.1);
-      expect(scene.wind.filled).toBe(bay === 'low' ? 260 : 200);
-      expect(scene.grams).toBe(bay === 'low' ? 20 : 15);
-      expect(scene.wind.volume).toBe(bay === 'low' ? 140 : 200);
+      expect(scene.wind.filled).toBe(bay === 'low' ? 200 : 300);
+      expect(scene.grams).toBe(30);
+      expect(scene.wind.volume).toBe(0);
       tap('bag');
       wait(1.2);
       expect(scene.wind.content).toBeCloseTo(160);
@@ -293,7 +295,7 @@ describe('The loader calls the take', () => {
     }
     tap('valve');
     wait(2);
-    expect(scene.grams).toBe(20);
+    expect(scene.grams).toBe(30);
     tap('low');
     wait(0.58);
     expect(scene.breeze?.released).toBeCloseTo(160);
@@ -313,7 +315,7 @@ describe('The loader calls the take', () => {
     expect(scene.grams).toBe(30);
   });
   it('a partial stroke or cancelled squeeze springs back and only release at the stop catches', () => {
-    const { scene, drag, tap, wait } = play();
+    const { scene, drag, tap, wait } = play(2);
     drag('bag', undefined, 55);
     wait(0.73);
     expect(scene.wind.volume).toBe(400);
@@ -348,7 +350,7 @@ describe('The loader calls the take', () => {
     expect(scene.wind.volume).toBe(400);
   });
   it('a held frame, an open-door spill, an overloaded bridge and the successful retake share one load', () => {
-    const { scene, drag, tap, wait, pack } = play();
+    const { scene, drag, tap, wait, pack } = play(2);
     pack();
     expect(scene.grams).toBe(510);
     expect(scene.samples).toEqual([
@@ -375,6 +377,7 @@ describe('The loader calls the take', () => {
     wait(9);
     expect(scene.shut).toBe(true);
     tap('door');
+    tap('red');
     drag('red', 'slot');
     expect(scene.grams).toBe(450);
     drag('door', undefined, 310);
@@ -430,48 +433,29 @@ describe('The loader calls the take', () => {
     tap('slate');
     expect(scene.shooting).toBe('bridge');
   });
-  it('does not let a loaded tare trick the keeper or lose the load', () => {
-    const { scene, pack, tap, wait } = play();
+  it('refuses a loaded zero with the shutter closed and keeps the true load at the bridge', () => {
+    const { scene, pack, tap, wait } = play(2);
     pack();
     tap('door');
     wait(0.9);
     tap('tare');
-    expect(scene.grams).toBe(0);
+    expect(scene.grams).toBe(510);
     expect(scene.payload).toBe(510);
     expect(scene.shut).toBe(true);
-    expect(scene.zero).toBe(false);
-    tap('slate');
-    expect(scene.shooting).toBe('barrier');
-    wait(23);
-    expect(scene.grams).toBe(510);
     expect(scene.zero).toBe(true);
+    expect(scene.refusing).toBe(true);
+    tap('slate');
+    expect(scene.shooting).toBeUndefined();
+    wait(4.27);
+    expect(scene.grams).toBe(510);
     expect(scene.firstPair).toEqual([
       { ml: 400, grams: 30 },
       { ml: 240, grams: 30 },
     ]);
-    tap('door');
-    wait(0.9);
     tap('slate');
     expect(scene.shooting).toBe('over');
   });
-  it('cannot swap anything under a hand, and the red truck offers both boots from the start', () => {
-    const { scene, drag, tap, wait } = play();
-    tap('tare');
-    wait(23);
-    tap('red');
-    drag('red', 'slot');
-    scene.down('bag', point);
-    wait(12);
-    expect(scene.swapping).toBe(false);
-    expect(scene.boot).toBe('red');
-    scene.up(true);
-    wait(2.25);
-    expect(scene.swapping).toBe(true);
-    wait(6.74);
-    expect(scene.boot).toBe('copper');
-    drag('red', 'slot');
-    wait(24);
-    expect(scene.grams).toBe(160);
+  it('offers both boots from the start of the red truck', () => {
     const second = play(2);
     second.tap('tare');
     second.drag('copper', 'slot');
@@ -505,18 +489,21 @@ describe('The loader calls the take', () => {
     second.tap('slate');
     expect(second.scene.shooting).toBe('bridge');
   });
-  for (const deal of [0, 6]) {
-    it('accepts compressed air in the 300 mL tank, then spills only the excess rain, deal ' + deal, () => {
+  for (let deal = 0; deal < 12; deal++) {
+    it('rejects the second truck’s tank assignment in ticket order, deal ' + deal, () => {
       const { scene, drag, tap, wait } = play(3, deal);
       drag('heel', 'slot');
-      drag('wind', deal ? 'low' : 'tall');
-      drag('rain', deal ? 'tall' : 'low');
+      drag('wind', 'low');
+      drag('rain', 'tall');
       tap('slate');
       wait(4.1);
-      expect(scene.locked).toBe(true);
-      expect(scene.wind.volume).toBe(300);
+      expect(scene.tanks.map((t) => t.capacity)).toEqual([240, 300]);
+      const airFirst = scene.booking.order.indexOf('wind') < scene.booking.order.indexOf('rain');
+      expect(scene.locked).toBe(airFirst);
+      expect(scene.wind.volume).toBe(airFirst ? 300 : 400);
       expect(scene.wind.grams).toBeCloseTo(30);
-      expect(scene.grams).toBe(190);
+      if (airFirst) expect(scene.grams).toBe(190);
+      else expect(scene.pouring?.target).toBe(0);
       for (let i = 0; i < 80 && !scene.run?.fault; i++) wait(0.1);
       expect(scene.run?.fault).toBe('rain');
       expect(scene.pouring?.received).toBeCloseTo(240);
@@ -532,8 +519,8 @@ describe('The loader calls the take', () => {
   for (const deal of [0, 10])
     it('marks only after action, then compresses into the lidded tank ' + deal, () => {
       const { scene, tap, drag, wait } = play(3, deal);
-      const full = deal ? 'low' : 'tall',
-        small = deal ? 'tall' : 'low';
+      const full = 'low',
+        small = 'tall';
       tap('rain');
       tap(small);
       drag('wind', full);

@@ -58,7 +58,6 @@ export function company(l: Lorry, c: Loading) {
       oval(wing, yellow, 2.2 + i * 0.85, 2.53, 0.1 * side, 1.18, 3.59 - 0.17 * i, 0.78).rotation.z = -0.34;
     return wing;
   });
-  const flash = glow(l.dock, 0xffb52b, 0, 0, 0, 22);
   const lamp = glow(
     pan,
     0xff3728,
@@ -82,37 +81,13 @@ export function company(l: Lorry, c: Loading) {
     const drenched = hit && !c.returning && (!overflow || elapsed > hold + 0.45);
     l.kit.mass.write(label('van.plate.mass'));
     l.kit.zero.write(label('van.plate.zero'));
-    const point = Math.floor(c.gesture);
-    const pose = point < 0 ? 0 : pulse(c.gesture - point, 1);
-    flash.visible = pose > 0.025;
-    if (flash.visible) {
-      const focus = [
-        world(l.red),
-        world(l.jug).add(v(0, 7, 0)),
-        world(l.bag, 'Wind'),
-        world(l.door, 'Grab'),
-        v(-4, 40, 1),
-        world(l.sign),
-        world(l.kit.dial.frame),
-      ][point];
-      flash.position.copy(l.dock.worldToLocal(focus)).z -= 2;
-      flash.material.opacity = 0.92 * pose;
-    }
-    const swap = c.swapTime;
-    const leap = smooth(swap / 0.94) * (1 - smooth((swap - 3.21) / 1.21));
-    const startled = t - Math.max(c.alarm, c.swapped + 6.26);
-    const alarm =
-      c.swapping || hop || c.gesture >= 0 || !c.panic || c.shooting
-        ? 0
-        : smooth(startled / 0.35) * (1 - smooth((startled - 1.66) / 0.44));
-    const cover = Math.max(alarm, smooth((c.gesture - 5.73) / 0.27) * (1 - smooth((c.gesture - 6.64) / 0.36)));
-    const signPulse = Math.max(
-      point === 5 || point === 6 ? pose : 0,
-      pulse(t - c.signAt, 1.05),
-      c.panic ? 0.4 + 0.6 * Math.sin(6.2 * t) ** 2 : 0
-    );
+    const startled = t - c.alarm;
+    const cover =
+      hop || !c.panic || c.shooting || !c.loaded ? 0 : smooth(startled / 0.35) * (1 - smooth((startled - 1.66) / 0.44));
+    const signPulse = Math.max(pulse(t - c.signAt, 1.05), c.panic && c.loaded ? 0.4 + 0.6 * Math.sin(6.2 * t) ** 2 : 0);
     const flashAmt = signPulse * 2.1;
-    l.kit.dial.read(c.grams, !c.scaleBusy, flashAmt);
+    const grams = c.lesson?.mass ?? c.grams;
+    l.kit.dial.read(grams, !c.scaleBusy, flashAmt);
     lamp.visible = signPulse > 0.02;
     lamp.material.opacity = signPulse * 0.49;
     l.kit.rim.visible = signPulse > 0.02;
@@ -129,10 +104,9 @@ export function company(l: Lorry, c: Loading) {
     const look =
       c.briefing > 0 ||
       hop > 0 ||
-      (point >= 0 && point <= 4) ||
+      !!c.lesson ||
       c.shooting === 'barrier' ||
       c.unloading ||
-      c.swapping ||
       c.filling ||
       (c.shooting === 'spill' && c.film > 4.9) ||
       c.panic;
@@ -140,46 +114,35 @@ export function company(l: Lorry, c: Loading) {
     driver.rotation.y = turn + Math.sin(t * 2.29) * 0.062 + 0.21 * bounce + 0.28 * honk;
     const nope = t - c.rejectedClap;
     driver.rotation.y += 0.63 * Math.sin(21 * nope) * pulse(nope, 1.15);
-    driver.rotation.z =
-      0.022 * Math.cos(t * 2.86) +
-      0.18 * bounce +
-      (point === 4 ? 0.29 : -0.11) * pose -
-      0.43 * jolt -
-      0.2 * leap +
-      0.32 * cover;
+    driver.rotation.z = 0.022 * Math.cos(t * 2.86) + 0.18 * bounce - 0.43 * jolt + 0.32 * cover;
     driver.position.copy(l.seat);
-    driver.position.y += 0.095 * Math.sin(t * 3.65) + wobble * 2.1 + pose * 0.88 + jolt * 3 + 1.21 * honk;
+    driver.position.y += 0.095 * Math.sin(t * 3.65) + wobble * 2.1 + jolt * 3 + 1.21 * honk;
     if (hop) {
       const meet = world(l.tanks[chosen].tank, 'Inlet').add(v(chosen ? 21.61 : 15.81, -10.67, 3.85));
       driver.position.lerp(l.truck.worldToLocal(meet), hop);
       driver.position.y += 9.65 * Math.sin(hop * Math.PI);
       driver.rotation.z += 0.15 * Math.sin(hop * Math.PI) - 0.18 * catching;
     }
-    if (c.swapping) {
-      const dock = l.truck.worldToLocal(world(l.slot, 'Stop')).add(v(16.33, -7.36, 11.83));
-      driver.position.lerp(dock, leap);
-      driver.position.y += 10.23 * Math.sin(leap * Math.PI) + 1.3 * pulse(swap - 1, 0.68);
-    }
     refill();
     l.key.rotation.y = t * 2.72 + 2 * wobble + Math.PI * 2 * smooth((t - c.clockAt) / 0.67);
-    const reach = Math.max(catching, point === 6 ? 0 : pose, leap, c.shooting === 'spill' && c.film >= 5 ? 1 : 0);
+    const reach = Math.max(catching, c.shooting === 'spill' && c.film >= 5 ? 1 : 0);
     quill.visible = reach > 0.025;
     quill.position.z = turn < -1.58 ? -4.4 : 4.4;
-    quill.rotation.z = point >= 0 ? [-0.38, -0.97, -0.65, 0.44, 0.89, 0.25, 0][point] : catching ? 0.66 : 0.13;
-    quill.scale.set(Math.sqrt(reach) * (leap ? 1.31 : 1.56), 1, 1);
+    quill.rotation.z = catching ? 0.66 : 0.13;
+    quill.scale.set(Math.sqrt(reach) * 1.56, 1, 1);
     for (const wing of hide) {
       wing.visible = cover > 0.01;
       wing.scale.setScalar(cover);
     }
     hand.rotation.z = -t * 0.234 - 2 * Math.PI * smooth((t - c.clockAt) / 0.87);
     slow.rotation.z = hand.rotation.z / 12;
-    clock.rotation.z = 0.047 * Math.sin(t * 2.32) + 0.4 * pulse(t - c.clockAt, 1.05) + (point === 5 ? 0.23 * pose : 0);
+    clock.rotation.z = 0.047 * Math.sin(t * 2.32) + 0.4 * pulse(t - c.clockAt, 1.05);
     sign.rotation.z = signPulse * 0.096 * Math.sin(t * 12);
     sign.scale.setScalar(1 + 0.095 * signPulse);
     button.position.z = 3.493 - 0.36 * (c.held === 'tare' ? 1 : pulse(t - c.flashed, 0.25));
-    tare.visible = (!c.zero && c.wants) || t - c.flashed < 0.69;
+    tare.visible = (!c.zero && c.demo === undefined) || t - c.flashed < 0.69;
     tare.material.opacity = c.zero ? smooth(1 - (t - c.flashed) / 0.69) : 0.5 + 0.45 * Math.sin(t * 6);
-    l.weigh(c.scaleBusy ? '– – g' : c.grams + ' g');
+    l.weigh(c.scaleBusy ? '– – g' : grams + ' g');
     const bump = 1 + 0.037 * pulse(t - c.weightAt, 0.55);
     pan.scale.set(1, bump, 1);
 

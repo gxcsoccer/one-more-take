@@ -89,7 +89,7 @@ export function manifest(root: T.Object3D, stage: Stage, hang: Hang, l: Lorry, c
   const board = group(root);
   const log = logbook(board, hang, notes);
   const call = plate(board, v(-8.65, 32.54, 0), 27.32, 3.72, '#133d39', '#fff1cf');
-  const fault = plate(root, v(0, 32.54, 0), 28.46, 3.91, '#891f17', '#fff1cf');
+  const fault = plate(root, v(0, 32.54, 0), 33.58, 4.24, '#891f17', '#fff1cf');
   const signs = bays.map((bay, i) => {
     const fitting = [l.tanks[0].tank, l.tanks[1].tank, l.slot][i];
     const tile = hang(fitting, 'letter', 'Pin', pos(fitting, 'Letter'));
@@ -121,7 +121,7 @@ export function manifest(root: T.Object3D, stage: Stage, hang: Hang, l: Lorry, c
         badge.visible = !!to && !held;
         if (to) print(letter(to));
         const fault = c.booking.fault === key && !up;
-        const age = c.time - c.booking.returned;
+        const age = c.clock - c.booking.returned;
         const shake = fault ? Math.sin(age * 26) * (1 - smooth((age - 1.48) / 1.2)) : 0;
         paper.position.copy(rest);
         paper.rotation.z = fault ? -0.18 + shake * 0.08 : 0;
@@ -159,7 +159,7 @@ export function manifest(root: T.Object3D, stage: Stage, hang: Hang, l: Lorry, c
             : bay === 'slot'
               ? c.payload + ' g > ' + limit + ' g'
               : t('van.plan.jam');
-        fault.write(letter(bay) + '  ·  ' + result);
+        fault.write(t(labels[bad!].name) + '  ·  ' + result);
         fault.frame.position.x = Math.min(-2.4, Math.max(-24.39, world(signs[i]).x));
         fault.frame.rotation.z = 0.034 * Math.sin(c.time * 12);
       }

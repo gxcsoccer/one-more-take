@@ -45,3 +45,36 @@ body.van.shoot-live .shoot-pause {
   height: max(48px, 5.75vh);
   width: max(48px, 5.75vh);
 }
+
+.van-lesson .van-cues {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+body.van:not(.shoot-live) .van-lesson,
+body.van.shoot-paused .van-lesson {
+  visibility: hidden;
+}
+.van-lesson .van-exit {
+  position: absolute;
+  left: max(18px, 4vw);
+  top: max(64px, 13vh);
+  cursor: pointer;
+  pointer-events: auto;
+  width: max(54px, 7.7vh);
+  height: max(54px, 7.7vh);
+  line-height: 1;
+  padding: 0;
+  font-size: max(38px, 5.51vh);
+  border: 3px solid #ffdc97;
+  border-radius: 50%;
+  background: #103635;
+  color: #fff2c8;
+  box-shadow: 0 3px #603414;
+}
+.van-lesson .guide-hand {
+  width: max(55px, 10.6vh);
+  filter: drop-shadow(0 0.3vh 0.5vh #44220cdd);
+}

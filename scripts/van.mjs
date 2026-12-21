@@ -126,13 +126,26 @@ export async function van({ page, root, shot, omt }) {
     await delay(0.64);
   };
   await ready();
-  await delay(0.56);
-  assert.equal((await state()).grams, 760);
-  await shot('08-blue');
-  await meter(true);
-  await tap('dial');
-  await tap('grams');
-  assert.equal((await state()).grams, 760);
+
+  // Only the driver works until the needle has returned to zero.
+  const opening = await state();
+  assert.equal(opening.payload, 0);
+  if (!opening.zero) {
+    assert.equal(opening.grams, 760);
+    await shot('08-blue');
+  }
+  await wait(() => window.__omt.state.zero && window.__omt.state.showing === 0);
+  assert.equal((await state()).grams, 0);
+  await meter(false);
+  await shot('08-duck');
+  await wait(() => window.__omt.state.goal === 'turn' && !window.__omt.state.busy);
+  await shot('08-turn');
+  await tap('bag');
+  await tap('jug');
+  await tap('slate');
+  assert.equal((await state()).reading, false);
+  assert.equal((await state()).ml, 400);
+  assert.equal((await state()).cause, undefined);
   await page.locator('.shoot-pause').tap();
   await page.locator('.shoot-restart').tap();
   await page.locator('#restart-back').tap();
@@ -157,77 +170,103 @@ export async function van({ page, root, shot, omt }) {
   assert.equal((await state()).held, 0);
   assert.equal((await state()).grip, undefined);
   assert.equal((await state()).boot, undefined);
-  assert.equal((await state()).grams, 760);
+
+  assert.equal((await state()).grams, 0);
   await drag('red', 'slot');
   assert.equal((await state()).seated, false);
-  assert.equal((await state()).grams, 920);
-  await tap('red');
-  await delay(0.5);
-  assert.equal((await state()).grams, 920);
-  await tap('tare');
   assert.equal((await state()).grams, 0);
-  assert.equal((await state()).zero, false);
-  assert.equal((await state()).boot, 'red');
-  await drag('red', 'pan');
-  assert.equal((await state()).grams, -160);
-  await tap('tare');
-  assert.equal((await state()).zero, true);
-  assert.equal((await state()).grams, 0);
-  await tap('valve');
-  await delay(1.65);
-  assert.equal((await state()).grams, 20);
-  assert.equal((await state()).filled, 260);
-  assert.equal((await state()).ml, 140);
-  await shot('08-valve');
-  await tap('bag');
-  await delay(1.14);
-  assert.equal((await state()).grams, 0);
-  await wait(() => window.__omt.state.wants);
+  assert.equal((await state()).wrongShape, true);
+  await wait(() => !window.__omt.state.busy);
+  await shot('08-wrong-shape');
+  await wait(() => !window.__omt.state.wrongShape);
+  const a = await marks();
+  const r = Math.hypot(a.turn.x - a.red.x, a.turn.y - a.red.y);
+  await finger('Start', a.turn);
+  assert.equal((await state()).grip, 'turn');
+  for (let i = -4; i <= 4; i++) {
+    const theta = (i * Math.PI) / 16;
+    await finger('Move', { x: a.red.x - r * Math.cos(theta), y: a.red.y + r * Math.sin(theta) });
+  }
+  await end();
+  await delay(0.48);
+  assert.equal((await state()).goal, 'red');
+  await shot('08-upright');
   await drag('red', 'slot');
-  await wait(() => window.__omt.state.swapping);
-  await delay(1.46);
-  await shot('08-shiny');
-  await wait(() => !window.__omt.state.swapping);
-  assert.equal((await state()).boot, 'copper');
-  await fill(2, 0);
+  assert.equal((await state()).grams, 160);
+  await wait(() => window.__omt.state.showing === 160);
+  await shot('08-boot');
+  await wait(() => window.__omt.state.reading && window.__omt.state.eye === 1);
+  await shot('08-eye');
+  await finger('Start', { x: width * 0.46, y: height * 0.42 });
+  await finger('Move', { x: width * 0.46, y: height * 0.67 });
+  await end();
+  assert.equal((await state()).read, 250);
+  assert.equal((await state()).reading, false);
+  await shot('08-reading');
+  await wait(() => !window.__omt.state.busy);
+  await drag('jug', 'tall');
+  await wait(() => window.__omt.state.spill > 49.99);
+  assert.equal(Math.round((await state()).water), 200);
+  assert.equal((await state()).grams, 368);
   await shot('08-in-the-cap');
-  await tap('jug');
-  await delay(1.54);
+  await wait(() => window.__omt.state.returning);
+  await delay(1.45);
   assert.equal(Math.round((await state()).cylinder), 200);
-  await delay(1.72);
+  await delay(1.55);
   await shot('08-top-up');
-  assert.ok((await state()).cylinder > 200);
-  assert.ok((await state()).cylinder < 250);
-  await wait(() => !window.__omt.state.returning);
-  await fill(2, 1);
+  assert.ok((await state()).cylinder > 200 && (await state()).cylinder < 250);
+  await wait(() => !window.__omt.state.busy);
+  assert.equal((await state()).read, 250);
+  await drag('jug', 'low');
+  await wait(() => window.__omt.state.grams > 215 && window.__omt.state.grams < 410);
+  await shot('08-filling');
+  await wait(() => window.__omt.state.wet && !window.__omt.state.busy);
+  assert.equal((await state()).boot, 'red');
+  assert.equal((await state()).other, false);
+  assert.equal((await state()).grams, 420);
+  await tap('tare');
+  assert.equal((await state()).grams, 420);
+  assert.ok((await state()).refusing);
+  await wait(() => window.__omt.state.refusing && window.__omt.state.busy);
+  await delay(0.56);
+  await shot('08-refuse');
+  await wait(() => !window.__omt.state.refusing);
+  await delay(1.82);
+  await shot('08-shelf');
   await drag('bag', 'shelf');
-  assert.equal((await state()).grams, 510);
-  await tap('door');
-  await delay(0.62);
-  assert.equal((await state()).cause, 'latch');
-  await call('balloon', 1.5);
-  await squeeze(510);
-  await tap('press');
-  await delay(0.65);
-  await call('spill', 4.97);
-  assert.equal((await state()).water, 0);
-  await wait(() => !window.__omt.state.unloading);
-  assert.equal((await state()).grams, 510);
-  await tap('door');
-  await delay(0.63);
-  await call('over', 4.29);
-  assert.ok((await state()).shut);
-  await tap('door');
-  await delay(0.6);
-  await drag('red', 'slot');
   assert.equal((await state()).grams, 450);
-  await meter(false);
-  await tap('door');
-  await delay(0.66);
-  await call('bridge', 3.56);
+  await tap('bag');
+  await delay(0.82);
+  assert.equal((await state()).air, 'out');
+  assert.equal((await state()).goal, 'press');
+  await shot('08-press');
+  await squeeze(450);
+  await wait(() => window.__omt.state.ready);
+  assert.equal((await state()).shut, false);
+  await shot('08-action');
+  await tap('slate');
+  await wait(() => window.__omt.state.gate > 0.33 && !window.__omt.state.shut);
+  await shot('08-driver');
+  await wait(() => window.__omt.state.shooting === 'bridge' && window.__omt.state.film > 3.74);
+  await shot('08-bridge');
   await next(1);
   assert.equal((await state()).wave, 2);
   await shot('08-red');
+
+  // The second truck's valve transfers the entire 30 g charge into
+  // either vessel. Drawing the gas back leaves the empty van at 760 g.
+  for (const bay of ['low', 'tall']) {
+    await drag('bag', bay);
+    await delay(1.64);
+    assert.equal((await state()).grams, 790);
+    assert.equal((await state()).bagGrams, 30);
+    assert.equal((await state()).filled, bay === 'low' ? 200 : 300);
+    await shot('08-air-' + bay);
+    await tap('bag');
+    await delay(1.23);
+    assert.equal((await state()).grams, 760);
+    assert.equal((await state()).ml, 400);
+  }
   // At the limit with the empty van still on the scale. The keeper
   // must stop the van at the barrier before it reaches the bridge.
   await tap('jug');
@@ -241,7 +280,7 @@ export async function van({ page, root, shot, omt }) {
   assert.equal((await state()).level, 1);
   await swipe(0.58, 0.34);
   assert.equal((await state()).level, 0);
-  await page.touchscreen.tap(width * 0.045, height * 0.28);
+  await page.locator('.van-exit').tap();
   await wait(() => window.__omt.state.eye === 0);
   assert.equal((await state()).reading, false);
   await fill(3, 0);
@@ -251,8 +290,21 @@ export async function van({ page, root, shot, omt }) {
   await wait(() => !window.__omt.state.returning);
   await tap('red');
   await drag('red', 'slot');
+
+  await tap('tare');
+  assert.ok((await state()).refusing);
+  assert.equal((await state()).grams, 920);
+  await wait(() => !window.__omt.state.refusing);
+  await drag('red', 'pan');
+  assert.equal((await state()).grams, 760);
+  await drag('red', 'slot');
   await fill(2, 0);
   await drag('bag', 'shelf');
+
+  await tap('door');
+  await delay(0.62);
+  assert.equal((await state()).cause, 'latch');
+  await call('balloon', 1.5);
   await squeeze(1210);
   await tap('door');
   await delay(0.71);
@@ -271,6 +323,17 @@ export async function van({ page, root, shot, omt }) {
   assert.equal((await state()).panGrams, 220);
   await drag('copper', 'slot');
   assert.equal((await state()).grams, 510);
+
+  await call('spill', 4.97);
+  assert.equal((await state()).water, 0);
+  await wait(() => !window.__omt.state.unloading);
+  assert.equal((await state()).grams, 510);
+  await tap('door');
+  await delay(0.63);
+  await call('over', 4.29);
+  assert.ok((await state()).shut);
+  await tap('door');
+  await delay(0.64);
   await drag('red', 'slot');
   assert.equal((await state()).grams, 450);
   await shot('08-switch');
@@ -323,7 +386,10 @@ export async function van({ page, root, shot, omt }) {
     if (i === 0) {
       await choose(((await omt('o.answer')) + 1) % 4);
       await wait(() => window.__omt.interview?.state === 'retry');
+      assert.match(await page.locator('.observation').innerText(), /400 mL.+240 mL.+30 g/);
+      await shot('08-wrong-answer');
       await reload();
+      assert.match(await page.locator('.observation').innerText(), /400 mL.+240 mL.+30 g/);
       assert.equal(await page.locator('.opts button.wrong:disabled').count(), 1);
     }
     await choose(await omt('o.answer'));

@@ -20,6 +20,10 @@ const sole = box(-5.88, -6.36, 5.58, -2.19),
   shaft = box(-5.88, -2.19, 1.1, 6.2);
 const lower = box(-6.18, -6.99, 6.2, -1.78),
   upper = box(-6.42, -6.99, 1.98, 6.9);
+// Connect the same contact corners used by the fit test for the two
+// chalk outlines. Both are drawn about the heel pin, at the van scale.
+export const bootOutline = [sole[0], sole[1], sole[2], shaft[1], shaft[2], shaft[3]];
+export const slotOutline = [lower[0], lower[1], lower[2], { x: upper[1].x, y: lower[2].y }, upper[2], upper[3]];
 export function bootFits(turn: number) {
   const angle = (turn * Math.PI) / 2;
   const turnPiece = (q: Point) => rotate(q, angle);
@@ -43,8 +47,9 @@ export const tanks: Tanks = [new Vessel(6.25, 2.5, 12.8), new Vessel(15, 26 / 9,
 export const cherry: Tanks = [new Vessel(6.25, 3.75, 12.8), new Vessel(15, 20 / 9, 6)];
 // Both tanks on the last van have compression lids. Only the larger
 // one has enough space for all the rain.
-export const lidded: Tanks = [cherry[0], new Vessel(15, 8 / 3, 6)];
-export const alternate: Tanks = [new Vessel(6.25, 3, 12.8), new Vessel(15, 10 / 3, 6)];
+// Reverse the second van's capacities on every deal. The tickets still
+// change order, but repeating the last pour cannot pass the planning shot.
+export const lidded: Tanks = [new Vessel(6.25, 3, 12.8), new Vessel(15, 10 / 3, 6)];
 
 // The glass in the van has a calibrated 24 cm² cross section.
 export const cylinder = { radius: Math.sqrt(1 / Math.sin(Math.PI / 24)), height: 13.881, area: 24 };
@@ -188,9 +193,10 @@ export class Wind {
     this.press(0);
     const cells = Math.round(set[bay].capacity / unit);
     const width = bay ? cells / 8 : cells % 6 === 0 ? 6 : 5;
-    // The uncompressed remainder stays on the mat, off the van.
-    const sent = Math.min(this.bag, cells);
-    this.bag -= sent;
+    // The hose transfers the whole charge into the closed vessel. Cell
+    // count measures the space available, not how much air can enter it.
+    const sent = this.bag;
+    this.bag = 0;
     this.box = new AirTank(width, cells, sent);
   }
   drawBack() {
@@ -212,7 +218,7 @@ export class Wind {
 // the empty tanks and the fixtures belong to the tare. A carried good
 // is off the platform until it rests on the truck.
 export function weigh(zero: boolean, boot: Boot | undefined, rain: number, wind?: Wind, glass = 0) {
-  const cargo = [boot ? bootG[boot] : 0, massOfRain(rain), wind?.box ? wind.tankG : (wind?.grams ?? 0), glass];
+  const cargo = [boot ? bootG[boot] : 0, massOfRain(rain), wind?.grams ?? 0, glass];
   const gross = empty + cargo.reduce((g, n) => g + n, 0);
   return Math.round(gross - (zero ? empty : 0));
 }

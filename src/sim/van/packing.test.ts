@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pour, tiltFor } from '../measure';
-import {
-  alternate,
-  lidded,
-  cherry,
-  bootFits,
-  empty,
-  limit,
-  rainML,
-  Rain,
-  tanks,
-  cylinder,
-  weigh,
-  Wind,
-} from './packing';
+import { lidded, cherry, bootFits, empty, limit, rainML, Rain, tanks, cylinder, weigh, Wind } from './packing';
 
 describe('Prop van • what can change on the bench', () => {
   it('keeps the volume and mass of the blue rain distinct', () => {
@@ -26,6 +13,18 @@ describe('Prop van • what can change on the bench', () => {
   it('the same rigid heel clears the cutout once in a full turn', () => {
     expect([-1, 0, 1, 2, 3, 4].map(bootFits)).toEqual([false, true, false, false, false, true]);
   });
+  it('tiltFor meets the rim on the full, half-full and dry-floor branches', () => {
+    const { radius, height, area } = cylinder;
+    const capacity = height * area;
+    expect(tiltFor(0, cylinder)).toBe(Math.PI / 2);
+    expect(tiltFor(capacity, cylinder)).toBe(0);
+    expect(tiltFor(capacity / 2, cylinder)).toBeCloseTo(Math.atan(height / (2 * radius)), 10);
+    for (const amount of [0.2, 30, 110, capacity / 2 - 0.01, capacity / 2 + 0.01, 210, 250, 310]) {
+      const theta = tiltFor(amount, cylinder);
+      expect(pour(theta - 0.0001, amount, cylinder).poured).toBeCloseTo(0, 6);
+      expect(pour(theta + 0.0001, amount, cylinder).poured).toBeGreaterThan(0);
+    }
+  });
   it('the cylinder and both boxes agree with the calibrated measuring marks', () => {
     for (const ml of [250, 201, 200, 166.572, 111, 50, 3, 0.05]) {
       expect(pour(tiltFor(ml, cylinder), rainML, cylinder).remaining).toBeCloseTo(ml, 3);
@@ -35,7 +34,7 @@ describe('Prop van • what can change on the bench', () => {
     expect(pour(0, rainML, cylinder).depth(0)).toBeCloseTo(250 / 24);
   });
   it('keeps all the liquid and gas accounted for at either receiving tank', () => {
-    for (const pair of [tanks, cherry, alternate, lidded]) {
+    for (const pair of [tanks, cherry, lidded]) {
       for (const bay of [0, 1] as const) {
         const rain = new Rain(bay, pair);
         for (let i = 0; i < 300 && !rain.finished; i++) rain.tick();
@@ -45,8 +44,11 @@ describe('Prop van • what can change on the bench', () => {
         for (let i = 0; i < 125; i++) wind.settle();
         expect(wind.filled).toBeCloseTo(pair[bay].capacity);
         expect(wind.grams).toBeCloseTo(30, 5);
-        expect(wind.volume + wind.filled).toBe(400);
-        expect(wind.tankG).toBeCloseTo((30 * pair[bay].capacity) / 400, 5);
+        expect(wind.volume).toBe(0);
+        expect(wind.filled).toBeLessThan(400);
+        expect(wind.tankG).toBeCloseTo(30, 5);
+        expect(wind.content).toBe(0);
+        expect(weigh(true, undefined, 0, wind)).toBe(30);
         expect(wind.drawBack()).toBeCloseTo(160, 5);
         expect(wind.grams).toBeCloseTo(30, 5);
         wind.press(1);
@@ -91,7 +93,8 @@ describe('Prop van • what can change on the bench', () => {
       const wind = new Wind(),
         amount = wind.content;
       wind.letOut(bay);
-      expect(wind.volume).toBe(400 - tanks[bay].capacity);
+      expect(wind.volume).toBe(0);
+      expect(wind.tankG).toBeCloseTo(30);
       for (let i = 0; i < 94; i++) wind.settle();
       expect(wind.filled).toBe(tanks[bay].capacity);
       expect(wind.escape()).toBeCloseTo(amount, 6);

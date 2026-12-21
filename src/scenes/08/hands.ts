@@ -1,3 +1,4 @@
+import { scale } from './van';
 import type { Stage } from '../../kit/stage';
 import { project } from '../../kit/props/tabletop';
 import { guidance } from '../../kit/guidance';
@@ -7,6 +8,7 @@ import { bays, isBay, isTicket } from './tickets';
 import { v, world } from './props';
 import { type Lorry } from './van';
 import { dist, smooth, type Loading, type Role } from './load';
+import { chalk } from './chalk';
 
 export const rowValues = [150, 200, 250, 300];
 // All contact points come from the live, animated fittings. In particular
@@ -14,7 +16,12 @@ export const rowValues = [150, 200, 250, 300];
 export function contacts(stage: Stage, l: Lorry, slate: Point, slips?: ReturnType<typeof manifest>) {
   const pin = (p: ReturnType<typeof v>) => stage.toClient(p.x, p.y, p.z);
   const middle = (i: number) => pin(world(l.tanks[i].tank, 'Base').lerp(world(l.tanks[i].tank, 'Full'), 0.5));
+  const stop = world(l.slot, 'Stop'),
+    slot = pin(stop);
+  const heel = world(l.red);
   return {
+    turn: pin(heel.add(v(-6.36, 6.36))),
+    slotUnit: { x: pin(stop.clone().add(v(scale, 0))).x - slot.x, y: slot.y - pin(stop.clone().add(v(0, scale))).y },
     wind: slips ? pin(world(slips.wind)) : slate,
     rain: slips ? pin(world(slips.rain)) : slate,
     heel: slips ? pin(world(slips.heel)) : slate,
@@ -37,7 +44,7 @@ export function contacts(stage: Stage, l: Lorry, slate: Point, slips?: ReturnTyp
     tare: pin(world(l.pan, 'Tare')),
     grams: pin(world(l.pan, 'Reading')),
     door: pin(world(l.kit.pull).add(v(0, 0.6, 0))),
-    slot: pin(world(l.slot, 'Stop')),
+    slot,
     press: pin(world(l.tray, 'Press')),
     shelf: pin(world(l.shelf, 'Tray').add(v(0, 2.85))),
     tall: middle(0),
@@ -59,7 +66,9 @@ export const carried = (c: Loading) => {
 export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paused: () => boolean, next: () => void) {
   const layer = document.createElement('div');
   document.getElementById('hud')!.appendChild(layer);
+  layer.className = 'van-lesson';
   const guide = guidance(layer, () => false);
+  const cue = chalk(layer, c, guide);
   const abort = new AbortController(),
     options = { signal: abort.signal };
   guide.say('');
@@ -118,7 +127,11 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       near = test(at);
     if (c.reading) return 'mark';
     if (c.booking.notes) return 'notes';
-    if (near(a.slate, c.ready || c.arrived ? 5.59 : 4.42, c.ready || c.arrived ? 5.97 : 3.02)) return 'slate';
+    if (
+      (!c.lesson || c.ready || c.arrived) &&
+      near(a.slate, c.ready || c.arrived ? 5.59 : 4.42, c.ready || c.arrived ? 5.97 : 3.02)
+    )
+      return 'slate';
     if (c.planning) {
       if (near(a.notes, 5.1, 3.9)) return 'notes';
       const card = c.booking.order
@@ -128,6 +141,23 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       return bayAt(at) ?? 'table';
     }
     if (near(a.tare, 2.76, 3.38, 32)) return 'tare';
+    if (c.lesson) {
+      const goal = c.lesson.role;
+      if (
+        goal === 'turn' &&
+        (near(a.turn, 3.05, 3.05, 29) ||
+          (at.x <= a.red.x &&
+            Math.abs(a.red.y - at.y) < 0.82 * dist(a.red, a.turn) &&
+            Math.abs(dist(a.red, at) - dist(a.red, a.turn)) < 2.25 * unit()))
+      )
+        return 'turn';
+      if ((goal === 'turn' || goal === 'red') && near(a.red, 7.91, 7.91, 35)) return 'red';
+      if (goal === 'jug' && (near(a.jug, 5.41, 10.3) || near(a.handle, 3.2, 6.21))) return 'jug';
+      if (goal === 'bag' && (near(a.bag, 8.34, 7.3) || near(a.valve, 2.6))) return 'bag';
+      if (goal === 'press' && (near(a.press, 9.5, 3.32, 32) || near(a.bag, 8, 5.83) || near(a.latch, 3.66)))
+        return 'press';
+      return 'table';
+    }
     if (c.onPan && near(a[c.onPan], 6.81, 7.1)) return c.onPan;
     if (near(a.pan, 5.21, 3.26)) return 'pan';
     if (near(a.cab, 3.93, 2.05)) return 'cab';
@@ -201,9 +231,9 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       centre = bayAt(end);
     const a = get();
     if (isTicket(g.role)) g.hover = isBay(target) ? target : isBay(centre) ? centre : undefined;
-    else if (g.role === 'press' && p.y >= a.grams.y - 2.25 * unit()) g.hover = 'table';
+    else if (g.role === 'press' && !c.lesson && p.y >= a.grams.y - 2.25 * unit()) g.hover = 'table';
     else if (g.role === 'red' || g.role === 'copper') {
-      if (test(p)(a.pan, 6.39, 5.42) || test(p)(a.grams, 7, 3)) g.hover = 'pan';
+      if (!c.lesson && (test(p)(a.pan, 6.39, 5.42) || test(p)(a.grams, 7, 3))) g.hover = 'pan';
       else if (target === 'slot' || centre === 'slot') g.hover = 'slot';
       else if (p.y > get().grams.y - 2 * unit() && p.x < get().bag.x) g.hover = 'table';
     } else if (g.role === 'jug') {
@@ -219,7 +249,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
                 ? 'table'
                 : undefined;
     } else if (g.role === 'bag') {
-      g.hover = target ?? centre;
+      g.hover = c.lesson && (target === 'shelf' || centre === 'shelf') ? 'shelf' : (target ?? centre);
     }
   }
   function end(e: PointerEvent) {
@@ -258,7 +288,6 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       if (!cancel && action() !== before) c.guide?.progress();
       inlets = undefined;
       owner = undefined;
-      if (c.feedback) guide.ping(c.feedback.where);
     }
   }
   function reset() {
@@ -268,6 +297,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     forward = false;
     fingers.clear();
     guide.clear();
+    cue.clear(true);
   }
   board.addEventListener('pointerdown', down, options);
   board.addEventListener('pointermove', move, options);
@@ -282,7 +312,10 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
     guide.clear();
     const a = get(),
       u = unit();
+    cue.clear(paused());
     if (paused()) return;
+    cue.paint(a, u, !!c.grip);
+    if (c.lesson || c.refusing) return;
     if (c.moving) {
       const failed = c.run?.fault;
       const bay = failed && c.booking.slips[failed];
@@ -331,9 +364,8 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       else guide.point({ x: toe.x, y: toe.y - u * (1 + Math.cos((idle - 1.65) * 4.4)) }, toe, 0);
       return;
     }
-    if (!c.wants) return;
     const reject = c.feedback;
-    if (reject && c.time - reject.at < 3.4) {
+    if (reject && c.clock - reject.at < 3.4) {
       const q = reject.part;
       if (q !== 'table' && q !== 'mark') {
         const p = q === 'low' ? a.inlets[1] : q === 'tall' ? a.inlets[0] : a[q];
@@ -341,7 +373,6 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       }
       return;
     }
-    if (c.gesture >= 0) return;
     if (!c.zero && !c.loaded && idle < 2.8) {
       guide.mark(a.tare, 'pipe');
       return;
@@ -369,7 +400,7 @@ export function hands(stage: Stage, l: Lorry, c: Loading, get: () => Marks, paus
       layer.remove();
     },
     get count() {
-      return fingers.size;
+      return c.lesson && !c.grip && !forward ? 0 : fingers.size;
     },
   };
 }

@@ -49,7 +49,7 @@ const camera = (a: number) => {
   const read = smooth(c.eye),
     pour = c.pouring;
   const lift = pour && pour.target !== 1 ? smooth(pour.time / 0.68) * (1 - smooth((pour.time - 2.85) / 1.18)) : 0;
-  const wide = Math.max(62.4, (c.planning ? 83.2 : 91.8) / a) + c.preview * 14;
+  const wide = Math.max(62.4, (c.planning ? 83.2 : 91.8) / a);
   const eye = cup.clone().add(v(1.56, 11.872667, 49.627));
   const focal = eye.y;
   eye.y += (1 - c.level) * 14;
@@ -70,7 +70,7 @@ const camera = (a: number) => {
       movie * (road ? 5 : c.shooting === 'barrier' ? -71.87 : follow * 77.52) -
       (c.planning ? 0 : 1.3) * (1 - read) * (1 - movie),
     centreY: mix(
-      mix(7.433 + lift * 4.72 + c.preview * 7.23, road ? 10.4 : 25.2, movie),
+      mix(7.433 + lift * 4.72, road ? 10.4 : 25.2, movie),
       eye.y + ((focal - eye.y) * eye.z) / (eye.z - cup.z),
       read
     ),
@@ -153,7 +153,7 @@ async function start() {
     if (c.planning) {
       Object.assign(c.booking.slips, film.slips);
       c.booking.fault = film.fault;
-      if (film.fault) c.booking.returned = c.time;
+      if (film.fault) c.booking.returned = c.clock;
     }
     world = mount();
     if (begin) beginTake();
@@ -176,7 +176,7 @@ async function start() {
   press = closing(stage, { save: () => film, begin: again, enter, loader: () => c, van: () => world.l });
   fit(false);
   title = () =>
-    opening('van', book.checkpoint, status()?.done ?? 0, 4, (saved) => {
+    opening(film.done === 2 ? 'van.plan' : 'van', book.checkpoint, status()?.done ?? 0, 4, (saved) => {
       if (!saved && book.checkpoint) return again();
       book.write(film);
       beginTake();
@@ -222,7 +222,10 @@ async function start() {
       }
       const shake = (1 - smooth((c.time - c.rejectedClap) / 0.98)) * Math.sin((c.time - c.rejectedClap) * 24);
       slate.place(replay ? 35.87 : (c.planning ? -25.98 : -28.39) + shake, replay ? 43 : c.planning ? 44.29 : 53.15);
-      slate.update(dt, c.time, phase === 'live' && ((!c.shooting && !c.run && !c.reading) || replay), called);
+      const visible = c.lesson
+        ? called || (c.lesson.shutting > 0 && c.lesson.shutting < 0.52)
+        : (!c.shooting && !c.run && !c.reading) || replay;
+      slate.update(dt, c.time, phase === 'live' && visible, called);
       const point = slate.lay(called ? 0.16 : 1.48 - Math.abs(shake) * 0.53);
       marks = contacts(stage, l, point, slips);
       if (phase === 'live') controls.hints();
@@ -281,7 +284,13 @@ async function start() {
           pan: c.onPan,
           panGrams: c.panGrams,
           payload: c.payload,
-          gesture: c.gesture,
+          start: c.lesson?.start,
+          showing: c.lesson?.mass ?? c.grams,
+          refusing: c.refusing,
+          wrongShape: c.lesson?.mismatch,
+          closing: c.lesson?.shutting,
+          waiting: c.lesson?.waiting,
+          busy: c.moving,
           pumping: c.pumping,
           unloading: c.unloading,
           retake: c.retake?.cause,
@@ -301,14 +310,12 @@ async function start() {
           seated: c.seated,
           turns: c.turns,
           other: c.other,
-          swapping: c.swapping,
           read: c.read,
           eye: c.eye,
           level: c.level,
-          trial: c.trial,
           glass: c.glass,
           panic: c.panic,
-          story: c.story,
+          clock: c.clock,
           idle: c.idle,
           run: c.run?.cue,
           deal: c.deal,
@@ -333,7 +340,7 @@ async function start() {
           firstRead: c.firstRead,
           gate: c.gate,
           shut: c.shut,
-          wants: c.wants,
+          bagGrams: c.bagGrams,
           full: c.full,
           ready: c.ready,
           goal: c.goal,

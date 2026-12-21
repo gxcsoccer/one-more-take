@@ -12,7 +12,7 @@ export class AirBag {
   begin(role: Role) {
     const c = this.c;
     if ((role === 'bag' || role === 'valve') && c.flat) return;
-    if (role === 'bag' && !c.breeze && c.air === 'table') {
+    if (role === 'bag' && !c.breeze && c.air === 'table' && !c.lesson) {
       c.wind.press(0.75);
       this.rebound = c.wind.compression;
     }
@@ -31,7 +31,7 @@ export class AirBag {
       }
     }
     if ((g.role === 'press' && !c.locked) || g.pinched) {
-      const target = clamp(dy / Math.max(24, 0.068 * span));
+      const target = c.lesson && c.wind.compression === 1 ? 1 : clamp(dy / Math.max(24, 0.068 * span));
       c.wind.press(target);
       this.rebound = c.wind.compression;
       if (target >= 0.95 && g.role === 'press' && this.struck !== c.time) {
@@ -51,6 +51,11 @@ export class AirBag {
   release(g: Grip) {
     const c = this.c;
     const { role, hover, at } = g;
+    if (c.lesson && role === 'bag') {
+      if (g.displaced && hover === 'shelf') this.slideBag();
+      else c.reject('squeeze', at, 'shelf');
+      return;
+    }
     if (role === 'valve' || role === 'bag') {
       if (c.breeze) {
         this.drawBack();
@@ -80,7 +85,7 @@ export class AirBag {
       return;
     }
     if (role === 'press') {
-      if (hover === 'table' && g.displaced) {
+      if (hover === 'table' && g.displaced && !c.lesson) {
         c.air = 'table';
         c.locked = false;
         c.trayAt = c.time;
@@ -103,7 +108,7 @@ export class AirBag {
         c.firstPair ??= c.samples;
         c.sound('clap', 1.27);
       } else {
-        if (!g.displaced) {
+        if (!g.displaced && !c.lesson) {
           c.wind.press(0.53);
           this.rebound = c.wind.compression;
         }
