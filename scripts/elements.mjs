@@ -345,10 +345,13 @@ async function play({ page, base, load, record, wait, capture, tap, board, grip 
     await state(3);
     await level(4);
     await capture('m4a');
-    await tilt([512, 200], [614, 441], 970, 310, 'm4leak');
+    await tilt([512, 200], [643, 441], 970, 310, 'm4leak');
     await wait(370);
     await capture('m4bubbles');
-    await sw([583, 443], [481, 510], 880);
+    await sw([606, 406], [475, 155], 690);
+    await wait(374);
+    await capture('m4refill');
+    await sw([512, 137], [512, 441], 750);
     await wait(590);
     await capture('m4safe');
     await wait(650);

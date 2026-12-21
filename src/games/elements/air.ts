@@ -9,6 +9,26 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
   const b = layer(676, 820);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
+  function airGauge(c: Brush, p: Air, x: number, y: number) {
+    const [kept, target] = p.comparison;
+    const met = kept >= target;
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = '#0a2c41f2';
+    c.beginPath();
+    c.roundRect(-100, -41, 200, 87, 26);
+    c.fill();
+    draw(c, 'bubble', -66, -9, 1.46);
+    number(c, 0, -8, kept, 30, met ? '#e5ffff' : '#ffc67a', '%');
+    draw(c, met && p.docked ? 'star-full' : 'star-empty', 65, -9, 0.74);
+    c.fillStyle = '#3f5e6e';
+    c.fillRect(-74, 19, 148, 9);
+    c.fillStyle = met ? '#6bebef' : '#f8ac69';
+    c.fillRect(-74, 19, (148 * kept) / 100, 9);
+    c.fillStyle = '#fff4be';
+    c.fillRect(-76 + (148 * target) / 100, 14, 4, 19);
+    c.restore();
+  }
   function diving(c: Brush, p: Air) {
     const { x, y } = p.centre;
     const { landing, outside } = p.level;
@@ -66,31 +86,68 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     c.rotate(a);
     draw(c, 'bell-back');
     c.drawImage(b.canvas, -lip.ax, -lip.ay, lip.w, lip.h);
-    draw(c, 'boat-strings', 0, -357);
-    if (!p.wet) glow(c, 0, -167, 132, '255,195,86', 0.35);
-    draw(c, 'paper-boat', 0, -178, 1, 1, p.wet ? 0.58 : 1);
+    c.restore();
+    const q = p.boat;
+    // Split the string artwork at the centre. Only the cord stretches,
+    // never the hanging boat, as the two attachment heights separate.
+    const strings = art.images['boat-strings'];
+    const sx = strings.naturalWidth / 190,
+      sy = strings.naturalHeight / 196;
+    for (const [i, { x, hook, foot }] of p.cords.entries()) {
+      const dx = i ? -53 : -42;
+      c.drawImage(strings, i * 95 * sx, 0, 95 * sx, 18 * sy, x + dx, hook - 10, 95, 18);
+      c.drawImage(
+        strings,
+        i * 95 * sx,
+        18 * sy,
+        95 * sx,
+        178 * sy,
+        x + dx,
+        hook + 8,
+        95,
+        Math.max(1, foot - hook - 8)
+      );
+    }
+    if (!p.wet) glow(c, q.x, q.y + 11, 132, '255,195,86', 0.35);
+    draw(c, 'paper-boat', q.x, q.y, 1, 1, p.wet ? 0.58 : 1);
     if (p.wet) {
       c.save();
-      c.rotate(-a);
       c.beginPath();
-      c.rect(-480, line, 960, 590);
+      c.rect(0, p.line, 1024, 600);
       c.clip();
-      c.rotate(a);
-      draw(c, 'paper-boat', 0, -178, 1, 1, 0.3);
+      draw(c, 'paper-boat', q.x, q.y, 1, 1, 0.3);
       c.restore();
     }
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
     draw(c, 'bell-front');
-    // The trapped air is the resource to keep. Emptying the bell on a
-    // prior dive has no bearing on the next dry landing.
-    const [kept, target] = p.comparison;
-    draw(c, 'bubble', -52, -261, 1.28);
-    number(c, 7, -260, kept, 21, kept >= target ? '#faffd7' : '#ffcd80', '%');
     if (!p.wet && !p.docked) {
       glow(c, 0, -376, 42, '255,225,143', p.grip ? 0.38 : 0.24);
       arc(c, 0, -376, 18, '#fff5abde', 2.4);
       arc(c, 0, -376, 4.5, '#fff5ab', 5);
     }
     c.restore();
+    const corner = p.corner;
+    if (corner) {
+      c.save();
+      c.translate(corner.x, corner.y);
+      const k = reduced.matches ? 0.5 : 0.5 + 0.5 * Math.sin(6 * p.age);
+      glow(c, 0, 0, 70, '255,96,40', 0.6 + 0.32 * k);
+      arc(c, 0, 0, 22 + 5 * k, '#ffe5b2', 4);
+      const sign = Math.sign(p.tilt);
+      c.lineCap = 'round';
+      c.lineWidth = 6;
+      c.strokeStyle = '#ff8649';
+      c.beginPath();
+      for (let i = -1; i <= 1; i++) {
+        c.moveTo(sign * 33, i * 17);
+        c.lineTo(sign * (50 - 5 * Math.abs(i)), i * 26);
+      }
+      c.stroke();
+      c.restore();
+    }
+    airGauge(c, p, 156, 159);
     if (!p.docked && !p.wet) {
       // Trace the direct route to the seat, also after a tilted try.
       const [from, to] = p.guide();
@@ -154,6 +211,22 @@ export function divingBell(art: Art, glass: ReturnType<typeof pourGlass>) {
     const surface = p.waterline;
     c.save();
     const { nozzle, tap } = p;
+    if (!p.won) {
+      const { x, y } = p.redive;
+      c.save();
+      c.translate(x, y);
+      c.fillStyle = p.grip?.part === 'redive' ? '#135364' : '#123547dc';
+      c.beginPath();
+      c.arc(0, 0, 83, 0, Math.PI * 2);
+      c.fill();
+      arc(c, 0, 0, 82, '#c9ece7', 3);
+      draw(c, 'bell-back', 0, 54, 0.31);
+      draw(c, 'paper-boat', 0, 2, 0.32);
+      draw(c, 'bell-front', 0, 54, 0.31);
+      draw(c, 'replay', 63, 46, 0.95);
+      c.restore();
+      airGauge(c, p, x, y - 146);
+    }
     c.lineCap = 'round';
     c.lineJoin = 'round';
     c.beginPath();
