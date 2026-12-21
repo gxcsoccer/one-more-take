@@ -1,7 +1,7 @@
 import { arc, dot, glow, tau, type Brush } from '../../kit/sprites';
 import { distance, type Point } from '../../sim/beam';
 import { clamp, ease } from '../../sim/light/optics';
-import { angle, gateRange, shutterRange, Sight, type Tool } from '../../sim/light/sight';
+import { angle, gateRange, shutterRange, Sight, type Tool, type Rect } from '../../sim/light/sight';
 import { dt } from '../../sim/light/run';
 import { path, stroke, type Art } from './art';
 import { lamp } from './projector';
@@ -58,7 +58,7 @@ export class SightControl extends Guide<Sight> {
   }
   down(at: Point) {
     const p = this.game;
-    if (p.result || p.next || this.drag) return false;
+    if (p.locked || p.asking || this.drag) return false;
     this.touch();
     const tool = p.stage.tools.find((t) => this.hit(t, at));
     if (!tool) {
@@ -72,7 +72,7 @@ export class SightControl extends Guide<Sight> {
   move(at: Point) {
     const d = this.drag,
       p = this.game;
-    if (!d || p.next || p.result) return;
+    if (!d || p.asking || p.locked) return;
     const displacement =
       d.tool === 'lamp'
         ? distance(d.start, at)
@@ -134,38 +134,45 @@ export class SightControl extends Guide<Sight> {
         dot(c, '#fff3b558', x, y, 0.36 + 0.24 * (i % 5));
       }
     c.restore();
-    flower(c, p);
+
     const { gate: g, eye } = r;
     art.draw(c, 'doorway', g.x + near(p.handle('gate'), 220), g.y, g.scale);
+    function partition(a: Rect, dx = 0) {
+      art.draw(c, 'partition', a.x + a.w / 2 + dx, a.y + a.h + (2 * a.h) / 296, a.w / 52, a.h / 296);
+    }
+    if (r.baffle) partition(r.baffle);
     if (r.shield) {
       const a = r.shield;
       const handle = p.handle('shield');
-      // The rail runs between the true limits of the shutter centre.
-      const top = shutterRange[0] + a.h / 2,
-        bottom = shutterRange[1] + a.h / 2;
-      const track = path(
-        [
-          { x: handle.x, y: top },
-          { x: handle.x, y: bottom },
-        ],
-        false
-      );
-      c.setLineDash([5, 6]);
-      stroke(c, track, '#0f223477', 5);
-      stroke(c, track, '#c4d4bc', 1.7);
-      c.setLineDash([]);
-      for (const y of [top, bottom]) {
-        const cap = path(
+      if (r.opening) partition({ x: a.x, y: 55, w: a.w, h: Math.max(0, a.y - r.opening - 55) });
+      if (p.stage.tools.includes('shield')) {
+        // The rail runs between the true limits of the shutter centre.
+        const top = shutterRange(r)[0] + a.h / 2,
+          bottom = shutterRange(r)[1] + a.h / 2;
+        const track = path(
           [
-            { x: handle.x - 15, y },
-            { x: handle.x + 15, y },
+            { x: handle.x, y: top },
+            { x: handle.x, y: bottom },
           ],
           false
         );
-        stroke(c, cap, '#0d2339', 11);
-        stroke(c, cap, '#dfb36b', 4);
+        c.setLineDash([5, 6]);
+        stroke(c, track, '#0f223477', 5);
+        stroke(c, track, '#c4d4bc', 1.7);
+        c.setLineDash([]);
+        for (const y of [top, bottom]) {
+          const cap = path(
+            [
+              { x: handle.x - 15, y },
+              { x: handle.x + 15, y },
+            ],
+            false
+          );
+          stroke(c, cap, '#0d2339', 11);
+          stroke(c, cap, '#dfb36b', 4);
+        }
       }
-      art.draw(c, 'partition', a.x + a.w / 2 + near(handle, 80), a.y + a.h + (2 * a.h) / 296, a.w / 52, a.h / 296);
+      partition(a, near(handle, 80));
     }
     // Dots move from the source to a diffuse reflector and from there to
     // the eye. Never animate a path from the eye out into the room.
@@ -187,7 +194,18 @@ export class SightControl extends Guide<Sight> {
         const pos = blend(a, b, d / span);
         dot(c, '#fffeee', pos.x, pos.y, 2.7);
       }
-      const pos = blend(a, b, 0.54);
+      const pos = [0.5, 0.38, 0.62, 0.29, 0.71]
+        .map((k) => blend(a, b, k))
+        .find(
+          (q) =>
+            distance(eye, q) > 77 &&
+            p.targets.every((t) => distance(t, q) > 62) &&
+            (!r.flower || distance(q, r.flower) > 56)
+        );
+      if (!pos || span < 68) {
+        c.restore();
+        return;
+      }
       c.save();
       c.translate(pos.x, pos.y);
       c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
@@ -202,58 +220,58 @@ export class SightControl extends Guide<Sight> {
       c.restore();
       c.restore();
     };
+    const stops: (() => void)[] = [];
     const blocked = (a: Point, hit: Point, color: string) => {
       const { x, y } = hit;
       ray(a, hit, color);
-      const back = reduced.matches ? 0 : Math.sin(Math.PI * ((p.age * 1.55) % 1));
-      const rebound = blend(hit, a, back * Math.min(1, 34 / Math.max(distance(a, hit), 1)));
-      glow(c, x, y, 41, '255,177,74', 0.53);
-      dot(c, color, rebound.x, rebound.y, 5);
-      dot(c, '#122b41', x, y, 13);
-      arc(c, x, y, 14, color, 3);
-      stroke(
-        c,
-        path(
-          [
-            { x: x - 8, y: y - 8 },
-            { x: x + 8, y: y + 8 },
-          ],
-          false
-        ),
-        color,
-        3.5
-      );
-    };
-    // While asking about one object, leave its route to the eye for
-    // the player to work out. A guess or the first drag reveals it.
-    const unknown = p.asking ? p.stage.targets.findIndex((q) => q.kind === p.stage.ask) : -1;
-    const blue = '#9be5f0',
-      yellow = '#ffe478';
-    {
-      if (!s.lampStop) ray(l, eye, blue);
-      else if (p.started) blocked(l, s.lampStop, blue);
-      p.stage.targets.forEach((q, i) => {
-        const v = s.paths[i];
-        if (i === unknown) {
-          if (v.lit && !v.self) ray(l, q, yellow);
-          return;
-        }
-        if (v.seen) {
-          c.save();
-          c.globalAlpha = ease(p.fade[i]);
-          if (!v.self) ray(l, q, yellow);
-          ray(q, eye, blue);
-          c.restore();
-        } else if (v.incoming) blocked(l, v.incoming, yellow);
-        else if (v.lit && v.reflected) {
-          if (!v.self) ray(l, q, yellow);
-          blocked(q, v.reflected, blue);
-        }
+      stops.push(() => {
+        const back = reduced.matches ? 0 : Math.sin(Math.PI * ((p.age * 1.55) % 1));
+        const rebound = blend(hit, a, back * Math.min(1, 34 / Math.max(distance(a, hit), 1)));
+        glow(c, x, y, 41, '255,177,74', 0.53);
+        dot(c, color, rebound.x, rebound.y, 5);
+        dot(c, '#122b41', x, y, 13);
+        arc(c, x, y, 14, color, 3);
+        stroke(
+          c,
+          path(
+            [
+              { x: x - 8, y: y - 8 },
+              { x: x + 8, y: y + 8 },
+            ],
+            false
+          ),
+          color,
+          3.5
+        );
       });
+    };
+    // During the prediction the outgoing path of just this subject is unknown.
+    const unknown = p.picked === undefined ? p.targets.findIndex((q) => q.kind === p.stage.ask) : -1;
+    const warm = '#ffde79',
+      lilac = '#dec6ff';
+    const colors = p.targets.map((q) => (q.kind === 'bulb' ? warm : q.kind === 'sphere' ? '#8df6cb' : '#8ddbff'));
+    if (!s.lampStop) ray(l, eye, warm);
+    else if (p.started) blocked(l, s.lampStop, warm);
+    p.targets.forEach((q, i) => {
+      const v = s.paths[i];
+      if (v.lit && !v.self) ray(l, q, warm);
+      if (i === unknown) return;
+      if (v.seen) {
+        c.save();
+        c.globalAlpha *= ease(p.fade[i]);
+        ray(q, eye, colors[i]);
+        c.restore();
+      } else if (v.incoming) blocked(l, v.incoming, warm);
+      else if (v.lit && v.reflected) blocked(q, v.reflected, colors[i]);
+    });
+    if (r.flower && !s.safe) {
+      if (s.flowerSeen) ray(r.flower, eye, lilac);
+      else if (s.flowerStop) blocked(r.flower, s.flowerStop, lilac);
     }
-    p.stage.targets.forEach((q, i) => {
+    flower(c, p);
+    p.targets.forEach((q, i) => {
       const v = s.paths[i],
-        a = q.kind === 'sphere' ? 0.76 : 0.62;
+        a = q.kind === 'sphere' ? 0.71 : q.kind === 'vessel' ? 0.52 : 0.62;
       const offset = q.kind === 'sphere' ? 0 : q.kind === 'bulb' ? 99 : 65;
       c.save();
       c.translate(near(q, 58), 0);
@@ -274,6 +292,7 @@ export class SightControl extends Guide<Sight> {
         art.draw(c, q.kind, 0, offset * a, a);
         c.restore();
       }
+      if (v.lit && !v.self) arc(c, q.x, q.y, q.kind === 'sphere' ? 44 : 41, colors[i], 1.9);
       if (i === unknown) {
         c.save();
         c.translate(q.x - 41, q.y - 36);
@@ -287,6 +306,7 @@ export class SightControl extends Guide<Sight> {
       }
       c.restore();
     });
+    for (const mark of stops) mark();
     c.save();
     c.translate(l.x + near(l, 129), l.y);
     c.rotate(angle(r));
@@ -300,13 +320,17 @@ export class SightControl extends Guide<Sight> {
       dot(c, '#091932', x, y, 58);
       art.draw(c, s.all && unknown < 0 ? 'eye-sees' : 'eye', x, y, 0.89);
       const dots = [!s.lampStop, ...s.paths.map((v) => v.seen)];
+      const tints = [warm, ...colors];
+      if (r.flower) {
+        dots.push(s.flowerSeen);
+        tints.push(lilac);
+      }
       dots.forEach((seen, i) => {
-        const source = i === 0 || s.paths[i - 1].self;
         if (i === unknown + 1 && unknown >= 0) {
           arc(c, x + 15 * (i - (dots.length - 1) / 2), y + 35, 5, '#fff1bd', 2);
           return;
         }
-        dot(c, seen ? (source ? '#ffda79' : '#9be5f0') : '#52687b', x + 15 * (i - (dots.length - 1) / 2), y + 35, 4.5);
+        dot(c, seen ? tints[i] : '#52687b', x + 15 * (i - (dots.length - 1) / 2), y + 35, 4.5);
       });
       c.save();
       c.setLineDash([7, 6]);
@@ -315,6 +339,12 @@ export class SightControl extends Guide<Sight> {
       if (p.matched) arc(c, x, y, 58, '#ffe387', 5, clamp(p.held));
       c.restore();
     }
+    const useful =
+      p.stage.tools.length === 1
+        ? p.stage.tools[0]
+        : !s.paths[0].seen || (!s.paths[1].seen && !s.paths[1].incoming)
+          ? 'lamp'
+          : 'shield';
     if (!p.result)
       for (const tool of p.stage.tools) {
         const a = this.grip(tool);
@@ -335,6 +365,7 @@ export class SightControl extends Guide<Sight> {
           for (const x of gateRange) dot(c, '#ffde96', x, a.y, 4);
         }
         c.save();
+        if (p.picked === undefined) c.globalAlpha *= 0.44;
         c.translate(a.x, a.y);
         if (tool === 'shield') c.rotate(Math.PI / 2);
         dot(c, '#081e35ef', 0, 0, tool === 'lamp' ? 30 : 24);
@@ -344,13 +375,17 @@ export class SightControl extends Guide<Sight> {
           c.rotate(tool === 'lamp' ? Math.PI / 2 : Math.PI);
         }
         c.restore();
-        if (this.warning || p.idle >= 8 || p.stageTime < 1.4) {
+        if (!p.locked && !p.asking && (this.warning || (this.demo && tool === useful))) {
           const u = (p.age / 1.45) % 1;
           art.draw(c, 'pulse', a.x, a.y, 0.7 + 0.8 * ease(u), 0.7 + 0.8 * ease(u), 1 - u);
         }
-        if (this.demo && !p.room.flower) {
-          const k = p.stageTime;
-          art.draw(c, 'hand', a.x + 8 * Math.sin(k * 4), a.y, 1, 1, 0.8 * ease(k / 0.35) * ease((2.75 - k) / 0.4));
+        if (this.demo && tool === useful) {
+          const t = ((p.idle - 6) % 4) / 1.9;
+          const delta = Math.sin(Math.PI * clamp(t)) ** 2;
+          const h = p.handle(tool);
+          const dx = tool === 'shield' ? 0 : tool === 'gate' ? clamp(594 - h.x, -62, 62) : clamp(446 - h.x, -57, 57);
+          const dy = tool === 'gate' ? 0 : tool === 'shield' ? clamp(580 - h.y, -65, 65) : clamp(505 - h.y, -55, 55);
+          art.draw(c, 'hand', a.x + delta * dx, a.y + delta * dy, 1, 1, 0.85 * ease(t / 0.2) * ease((1 - t) / 0.25));
         }
       }
     if (this.warning) {

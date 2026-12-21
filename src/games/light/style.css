@@ -2,3 +2,18 @@ body.light {
   background: #101a2b;
   color: #fff6d8;
 }
+
+@media (min-width: 520px) and (max-height: 379px) {
+  .world.light nav {
+    display: grid;
+    grid-template-columns: repeat(2, 44px);
+    top: auto;
+    bottom: 4px;
+    left: 7px;
+    transform: none;
+    border-radius: 22px;
+  }
+  .world.light nav button {
+    width: 44px;
+  }
+}

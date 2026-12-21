@@ -10,8 +10,8 @@ const parts = ['tub', 'gauge', 'towel', 'ticket', 'probe', 'stand', 'kettle', 'b
 export type Stock = (key: typeof parts[number]) => THREE.Group;
 export async function bathroom(stage: Stage): Promise<Stock> {
   const world = group(stage.scene);
-  const get = await stockroom(stage, ['blackout-stage', ...parts.map(k => 'bath-' + k)]);
-  const wings = get('blackout-stage');
+  const get = await stockroom(stage, ['soundstage', ...parts.map(k => 'bath-' + k)]);
+  const wings = get('soundstage');
   world.add(wings);
   wings.position.x = 2;
   if (!wings.children.length) {

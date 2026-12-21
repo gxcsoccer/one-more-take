@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { levels } from '../../games/light/levels';
 import { cast, expose, match, project } from './optics';
 import { Trial, dt, value } from './trial';
-import { halfBand, travel } from './rail';
+import { radius } from './rail';
 
 describe('the receiving screen', () => {
   it('maps every corner onto a straight ray before clipping the shadow at the table', () => {
@@ -22,7 +22,9 @@ describe('the receiving screen', () => {
     const f = structuredClone(levels[0].stages[0].start);
     const a = project(f)[0];
     f.lamp.z += 11;
-    expect(project(f)[0].shadow[0].x - a.shadow[0].x).toBeCloseTo(11 * (1 - f.screen / f.pieces[0].d));
+    expect(project(f)[0].shadow[0].x - a.shadow[0].x).toBeCloseTo(
+      11 * (1 - (f.screen - f.lamp.d) / (f.pieces[0].d - f.lamp.d))
+    );
     expect(match(expose([]), expose([]))).toBe(0);
     f.pieces[0].d = f.screen;
     expect(() => project(f)).toThrow(RangeError);
@@ -30,6 +32,7 @@ describe('the receiving screen', () => {
   it('requires an uninterrupted second, even if a drag leaves and re-enters between ticks', () => {
     const p = new Trial(levels[0]),
       k = p.position(0, p.stage.goal);
+    p.predict(0);
     p.begin();
     p.move(k);
     for (let j = 0; j < 59; j++) p.tick();
@@ -39,7 +42,7 @@ describe('the receiving screen', () => {
     p.move(k);
     expect(p.held).toBe(0);
     for (let j = 0; j < 60; j++) p.tick();
-    expect(p.next).toBeGreaterThan(p.age);
+    expect(p.next).toBeCloseTo(0.45);
   });
 });
 
@@ -51,8 +54,8 @@ describe('Rails and rulers', () => {
     p.move(p.position(0, first.goal));
     expect(p.frame.pieces).toEqual(first.start.pieces);
     expect(p.height).toBe(2 * before);
-    expect(first.goal).toEqual(rise.start);
-    const q = new Trial({ id: 2, stages: [rise] });
+    expect(new Trial({ ...levels[1], stages: [rise] }).height).toBe(2 * before);
+    const q = new Trial({ ...levels[1], stages: [rise] });
     const initial = q.height;
     q.move(q.position(0, rise.goal));
     expect(q.frame.lamp.h).toBeGreaterThan(rise.start.lamp.h);
@@ -61,7 +64,7 @@ describe('Rails and rulers', () => {
   });
   it('resolves even the final tiny motion instead of jumping the lamp to the answer', () => {
     for (const stage of levels[1].stages) {
-      const p = new Trial({ id: 2, stages: [stage] });
+      const p = new Trial({ ...levels[1], stages: [stage] });
       const to = p.position(0, stage.goal);
       let last = -Infinity;
       for (const t of [0, to - 0.105, to - 0.099, to - 0.04, to, to + 0.04, to + 0.099, to + 0.105, 1]) {
@@ -69,7 +72,7 @@ describe('Rails and rulers', () => {
         const k = value(p.frame, stage.axis);
         expect(k).toBeGreaterThan(last);
         expect(p.position()).toBeCloseTo(t, 8);
-        expect(p.matched).toBe(Math.abs(t - to) < 0.1);
+        expect(p.matched).toBe(Math.abs(t - to) * p.travel <= 12);
         if (t !== to) expect(k).not.toEqual(value(stage.goal, stage.axis));
         last = k;
       }
@@ -100,21 +103,34 @@ describe('Rails and rulers', () => {
             expect(v).toBeGreaterThan(0.15);
             expect(v).toBeLessThan(0.85);
           }
-          for (const step of [-1, 1]) {
-            p.move(t + step * halfBand, i);
-            expect(p.matched, level.id + ' boundary on ' + stage.axis).toBe(true);
-            p.move(t + step * (halfBand + 0.001), i);
-            expect(p.matched).toBe(false);
-            p.move(t, i);
-          }
-          for (const unit of [320 / 1024, 261 / 844, 324 / 844, 702 / 844, 1, 1.5]) {
-            const length = travel * unit,
-              band = 2 * halfBand * length;
-            expect(band).toBeGreaterThanOrEqual(24);
-            expect(band).toBeLessThanOrEqual(length / 4);
+          for (const unit of [258 / 844, 320 / 1024, 261 / 844, 324 / 844, 702 / 844, 1, 1.5]) {
+            p.unit = unit;
+            const halfBand = radius(unit) / p.travel;
+            expect(2 * halfBand * p.travel * unit).toBeCloseTo(24);
+            expect(2 * halfBand).toBeLessThanOrEqual(0.25);
+            for (const step of [-1, 1]) {
+              p.move(t + step * halfBand, i);
+              expect(p.matched, level.id + ' boundary on ' + stage.axis).toBe(true);
+              p.move(t + step * (halfBand + 0.001), i);
+              expect(p.matched).toBe(false);
+              p.move(t, i);
+            }
           }
         });
       }
+  });
+  it('rejects a straight shove from the start even with a short landscape phone', () => {
+    for (const l of levels.slice(0, 5))
+      for (const stage of l.stages)
+        for (const i of stage.second ? [0, 1] : [0])
+          for (const k of [0, 1]) {
+            const p = new Trial({ ...l, stages: [stage] });
+            p.unit = 258 / 844;
+            if (stage.axis === 'turn') p.select(p.prediction.key);
+            p.move(k, i);
+            expect(p.matched).toBe(false);
+            if (stage.axis === 'lamp' || stage.axis === 'rise') expect(p.height).toBeLessThan(400);
+          }
   });
   it('moving the card away shortens and sharpens the shadow, moving the screen away enlarges it', () => {
     const p = new Trial(levels[2]),
@@ -134,9 +150,9 @@ describe('Rails and rulers', () => {
     expect(levels[2].stages).toHaveLength(3);
     levels[2].stages.forEach((stage, n) => {
       for (const i of [0, 1]) {
-        const p = new Trial({ id: 3, stages: [stage] });
-        const delta = p.position(1, stage.goal) - p.position(0, stage.goal);
-        p.move(p.position(1 - i) + (i ? delta : -delta), i);
+        const p = new Trial({ ...levels[2], stages: [stage] });
+        const t = p.destination(i);
+        p.move(t, i);
         expect(p.matched).toBe(n < 2);
         p.move(0, i);
         expect(p.matched).toBe(false);

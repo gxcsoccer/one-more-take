@@ -14,18 +14,15 @@ export function shake(w: Warning | undefined, t: number) {
 
 export class Guide<T extends Run<unknown>> {
   warning?: Warning;
-  private touched = -1;
   constructor(
     readonly game: T,
-    readonly cue: Cue,
-    private readonly intro = true
+    readonly cue: Cue
   ) {}
   get demo() {
     const p = this.game;
-    return this.intro && !reduced.matches && p.index !== this.touched && !p.started && p.stageTime < 2.75;
+    return !reduced.matches && !p.asking && !p.locked && !p.matched && p.idle >= 6;
   }
   touch() {
-    this.touched = this.game.index;
     this.game.idle = 0;
     this.warning = undefined;
   }

@@ -1,6 +1,6 @@
-import { bounded, distance, inBeam, type Point } from '../beam';
+import { bounded, distance, inBeam, type Point, type Bounds } from '../beam';
 import { clamp } from './optics';
-import { Run, dt, type Plan, type Prediction, type Symbol } from './run';
+import { Run, dt, tween, type Plan, type Prediction } from './run';
 
 export interface Rect extends Point {
   w: number;
@@ -11,6 +11,9 @@ export interface Room {
   lamp: Point;
   eye: Point;
   gate: Point & { scale: number };
+  baffle?: Rect;
+  spread: readonly [number, number];
+  opening?: number;
   shield?: Rect;
   flower?: Point;
 }
@@ -26,16 +29,15 @@ export interface Route {
 export interface SightLevel extends Plan<Route> {
   sight: true;
 }
-export const isEmitter = (q: Subject) => q.kind === 'bulb';
-export const angle = (r: Room) => ((r.flower ? -30 : -46) * Math.PI) / 180;
-export const half = (r: Room) => (r.flower ? (57 * Math.PI) / 180 : (36 * Math.PI) / 180);
+const isEmitter = (q: Subject) => q.kind === 'bulb';
+export const angle = (r: Room) => ((r.spread[0] + r.spread[1]) * Math.PI) / 360;
+const half = (r: Room) => ((r.spread[1] - r.spread[0]) * Math.PI) / 360;
 export const flowerRadius = 36;
 const reach = 1420;
 const polar = (a: Point, theta: number, length = 1) => ({
   x: a.x + Math.cos(theta) * length,
   y: a.y + Math.sin(theta) * length,
 });
-const point = (p: Point) => ({ ...p, z: 0 });
 const door = [
   [-207, -291, 140, 291],
   [67, -291, 140, 291],
@@ -45,7 +47,12 @@ const door = [
 export function walls(r: Room) {
   const { x, y, scale: k } = r.gate;
   const out = door.map(([u, v, w, h]) => ({ x: x + u * k, y: y + v * k, w: w * k, h: h * k }));
-  if (r.shield) out.push(r.shield);
+  if (r.baffle) out.push(r.baffle);
+  if (r.shield) {
+    const s = r.shield;
+    out.push(s);
+    if (r.opening) out.push({ x: s.x, y: 55, w: s.w, h: Math.max(0, s.y - r.opening - 55) });
+  }
   return out;
 }
 
@@ -78,8 +85,7 @@ export function stop(a: Point, b: Point, blocks: Rect[], pad = 0) {
 export function lineOfSight(r: Room, q: Subject, blocks = walls(r), pad = 0) {
   const l = r.lamp;
   const self = isEmitter(q);
-  const inCone =
-    self || inBeam(point(l), point(polar(l, angle(r))), point(q), half(r) - Math.atan2(pad, distance(l, q)));
+  const inCone = self || inBeam(l, polar(l, angle(r)), q, half(r) - Math.atan2(pad, distance(l, q)));
   const incoming = self || !inCone ? undefined : stop(l, q, blocks, pad);
   const reflected = stop(q, r.eye, blocks, pad);
   const lit = inCone && !incoming;
@@ -140,22 +146,31 @@ export function inspect(r: Room, targets: Subject[]) {
   // The visible face of the floor lamp is itself luminous. Its line is
   // independent of which of the subjects are required for this stage.
   const lampStop = stop(r.lamp, r.eye, blocks);
-  return { beam, paths, safe, all, clear, lampStop };
+  const flowerStop = r.flower ? stop(r.flower, r.eye, blocks) : undefined;
+  const flowerSeen = !!r.flower && !safe && !flowerStop;
+  const byLamp = r.flower && safe ? !touches(r.flower, flowerRadius, lightPolygon({ ...r, shield: undefined })) : false;
+  return { beam, paths, safe, all, clear, lampStop, flowerStop, flowerSeen, byLamp };
 }
 
 // The board and pointer limits use the same end stops.
-export const gateRange = [415, 815] as const;
-export const shutterRange = [211, 611] as const;
+export const gateRange = [345, 745] as const;
+export const shutterRange = (r: Room) => (r.opening ? ([298, 620] as const) : ([211, 611] as const));
 
+export function lampBounds(r: Room): Bounds {
+  return { left: 120, right: 585, bottom: r.flower ? 365 : 235, top: 625 };
+}
 export class Sight extends Run<Route> {
   room: Room;
+  private previous?: Room;
+  targets: Subject[];
   state: ReturnType<typeof inspect>;
   fade: number[];
   openness: number;
   constructor(level: SightLevel) {
     super(level);
+    this.targets = this.stage.targets;
     this.room = structuredClone(this.stage.start);
-    this.state = inspect(this.room, this.stage.targets);
+    this.state = inspect(this.room, this.targets);
     this.fade = this.state.paths.map((q) => Number(q.seen));
     this.openness = Number(this.state.safe);
   }
@@ -175,46 +190,71 @@ export class Sight extends Run<Route> {
   }
   move(tool: Tool, p: Point) {
     if (!this.stage.tools.includes(tool)) return;
-    if (tool === 'lamp')
-      this.room.lamp = bounded(p, {
-        left: 120,
-        right: this.room.flower ? 539 : 588,
-        bottom: this.room.flower ? 412 : 245 + 145 * clamp((p.x - 300) / 115),
-        top: 617,
-      });
+    if (tool === 'lamp') this.room.lamp = bounded(p, lampBounds(this.room));
     else if (tool === 'gate') this.room.gate.x = clamp(p.x, ...gateRange);
     else if (tool === 'shield' && this.room.shield)
-      this.room.shield.y = clamp(p.y - this.room.shield.h / 2, ...shutterRange);
-    this.state = inspect(this.room, this.stage.targets);
+      this.room.shield.y = clamp(p.y - this.room.shield.h / 2, ...shutterRange(this.room));
+    this.state = inspect(this.room, this.targets);
     this.state.paths.forEach((v, i) => {
       if (!v.seen) this.fade[i] = 0;
     });
     this.check();
   }
   protected changeStage() {
+    this.previous = this.room;
+    this.targets = structuredClone(this.stage.targets);
     this.room = structuredClone(this.stage.start);
-    this.state = inspect(this.room, this.stage.targets);
+    this.state = inspect(this.room, this.targets);
     this.fade = this.state.paths.map((q) => Number(q.seen));
     this.openness = Number(this.state.safe);
+  }
+  protected arrange(t: number) {
+    const a = this.previous!,
+      b = this.stage.start,
+      f = this.room;
+    const blend = (o: Point, u: Point, v: Point) => {
+      o.x = tween(u.x, v.x, t);
+      o.y = tween(u.y, v.y, t);
+    };
+    blend(f.lamp, a.lamp, b.lamp);
+    blend(f.eye, a.eye, b.eye);
+    blend(f.gate, a.gate, b.gate);
+    f.gate.scale = tween(a.gate.scale, b.gate.scale, t);
+    if (f.flower && a.flower && b.flower) blend(f.flower, a.flower, b.flower);
+    if (f.shield && a.shield && b.shield) {
+      blend(f.shield, a.shield, b.shield);
+      f.shield.h = tween(a.shield.h, b.shield.h, t);
+    }
+    for (const v of this.stage.targets) {
+      const last = this.level.stages[this.index - 1].targets.find((q) => q.kind === v.kind);
+      if (last) blend(this.targets.find((q) => q.kind === v.kind)!, last, v);
+    }
+    this.state = inspect(f, this.targets);
+    if (t === 1) this.previous = undefined;
   }
   get prediction(): Prediction {
     const cause = this.stage.ask;
     const target = this.stage.targets.find((q) => q.kind === cause)!;
     return { cause, choices: ['hidden', 'seen'], key: Number(lineOfSight(this.stage.start, target).seen) };
   }
-  get comparison(): Symbol[] {
-    return this.room.flower ? ['closed', 'open'] : ['blocked', 'seen'];
-  }
-  protected observe() {
-    const { paths, safe, all } = this.state;
+  protected samples() {
+    const { paths, safe, all, byLamp } = this.state;
     if (this.room.flower) {
-      // Try lighting both objects with the flower exposed, then shade
-      // the flower while at least one reflected path is still broken.
-      this.notice(all && !safe && this.openness === 0, !all && safe && this.openness === 1);
-    } else {
-      const vase = paths[this.stage.targets.findIndex((q) => q.kind === 'vessel')];
-      this.notice(vase.lit && !vase.seen, vase.seen);
+      const visible = all && safe && this.openness === 1;
+      return [visible && !byLamp, visible && byLamp];
     }
+    const vase = paths[this.stage.targets.findIndex((q) => q.kind === 'vessel')];
+    return [vase.lit && !vase.seen, vase.seen];
+  }
+  example(i: number) {
+    const level = this.level as SightLevel;
+    const p = new Sight({ ...level, stages: [level.stages[1] ?? this.stage] });
+    if (p.room.flower) {
+      p.move('lamp', i ? { x: 478, y: 472 } : { x: 425, y: 538 });
+      p.openness = 1;
+    } else p.move('gate', { x: i ? 593 : 535, y: 98 });
+    p.fade = p.state.paths.map((q) => Number(q.seen));
+    return p;
   }
   protected step() {
     this.openness = clamp(this.openness + dt * (this.state.safe ? 1 / 2 : -1 / 0.38));

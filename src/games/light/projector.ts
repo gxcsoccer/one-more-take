@@ -5,6 +5,7 @@ import { clamp, ease, width, height, type Cast, type Frame, type Piece, type Sou
 import type { Trial } from '../../sim/light/trial';
 import { distance, type Point } from '../../sim/beam';
 import { at, gradient, path, stroke, type Art } from './art';
+import { theatre } from './pair';
 import { reduced, shake } from './feedback';
 
 const mote = Array.from({ length: 310 }, (_, i) => ({
@@ -191,23 +192,13 @@ function screen(c: Brush, art: Art, p: Trial) {
     stroke(c, path([at(f.screen, -158, j * 28), at(f.screen, 158, j * 28)], false), '#71583b21', 0.67);
   const shown = clamp(p.held);
   const ink = gradient(c, at(f.screen, 0, 302), w, '#203346', '#14263c', '#0e1c31');
-  const actual = p.shadows.map((s) => face(f, s));
-  const both = p.stage.axis === 'pair';
-  // The disc and arch are fully opaque. Paint the union in one pass so
-  // neither its colour nor the match highlight doubles at the overlap.
-  const union = (paths: Path2D[]) => {
-    const out = new Path2D();
-    for (const item of paths) out.addPath(item);
-    return out;
-  };
-  const targets = p.target.map((t) => face(f, t));
-  const masks = both ? [union(actual)] : actual;
-  const goals = both ? [union(targets)] : targets;
+  const masks = p.shadows.map((s) => face(f, s));
+  const goals = p.target.map((t) => face(f, t));
   masks.forEach((solid, i) => {
     const s = p.shadows[i],
       clear = p.material && s.opacity <= densities[2] + 0.005;
     c.save();
-    c.globalAlpha = both ? 1 : s.opacity;
+    c.globalAlpha = s.opacity;
     c.shadowBlur = s.blur * Math.abs(c.getTransform().a) * 2;
     c.shadowColor = '#16263a38';
     c.fillStyle = ink;
@@ -218,6 +209,7 @@ function screen(c: Brush, art: Art, p: Trial) {
       stroke(c, solid, '#273747', 11);
     }
     c.restore();
+    if (p.picked === undefined) return;
     c.save();
     c.clip(goals[i]);
     c.fillStyle = '#ffea8110';
@@ -230,33 +222,27 @@ function screen(c: Brush, art: Art, p: Trial) {
     c.fill(goals[i]);
     c.restore();
   });
-  p.target.forEach((target, i) => {
-    const poly = shadowPoints(f, target),
-      outline = path(poly);
-    c.save();
-    if (both) {
-      // Hide each outline wherever it would cross the other silhouette.
-      const outside = new Path2D();
-      outside.rect(x - 200, y - 490, 400, 600);
-      outside.addPath(targets[1 - i]);
-      c.clip(outside, 'evenodd');
-    }
-    c.lineJoin = 'round';
-    c.setLineDash([9, 9]);
-    stroke(c, outline, '#75472fba', 5.7);
-    stroke(c, outline, '#fffed7', 3.4);
-    c.setLineDash([]);
-    nearEdge(c, p, target, p.shadows[i]);
-    if (shown > 0) {
-      const length = poly.reduce((n, q, i) => n + distance(q, poly[(i + 1) % poly.length]), 0);
-      c.globalAlpha = ease(p.lit);
-      c.setLineDash([length * shown, length + 4]);
-      c.lineCap = 'round';
-      stroke(c, outline, '#3a503d', 8);
-      stroke(c, outline, '#ffe47a', 5);
-    }
-    c.restore();
-  });
+  if (p.picked !== undefined)
+    p.target.forEach((target, i) => {
+      const poly = shadowPoints(f, target),
+        outline = path(poly);
+      c.save();
+      c.lineJoin = 'round';
+      c.setLineDash([9, 9]);
+      stroke(c, outline, '#75472fba', 5.7);
+      stroke(c, outline, '#fffed7', 3.4);
+      c.setLineDash([]);
+      nearEdge(c, p, target, p.shadows[i]);
+      if (shown > 0) {
+        const length = poly.reduce((n, q, i) => n + distance(q, poly[(i + 1) % poly.length]), 0);
+        c.globalAlpha = ease(p.lit);
+        c.setLineDash([length * shown, length + 4]);
+        c.lineCap = 'round';
+        stroke(c, outline, '#3a503d', 8);
+        stroke(c, outline, '#ffe47a', 5);
+      }
+      c.restore();
+    });
   c.restore();
 }
 
@@ -303,9 +289,20 @@ function preview(c: Brush, art: Art, p: Trial) {
   }
   c.restore();
   art.draw(c, 'join', 802, 568, 0.57);
+  if (p.started)
+    p.target.forEach((_, i) => {
+      const good = p.materialFits(i),
+        x = 802 + (i ? 36 : -36);
+      dot(c, good ? '#286c5e' : '#994729', x, 670, 15);
+      c.save();
+      c.translate(x, 670);
+      stroke(c, new Path2D(good ? 'M-7 0L-2 5L7 -6' : 'M-6 -6L6 6M6 -6L-6 6'), '#fff2c1', 3);
+      c.restore();
+    });
 }
 
 export function projector(c: Brush, art: Art, p: Trial, control: Control) {
+  if (p.stage.axis === 'pair') return theatre(c, art, p);
   const f = p.frame,
     l = source(f.lamp),
     grip = control.grip;
@@ -324,10 +321,9 @@ export function projector(c: Brush, art: Art, p: Trial, control: Control) {
     art.draw(c, 'rail', 0, 0, s);
     c.restore();
   };
-  if (axis === 'slide') art.draw(c, 'rail', 169, 595, 0.86, 0.91);
+  if (axis === 'slide') art.draw(c, 'rail', at(f.lamp.d, 6).x - 40 * scale, at(f.lamp.d, 6).y, 0.99, 1);
   else if (axis === 'lamp') rail(...p.stage.range, 0, -40 * scale);
   else if (axis === 'distance') rail(...p.stage.range);
-  else if (axis === 'pair') f.pieces.forEach((q, i) => rail(...(i ? p.stage.second! : p.stage.range), q.z));
   cone(c, f, p.shadows, p.age);
   const wobble = shake(control.warning, p.age);
   c.save();
@@ -341,7 +337,7 @@ export function projector(c: Brush, art: Art, p: Trial, control: Control) {
     c.restore();
   }
   if (p.measuring) measure(c, art, p);
-  if (p.material && !p.result) preview(c, art, p);
+  if (p.material && !p.result && p.picked !== undefined) preview(c, art, p);
   trace(c, p, control);
   if (grip && !reduced.matches && axis === 'distance') {
     const q = control.drag?.index ? at(f.screen, 0, 16) : at(f.pieces[0].d, 0, 8);
@@ -379,7 +375,8 @@ function measure(c: Brush, art: Art, p: Trial) {
     [p.height, -1],
     [p.wanted, 1],
   ]) {
-    const a = at(wall, side * 92, n),
+    if (side === 1 && p.picked === undefined) continue;
+    const a = at(wall, side * 92, Math.min(n, 367)),
       b = at(wall, side * 23, n);
     const x = a.x + side * 7,
       y = a.y;

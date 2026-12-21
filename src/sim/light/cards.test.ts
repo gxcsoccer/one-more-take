@@ -6,7 +6,7 @@ import { cast, expose, match, project } from './optics';
 
 describe('the shape of the shadow', () => {
   it('includes the edge of a real card as a disc turns to 90 degrees', () => {
-    const f = levels[3].stages[1].goal;
+    const f = levels[3].stages[0].goal;
     const flat = cast(f, { ...f.pieces[0], yaw: 0 }),
       edge = cast(f, { ...f.pieces[0], yaw: Math.PI / 2 });
     const width = (p: typeof edge) => Math.max(...p.shadow.map((q) => q.x)) - Math.min(...p.shadow.map((q) => q.x));
@@ -31,12 +31,19 @@ describe('the shape of the shadow', () => {
     }
   });
   it('judges the union of two overlapping shadows and needs both', () => {
-    for (const stage of levels[4].stages) {
+    for (const [i, stage] of levels[4].stages.entries()) {
       const casts = project(stage.goal),
         goal = expose(casts);
       const left = expose(casts.slice(0, 1)),
         right = expose(casts.slice(1));
-      expect(match(left, right)).toBeGreaterThan(0.02);
+      if (i === 1) expect(match(left, right)).toBe(0);
+      else expect(match(left, right)).toBeGreaterThan(0.02);
+      const p = new Trial({ ...levels[4], stages: [stage] });
+      for (const j of [0, 1]) {
+        p.move(p.destination(j), j);
+        expect(p.frame.pieces[j].d).toBe(stage.start.pieces[j].d);
+        expect(p.matched).toBe(j === 1);
+      }
       expect(match(left, goal)).toBeLessThan(0.89);
       expect(match(right, goal)).toBeLessThan(0.89);
     }
@@ -47,6 +54,8 @@ describe('the shape of the shadow', () => {
     a.opacity = 0.46;
     expect(Math.max(...expose([a, a])) / 255).toBeCloseTo(1 - 0.54 ** 2, 2);
     const p = new Trial(levels[5]);
+    p.predict(0);
+    p.begin();
     p.cycle(0);
     for (let i = 0; i < 4; i++) p.tick();
     const x = p.frame.pieces[0].opacity;
@@ -59,7 +68,7 @@ describe('the shape of the shadow', () => {
   });
   it('requires an actual turn on every stage and keeps all three cards within the screen', () => {
     for (const stage of levels[3].stages) {
-      const p = new Trial({ id: 4, stages: [stage] });
+      const p = new Trial({ ...levels[3], stages: [stage] });
       for (let i = 0; i < 3; i++) {
         p.select(i);
         expect(p.matched).toBe(false);
@@ -89,28 +98,57 @@ describe('the shape of the shadow', () => {
       expect(densities[2]).toBeLessThanOrEqual(0.15);
     }
   });
-  it('waits for a real sample of all three materials on either single object', () => {
-    const p = new Trial(levels[5]);
-    p.begin();
-    p.cycle(0);
-    p.tick();
-    expect(p.observed).toEqual([false, false, false]);
-    for (let n = 0; n < 10; n++) p.tick();
-    expect(p.observed).toEqual([true, false, false]);
-    p.cycle(1);
-    for (let n = 0; n < 10; n++) p.tick();
-    expect(p.observed).toEqual([true, false, false]);
-    for (let n = 0; n < 2; n++) {
-      p.cycle(0);
-      for (let i = 0; i < 10; i++) p.tick();
+  it('counts the visible pane after a prediction tap but requires a half second on each material on one pane', () => {
+    for (const j of [0, 1]) {
+      const p = new Trial(levels[5]);
+      const see = (n: number) => {
+        for (let i = 0; i < n; i++) p.tick(true);
+      };
+      see(90);
+      expect(p.observed.some(Boolean)).toBe(false);
+      p.predict(0);
+      see(29);
+      expect(p.observed.some(Boolean)).toBe(false);
+      see(1);
+      expect(p.observed).toEqual([false, false, true]);
+      p.begin();
+      p.cycle(j);
+      see(29);
+      expect(p.compared).toBe(false);
+      see(16);
+      expect(p.compared).toBe(false);
+      p.cycle(j);
+      see(44);
+      expect(p.compared).toBe(true);
     }
-    expect(p.compared).toBe(true);
-    const q = new Trial(levels[5]);
-    q.begin();
-    for (let k = 0; k < 3; k++) {
-      q.cycle(1);
-      for (let i = 0; i < 10; i++) q.tick();
+  });
+  it('asks about a pane missing from the current pair and gives every stage a different goal', () => {
+    const targets = new Set();
+    for (const stage of levels[5].stages) {
+      expect(stage.start.pieces.every((q) => !q.sprite.endsWith(stage.ask))).toBe(true);
+      targets.add(stage.goal.pieces.map((q) => q.sprite).join());
     }
-    expect(q.compared).toBe(true);
+    expect(targets.size).toBe(3);
+  });
+  it('never counts a starting pose or the first few pixels, but accepts every card on edge', () => {
+    for (const l of [levels[1], levels[4]]) {
+      const p = new Trial(l);
+      p.predict(0);
+      p.begin();
+      p.move(p.position() + 3 / p.travel);
+      for (let i = 0; i < 80; i++) p.tick(true);
+      expect(p.observed.some(Boolean)).toBe(false);
+    }
+    selection.forEach((_, j) => {
+      const p = new Trial(levels[3]);
+      p.predict(0);
+      p.begin();
+      p.select(j);
+      p.move(1);
+      for (let i = 0; i < 29; i++) p.tick(true);
+      expect(p.observed[1]).toBe(false);
+      p.tick(true);
+      expect(p.observed[1]).toBe(true);
+    });
   });
 });

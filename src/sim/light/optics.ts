@@ -1,6 +1,4 @@
-import { overlap } from '../light';
 import { hull } from './cards';
-import { silhouette } from '../projection';
 import type { Point } from '../beam';
 
 export const width = 318,
@@ -89,9 +87,11 @@ export function cast({ lamp, screen }: Frame, piece: Piece): Cast {
     ];
     return { ...common, shadow: front, facets };
   }
-  const outlineXY = shape.map((p) => [p.x - lamp.z, p.y - lamp.h]);
-  const { faces, magnification } = silhouette({ outlineXY, depthCm: 0 }, { toProp: a, toScreen: b, incidence: 0 }, 0);
-  const shadow = faces[0].map((q) => ({ x: lamp.z + q.x, y: lamp.h + q.y }));
+  const magnification = (a + b) / a;
+  const shadow = shape.map((q) => ({
+    x: lamp.z + (q.x - lamp.z) * magnification,
+    y: lamp.h + (q.y - lamp.h) * magnification,
+  }));
   return { shape, shadow, opacity: piece.opacity, blur: Math.min(5, 1.6 * (magnification - 1)) };
 }
 export function shadowHeight(c: Cast) {
@@ -136,7 +136,15 @@ export function expose(shapes: Cast[], out = mask()) {
   return out;
 }
 export function match(a: Uint8Array, b: Uint8Array, materials = false) {
-  if (!materials) return overlap(a, b);
+  if (!materials) {
+    let both = 0,
+      either = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] && b[i]) both++;
+      if (a[i] || b[i]) either++;
+    }
+    return either ? both / either : 0;
+  }
   let shared = 0,
     total = 0;
   for (let i = 0; i < a.length; i++) {

@@ -1,60 +1,84 @@
 import type { Route, SightLevel, Subject } from '../../sim/light/sight';
-
-const targets: Subject[] = [
-  { kind: 'bulb', x: 934, y: 230 },
-  { kind: 'vessel', x: 610, y: 287 },
-  { kind: 'sphere', x: 888, y: 451 },
-];
-
+const vase = (x: number, y: number): Subject => ({ x, y, kind: 'vessel' });
+const ball = (x: number, y: number): Subject => ({ x, y, kind: 'sphere' });
 const seeing: Route[] = [
   {
-    targets: targets.slice(0, 2),
+    targets: [{ kind: 'bulb', x: 937, y: 208 }, vase(598, 270), ball(937, 429)],
     ask: 'vessel',
     tools: ['lamp'],
     start: {
+      gate: { x: 598, y: 353, scale: 0.94 },
+      eye: { x: 761, y: 609 },
       lamp: { x: 265, y: 254 },
-      eye: { x: 713, y: 475 },
-      gate: { x: 610, y: 364, scale: 0.9 },
+      baffle: { x: 664, y: 509, w: 23, h: 161 },
+      spread: [-75, -7],
     },
   },
   {
-    targets,
+    targets: [vase(570, 260), ball(887, 442)],
     ask: 'sphere',
     tools: ['gate'],
     start: {
-      lamp: { x: 550, y: 598 },
-      eye: { x: 780, y: 590 },
-      gate: { x: 700, y: 339, scale: 0.92 },
+      gate: { x: 525, y: 382, scale: 1.26 },
+      eye: { x: 772, y: 565 },
+      lamp: { x: 552, y: 595 },
+      spread: [-89, -10],
+    },
+  },
+  {
+    targets: [ball(518, 261), vase(886, 375)],
+    ask: 'sphere',
+    tools: ['lamp'],
+    start: {
+      gate: { x: 518, y: 338, scale: 0.9 },
+      eye: { x: 694, y: 529 },
+      lamp: { x: 163, y: 523 },
+      baffle: { x: 604, y: 462, w: 24, h: 194 },
+      spread: [-72, -6],
     },
   },
 ];
-
-function night(ask: Route['ask'], tools: Route['tools'], x: number, y: number, top: number, h: number): Route {
+// Looking through two distinct openings bounds the working area of the
+// lamp without an invisible exclusion zone along any edge of the room.
+function night(both: boolean): Route {
   return {
-    ask,
-    tools,
-    targets: [
-      { kind: 'vessel', x: 568, y: 285 },
-      { kind: 'sphere', x: 893, y: 257 },
-    ],
+    targets: [vase(568, 285), ball(898, 401)],
+    ask: both ? 'sphere' : 'vessel',
+    tools: both ? ['lamp', 'shield'] : ['lamp'],
     start: {
-      lamp: { x, y },
-      eye: { x: 623, y: 601 },
-      gate: { x: 568, y: 350, scale: 0.8 },
-      shield: { x: 733, y: top, w: 26, h },
-      flower: { x: 889, y: 564 },
+      gate: { x: 583, y: 350, scale: 0.92 },
+      eye: { x: 817, y: 597 },
+      lamp: both ? { x: 173, y: 540 } : { x: 494, y: 431 },
+      baffle: { x: 809, y: 434, w: 18, h: 36 },
+      spread: [-78, -5],
+      shield: { x: 681, y: both ? 355 : 480, w: 24, h: 130 },
+      opening: both ? 110 : undefined,
+      flower: { x: 922, y: 499 },
     },
   };
 }
 export const sightLevels: SightLevel[] = [
-  { id: 7, sight: true, stages: seeing },
+  { id: 7, sight: true, comparisons: ['blocked', 'seen'], stages: seeing },
   {
     id: 8,
     sight: true,
+    comparisons: ['by-shield', 'by-lamp'],
     stages: [
-      night('sphere', ['shield'], 470, 576, 341, 212),
-      night('vessel', ['lamp'], 514, 414, 493, 108),
-      night('sphere', ['lamp', 'shield'], 155, 455, 343, 143),
+      {
+        tools: ['shield'],
+        ask: 'sphere',
+        targets: [vase(568, 285), ball(893, 257)],
+        start: {
+          lamp: { x: 470, y: 576 },
+          eye: { x: 623, y: 601 },
+          gate: { x: 568, y: 350, scale: 0.8 },
+          shield: { x: 733, y: 341, w: 26, h: 212 },
+          flower: { x: 889, y: 564 },
+          spread: [-87, 27],
+        },
+      },
+      night(false),
+      night(true),
     ],
   },
 ];

@@ -32,8 +32,8 @@ export const questions: Question[] = [
       },
     ],
     nudge: {
-      zh: '把房间里其他的灯都关掉，想一想还会有什么亮着。',
-      en: 'Picture the room with all the other lights off. What would still shine?',
+      zh: '哪个东西自己发光？',
+      en: 'Which one makes its own light?',
     },
     why: {
       zh: '光源自己发光。月亮、镜子和白纸只是反射别处来的光。',

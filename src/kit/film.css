@@ -1,26 +1,26 @@
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail).shoot-live #hud::before {
+body:is(.bath, .stunt, .ice, .mail).shoot-live #hud::before {
   content: ""; position: absolute; inset: 0 0 auto; height: 7.2vh;
   background: linear-gradient(#081a20, #0a2229eb); border-bottom: 1px solid #936438;
 }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail).shoot-live #caption { top: 3.6vh; transform: translate(-50%, -50%); font-weight: 700; font-size: clamp(14px, 2.35 * var(--u), 3.65vh); }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail).shoot-live .shoot-count, body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail).shoot-live .shoot-pips { top: 3.6vh; transform: translateY(-50%); }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail).shoot-live .shoot-pause { top: 3.6vh; transform: translateY(-50%); }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) #modal:has(#go) {
+body:is(.bath, .stunt, .ice, .mail).shoot-live #caption { top: 3.6vh; transform: translate(-50%, -50%); font-weight: 700; font-size: clamp(14px, 2.35 * var(--u), 3.65vh); }
+body:is(.bath, .stunt, .ice, .mail).shoot-live .shoot-count, body:is(.bath, .stunt, .ice, .mail).shoot-live .shoot-pips { top: 3.6vh; transform: translateY(-50%); }
+body:is(.bath, .stunt, .ice, .mail).shoot-live .shoot-pause { top: 3.6vh; transform: translateY(-50%); }
+body:is(.bath, .stunt, .ice, .mail) #modal:has(#go) {
   backdrop-filter: none; -webkit-backdrop-filter: none; align-items: end;
   padding-bottom: 4vh; background: linear-gradient(#04111985, transparent 22%, transparent 53%, #031016aa);
 }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) #modal:has(#go) .sheet {
+body:is(.bath, .stunt, .ice, .mail) #modal:has(#go) .sheet {
   background: #0b2026f7; border: 1px solid #b38c58; color: #ffe4b0;
   width: min(830px, 92vw); display: grid; grid-template-columns: 1fr minmax(22%, auto);
   align-items: center; column-gap: 1.4em; padding: 2.4vh 3vw 2.9vh; text-align: left;
 }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .sheet:has(#go) h1 { font-size: min(3.3vw, 4.7vh); }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .sheet:has(#go) p { grid-column: 1; font-size: min(2vw, 2.73vh); line-height: 1.32; margin: 0; }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .sheet:has(#go) p.controls { color: #b2ceca; font-size: min(1.55vw, 2.14vh); margin-top: .46em; }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .sheet:has(#go) .big { grid-column: 2; grid-row: 1 / span 3; height: auto; min-height: 7vh; padding: .48em .9em; font-size: min(2.26vw, 3.25vh); }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .sheet:has(#restart) #go { grid-row: 1; }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .sheet:has(#restart) #restart { grid-row: 2 / span 2; }
+body:is(.bath, .stunt, .ice, .mail) .sheet:has(#go) h1 { font-size: min(3.3vw, 4.7vh); }
+body:is(.bath, .stunt, .ice, .mail) .sheet:has(#go) p { grid-column: 1; font-size: min(2vw, 2.73vh); line-height: 1.32; margin: 0; }
+body:is(.bath, .stunt, .ice, .mail) .sheet:has(#go) p.controls { color: #b2ceca; font-size: min(1.55vw, 2.14vh); margin-top: .46em; }
+body:is(.bath, .stunt, .ice, .mail) .sheet:has(#go) .big { grid-column: 2; grid-row: 1 / span 3; height: auto; min-height: 7vh; padding: .48em .9em; font-size: min(2.26vw, 3.25vh); }
+body:is(.bath, .stunt, .ice, .mail) .sheet:has(#restart) #go { grid-row: 1; }
+body:is(.bath, .stunt, .ice, .mail) .sheet:has(#restart) #restart { grid-row: 2 / span 2; }
 @media (max-height: 540px) {
-  body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail).shoot-live .shoot-count { right: 12vw; }
+  body:is(.bath, .stunt, .ice, .mail).shoot-live .shoot-count { right: 12vw; }
 }
-body:is(.blackout, .wardrobe, .bath, .stunt, .ice, .mail) .speech::after { height: 4.4vh; left: 30%; }
+body:is(.bath, .stunt, .ice, .mail) .speech::after { height: 4.4vh; left: 30%; }

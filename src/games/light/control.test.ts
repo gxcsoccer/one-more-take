@@ -8,7 +8,7 @@ import { levels } from './levels';
 import { sightLevels } from './sight-levels';
 import { Control } from './control';
 import { SightControl } from './seeing';
-import { shortfall } from './badges';
+import { source } from './projector';
 import { questions } from './challenge';
 
 const silent = () => undefined;
@@ -22,22 +22,23 @@ function step(c: Control | SightControl, n: number) {
   }
 }
 const routes = [
-  [[{ x: 488, y: 580 }], [{ x: 620, y: 132 }]],
+  [[{ x: 462, y: 526 }], [{ x: 593, y: 98 }], [{ x: 390, y: 475 }]],
   [
     [{ x: 746, y: 605 }],
-    [{ x: 480, y: 540 }],
+    [{ x: 425, y: 538 }],
     [
-      { x: 470, y: 576 },
-      { x: 746, y: 570 },
+      { x: 425, y: 538 },
+      { x: 693, y: 551 },
     ],
   ],
 ];
-function solve(p: Trial | Sight) {
+function solve(p: Trial | Sight, extra = false) {
+  if (p.asking) p.predict(p.prediction.key);
   if (p instanceof Sight) {
     const route = routes[p.level.id - 7][p.index];
     p.stage.tools.forEach((tool, i) => {
       p.begin();
-      p.move(tool, route[i]);
+      p.move(tool, extra && p.room.flower && p.index === 1 ? { x: 478, y: 472 } : route[i]);
     });
     expect(p.state.clear).toBe(true);
   } else if (p.material) {
@@ -64,26 +65,23 @@ function solve(p: Trial | Sight) {
 function compare(p: Trial | Sight) {
   p.begin();
   if (p instanceof Sight) {
-    if (p.level.id === 7) {
-      p.move('gate', { x: 565, y: 132 });
+    if (p.index === 1 && p.stage.tools.includes('gate')) {
+      p.move('gate', { x: 445, y: 98 });
       p.tick();
-    } else {
-      p.move('shield', { x: 746, y: 697 });
-      advance(p, 28);
-      p.move('shield', { x: 746, y: 520 });
-      advance(p, 125);
+      p.move('gate', { x: 535, y: 98 });
+      advance(p, 31, true);
     }
   } else if (p.material) {
     for (let i = 0; i < 3; i++) {
       p.cycle(0);
-      advance(p, 12);
+      advance(p, 42, true);
     }
   } else {
-    if (p.level.id === 4) p.select(0);
-    for (const t of [0, 1]) {
+    if (p.stage.axis === 'turn') p.select(2);
+    for (const t of [0.5, 1, 0]) {
       p.move(t);
       if (p.stage.second) p.move(1 - t, 1);
-      advance(p, 12);
+      advance(p, 31, true);
     }
   }
 }
@@ -102,6 +100,9 @@ describe('light gestures', () => {
         expect(p.matched).toBe(false);
         c.down({ x: 26, y: 64 });
         expect(c.demo).toBe(false);
+        expect(c.warning).toBeUndefined();
+        p.predict(0);
+        c.down({ x: 26, y: 64 });
         expect(c.warning?.edge).toBe(false);
         step(c, 90);
         expect(c.warning).toBeDefined();
@@ -111,16 +112,72 @@ describe('light gestures', () => {
         expect(p.index).toBe(index);
         expect(p.result).toBeUndefined();
         solve(p);
-        advance(p, 220);
+        advance(p, 257);
       }
     }
   });
+  it('leaves both the first guess and the live room untouched by every preview', () => {
+    for (const l of [...levels, ...sightLevels]) {
+      const p = 'sight' in l ? new Sight(l) : new Trial(l);
+      const before = structuredClone(p instanceof Trial ? p.frame : p.room);
+      for (const i of p.comparison.keys()) {
+        const preview = p.example(i);
+        expect(preview).not.toBe(p);
+        expect(preview instanceof Trial ? preview.frame : preview.room).not.toBe(before);
+        if (preview instanceof Trial && preview.material) continue;
+        if (preview instanceof Sight && preview.room.flower) expect(preview.matched).toBe(true);
+        if (preview instanceof Sight) expect(preview.state.paths[0].lit).toBe(true);
+      }
+      expect(p instanceof Trial ? p.frame : p.room).toEqual(before);
+      expect(p.asking).toBe(true);
+      expect(p.held).toBe(0);
+      expect(p.observed.some(Boolean)).toBe(false);
+    }
+  });
+  it('ignores a drag before the prediction, and only offers a hand after six idle seconds', () => {
+    for (const l of [...levels, ...sightLevels]) {
+      const ctl = 'sight' in l ? new SightControl(new Sight(l), silent) : new Control(new Trial(l), silent);
+      const p = ctl.game;
+      const q = ctl instanceof Control ? ctl.handle() : ctl.game.handle(ctl.game.stage.tools[0]);
+      expect(ctl.down(q)).toBe(false);
+      step(ctl, 420);
+      expect(p.asking).toBe(true);
+      expect(ctl.demo).toBe(false);
+      p.predict(0);
+      step(ctl, 359);
+      expect(ctl.demo).toBe(false);
+      step(ctl, 2);
+      expect(ctl.demo).toBe(true);
+      ctl.down(q);
+      expect(ctl.demo).toBe(false);
+    }
+  });
+  it('drags the lamp itself one for one, through the band, from an off-centre grab', () => {
+    for (const stage of [...levels[0].stages, ...levels[1].stages]) {
+      const p = new Trial({ ...levels[0], stages: [stage] });
+      const c = new Control(p, silent);
+      p.predict(0);
+      const l = source(p.frame.lamp),
+        at = { x: l.x - 12, y: l.y };
+      expect(c.down(at)).toBe(true);
+      for (const delta of [-13, 0, 13]) {
+        const d = (p.destination() - p.position(0, stage.start)) * p.travel + delta;
+        const rise = stage.axis === 'rise';
+        const now = rise ? { x: at.x, y: at.y - d } : { x: at.x + d, y: at.y };
+        c.move(now);
+        const q = source(p.frame.lamp);
+        expect(rise ? q.y - l.y : q.x - l.x).toBeCloseTo(rise ? -d : d);
+        expect(p.matched).toBe(delta === 0);
+      }
+      c.up();
+    }
+  });
   it('can be replayed without a demonstration', () => {
-    const c = new Control(new Trial(levels[1]), silent, false);
+    const c = new Control(new Trial(levels[1]), silent);
     step(c, 81);
     expect(c.demo).toBe(false);
     solve(c.game);
-    step(c, 96);
+    step(c, 129);
     expect(c.game.index).toBe(1);
     expect(c.demo).toBe(false);
     expect(c.game.frame).toEqual(c.game.stage.start);
@@ -131,19 +188,21 @@ describe('light gestures', () => {
     expect(p.asking).toBe(true);
     p.predict(0);
     p.predict(1);
-    expect(p.guesses).toEqual([false]);
+    expect(p.picked).toBe(0);
+    expect(p.guesses).toEqual([]);
     solve(p);
-    advance(p, 108);
+    expect(p.guesses).toEqual([true]);
+    advance(p, 128);
+    p.predict(1);
+    solve(p);
+    advance(p, 128);
+    expect(p.begin()).toBe(false);
     p.predict(0);
     solve(p);
     advance(p, 108);
-    p.begin();
-    p.predict(1);
-    solve(p);
-    advance(p, 108);
     expect(p.result?.stars).toEqual([true, false, false]);
-    expect(shortfall(p, 1)).toBe('1 / 2');
-    expect(shortfall(p, 2)).toBe('0 / 2');
+    expect(p.predictions).toBe(1);
+    expect(p.observed).toEqual([false, false]);
   });
   it('separates both grips and keeps both projections on screen at the limits', () => {
     const p = new Trial(levels[4]),
@@ -165,6 +224,7 @@ describe('light gestures', () => {
         const p = new Trial({ ...level, stages: [stage] }),
           c = new Control(p, silent);
         for (const i of stage.second ? [0, 1] : [0]) {
+          p.predict(0);
           c.down(c.handle(i));
           for (const v of [0, 0.18, 0.33, 0.7, 0.82, 1]) {
             const q = c.handle(i, v);
@@ -176,8 +236,9 @@ describe('light gestures', () => {
       }
     const c = new SightControl(new Sight(sightLevels[1]), silent);
     const q = c.game.handle('shield');
+    c.game.predict(0);
     c.down(q);
-    c.move({ ...q, y: 270 });
+    c.move({ ...q, y: 240 });
     expect(c.warning?.edge).toBe(true);
     c.move({ ...q, y: 600 });
     expect(c.warning).toBeUndefined();
@@ -186,19 +247,29 @@ describe('light gestures', () => {
     const p = new Sight(sightLevels[0]),
       c = new SightControl(p, silent);
     for (const [i, [to]] of routes[0].entries()) {
+      p.predict(1 - p.prediction.key);
       c.down(p.handle(p.stage.tools[0]));
       c.move(to);
       step(c, 151);
       const pose = structuredClone(p.room);
       c.move({ x: 104, y: 253 });
       step(c, 35);
-      expect(p.room).toEqual(pose);
+      expect(p.room).not.toEqual(pose);
+      expect(p.held).toBe(0);
+      c.move(to);
+      step(c, 75);
       c.up(true);
       advance(p, 120, true);
       step(c, 22);
       expect(p.index).toBe(i);
       expect(p.result).toBeUndefined();
       step(c, 9);
+      if (!p.result) {
+        expect(p.setup).toBeGreaterThan(0);
+        expect(p.locked).toBe(true);
+        step(c, 36);
+        expect(p.room).toEqual(p.stage.start);
+      }
     }
     expect(p.result?.stars).toEqual([true, false, false]);
   });
@@ -217,10 +288,10 @@ describe.each([...levels, ...sightLevels])('independent stars at level $id', (le
       expect(p.asking).toBe(true);
       const q = p.prediction;
       expect(q.choices).toContain(q.choices[q.key]);
-      if (i < need - (guess ? 0 : 1)) p.predict(q.key);
-      if (extra && i === (level.id === 7 ? 1 : 0)) compare(p);
-      solve(p);
-      advance(p, 220);
+      p.predict(i < need - (guess ? 0 : 1) ? q.key : (q.key + 1) % q.choices.length);
+      if (extra && (!i || p instanceof Sight)) compare(p);
+      solve(p, extra);
+      advance(p, 257);
     }
     expect(p.result?.stars).toEqual([true, guess, extra]);
   });

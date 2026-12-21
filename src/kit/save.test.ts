@@ -50,17 +50,17 @@ it('checks a saved shot even when the next target has live feedback', () => {
 });
 
 it('makes room for a checkpoint by dropping only this scene’s optional prints', () => {
-  const files = new Map([[photoKey('monster'), 'prints'], [photoKey('other'), 'keep']]);
+  const files = new Map([[photoKey('sample'), 'prints'], [photoKey('other'), 'keep']]);
   const store = {
     getItem: (key: string) => files.get(key) ?? null,
     removeItem: (key: string) => files.delete(key),
     setItem: (key: string, value: string) => {
-      if (files.has(photoKey('monster'))) throw new DOMException('Full', 'QuotaExceededError');
+      if (files.has(photoKey('sample'))) throw new DOMException('Full', 'QuotaExceededError');
       files.set(key, value);
     },
   };
-  const book = openBook('monster', raw => raw as { run: number }, store);
+  const book = openBook('sample', raw => raw as { run: number }, store);
   book.write({ run: 18 });
   expect(files.get(photoKey('other'))).toBe('keep');
-  expect(openBook('monster', raw => raw, store).checkpoint).toEqual({ run: 18 });
+  expect(openBook('sample', raw => raw, store).checkpoint).toEqual({ run: 18 });
 });

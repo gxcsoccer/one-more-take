@@ -2,7 +2,7 @@ import { arc, dot, type Brush } from '../../kit/sprites';
 import { distance, type Point } from '../../sim/beam';
 import { clamp, ease } from '../../sim/light/optics';
 import { selection, materialOf, materials } from '../../sim/light/cards';
-import { travel } from '../../sim/light/rail';
+import { tween } from '../../sim/light/run';
 import { dt, type Trial } from '../../sim/light/trial';
 import { at, path, stroke, type Art } from './art';
 import { source } from './projector';
@@ -14,11 +14,12 @@ const option = (i: number) => ({ x: 105 + 146 * i, y: 639 });
 export class Control extends Guide<Trial> {
   drag?: Drag;
   grip = 0;
+  prior?: Point[];
   private lastTouch = -10;
   get rays() {
     return this.drag || this.demo
       ? 1
-      : 1 - ease((this.game.age - this.lastTouch) / (this.game.level.id === 1 ? 2.65 : 1));
+      : 1 - ease((this.game.age - this.lastTouch) / (this.game.stage.axis === 'slide' ? 2.65 : 1));
   }
   handle(index = 0, t = this.game.material ? 0 : this.game.position(index)): Point {
     const p = this.game,
@@ -28,9 +29,11 @@ export class Control extends Guide<Trial> {
         a = at(q.d, q.z);
       return { x: a.x, y: a.y + 48 };
     }
-    if (axis === 'rise') return { x: 239, y: 592 - travel * t };
-    const start = axis === 'turn' ? 512 : p.stage.second ? 40 + 544 * index : axis === 'slide' ? 51 : 120;
-    return { x: start + travel * t, y: 639 };
+    const dx = p.travel * t;
+    if (axis === 'rise') return { x: 179, y: 551 - dx };
+    if (axis === 'pair') return { x: 512 - p.travel / 2 + dx, y: index ? 639 : 494 };
+    const start = axis === 'turn' ? 512 : axis === 'distance' ? 88 + 532 * index : axis === 'slide' ? 132 : 60;
+    return { x: start + dx, y: 639 };
   }
   hit(q: Point) {
     const p = this.game,
@@ -40,7 +43,11 @@ export class Control extends Guide<Trial> {
     const dist = Array.from({ length: count }, (_, i) => distance(q, this.handle(i)));
     const near = Math.min(...dist);
     if (near <= 63) return dist.indexOf(near);
-    if (axis === 'distance' && Math.abs(q.x - at(f.screen).x) < 170 && q.y >= 97 && q.y < 590) return 1;
+    if (axis === 'pair')
+      return dist.findIndex((_, i) => {
+        const a = this.handle(i);
+        return Math.abs(q.x - a.x) < 65 && q.y > a.y - 99 && q.y < a.y + 32;
+      });
     if (axis === 'slide' || axis === 'lamp' || axis === 'rise') {
       const l = source(f.lamp),
         s = f.lamp.size ?? 1;
@@ -53,11 +60,13 @@ export class Control extends Guide<Trial> {
       if (Math.abs(a.x - q.x) > w || q.y > a.y + 18 || q.y < a.y - z - 250 * m.scale - 25) return Infinity;
       return distance(q, { x: a.x, y: a.y - z - 140 * m.scale });
     });
-    return Number.isFinite(Math.min(...hits)) ? hits.indexOf(Math.min(...hits)) : -1;
+    if (Number.isFinite(Math.min(...hits))) return hits.indexOf(Math.min(...hits));
+    if (axis === 'distance' && Math.abs(q.x - at(f.screen).x) < 170 && q.y >= 97 && q.y < 590) return 1;
+    return -1;
   }
   down(point: Point) {
     const p = this.game;
-    if (p.result || p.next || this.drag) return false;
+    if (p.locked || p.asking || this.drag) return false;
     this.touch();
     if (p.stage.axis === 'turn') {
       const i = selection.findIndex((_, j) => distance(point, option(j)) < 61);
@@ -83,7 +92,7 @@ export class Control extends Guide<Trial> {
   move(point: Point) {
     const d = this.drag,
       p = this.game;
-    if (!d || p.next || p.result) return;
+    if (!d || p.locked || p.asking) return;
     if (p.material) {
       if (distance(point, d.start) > 19) {
         d.moved = true;
@@ -102,9 +111,9 @@ export class Control extends Guide<Trial> {
       p.begin();
       d.moved = true;
     }
-    const t = d.from + dx / travel;
+    const t = d.from + dx / p.travel;
     p.move(t, d.index);
-    if (Math.abs(clamp(t) - t) * travel > 5) this.refuse(point, true);
+    if (Math.abs(clamp(t) - t) * p.travel > 5) this.refuse(point, true);
     else this.warning = undefined;
   }
   up(tapped = false) {
@@ -126,12 +135,22 @@ export class Control extends Guide<Trial> {
     if (this.drag) this.game.idle = 0;
     this.grip = clamp(this.grip + (this.drag && !this.game.next && !this.game.result ? 1 / 0.09 : -1 / 0.18) * dt);
   }
+  private useful() {
+    const p = this.game;
+    if (p.material) return p.materialFits(0) ? 1 : 0;
+    if (!p.stage.second) return 0;
+    if (p.stage.axis === 'pair')
+      return p.fits(0) ? 1 : p.fits(1) ? 0 : Number(Math.abs(p.offset(1)) > Math.abs(p.offset(0)));
+    const prefer = Number(p.stage.ask.startsWith('screen'));
+    const reachable = (i: number) => p.destination(i) >= 0 && p.destination(i) <= 1;
+    return !reachable(prefer) && reachable(1 - prefer) ? 1 - prefer : prefer;
+  }
   draw(c: Brush, art: Art) {
     const p = this.game;
     if (p.result) return;
-    const t = p.stageTime,
-      axis = p.stage.axis;
+    const axis = p.stage.axis;
     c.save();
+    if (p.picked === undefined) c.globalAlpha *= 0.47;
     c.lineCap = c.lineJoin = 'round';
     if (axis === 'turn')
       selection.forEach((q, i) => {
@@ -142,7 +161,9 @@ export class Control extends Guide<Trial> {
       });
     const count = p.stage.second || p.material ? 2 : 1;
     for (let i = 0; i < count; i++) {
-      const d = this.handle(i),
+      const dest = this.handle(i),
+        from = this.prior?.[i];
+      const d = p.setup && from ? { x: tween(from.x, dest.x, p.phase), y: tween(from.y, dest.y, p.phase) } : dest,
         color = i ? '#96ecde' : '#ffda79';
       if (p.material) {
         art.draw(c, 'material-' + materials[materialOf(p.frame.pieces[i])], d.x, d.y, 0.91);
@@ -151,13 +172,15 @@ export class Control extends Guide<Trial> {
           b = this.handle(i, 1);
         const q = p.frame.pieces[i];
         const foot =
-          axis === 'rise'
-            ? source(p.frame.lamp)
-            : axis === 'distance' && i
-              ? at(p.frame.screen)
-              : axis === 'slide' || axis === 'lamp'
-                ? at(p.frame.lamp.d, p.frame.lamp.z)
-                : at(q.d, q.z);
+          axis === 'pair'
+            ? { x: d.x, y: d.y - 28 }
+            : axis === 'rise'
+              ? source(p.frame.lamp)
+              : axis === 'distance' && i
+                ? at(p.frame.screen)
+                : axis === 'slide' || axis === 'lamp'
+                  ? at(p.frame.lamp.d, p.frame.lamp.z)
+                  : at(q.d, q.z);
         const line = path([foot, d], false);
         stroke(c, line, '#081521b5', 5);
         stroke(c, line, color + 'ad', 1.8);
@@ -168,9 +191,9 @@ export class Control extends Guide<Trial> {
         for (const [j, end] of [a, b].entries()) {
           // The same mint dots as the observation strip connect each
           // effect to the end of its rail. Two controls work in pairs.
-          const reverse = axis === 'rise' || ((axis === 'pair' || axis === 'distance') && !i);
+          const reverse = axis === 'rise' || (axis === 'distance' && !i);
           const sample = reverse ? 1 - j : j;
-          const marked = p.started && p.observed[sample];
+          const marked = axis !== 'pair' && p.observed[sample];
           dot(c, marked ? '#9df8df' : '#122637', end.x, end.y, 10);
           arc(c, end.x, end.y, 7, marked ? '#123646' : color, 2);
         }
@@ -187,27 +210,27 @@ export class Control extends Guide<Trial> {
         }
         c.restore();
       }
-      if (!p.next && (this.warning || p.idle >= 8 || (!this.drag && t < 1.3) || this.demo)) {
+      if (!p.locked && !p.asking && (this.warning || (this.demo && this.useful() === i))) {
         const u = (p.age / 1.4) % 1;
         art.draw(c, 'pulse', d.x, d.y, 0.64 + 0.62 * ease(u), 0.64 + 0.62 * ease(u), 1 - u);
       }
     }
     if (this.demo) {
-      // The hand shows the direction of travel without ever writing to
-      // the lamp, a card, its material, or the shadow simulation.
-      const i = count === 2 && t > 1.4 ? 1 : 0,
-        q = this.handle(i);
-      const phase = count === 2 ? t % 1.4 : t * 0.5;
-      const n = p.material ? 0 : Math.sin((Math.PI * phase) / 1.4) ** 2 * (p.position(i) > 0.5 ? -65 : 65);
-      const k = p.material ? 1 - 0.24 * Math.sin((Math.PI * phase) / 1.4) : 1;
+      const i = this.useful();
+      const pick = axis === 'turn' && p.cardIndex !== p.prediction.key;
+      const a = pick ? option(p.prediction.key) : this.handle(i);
+      const phase = ((p.idle - 6) % 4) / 1.9;
+      const f = Math.sin(Math.PI * clamp(phase)) ** 2;
+      const delta = pick || p.material ? 0 : clamp(p.offset(i), -67, 67) * f;
+      const k = pick || p.material ? 1 - 0.22 * f : 1;
       art.draw(
         c,
         'hand',
-        q.x + (axis === 'rise' ? 0 : n),
-        q.y - (axis === 'rise' ? n : 0),
+        a.x + (axis === 'rise' ? 0 : delta),
+        a.y - (axis === 'rise' ? delta : 0),
         k,
         k,
-        0.83 * ease(t / 0.24) * ease((2.75 - t) / 0.35)
+        0.88 * ease(phase / 0.18) * ease((1 - phase) / 0.18)
       );
     }
     if (this.warning) {

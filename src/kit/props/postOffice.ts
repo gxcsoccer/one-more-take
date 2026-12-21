@@ -10,10 +10,10 @@ const parts = ['tank', 'water', 'bell', 'belt', 'reef', 'hat', 'stamp', 'letter'
 export type Stock = (name: string) => THREE.Group;
 
 export async function postOffice(stage: Stage) {
-  const get = await stockroom(stage, ['blackout-stage', ...parts.map(k => 'mail-' + k)]);
+  const get = await stockroom(stage, ['soundstage', ...parts.map(k => 'mail-' + k)]);
   // The hanging curtains stand beyond the kit's painted skyline.
   stage.backdrop.visible = false;
-  const set = group(stage.scene), wings = put(set, get('blackout-stage'), 2, 0, -85);
+  const set = group(stage.scene), wings = put(set, get('soundstage'), 2, 0, -85);
   hook(wings, 'ExitAlcove').visible = false;
   const size = () => wings.scale.set(Math.max(2.06, 1.556 * stage.camera.aspect), 1.99, 1.99);
   size();

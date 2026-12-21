@@ -13,7 +13,7 @@ export function flower(c: Brush, p: Sight) {
     shaded = p.state.safe;
   c.save();
   c.translate(q.x, q.y);
-  dot(c, '#082336ed', 0, 0, r + 13);
+  dot(c, shaded ? '#102338ee' : '#c09768dd', 0, 0, r + 13);
   arc(c, 0, 0, r + 7, shaded ? '#6ca497' : '#dc7862', 2);
   arc(c, 0, 0, r + 7, '#9df3d6', 3.5, open);
   c.fillStyle = '#407c69';
@@ -21,14 +21,22 @@ export function flower(c: Brush, p: Sight) {
   stroke(c, new Path2D('M0 33Q-2 20 2 3 M-22 14L0 25M0 20L23 9'), '#a5de96', 2);
   for (let i = 0; i < 10; i++) {
     c.save();
-    c.translate(0, 9 * (1 - open));
-    c.rotate((((i - 4.5) * tau) / 10) * (0.135 + 0.865 * open));
+    c.translate(0, -6 * (1 - open));
+    c.rotate(Math.PI * (1 - open));
+    c.rotate((((i - 4.5) * tau) / 10) * (0.29 + 0.71 * open));
     c.scale(0.57 + 0.43 * open, i % 2 ? 0.88 : 1);
     const petal = new Path2D('M0 2C-8 -2 -15 -17 0 -34C15 -17 8 -2 0 2');
-    c.fillStyle = gradient(c, { x: 0, y: -32 }, { x: 0, y: 1 }, i % 2 ? '#f8faff' : '#c1eaff', '#b9bcfc', '#5967b2');
+    c.fillStyle = gradient(
+      c,
+      { x: 0, y: -32 },
+      { x: 0, y: 1 },
+      shaded ? (i % 2 ? '#c4bcd9' : '#9fadd3') : '#fffde1',
+      shaded ? '#9497bd' : '#fff1b9',
+      shaded ? '#676599' : '#ebc18a'
+    );
     c.fill(petal);
-    stroke(c, petal, '#e6f8ff', 1.2);
-    stroke(c, new Path2D('M0 -5L0 -24'), '#758cd0aa', 0.8);
+    stroke(c, petal, shaded ? '#dbd4ef' : '#fffdda', 1.2);
+    stroke(c, new Path2D('M0 -5L0 -24'), shaded ? '#758cd0aa' : '#fefae8aa', 0.8);
     c.restore();
   }
   if (open > 0) {
