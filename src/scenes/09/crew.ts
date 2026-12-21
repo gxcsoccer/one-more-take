@@ -9,7 +9,8 @@ import type { Props } from './props';
 import { arch, centre } from './space';
 import { exposure, nightPrice } from './days';
 import { moonCap, moonMark, sunlight } from './sky';
-import { coaching } from './coaching';
+import { coaching, stopWing } from './coaching';
+import { socket } from './sockets';
 import { faceTip, type CloseUp } from './take';
 
 export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
@@ -62,6 +63,7 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
     0.56
   );
   oval(trigger, 0xffc391, -0.27, 0.41, 0.86, 0.22, 0.16, 0.058);
+  const guard = stopWing(trigger);
   const glare = glow(flash, 0xfff5d8, 0, 0, 1.1, 18);
   const lamp = put(flash, new T.PointLight(0xffebce, 0, 55, 1.7), 0, 0, 2);
   const bellows = part(box, 'Bellows');
@@ -128,13 +130,7 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
   put(dial, new T.Mesh(iris, new T.MeshBasicMaterial({ color: 0xffd052, toneMapped: false })), 0, 0, 0.09);
   const studs = Array.from({ length: nightPrice }, (_, j) => {
     const a = (j * Math.PI) / 2;
-    const x = -Math.sin(a) * 1.47,
-      y = Math.cos(a) * 1.47;
-    const outline = new T.MeshBasicMaterial({ toneMapped: false });
-    const rim = hoop(dial, outline, x, y, 0.25, 0.55, 0.107);
-    const seed = new T.MeshBasicMaterial({ toneMapped: false });
-    oval(dial, seed, x, y, 0.24, 0.46, 0.46, 0.15);
-    return { seed, rim, outline };
+    return socket(dial, -Math.sin(a) * 1.39, Math.cos(a) * 1.39, 0.38, 0.73);
   });
   return {
     card,
@@ -150,6 +146,7 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
       const t = c.time;
       coverLens(c);
       trigger.visible = c.shootable;
+      guard.visible = c.covered;
       const tap = c.beckon;
       const cue = (c.cameraWait - 8) % 8;
       const press = tap * smooth(1 - Math.abs(cue - 0.87) / 0.39);
@@ -244,30 +241,38 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
         dial.position.copy(trigger.getWorldPosition(thumb));
         dial.position.z += 2;
         if (tally) {
-          dial.position.x += 7.4;
-          dial.position.y -= 4.4;
+          if (tally.covered) {
+            // Let the eye and beak clear the warning wing during the shake.
+            base.position.y += 3.85;
+            base.position.x += 3.2;
+          }
+          dial.position.x += 8.38;
+          dial.position.y -= 5.1;
           if (!reduced) {
+            if (tally.covered) base.rotation.z += 0.17 * Math.sin(tally.shake * 7.94);
             base.rotation.z += tally.nod * 0.25;
             base.position.y -= tally.nod * 0.81;
             base.rotation.y += 0.52 * Math.sin(tally.shake * 7.94);
           }
         }
         iris.setDrawRange(0, 6 * Math.floor(120 * clamp(c.exposure!.pose / exposure)));
-        studs.forEach(({ seed, rim, outline }, i) => {
-          const next = i === tally?.slot;
-          seed.color.set(!tally && i < c.exposure!.spent ? 0xffca54 : 0x341c22);
-          outline.color.set(next ? (tally.available ? 0xfffbd2 : 0xff8955) : 0xd99d52);
-          rim.scale.setScalar(next ? 1.25 : 1);
-        });
+        dial.scale.setScalar(tally ? 1.43 : 1.23);
+        studs.forEach((paint, i) =>
+          paint(i < (tally?.filled ?? c.exposure!.spent), c.active, reduced, tally?.slot === i)
+        );
       }
       const cueTarget = c.pointAt;
       const sky = cueTarget === 'sun' || cueTarget === 'moon';
       const indicate =
         !!cueTarget && (sky || cueTarget === 'leaf' || t - c.duck < 3.48 || c.active % 6 < 3.68 || c.dark > 0.7);
       pointer.visible = elbow.visible = indicate;
-      holder.visible = !lesson.busy && (indicate || card.visible || tap > 0.01);
+      holder.visible = guard.visible || (!lesson.busy && (indicate || card.visible || tap > 0.01));
       if (holder.visible) {
-        if (indicate) {
+        if (guard.visible) {
+          guard.getWorldPosition(thumb);
+          thumb.y -= 0.68;
+          thumb.x += 1.14;
+        } else if (indicate) {
           const target =
             cueTarget === 'sun'
               ? sunlight(c)

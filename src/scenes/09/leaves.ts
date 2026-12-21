@@ -43,12 +43,16 @@ export function foliage(parent: T.Group, canopy: T.Group) {
       leaves[2].node.visible = !!p.leaves[2];
       for (const [i, l] of p.leaves.entries()) {
         const fold = c.limp(i);
+        // At night no new sugar arrives. Settle the blue blades against
+        // the stem without changing the plant's actual water supply.
+        const sleep = c.dark * (1 - fold);
         const shut = !!(c.heat?.folded.has(i) && !c.testing);
         const shape = leaves[i];
         shape.amount = clamp(shape.amount + (shut ? step : -step));
         const roll = smooth(shape.amount);
         shape.roll(roll);
-        const sunlit = shut || (c.heat?.shaded && !c.testing) ? 0 : (1 - l.shade) * (l.wet ? 1 : 0.52);
+        const sunlit =
+          c.night?.afterDark || shut || (c.heat?.shaded && !c.testing) ? 0 : (1 - l.shade) * (l.wet ? 1 : 0.52);
         const b = blade(p, l),
           { node, finish, glint } = leaves[i];
         const age = c.time - (i === c.stroked ? c.swing : c.light);
@@ -67,6 +71,7 @@ export function foliage(parent: T.Group, canopy: T.Group) {
           (0.095 + 0.29 * fold) * l.side,
           l.side *
             (b.angle +
+              0.96 * sleep +
               0.13 * roll +
               (fold - l.droop) * 1.04 +
               (i === 0 ? 0.126 : 0.049) -
@@ -80,7 +85,8 @@ export function foliage(parent: T.Group, canopy: T.Group) {
             .copy(cool)
             .lerp(fresh, sunlit)
             .lerp(olive, fold * 0.67)
-            .lerp(tucked, roll * 0.63);
+            .lerp(tucked, roll * 0.63)
+            .lerp(asleep, sleep * 0.76);
           mat.emissive
             .set(shut ? 0x689738 : 0xc6b910)
             .multiplyScalar(shut ? 0.32 : sunlit * (0.12 + 0.16 * lift + 0.045 * Math.sin(c.time * 5)));
@@ -90,7 +96,8 @@ export function foliage(parent: T.Group, canopy: T.Group) {
     },
   };
 }
-const cool = new T.Color(0x88cde4),
+const asleep = new T.Color(0x387d95),
+  cool = new T.Color(0x88cde4),
   fresh = new T.Color(0xfffa92),
   tucked = new T.Color(0x57958b),
   olive = new T.Color(0xa37a37);

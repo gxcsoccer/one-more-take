@@ -1,4 +1,6 @@
 import { Portrait, bud, drinking, faceTip, inFrame, inSun, supplied } from './portrait';
+import { fullSeeds } from './meter';
+import { larder } from './exposure';
 import { demo, demonstrationTarget, nightCue, pointAt } from './direction';
 import type { guidanceClock } from '../../kit/guidance';
 import {
@@ -86,6 +88,18 @@ export class CloseUp {
   tear = -100;
   private readonly first?: Portrait;
   tugged = -100;
+  failedLift = -100;
+  get liftAge() {
+    return this.active - this.failedLift;
+  }
+  get showSeedCost() {
+    return (
+      this.day === 1 &&
+      this.photo === undefined &&
+      this.liftAge < 4.96 &&
+      (this.belowFrame || this.plant.store < bloomCost)
+    );
+  }
   // A real performance gets a fresh kit clock on each set. Pure model
   // tests can supply an independent clock or advance with their steps.
   guide?: Pick<ReturnType<typeof guidanceClock>, 'time' | 'idle' | 'progress'>;
@@ -101,7 +115,9 @@ export class CloseUp {
     this.guide?.progress();
   }
   get waitingMoon() {
-    return !!this.night && !this.night.moonUp && !this.belowFrame && this.photo === undefined;
+    return (
+      !!this.night && !this.night.moonUp && (!this.belowFrame || this.plant.store >= larder) && this.photo === undefined
+    );
   }
   get nightCue() {
     return nightCue(this);
@@ -154,7 +170,11 @@ export class CloseUp {
     return this.first ? !inFrame(this.plant) : !!this.night && !this.night.fits(this.plant);
   }
   get stranded() {
-    return !!this.night?.moonUp && this.belowFrame && !this.night.canReach(this.plant);
+    return (
+      !!this.night?.moonUp &&
+      this.belowFrame &&
+      (fullSeeds(this.plant.store) < nightPrice || !this.night.canReach(this.plant))
+    );
   }
   get pointAt() {
     return pointAt(this);
@@ -214,7 +234,11 @@ export class CloseUp {
     return this.first?.glare(this) ?? 0;
   }
   get flight() {
-    return this.parasol === undefined ? -1 : this.time - this.parasol;
+    if (this.parasol === undefined) return -1;
+    const age = this.time - this.parasol;
+    // The throw takes a little over four seconds. Keep the opening and
+    // landing poses, stretching only the arc that crosses the stage.
+    return age - Math.min(1.75, Math.max(0, age - 0.62) * 0.5);
   }
   get shade() {
     return smooth((this.flight - 1.65) / 0.83) * (1 - smooth(this.shot - 2));
@@ -292,21 +316,14 @@ export class CloseUp {
   get cameraWait() {
     return this.cameraReadyAt === undefined ? 0 : this.active - this.cameraReadyAt;
   }
-  private nightfall?: number;
-  // Read the four sockets against the flower before the first debit.
-  // Repeating the count never reserves food or disables the shutter.
   get tally() {
-    if (this.nightfall === undefined || this.photo !== undefined || this.night?.staging || this.night?.missed) return;
-    const age = (this.active - this.nightfall) % 15;
-    const beat = age / 1.12;
-    const slot = beat < nightPrice ? Math.floor(beat) : -1;
-    const short = this.plant.store < nightPrice - 1e-6;
-    return {
-      slot,
-      available: slot >= 0 && this.plant.store >= slot + 1 - 1e-6,
-      nod: slot < 0 ? 0 : Math.sin(Math.PI * (beat - slot)),
-      shake: short && slot < 0 && age < 8.43 ? age - nightPrice * 1.12 : 0,
-    };
+    return this.night?.meter.count(this);
+  }
+  get covered() {
+    return this.night?.meter.covered(this) ?? false;
+  }
+  get receipt() {
+    return this.night?.meter.receipt(this);
   }
   checkedAt = -100;
   private inspectSeeds = false;
@@ -322,7 +339,7 @@ export class CloseUp {
   firstAir = -100;
   firstDrink?: Point & { at: number };
   get beckon() {
-    if (!this.shootable || this.grip || this.cameraWait < 8) return 0;
+    if (!this.shootable || this.covered || this.grip || this.cameraWait < 8) return 0;
     const a = (this.cameraWait - 8) % 8;
     return smooth(a / 0.45) * (1 - smooth((a - 3.44) / 0.77));
   }
@@ -350,7 +367,9 @@ export class CloseUp {
     while (this.payments.length && this.time - this.payments[0].leavesAt > transit) this.payments.shift();
     if (busy) {
       if (this.parched !== undefined) this.parched += seconds;
-      if (this.parasol !== undefined && this.flight < 2.85) this.parasol += seconds;
+    }
+    if ((busy || this.preview > 0) && this.parasol !== undefined && this.flight < 2.85) {
+      this.parasol += seconds;
     }
     if (this.grip?.role !== 'stem' && this.grip?.role !== 'kink') {
       this.bow.x *= Math.exp(-seconds * 9);
@@ -366,7 +385,7 @@ export class CloseUp {
     if (this.night) {
       if (busy) return;
       if (this.photo === undefined) this.night.update(seconds);
-      if (this.night.afterDark) this.nightfall ??= this.active;
+      this.night.meter.update(this);
     }
     if (this.first) this.first.lamp(this, seconds);
     else this.plant.level.wall.x = this.heat ? -148 : this.night && !this.night.straight ? 164 : 26;
@@ -656,7 +675,12 @@ export class CloseUp {
     const d = p.drag;
     if (!d) return;
     const to = { x: clamp(local.x, -80, 80), y: Math.max(this.night ? -this.night.ceiling : -185, local.y) };
-    if (this.night && -to.y > this.night.height - 14) to.y = Math.min(to.y, -this.night.height - 12);
+    if (this.night?.afterDark) {
+      // Lift straight into the nearest part of the wide frame. A child
+      // aiming for the moon should not pay extra for sideways motion.
+      to.x = tip(p.shoots[0].path).x;
+      to.y = Math.max(to.y, -this.night.nightStop);
+    } else if (this.night && -to.y > this.night.height - 14) to.y = Math.min(to.y, -this.night.height - 12);
     if (d.kind === 'ready') move(p, { x: g.anchor.x, y: to.y });
     move(p, to);
     this.reaching = true;
@@ -779,13 +803,15 @@ export class CloseUp {
       this.refuse('water');
     }
     if (!cancel && !g.moved && this.photo === undefined && g.role === 'camera' && !this.testing) {
-      if (this.shootable) {
+      if (this.covered) {
+        this.refuse('empty');
+      } else if (this.shootable) {
         if (this.night) this.night.shutter(p);
         else if (this.heat) this.heat.shutter();
         else this.photo = this.time;
         this.clap = this.time;
       } else {
-        if (this.waitingMoon) {
+        if (this.waitingMoon && !this.belowFrame) {
           this.activity();
           this.duck = this.time;
         } else {
@@ -793,7 +819,9 @@ export class CloseUp {
           this.inspectSeeds =
             this.day === 1
               ? p.store < bloomCost || (!this.canPose && this.shade > 0.95 && p.store < this.kernel * 8)
-              : !!this.heat && p.store < 1;
+              : this.night
+                ? fullSeeds(p.store) < nightPrice
+                : !!this.heat && p.store < 1;
           this.duck = this.time;
         }
         if (this.needsWater) this.refuse('water');
@@ -821,12 +849,26 @@ export class CloseUp {
       );
       if (stale !== -1) p.roots.splice(stale, 1);
     }
-    if (!cancel && g.role === 'leaf' && !this.heat) this.activity();
+    if (!cancel && this.bump && g.moved) this.bump.at = this.time;
+    if (!cancel && (g.role === 'leaf' || g.role === 'root') && !this.heat) this.activity();
+    if (
+      !cancel &&
+      this.first &&
+      (g.role === 'stem' || g.role === 'stalk') &&
+      g.moved &&
+      !g.turn &&
+      g.at.y < g.start.y - 4 &&
+      this.photo === undefined &&
+      !this.shootable
+    ) {
+      this.failedLift = this.active;
+    }
     if (cancel) this.reaching = false;
     if (!this.reaching || this.night) {
       release(p);
       this.reaching = false;
     }
     this.grip = undefined;
+    this.night?.meter.update(this);
   }
 }

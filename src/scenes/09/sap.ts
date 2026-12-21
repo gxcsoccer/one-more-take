@@ -152,7 +152,7 @@ export function sap(
   const breathe = exchange(parent, vein);
   const sip = glow(parent, 0x56cfff, 0, 0, 0, 2.3);
 
-  return (c: CloseUp) => {
+  return (c: CloseUp, reduced: boolean) => {
     const p = c.plant;
     grains.reset();
     const mark = c.firstDrink;
@@ -174,18 +174,26 @@ export function sap(
       const { pool, well, drop, pulse, steam } = pockets[index];
       const appear = c.heat && !c.testing && (index === 1 || index === 2) ? c.heat.revealed : 1;
       const drying = !!c.heat && !c.testing && (index === 0 || index === 3 || (index === 1 && !!w.route));
-      // Area, rather than diameter, tracks the remaining water.
+      // Keep a blue rim around the tip while there is still a drink.
+      // The pocket must not vanish behind the root halfway through.
       const fill = Math.sqrt(w.stock / w.seconds);
       steam.forEach((puff, j) => {
         puff.visible = drying && w.stock > 0;
         if (!puff.visible) return;
-        const f = (c.time * 0.74 + j / 3 + index * 0.2) % 1;
+        // Droplets escape the soil on the sunny side. The last part
+        // of the arc curves up towards the moving sun.
+        const f = reduced ? 0.09 + j * 0.15 : (c.time * 0.257 + j / 3 + index * 0.2) % 1;
         puff.position.copy(soil(w, 0.78));
-        puff.position.x += (j - 1) * 1.17 + 0.37 * Math.cos(f * 6.1);
-        puff.position.y += 0.72 + f * 4.1;
-        (puff.material as T.MeshBasicMaterial).opacity = Math.sin(f * Math.PI) * 0.88;
+        puff.position.x += ((c.heat?.sunX ?? -20) - puff.position.x) * smooth(f) + (j - 1) * 0.78;
+        puff.position.y += (35.91 - puff.position.y) * f;
+        puff.position.z += Math.sin(f * Math.PI) * 5.2;
+        puff.scale.set(0.48, 0.73, 0.31).multiplyScalar(1 - 0.58 * f);
+        (puff.material as T.MeshBasicMaterial).color.set(0x8aefff);
+        (puff.material as T.MeshBasicMaterial).opacity = smooth(f * 10) * (1 - smooth((f - 0.73) / 0.27)) * 0.94;
       });
-      const size = appear * (w.spring && w.stock > 0 ? 0.58 + 0.42 * fill : fill);
+      const size =
+        appear *
+        (w.spring && w.stock > 0 ? 0.58 + 0.42 * fill : drying ? (0.68 + 0.32 * fill) * smooth(w.stock / 0.58) : fill);
       pool.visible = size > 0.03;
       pool.position.copy(soil(w));
       pool.scale.set(w.rx * 0.078 * size, w.ry * 0.07 * size, 1);
@@ -193,6 +201,7 @@ export function sap(
       const wave = 0.5 + 0.5 * Math.sin(c.time * 3.4 + index);
       const active = !!w.route && w.stock > 0;
       pulse.material.opacity = active ? 0.16 + 0.21 * wave : 0.14 * wave;
+      if (drying && active) pulse.material.opacity = 0.48 + 0.15 * wave;
       well.material.opacity = active ? 0.94 : 0.84 + 0.15 * wave;
       if (!active || !w.route) continue;
       const route = w.route;

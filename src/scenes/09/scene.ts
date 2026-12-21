@@ -28,6 +28,7 @@ import { foliage } from './leaves';
 import { earth } from './soil';
 import { sap } from './sap';
 import { rushes } from './print';
+import { portraitMark } from './goal';
 import { gestures } from './gestures';
 
 document.body.classList.add('plant', 'tabletop');
@@ -73,6 +74,7 @@ function pause(on: boolean) {
   resetHand();
   paused = on;
   clock?.pause(paused);
+  shoot.pauseClock(paused);
   sound.mute(on);
   hud.paused(paused);
   then = performance.now();
@@ -81,12 +83,14 @@ function pause(on: boolean) {
 function take(day: Day) {
   resetHand();
   phase = 'live';
+  shoot.startClock();
   setActor(shoot.actor(day));
   then = performance.now();
   label();
 }
 function restart() {
   press?.close();
+  shoot.saveTime(true);
   film = replay(film);
   reel = new Album(id, film.run, 'plant.album');
   shoot = new ShootDays(film, reel);
@@ -133,6 +137,8 @@ async function start() {
   corner.traverse((o) => {
     if (o instanceof T.Mesh) o.material = blink;
   });
+  const goal = portraitMark(finder.frame);
+  let showingGoal = false;
   const flower = star(world, models['plant-flower']);
   const crewStand = new T.Group();
   world.add(crewStand);
@@ -161,6 +167,8 @@ async function start() {
         sound: play,
         enter(mode) {
           resetHand();
+          if (mode === 'quiz') shoot.startClock();
+          else shoot.saveTime(true);
           if (phase === 'live' || phase === 'intro') c = interviewSet(film.plant!);
           clock?.dispose();
           clock = undefined;
@@ -246,13 +254,21 @@ async function start() {
     if (c.elbow > 0.12 && near(m.kink, 4.13)) return { role: 'kink' };
     if (m.umbrella && c.flight > 2.39 && (near(m.umbrella, 3.9) || stage.hit(q.x, q.y, cast.flyer)))
       return { role: 'umbrella' };
-    if (Math.abs(pos.x) <= 202 && pos.y >= -12 && pos.y < 184) {
-      const choices = c.heat ? c.newTips : [...c.newTips, bud(p)];
-      if (!choices.length) return { role: 'soil' };
-      const nearest = choices.reduce((a, b) => (dist(a, pos) < dist(b, pos) ? a : b));
-      const hit = near(screen(stage, soil(nearest)), 2.53);
-      return { role: hit ? 'root' : 'soil', handle: nearest };
+    // A fingertip can straddle the glass edge. Measure in CSS pixels,
+    // including on a small screen or a day with an unusually tall plant.
+    const handles = c.heat ? c.newTips : [...c.newTips, bud(p)];
+    const points = c.heat ? m.prongs : [...m.prongs, m.bud];
+    let closestTip,
+      distance = Infinity;
+    for (const [i, pt] of points.entries()) {
+      const d = dist(pt, q);
+      if (d < distance) {
+        distance = d;
+        closestTip = handles[i];
+      }
     }
+    if (closestTip && distance <= Math.max(32, 2.53 * u)) return { role: 'root', handle: closestTip };
+    if (Math.abs(pos.x) <= 202 && pos.y >= -12 && pos.y < 184) return { role: 'soil', handle: closestTip };
     for (const [i, h] of print.hung.entries())
       if (h.pin.visible && near(toScreen(h.pin), 4.1)) return { role: 'print', side: i + 1 };
     if (print.rig.visible && near(toScreen(print.rig), 6.21)) return { role: 'print' };
@@ -337,11 +353,13 @@ async function start() {
       // demonstration still until either answer, including Escape.
       paused = true;
       clock?.pause(true);
+      shoot.pauseClock(true);
       sound.mute(true);
       confirmTake((yes) => {
         paused = false;
         sound.mute(false);
         clock?.pause(false);
+        shoot.pauseClock(false);
         then = performance.now();
         if (yes) clap(true);
         else label();
@@ -370,6 +388,7 @@ async function start() {
   addEventListener('blur', resetHand);
   addEventListener('resize', resetHand);
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) shoot.saveTime();
     resetHand();
     then = performance.now();
   });
@@ -429,7 +448,7 @@ async function start() {
         : c.needsLight
           ? new T.Vector2(-1, 0.24 + 0.33 * Math.cos(c.time * 2.41))
           : new T.Vector2(0.68 * Math.cos(c.time), 0.56 * Math.sin(c.time * 0.91));
-    if (c.bump?.kind === 'light' && c.time - c.bump.at < 2.2) {
+    if (c.bump?.kind === 'light' && c.time - c.bump.at < 3.85) {
       const leaf = p.leaves.find((l) => !l.lit) ?? p.leaves[0];
       const at = screen(stage, leaves.vein(leaf, 0.87));
       target.set(clamp((at.x - face.x) / 62, -1.6, 1.6), -1.85);
@@ -441,7 +460,7 @@ async function start() {
     grow(p, c.pose, c.heat && !c.testing ? c.heat.oldCount : 0);
     focusOn(c, reduced.matches, inspect);
     ground(c, reduced.matches);
-    flow(c);
+    flow(c, reduced.matches);
     cast.update(c, reduced.matches, leaves.vein);
     if (cast.trigger.visible) {
       // Keep the red surface itself at least 64 CSS pixels across.
@@ -522,6 +541,7 @@ async function start() {
       !shutter;
     const crop = c.night ? moonFrame : firstFrame;
     finder.frame.scale.set((crop.halfWidth * scale) / radius, (crop.halfHeight * scale) / radius, 1.93);
+    showingGoal = goal(c);
     matte.hidden = peek <= 0;
     if (!matte.hidden) {
       const a = seeds
@@ -539,9 +559,9 @@ async function start() {
         opacity: String(peek),
       });
     }
-    const low = c.belowFrame && (c.day === 1 ? c.canPose : c.night?.moonUp && !c.night.missed);
+    const low = c.belowFrame && (peek > 0 || (c.day === 1 ? c.canPose : c.night?.moonUp && !c.night.missed));
     // The right lower corner sits under the flower, opposite the moon.
-    corner.scale.setScalar(low ? 2.1 : 1.5);
+    corner.scale.setScalar(low ? (peek > 0 ? 2.9 : 2.1) : 1.5);
     const waiting = c.night && !c.night.moonUp;
     rail.color.set(waiting ? 0x9dbfe9 : 0xffeaca);
     rail.opacity = waiting ? 0.69 : 0.86;
@@ -602,12 +622,14 @@ async function start() {
         const p = c.plant;
         return {
           time: c.time,
+          duration: shoot.duration ?? film.stats.time,
           day: c.day,
           phase,
           done: film.done,
           transition: shoot.change?.age,
           checking: c.checking,
           hint: c.demo?.part,
+          goal: showingGoal,
           offer: c.predictionReady,
           shootable: c.shootable,
           cameraWait: c.cameraWait,
@@ -618,6 +640,13 @@ async function start() {
           inspectingSeeds: c.hungryPreview,
           count: c.tally?.slot,
           short: !!c.tally?.shake,
+          covered: c.covered,
+          sockets: c.tally?.filled,
+          receipt: c.receipt,
+          liftAge: c.liftAge,
+          seedCue: c.showSeedCost,
+          hand: c.demo,
+          corner: blink.color.getHex(),
           low: c.belowFrame,
           stranded: c.stranded,
           slate: replayBoard,
@@ -659,6 +688,8 @@ async function start() {
           proof: c.proof
             ? {
                 pick: c.proof.choosing,
+                frown: c.proof.dryChoice,
+                elapsed: c.proof.elapsed,
                 current: c.proof.current,
                 queued: c.proof.queued,
                 results: c.proof.results,
@@ -700,7 +731,7 @@ async function start() {
           blind: c.blind,
           bow: c.bow,
           miss: c.miss,
-          bump: c.bump && c.time - c.bump.at < 1.22 ? c.bump.kind : undefined,
+          bump: c.bump && c.time - c.bump.at < 3.85 ? c.bump.kind : undefined,
           ratio: stage.pixelRatio,
           activeAudio: sound.active,
           print: print.rig.visible ? toScreen(print.rig) : null,

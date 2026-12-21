@@ -47,6 +47,11 @@ export class MatchCut {
     release(this.live);
     this.negative = matchedProngs(negativeOf(p), springRight);
   }
+  // After a dry prediction, first show the motionless tip, then its
+  // verdict. Keep the reminder on that tip while the child chooses again.
+  get dryChoice() {
+    return this.choice === 1 && ((this.current === 1 && this.elapsed >= 1.29) || this.missed);
+  }
   get choosing() {
     return !this.current && !this.correct;
   }

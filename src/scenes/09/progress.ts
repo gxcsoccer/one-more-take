@@ -39,10 +39,10 @@ export const status = () => {
   if (!s) return null;
   return { done: s.stats.asked === 3 ? 4 : s.done, total: 4 };
 };
-export function recordDay(s: Shoot, day: Day, seconds: number, food: number, wet: boolean) {
+export function recordDay(s: Shoot, day: Day, seconds: number, food: number, wet: boolean, duration?: number) {
   if (s.done + 1 !== day) return;
   s.done = day;
-  s.stats.time += seconds;
+  s.stats.time = duration ?? s.stats.time + seconds;
   book.record({
     run: s.run,
     shot: 'plant-day-' + day,
@@ -52,10 +52,10 @@ export function recordDay(s: Shoot, day: Day, seconds: number, food: number, wet
   });
   book.write(s);
 }
-export function recordRetake(s: Shoot, day: Day, seconds: number) {
+export function recordRetake(s: Shoot, day: Day, seconds: number, duration?: number) {
   if (s.done + 1 !== day) return;
   s.retakes++;
-  s.stats.time += seconds;
+  s.stats.time = duration ?? s.stats.time + seconds;
   book.record({ run: s.run, shot: 'plant-day-' + day, kind: 'take', objectives, data: { seconds } });
   book.write(s);
 }

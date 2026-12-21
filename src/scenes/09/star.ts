@@ -5,6 +5,8 @@ import { clamp, smooth } from '../../sim/grow';
 import { node as part } from '../../kit/props/tabletop';
 import { arch, centre } from './space';
 import { paperTag } from './exchange';
+import { rimColour } from './sockets';
+import { nightPrice } from './exposure';
 import { faceTip, type CloseUp } from './take';
 
 function biscuit() {
@@ -154,7 +156,7 @@ function corolla(head: T.Object3D) {
     pod.rotation.z = a;
     oval(pod, 0x7c411c, 0, 0, 0, 1.113, 0.984, 0.186);
     const line = new T.MeshBasicMaterial({ color: 0xffde86, toneMapped: false });
-    const outline = hoop(pod, line, 0, 0, 0.34, 1.08, 0.099);
+    const outline = hoop(pod, line, 0, 0, 0.42, 1.036, 0.127);
     const kernel = group(pod, 0, 0, 0.148);
     oval(kernel, filled, 0, 0, 0, 0.99, 0.91, 0.37);
     oval(kernel, 0xffface, -0.347, 0.246, 0.331, 0.31, 0.213, 0.074);
@@ -195,7 +197,7 @@ function corolla(head: T.Object3D) {
     rim.scale.setScalar(1 + 0.086 * ask + (hungry ? 0.16 : 0));
     label(
       new T.Vector3(6.4, 0.91, 2.31),
-      c.firstKernel >= 0 && t - c.firstKernel < 4.4 && c.photo === undefined && c.day < 3
+      c.firstKernel >= 0 && t - c.firstKernel < 4.4 && c.photo === undefined && c.day < 3 && !c.night?.afterDark
     );
     const tally = c.tally;
     const missing = Math.ceil(balance - 0.015);
@@ -206,8 +208,13 @@ function corolla(head: T.Object3D) {
       const full = waiting ? 1 : clamp(balance - i);
       kernel.visible = full > 0.015;
       const checking = c.hungryPreview && c.preview > 0.2 && !kernel.visible;
-      outline.visible = tally?.slot === i || (checking && (reduced || i === blink));
-      line.color.set(tally?.slot === i && tally.available ? 0xfffbd2 : 0xff9960);
+      const owed = !!tally && i < nightPrice;
+      const reason = c.showSeedCost || (checking && (reduced || i === blink));
+      outline.visible = owed || reason;
+      const lit = tally ? i < tally.filled : full >= 1;
+      line.color.set(owed ? rimColour(lit, c.active, reduced) : rimColour(false, c.liftAge, reduced));
+      outline.scale.setScalar(owed && tally?.slot === i && !reduced ? 1.19 : 1);
+      if (owed && !lit) kernel.visible = false;
       const size = full >= 0.999 ? 1.06 : 0.34 + 0.62 * full;
       kernel.scale.setScalar(size * (1 - 0.12 * spending + 0.23 * intake));
       const age = t - c.puff;
@@ -298,15 +305,15 @@ export function star(parent: T.Group, flower: T.Group) {
       const size = 1.35 + breath * 0.35 + 0.104 * bounce + 0.028 * grin + (raising ? 0.038 : 0);
       root.scale.set(size * (1 + tickle * 0.057), size * (1 - tickle * 0.13), size);
       look.copy(gaze).multiplyScalar(1 - grin);
-      const squint = c.dust ? smooth((t - c.dust.at) / 0.16) * (1 - smooth((t - c.dust.at - 0.76) / 0.37)) : 0;
-      const empty = c.bump?.kind === 'empty' ? 1 - smooth((t - c.bump.at - 0.82) / 0.52) : 0;
+      const squint = c.dust ? smooth((t - c.dust.at) / 0.16) * (1 - smooth((t - c.dust.at - 3.32) / 0.43)) : 0;
+      const empty = c.bump?.kind === 'empty' ? 1 - smooth((t - c.bump.at - 3.32) / 0.52) : 0;
       if (empty > 0) {
         look.set(0, -1.9 * empty);
         root.rotation.x += 0.52 * empty;
       }
       if (c.bump?.kind === 'light') {
         // The head follows the eyes down towards the shaded blade.
-        const dim = 1 - smooth((t - c.bump.at - 1.56) / 0.65);
+        const dim = 1 - smooth((t - c.bump.at - 3.32) / 0.55);
         root.rotation.x += 0.51 * dim;
       }
       const cuddle = raising && !c.grip?.moved ? 0.61 + 0.32 * Math.sin((t - c.press) * 6.4) : 0;

@@ -84,13 +84,13 @@ function quarry(parent: T.Group, r: Oval, i: number) {
   const shadow = oval(block, 0x2c1715, 0.03, -0.15, -0.24, 1.1, 1, 0.106);
   shadow.castShadow = false;
   block.add(stone);
-  return (q: Oval, kick: number, reduced: boolean) => {
+  return (q: Oval, kick: number, reduced: boolean, stopped = 0) => {
     block.visible = q.rx > 0;
     block.position.copy(soil(q, -0.091));
     block.scale.set((r.rx + 2.28) * scale, (r.ry + 2.2) * 0.07, 0.377);
     if (!reduced) block.position.x += 0.42 * kick;
     stone.rotation.z = kick * (reduced ? 0 : 0.32) + (i ? -0.19 : 0.33);
-    stone.material.emissive.set(0xe97431).multiplyScalar(Math.abs(kick) * 0.52);
+    stone.material.emissive.set(0xe97431).multiplyScalar(Math.abs(kick) * 0.52 + 0.62 * stopped);
   };
 }
 
@@ -108,7 +108,10 @@ export function earth(parent: T.Group) {
     p.level.rocks.forEach((r, i) => {
       const age = p.flash?.rock === r ? p.age - p.flash.at : Infinity;
       const jiggle = age < 0.54 ? Math.sin(age * 44) * Math.exp(-age * 5) : 0;
-      (rocks[i] ??= quarry(parent, r, i))(r, jiggle, reduced);
+      // Hold the reason after the jolt. A finger may still be on the glass.
+      const stopped =
+        c.bump?.kind === 'stone' && p.flash?.rock === r ? 1 - smooth((c.time - c.bump.at - 3.34) / 0.5) : 0;
+      (rocks[i] ??= quarry(parent, r, i))(r, jiggle, reduced, stopped);
     });
     for (let i = p.level.rocks.length; i < rocks.length; i++) rocks[i]({ ...c.clay, rx: 0 }, 0, reduced);
     [c.clay, p.water[0], p.water[1], p.water[3]].forEach((q, i) => {
@@ -124,7 +127,7 @@ export function earth(parent: T.Group) {
     dust.visible = !!at && p.roots.some((r) => dist(at, r.path.at(-1)!) < 3);
     if (!at || !dust.visible) return;
     dust.position.copy(soil(at, 0.29));
-    const u = clamp((c.time - at.at) / 1.13);
+    const u = clamp((c.time - at.at) / 3.88);
     tip.visible = u > 0.14 && u < 1;
     puffs.forEach((d, i) => {
       d.visible = u < 1;

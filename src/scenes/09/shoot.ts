@@ -2,7 +2,8 @@ import { daylight } from './exposure';
 import { type Album } from '../../kit/album';
 import { cutting, morning, type Cutting } from './continuity';
 import { handleDay, type Day } from './days';
-import { recordDay, recordRetake, type Shoot } from './progress';
+import { book, recordDay, recordRetake, type Shoot } from './progress';
+import { guidanceClock } from '../../kit/guidance';
 import { CloseUp } from './take';
 
 export type Phase = 'intro' | 'live' | 'quiz' | 'wrap';
@@ -32,6 +33,30 @@ export class ShootDays {
     private album: Pick<Album, 'add'>
   ) {}
 
+  // The notebook measures the whole shoot, including the prints,
+  // changes of set and interview. A new actor only resets the hints.
+  private watch?: ReturnType<typeof guidanceClock>;
+  private previousTime = 0;
+  startClock(makeClock = guidanceClock) {
+    if (this.watch || this.film.stats.asked === 3) return;
+    this.previousTime = this.film.stats.time;
+    this.watch = makeClock();
+  }
+  pauseClock(paused: boolean) {
+    this.watch?.pause(paused);
+  }
+  get duration() {
+    return this.watch ? this.previousTime + this.watch.time : undefined;
+  }
+  saveTime(finished = false) {
+    if (!this.watch) return;
+    this.film.stats.time = this.previousTime + this.watch.time;
+    book.write(this.film);
+    if (finished) {
+      this.watch.dispose();
+      this.watch = undefined;
+    }
+  }
   actor(day: Day) {
     return new CloseUp(day, this.film.plant, this.film.springRight);
   }
@@ -43,7 +68,7 @@ export class ShootDays {
       return;
     }
     if (!confirmed && !c.night?.missed && !c.stranded) return 'confirm' as const;
-    recordRetake(this.film, c.day, c.time);
+    recordRetake(this.film, c.day, c.active, this.duration);
     const next = this.actor(c.day);
     next.clap = 0;
     return next;
@@ -55,9 +80,10 @@ export class ShootDays {
     recordDay(
       this.film,
       c.day,
-      c.photo,
+      c.guide ? c.active : c.photo,
       c.plant.store,
-      c.plant.leaves.some((l) => l.wet)
+      c.plant.leaves.some((l) => l.wet),
+      this.duration
     );
     return true;
   }

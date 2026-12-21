@@ -114,22 +114,23 @@ export function exchange(parent: T.Group, vein: (l: Leaf, f: number) => T.Vector
     const heat = c.heat;
     const first = c.plant.leaves.find((l) => l.lit && l.wet && l.open === 1);
     const mark = vein(first ?? c.plant.leaves[0], 0.93);
-    // The room supplies the gas. The beam stays above the blade while
-    // the bubbles and their label approach it from below.
-    mark.y -= 6.55;
-    mark.x -= 3.1;
-    mark.z += 4;
+    // The label stays in the air beside the leaf, even when a thirsty
+    // blade is pointing down over the rim of the pot.
+    mark.y = Math.max(20.8, mark.y + 1.6);
+    mark.x -= 3.65;
+    mark.z += 6;
     const since = c.time - c.firstAir;
     const show = !!first && c.day === 1 && c.firstAir >= 0 && c.photo === undefined;
     label(mark, show && since < 3.5);
-    const dawn = c.day === 2 && c.photo === undefined && (c.firstTouch === undefined || c.active < 3.8);
+    const dawn =
+      c.day === 2 && !c.night?.afterDark && c.photo === undefined && (c.firstTouch === undefined || c.active < 3.8);
     carbon(mark, dawn || (show && since > 4.2 && since < 9.4));
     for (const [i, leaves] of clusters.entries())
       for (const [j, { bubble, mist }] of leaves.entries()) {
         const l = c.plant.leaves[i];
         const active = !!l && !c.testing && l.open >= 1;
         const loss = heat?.loss(i) ?? 0;
-        bubble.visible = active && l.lit && l.wet && j < 2 && !heat?.shaded;
+        bubble.visible = active && !c.night?.afterDark && l.lit && l.wet && j < 2 && !heat?.shaded;
         mist.visible = active && loss > 0 && c.photo === undefined;
         if (!bubble.visible && !mist.visible) continue;
         const f = (c.time * (0.31 + 0.37 * loss) + j * 0.37 + i * 0.177) % 1;
@@ -146,8 +147,8 @@ export function exchange(parent: T.Group, vein: (l: Leaf, f: number) => T.Vector
         if (bubble.visible) {
           const k = 1 - ((c.time * 0.54 + j * 0.47 + i * 0.27) % 1);
           bubble.position.copy(vein(l, 0.82 + 0.1 * j));
-          bubble.position.x -= l.side * (4.74 * k + 0.6 * Math.sin(k * Math.PI));
-          bubble.position.y -= (3.72 + 1.2 * j) * k + 0.35;
+          bubble.position.x -= l.side * (7.2 * k + 0.68 * Math.sin(k * Math.PI));
+          bubble.position.y += (5.62 + 1.56 * j) * k + 0.17;
           bubble.position.z += 2.91 + 1.33 * k;
           bubble.scale.setScalar((0.88 + 0.21 * j) * Math.min(1, k * 8, (1 - k) * 9));
         }

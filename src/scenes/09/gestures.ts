@@ -85,7 +85,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
     guide.clear();
     lead.hidden = trail.hidden = true;
     if (demo) {
-      const a = smooth(demo.age / 0.21) * (1 - smooth((demo.age - 3.34) / 0.22));
+      const a = reduced ? 1 : 0.78 + 0.22 * smooth(demo.age / 0.13) * (1 - smooth((demo.age - 3.58) / 0.23));
       const h = stage.renderer.domElement.clientHeight;
       const f = smooth((demo.age - 0.49) / 2.42);
       const part = demo.part;
@@ -101,8 +101,8 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
                 ? marks.leaves[Math.max(0, blade)]
                 : part === 'card'
                   ? marks.card
-                  : part === 'slate'
-                    ? marks.slate
+                  : part === 'leaf'
+                    ? marks.leaves[0]
                     : part === 'shade'
                       ? marks.parasol
                       : marks.stalk;
@@ -112,9 +112,9 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
           : part === 'stem'
             ? { x: from.x, y: Math.max(h * 0.09, Math.min(marks.frame.y, from.y - h * 0.139)) }
             : part === 'leaf' || part === 'kink'
-              ? { x: from.x - (part === 'leaf' ? 0.161 : 0.093) * h, y: from.y - h * 0.018 }
+              ? { x: from.x - (part === 'leaf' ? 0.172 : 0.093) * h, y: from.y - (part === 'leaf' ? 0.067 : 0.018) * h }
               : { x: from.x, y: from.y - h * 0.027 };
-      const press = ['shade', 'fold', 'slate', 'card'].includes(part);
+      const press = ['shade', 'fold', 'card'].includes(part);
       if (demo.via) {
         const via = screen(stage, soil(demo.via));
         line(lead, from, via, a);
@@ -142,7 +142,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
       const q = tip(root.path);
       const drooped =
         c.wiltedTip && Math.hypot(q.x - c.wiltedTip.x, q.y - c.wiltedTip.y) < 4
-          ? smooth((c.time - c.wiltedTip.at) / 0.27) * (1 - smooth((c.time - c.wiltedTip.at - 1.34) / 0.55))
+          ? smooth((c.time - c.wiltedTip.at) / 0.27) * (1 - smooth((c.time - c.wiltedTip.at - 3.28) / 0.55))
           : 0;
       cap.position.copy(soil(q, 0.035));
       const prev = root.path[root.path.length - 2];
@@ -156,7 +156,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
       const rock = p.flash?.rock;
       const hit =
         rock && c.bump?.kind === 'stone' && Math.hypot(q.x - rock.x, q.y - rock.y) < rock.rx + 15
-          ? smooth((c.time - c.bump.at) / 0.13) * (1 - smooth((c.time - c.bump.at - 0.61) / 0.53))
+          ? smooth((c.time - c.bump.at) / 0.13) * (1 - smooth((c.time - c.bump.at - 3.28) / 0.53))
           : 0;
       if (rock && hit) {
         const sign = q.x < rock.x ? 1 : -1;
@@ -166,12 +166,11 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
       }
       const active = p.drag?.root === root;
       const pluck = g?.anchor === q ? smooth(1 - (c.time - c.press) * 2) : 0;
-      cap.scale.setScalar(
-        (p.water.some((w) => w.stock > 0 && w.route && Math.hypot(q.x - w.x, q.y - w.y) < w.rx) ? 2.05 : 2.52) +
-          (active ? 0.23 : 0) +
-          pluck * 0.36
-      );
-      edge.material.opacity = active ? 0.56 : 0.27 + 0.56 * smooth(1 - flick / 0.52);
+      const wet = p.water.some((w) => w.stock > 0 && w.route && Math.hypot(q.x - w.x, q.y - w.y) < w.rx);
+      const size = wet ? 1.52 : 2.52;
+      cap.scale.setScalar(size + (active ? 0.23 : 0) + pluck * 0.36);
+      edge.material.color.set(wet ? 0x37d7ff : 0xffb837);
+      edge.material.opacity = active ? 0.68 : wet ? 0.28 : 0.45 + 0.38 * smooth(1 - flick / 0.52);
     }
     const bump = c.bump;
     const elapsed = bump ? c.time - bump.at : Infinity;

@@ -102,7 +102,7 @@ export class Portrait {
   }
   update(c: CloseUp, seconds: number, busy: boolean) {
     this.opening = Math.min(this.earned / 11, 1, this.opening + seconds * 0.29);
-    if (busy || c.photo !== undefined) return false;
+    if (busy || c.preview > 0 || c.photo !== undefined) return false;
     if (c.firstTouch !== undefined && !c.onAir && c.time - c.firstTouch >= playTime) {
       c.rolling = c.clap = c.time;
       this.callAt = c.active;

@@ -180,7 +180,7 @@ export class Heat extends Exposure {
     this.wall = { ...p.level.wall };
     if (this.shaded) Object.assign(p.level.wall, { x: 290, y: -690 });
     this.stock = shallow.stock;
-    if (!held && near) this.stock = Math.max(0, this.stock - dt * Math.min(0.72, 0.49 + 0.075 * this.demand));
+    if (!held && near) this.stock = Math.max(0, this.stock - dt * Math.min(0.65, 0.463 + 0.064 * this.demand));
     if (this.changed) {
       p.gold = p.gold.filter((g) => !this.shaded && !this.folded.has(p.leaves.indexOf(g.leaf)));
       this.freshFrom = p.age;

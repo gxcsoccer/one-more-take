@@ -7,6 +7,7 @@ import { node as part, print as mountPrint } from '../../kit/props/tabletop';
 
 import { still, capturePrint } from './still';
 import { centre } from './space';
+import { failedStrip } from './sockets';
 import type { CloseUp } from './take';
 
 // Every rehearsal follows the actor, including a thirsty or laughing flower.
@@ -16,6 +17,7 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
   rig.visible = false;
   const print = put(rig, paper, 0, 0, 0);
   part(print, 'Seal').visible = false;
+  const showCost = failedStrip(rig);
   const line = group(parent, 23, 40.34, 18);
   box(line, 0x93502b, 0, 0, 0, 30, 0.105, 0.11);
   const hung = Array.from({ length: 3 }, (_, i) => {
@@ -183,6 +185,8 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
       const peek = smooth((c.time - c.peek) / 0.39) * (1 - smooth((c.time - c.peek - 1.92) / 0.58));
       rig.visible = developed === shutter && developed >= 0 && progress > 0 && hide > 0;
       settled = rig.visible && progress === 1;
+      if (settled && !good) n?.meter.developed(c);
+      showCost(c, reduced);
       cord.visible = rig.visible && progress > 0.84 && peek < 0.04;
       clip.visible = cord.visible;
       if (rig.visible) {
@@ -194,6 +198,11 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
           12.93 + 21.72 * f + 4.14 * fly + 0.73 * peek,
           33.6 - 13.4 * f + 1.6 * peek
         );
+        if (!good) {
+          rig.position.x += 1.6 * f;
+          rig.position.y += 2.7 * f;
+          rig.position.z += 11 * f;
+        }
         rig.rotation.set(-0.14, -0.13 * (1 - peek), -0.124 * (1 - peek) + 0.14 * swing + 0.44 * fly);
         rig.scale.setScalar((0.596 + 0.25 * peek) * clamp(f * 3) * hide);
         if (peg > 0) {

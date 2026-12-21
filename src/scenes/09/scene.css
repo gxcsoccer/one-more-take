@@ -6,7 +6,8 @@ body.plant .guide-target {
   width: clamp(35px, min(6vh, 5vw), 62px);
 }
 body.plant .guide-hand {
-  width: clamp(48px, min(9.8vh, 8.2vw), 98px);
+  width: clamp(54px, min(10.4vh, 8.5vw), 108px);
+  filter: drop-shadow(0 0 2px #fff4ce) drop-shadow(0 4px 3px #291205);
 }
 
 body.plant .plant-stroke {
@@ -39,7 +40,7 @@ body.plant .plant-matte {
 }
 
 body.tabletop.plant.shoot-live .shoot-pause {
-  font-size: clamp(24px, 3.2vh, 34px);
+  font-size: clamp(32px, 4.35vh, 46px);
   font-weight: 900;
   line-height: 1;
 }

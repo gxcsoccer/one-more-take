@@ -57,12 +57,14 @@ function snap(c: CloseUp) {
   expect(c.photo).toBeUndefined();
   c.up();
 }
-function parasol() {
+function parasol(target = portrait) {
   const c = enter();
   trace(c, deep);
   leaf(c);
   wait(c, 6);
-  pull(c);
+  c.down('stem', seed);
+  c.drag(target, target);
+  c.up();
   wait(c, 16);
   expect(c.flight).toBeGreaterThan(2);
   expect(c.shade).toBe(1);
@@ -351,8 +353,8 @@ describe('One take in the greenhouse', () => {
     expect(c.photo).toBeUndefined();
   });
 
-  it('points at the seeds even if the parasol stopped the stem just short of the frame', () => {
-    const c = parasol();
+  it('points at the seeds when the parasol falls just short of the frame', () => {
+    const c = parasol({ ...portrait, y: -151 });
     wait(c, 1.5);
     expect(inFrame(c.plant)).toBe(false);
     expect(c.demonstrationTarget).toBe('leaf');

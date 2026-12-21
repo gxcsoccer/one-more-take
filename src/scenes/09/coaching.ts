@@ -3,6 +3,26 @@ import { group, oval } from '../../kit/props/workshop';
 import { smooth, type Leaf } from '../../sim/grow';
 import type { CloseUp } from './take';
 
+// The wing lands on the red glass. Its span follows the projected
+// shutter on every screen, including when the camera turns.
+export function stopWing(trigger: T.Group) {
+  const wing = group(trigger, 0, 0, 1.21);
+  wing.rotation.z = 0.28;
+  const down = new T.MeshStandardMaterial({
+    color: 0xffbf23,
+    emissive: 0x823000,
+    emissiveIntensity: 0.63,
+    roughness: 0.71,
+  });
+  oval(wing, down, 0, -0.31, 0, 1.34, 0.98, 0.41);
+  for (const i of [-1, 0, 1]) {
+    const feather = oval(wing, down, i * 0.69, 0.49, 0.13, 0.51, 1.1 - 0.17 * Math.abs(i), 0.36);
+    feather.rotation.z = -i * 0.16;
+  }
+  oval(wing, down, 1.04, -0.27, 0.15, 0.48, 0.89, 0.3).rotation.z = -0.89;
+  return wing;
+}
+
 // The photographer frames a portrait, peers through the camera or fans
 // himself. All three actions start at the same two shoulder pivots.
 export function coaching(parent: T.Group) {

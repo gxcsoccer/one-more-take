@@ -3,6 +3,7 @@ import { along, dt, flowSpeed, smooth, sprout, tip, type Level, type Plant } fro
 import { daylight, Exposure, larder } from './exposure';
 export { daylight, exposure, larder, nightPrice } from './exposure';
 import { summer } from './noon';
+import { NightMeter } from './meter';
 import { morning, type Cutting } from './continuity';
 export type Day = 1 | 2 | 3;
 export const portrait = { x: 20, y: -177 };
@@ -81,6 +82,7 @@ export function plantOnSet(day: Day, saved?: Cutting) {
 // The rail starts at dawn. A slow repair spends actual daylight.
 // No part of the long exposure starts until the child calls the camera.
 export class NightCall extends Exposure {
+  readonly meter = new NightMeter();
   sky = 0;
   rig = 0;
   bend = 0;
@@ -103,6 +105,12 @@ export class NightCall extends Exposure {
   }
   get lowerEdge() {
     return this.height + moonFrame.lift - moonFrame.halfHeight;
+  }
+  // Once the sun has set, stop the lift as soon as the face is safely
+  // inside. Continuing to the ceiling would spend six of the eight seeds
+  // and turn even a perfect day into a guaranteed miss.
+  get nightStop() {
+    return this.lowerEdge + chin + 12.5;
   }
   fits(p: Plant) {
     return -tip(p.shoots[0].path).y >= this.lowerEdge + chin;

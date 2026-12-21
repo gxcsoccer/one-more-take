@@ -93,6 +93,8 @@ export async function plant({ page, root, shot, phase, omt }) {
   await page.tap('.slate-card.plant');
   await ready();
   await wait('s.time>1');
+  assert.ok(await omt('o.state.goal'));
+  await shot('09-plant-goal');
   await prop('stem');
   assert.ok((await omt('o.state.cry')) > 0);
   await prop('slate');
@@ -112,6 +114,9 @@ export async function plant({ page, root, shot, phase, omt }) {
   await wait('!s.paused && s.time>.3');
   assert.equal(await omt('o.saved.retakes'), 1);
   await wait('s.time>3.94');
+  await raise();
+  await wait('s.seedCue && s.hint==="leaf"');
+  await shot('09-plant-blocked-lift');
   await branch([
     [9, 109],
     [37, 140],
@@ -128,6 +133,7 @@ export async function plant({ page, root, shot, phase, omt }) {
   await wait('s.lit[2]');
   await raise();
   await wait('s.shootable', 34);
+  assert.ok(!(await omt('o.state.goal')));
   assert.equal(await omt('o.state.shot'), -1);
   await prop('red');
   await exposed(1);
@@ -149,42 +155,50 @@ export async function plant({ page, root, shot, phase, omt }) {
     const { kink } = await marks();
     await stroke(kink, [{ x: kink.x - 72, y: kink.y - 10 }], 'kink');
   }
-  // Keep the head low until the moon comes up. Shooting the empty frame
-  // gives a preview. A late climb then leaves too little food for the pose.
+  // A late release can fund the lift but leave too little for the
+  // portrait. The first press meets a wing. A deliberate retake follows.
+  await wait('s.clock>41.5', 53);
   await unclip();
-  await wait('s.moon && s.store>=8', 70);
-  assert.equal(await omt('o.state.shootable'), false);
-  await prop('camera');
-  await wait('s.preview>.9');
-  assert.equal(await omt('o.state.pose'), -1);
-  await wait('s.preview===0');
+  await wait('s.moon', 30);
+  const dusk = await omt('o.state');
+  assert.ok(dusk.store >= 4 && dusk.store < 7.9 && !dusk.shootable);
   await raise();
-  await wait('s.shootable && s.store<4');
-  await wait('s.short && s.shootable', 19);
-  assert.equal(await omt('o.state.consumed'), 0);
-  await shot('09-plant-four-sockets');
+  await wait('s.shootable && s.covered');
+  const cost = await omt('o.state.sockets');
+  assert.ok(cost < 4);
   await prop('red');
-  await wait('s.failed && s.printReady');
+  assert.equal(await omt('o.state.pose'), -1);
+  await shot('09-plant-four-sockets');
+  await wait('!s.covered && s.shootable');
+  assert.equal(await omt('o.state.consumed'), 0);
+  await prop('red');
+  await wait('s.failed && s.printReady && s.receipt?.age>1');
   assert.equal(await omt('o.state.photos'), 1);
   assert.equal(await omt('o.state.done'), 1);
+  assert.equal(await omt('o.state.receipt.shown'), cost);
   await shot('09-plant-missed-night');
+  await wait('s.hint==="leaf" && s.receipt.age>5.1');
+  assert.equal(await omt('o.state.slate'), '↻');
+  await shot('09-plant-next-leaf');
   await prop('slate');
   await wait('s.day===2 && s.clock<3');
   assert.equal(await omt('o.saved.retakes'), 2);
   await wait('s.clip');
   await unclip();
-  await wait('s.elbow<.05 && s.store>=1');
-  if (!(await omt('o.state.lit[2]'))) await leaf(true);
-  await wait('s.lit.filter(Boolean).length>1 && s.clock>16 && s.store>=7');
-  const { stem, frame } = await marks();
-  assert.ok(stem.y - frame.y > height * 0.19);
-  await stroke(stem, [{ x: stem.x, y: frame.y - 0.018 * height }], 'stem');
-  await wait('s.height>=s.frameHeight-.45');
-  await prop('camera');
-  assert.ok(await omt('!o.state.moon && o.state.pose<0 && !o.state.preview'));
-  assert.ok(['sun', 'moon', 'sit'].includes(await omt('o.state.nightCue')));
+  await wait('s.elbow<.05 && s.store>=1 && s.hint==="leaf"');
+  await leaf();
+  await wait('s.store===8 && s.nightCue', 47);
+  assert.ok(await omt('!o.state.moon && o.state.low && o.state.hint!=="stem"'));
   await shot('09-plant-wait-for-moon');
-  await wait('s.moon && s.dark>.99 && s.shootable', 58);
+  await wait('s.moon && s.dark>.99 && s.hint==="stem"', 62);
+  assert.equal(await omt('o.state.shootable'), false);
+  await prop('camera');
+  await wait('s.preview>.9 && s.corner===0xff8b3c');
+  await shot('09-plant-low-frame');
+  await wait('s.preview===0');
+  await raise();
+  await wait('s.shootable');
+  assert.ok(await omt('o.state.sockets===4 && !o.state.covered && o.state.store>=4'));
   assert.equal(await omt('o.state.shot'), -1);
   await prop('red');
   await wait('s.consumed===2');
@@ -229,6 +243,8 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.equal(pair[1].x > pair[0].x, await omt('o.saved.springRight'));
   await shot('09-plant-routes');
   await tap((await marks()).routes[0]);
+  await wait('s.proof.frown && s.proof.current===1');
+  await shot('09-plant-dry-root');
   await wait('s.proof.attempts===1 && s.proof.pick');
   const [dry, wet] = await omt('o.state.proof.results');
   assert.equal(dry.seconds, wet.seconds);
@@ -297,6 +313,7 @@ export async function plant({ page, root, shot, phase, omt }) {
   await shot('09-plant-wrap');
   await page.tap('#notebook summary');
   assert.equal(await page.locator('#notebook .answers li').count(), 3);
+  assert.ok((await page.locator('#notebook .answers li').allTextContents()).every((line) => /[？?]/.test(line)));
   assert.match(await page.locator('.root-answer').innerText(), /干的那条|dry root/);
   assert.match(await page.locator('.rolled-leaf').innerText(), /气孔|pores/);
   assert.equal(await page.locator('#notebook ol').first().locator('li').count(), 3);

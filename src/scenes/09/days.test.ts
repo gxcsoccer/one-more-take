@@ -279,7 +279,7 @@ describe('Night shoot', () => {
     wait(c, 2.5);
     expect(c.night?.missed).toBe(false);
     expect(c.night?.staging).toBe(false);
-    expect(c.demonstrationTarget).toBe('slate');
+    expect(c.demonstrationTarget).toBe('leaf');
   });
   it('collects one seed per four lit seconds and never skips to night by tapping the camera', () => {
     const c = dawn();
@@ -315,13 +315,20 @@ describe('Night shoot', () => {
   it('opens the shutter when the face clears the drawn lower edge, even on the last seed', () => {
     const c = dawn();
     wait(c, 62);
-    c.plant.store = 4.6;
+    c.plant.store = 4;
     swipe(c, 'stem', { x: 0, y: -257 });
     expect(-faceTip(c.plant).y).toBeLessThan(c.night!.height);
     expect(c.plant.store).toBeLessThan(0.07);
     expect(c.belowFrame).toBe(false);
     expect(c.shootable).toBe(true);
     expect(c.pointAt).toBeUndefined();
+    expect(c.covered).toBe(true);
+    tap(c, 'camera');
+    expect(c.night?.staging).toBe(false);
+    wait(c, 3.1);
+    expect(c.covered).toBe(true);
+    wait(c, 0.43);
+    expect(c.covered).toBe(false);
     tap(c, 'camera');
     wait(c, 13);
     expect(c.night!.missed).toBe(true);
@@ -344,22 +351,25 @@ describe('Night shoot', () => {
       expect(c.stranded).toBe(food === 3);
       expect(c.pointAt).toBe(food === 3 ? 'seeds' : undefined);
       if (food === 4) {
+        expect(c.tally?.covered).toBe(true);
+        wait(c, 3.5);
         tap(c, 'camera');
         wait(c, 4);
         expect(c.night!.missed).toBe(true);
       }
     }
   });
-  it('shows one empty-frame preview without spending seeds, and points out an unaffordable climb', () => {
+  it('previews the missing sockets without spending seeds on an unaffordable climb', () => {
     const c = dawn();
     wait(c, 62);
     c.plant.store = 2;
     expect(c.stranded).toBe(true);
     expect(c.pointAt).toBe('seeds');
-    expect(c.demonstrationTarget).toBe('slate');
+    expect(c.demonstrationTarget).toBe('leaf');
     tap(c, 'camera');
     wait(c, 1);
     expect(c.preview).toBe(1);
+    expect(c.hungryPreview).toBe(true);
     expect(c.night!.pose).toBe(-1);
     wait(c, 2.75);
     expect(c.preview).toBe(1);
@@ -392,6 +402,7 @@ describe('Night shoot', () => {
   it.each([8.5, 15, 30, 60, 120])('keeps the last fractional debit inside the exposure at %i Hz', (hz) => {
     const c = tall(true);
     c.plant.store = nightPrice - 0.001;
+    wait(c, 3.6);
     tap(c, 'camera');
     for (let i = 0; i < Math.ceil(14 * hz); i++) c.update(1 / hz, false);
     expect(c.plant.store).toBe(0);

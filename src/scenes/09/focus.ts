@@ -65,6 +65,18 @@ export function focusProps(parent: T.Group, glass: T.Group) {
     }
     m.castShadow = false;
   }
+  const frown = group(parent);
+  oval(frown, brass, 0, 0, 0, 2.28, 2.28, 0.24);
+  const amber = new T.MeshBasicMaterial({ color: 0xffc24b, toneMapped: false });
+  const ink = new T.MeshBasicMaterial({ color: 0x591f1a, toneMapped: false });
+  oval(frown, amber, 0, 0, 0.22, 2.05, 2.05, 0.19);
+  for (const x of [-0.69, 0.69]) oval(frown, ink, x, 0.53, 0.43, 0.235, 0.35, 0.1);
+  const mouth = new T.QuadraticBezierCurve3(
+    new T.Vector3(-0.91, -1.11, 0.47),
+    new T.Vector3(0, 0.13, 0.49),
+    new T.Vector3(0.91, -1.11, 0.47)
+  );
+  frown.add(new T.Mesh(new T.TubeGeometry(mouth, 16, 0.156, 7), ink));
   const picks = [1, 2].map((index) => {
     const rim = group(parent);
     const edge = hoop(rim, brass, 0, 0, 0, 2.92, 0.112);
@@ -105,6 +117,13 @@ export function focusProps(parent: T.Group, glass: T.Group) {
     }
     const proof = c.proof;
     const replay = c.testing;
+    frown.visible = !!replay && !!proof?.dryChoice;
+    if (frown.visible) {
+      const dry = c.plant.water[1];
+      frown.position.copy(soil(dry, 8.6));
+      frown.position.x += dry.x > 0 ? 3.85 : -3.85;
+      frown.position.y += 3.72;
+    }
     lens.visible = !!inspect || !!replay;
     if (lens.visible) {
       let focus = inspect ?? stem({ x: 0, y: -38 }, 3);
@@ -114,9 +133,12 @@ export function focusProps(parent: T.Group, glass: T.Group) {
         const p = c.plant;
         const through = stem(world(p, along(p.shoots[0].path, 45)), 3);
         const tip = stem(world(p, p.leaves[0].joint), 3);
-        if (proof.choosing) focus = through;
-        else if (w.stock <= 0) focus = soil(w, 1.2);
-        else {
+        if (proof.choosing) focus = proof.missed ? soil(p.water[1], 1.2) : through;
+        else if (w.stock <= 0) {
+          const path = p.roots[0].path;
+          const distance = path[path.length - 1].s * smooth(age / 1.08);
+          focus = soil(along(path, distance), 1.2);
+        } else {
           const start = soil(w, 1.1);
           const join = soil({ x: 0, y: 0 }, 1);
           const f = smooth(age / 1.23);
@@ -138,7 +160,13 @@ export function focusProps(parent: T.Group, glass: T.Group) {
       const f = 1 + 0.066 * Math.cos(t * 4.3);
       rim.scale.set(f, f * 0.87, 1);
       (light.material as T.MeshBasicMaterial).color.set(
-        proof?.queued === index ? 0xff9728 : proof?.current ? 0x78e6ff : 0xfff5af
+        index === 1 && proof?.dryChoice
+          ? 0xff7137
+          : proof?.queued === index
+            ? 0xff9728
+            : proof?.current
+              ? 0x78e6ff
+              : 0xfff5af
       );
     }
   };
