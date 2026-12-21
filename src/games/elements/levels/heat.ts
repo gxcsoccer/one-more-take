@@ -107,7 +107,7 @@ export const mixLevel: MixLevel = {
     { x: 319, y: 577 },
     { x: 705, y: 577 },
   ],
-  bonusIcon: 'gate-open',
+  bonusIcon: 'tank',
   cold: 10,
   mark: [32, 36],
   feeds: [

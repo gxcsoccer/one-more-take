@@ -1,18 +1,27 @@
 import { clamp, type Lab, type Point, type Gauge } from '../../sim/elements/lab';
 import { arc, dot, glow, layer, type Brush, type Art } from './art';
 
-export function number(c: Brush, x: number, y: number, t: number, size = 26, color = '#ffe490', unit = '') {
+export function number(
+  c: Brush,
+  x: number,
+  y: number,
+  t: number,
+  size = 26,
+  color = '#ffe490',
+  unit = '',
+  precision = 0
+) {
   c.save();
   c.font = '650 ' + size + 'px ui-rounded, system-ui, sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillStyle = color;
-  c.fillText(String(Math.round(t)) + unit, x, y);
+  c.fillText((precision ? t.toFixed(precision) : String(Math.round(t))) + unit, x, y);
   c.restore();
 }
 // A passive reading stays next to the part it describes. It is never
 // a hit target and never changes the result of an experiment.
-export function degrees(c: Brush, x: number, y: number, t: number) {
+export function degrees(c: Brush, x: number, y: number, t: number, precision = 0) {
   c.save();
   c.translate(x, y);
   c.beginPath();
@@ -23,7 +32,7 @@ export function degrees(c: Brush, x: number, y: number, t: number) {
   c.strokeStyle = 'rgba(' + temperature(t) + ')';
   c.stroke();
   dot(c, 'rgba(' + temperature(t) + ')', -33, 0, 6);
-  number(c, 6, 0.5, t, 20, '#fffdea', '°C');
+  number(c, 6, 0.5, t, precision ? 18 : 20, '#fffdea', '°C', precision);
   c.restore();
 }
 

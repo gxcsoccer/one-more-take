@@ -2,7 +2,7 @@ import type { WorldFind } from '../../kit/world-finds';
 import type { Lab, Point } from '../../sim/elements/lab';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
-import { Cups, Sources } from '../../sim/elements/compare';
+import { Cups, Mixing, Sources } from '../../sim/elements/compare';
 import { sun } from './sources';
 import { Solids } from '../../sim/elements/solids';
 import { Pour } from '../../sim/elements/pour';
@@ -29,6 +29,7 @@ function choices(p: Lab): Find[] {
           ['above', { x: 477, y: 232 }],
           ['below', { x: 477, y: 450 }],
         ];
+  if (p instanceof Mixing) return p.level.feeds.map((f) => ['inlet' + f.temp, f.valve]);
   if (p instanceof Cups) return p.level.items.map((a, i) => [i === 2 ? 'small-copper' : a.id, a.at]);
   if (p instanceof Sources)
     return [
@@ -58,7 +59,21 @@ function choices(p: Lab): Find[] {
 
 function drawPicture(c: Brush, a: Art, id: string, earned: boolean) {
   const tint = earned ? '#afffe0' : '#c5d4d9';
-  if (id === 'sun') sun(c, 0, 0, 13);
+  if (id.startsWith('inlet')) {
+    const t = Number(id.slice(5));
+    c.save();
+    c.fillStyle = t === 38 ? '#ffbf4b' : t === 58 ? '#ed7430' : '#d94036';
+    c.beginPath();
+    c.roundRect(-12, -9, 24, 18, 3);
+    c.fill();
+    a.draw(c, 'tank', 0, 10, 0.093, 0.108);
+    c.font = '800 13px ui-rounded,system-ui';
+    c.fillStyle = '#153247';
+    c.textBaseline = 'middle';
+    c.textAlign = 'center';
+    c.fillText(t + '°', 0, 0);
+    c.restore();
+  } else if (id === 'sun') sun(c, 0, 0, 13);
   else if (id === 'small-copper') a.draw(c, 'copper-block', 0, 0, 0.118);
   else if (id === 'nail') {
     c.save();

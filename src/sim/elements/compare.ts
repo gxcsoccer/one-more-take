@@ -421,118 +421,192 @@ export class Cups extends Lab<CupLevel> {
   }
 }
 
+// Two insulated tanks start with their gate shut. An inlet transfers
+// measured units of water from its own finite supply. Only a held
+// gate permits exchange across the common wall.
 export class Mixing extends GridLab<MixLevel> {
-  active = -1;
-  private since = 0;
-  private joinedAt = -1;
-  private drainUntil = 0;
-  private previous: [number, number] = [0, 0];
-  private missed = false;
+  readonly capacity = 120;
+  readonly taken = [0, 0, 0];
+  readonly drain = { x: 512, y: 667 };
+  readonly amounts = [0, 0];
+  private remainder = 0;
+  private behind = 0;
+  private clearing?: { at: number; volumes: number[] };
+  private refilling?: number;
+  finished = false;
   constructor(l: MixLevel) {
-    super(l, new Elements(40, 6, M.Water));
-    this.field.fill({ x: 0, y: 0, w: 40, h: 6 }, M.Water, l.cold);
+    super(l, new Elements(40, 6, M.Vacuum));
+    this.fillCold(120);
+  }
+  protected get startOnDrag() {
+    return false;
+  }
+  get comparison(): [number, number] {
+    return [this.capacity - this.taken[2], 90];
   }
   get bonus() {
-    return !this.missed && this.finished && this.inBand;
+    return this.amounts[0] > 0 && this.comparison[0] >= this.comparison[1];
+  }
+  get observation(): [number, number] {
+    return [this.observedSites.size, this.level.feeds.length];
   }
   get hintIcon() {
     return 'gate';
   }
   guide() {
-    if (this.active < 0 || this.finished)
-      return this.level.feeds.filter((_, i) => !this.tried.has(i)).map((f) => f.valve);
-    if (!this.joined) return [this.level.join];
-    return this.gauges.filter((g) => !this.observedSites.has(g.id));
-  }
-  get gauges() {
-    return this.level.tanks.map((_, i) => this.meter(i)).filter((g) => this.depth(g.id) === 1);
-  }
-  protected observe(id: number) {
-    if (this.opening >= 1 && this.gap >= 3) this.compareReading(id, this.water(id));
-  }
-  meter(id: number) {
-    return { x: this.level.tanks[id].x + (id === 0 ? -117 : 117), y: 354, id };
-  }
-  depth(id: number) {
-    return this.draining || (id === 1 && !this.missed ? 1 : this.pour);
+    if (this.draining) return [];
+    if (this.finished) return this.inBand ? [] : [this.drain];
+    if (this.full) return [this.level.join];
+    return this.level.feeds.filter((_, i) => !this.observedSites.has(i)).map((f) => f.valve);
   }
   get draining() {
-    return clamp((this.drainUntil - this.age) / 0.64);
+    return this.clearing !== undefined;
   }
-  get pour() {
-    return this.active < 0 ? 0 : clamp((this.age - this.since) / 1.02);
+  get refill() {
+    return this.refilling !== undefined;
+  }
+  get full() {
+    return this.amounts.every((v) => v === this.capacity);
+  }
+  get active() {
+    const i = this.grip?.part;
+    return typeof i === 'number' &&
+      !this.finished &&
+      !this.draining &&
+      this.amounts[0] < this.capacity &&
+      near(this.grip!.touch, this.level.feeds[i].valve, 91)
+      ? i
+      : -1;
   }
   get joined() {
-    return this.joinedAt >= 0;
+    return (
+      this.grip?.part === 'gate' &&
+      near(this.grip.touch, this.level.join, 85) &&
+      this.full &&
+      !this.draining &&
+      !this.finished
+    );
+  }
+  get firing() {
+    return this.active >= 0 || this.joined;
   }
   get opening() {
-    return this.joined ? clamp((this.age - this.joinedAt) / 0.32) : 0;
+    return this.joined ? 0.26 + 0.74 * this.boost : 0;
+  }
+  depth(i: number) {
+    return this.amounts[i] / this.capacity;
+  }
+  private index(side: number, n: number) {
+    return this.field.at(side * 20 + (n % 20), 5 - Math.floor(n / 20));
   }
   water(i: number) {
-    return this.draining > 0 ? this.previous[i] : average(this.field, i * 20, 0, 20, 6);
+    if (!this.amounts[i]) return i ? this.level.cold : ambient;
+    let sum = 0;
+    for (let n = 0; n < this.amounts[i]; n++) sum += this.field.temperature[this.index(i, n)];
+    return sum / this.amounts[i];
   }
   get gap() {
     return Math.abs(this.water(0) - this.water(1));
   }
-  get finished() {
-    return this.joined && this.gap < 0.45;
-  }
   get inBand() {
-    const [lo, hi] = this.level.mark;
-    return this.water(1) >= lo && this.water(0) <= hi;
+    const t = Math.round(5 * (this.water(0) + this.water(1))) / 10;
+    return this.full && t >= this.level.mark[0] && t <= this.level.mark[1];
   }
   pick(p: Point): Handle | undefined {
-    if (near(p, this.level.join, 72)) return ['gate', this.level.join];
-    const i = this.level.feeds.findIndex((a) => rect(p, a.valve, 165, 138));
-    if (i !== -1) return [i, this.level.feeds[i].valve];
+    if (this.draining) return;
+    if (near(p, this.drain, 60) && this.amounts[0] > 0) return ['drain', this.drain];
+    if (near(p, this.level.join, 70)) {
+      if (this.full && !this.finished) return ['gate', this.level.join];
+      this.reject(p, 'tank');
+      return;
+    }
+    const i = this.level.feeds.findIndex((a) => near(p, a.valve, 68));
+    if (i >= 0) {
+      if (this.amounts[0] === this.capacity && !this.finished) {
+        this.reject(p, 'gate-open');
+        return;
+      }
+      return [i, this.level.feeds[i].valve];
+    }
+  }
+  protected press(g: Grip) {
+    this.started = true;
+    this.boost = this.remainder = 0;
+    if (typeof g.part === 'number' && this.finished && !this.inBand) this.empty();
   }
   drag(_g: Grip) {}
   drop(g: Grip) {
-    if (!near(g.touch, g.from, 103)) {
-      this.reject(g.touch);
-      return;
+    if (g.part === 'drain' && !g.lifted) this.empty();
+  }
+  private empty() {
+    this.clearing = { at: this.age, volumes: this.amounts.slice() };
+    this.finished = false;
+    this.refilling = undefined;
+  }
+  private fillCold(until: number) {
+    while (this.amounts[1] < until) this.field.put(this.index(1, this.amounts[1]++), M.Water, this.level.cold);
+  }
+  private pour(i: number) {
+    this.remainder += dt * (36 + 22 * this.boost);
+    const start = this.amounts[0];
+    while (this.remainder >= 1 && this.amounts[0] < this.capacity) {
+      this.remainder--;
+      this.field.put(this.index(0, this.amounts[0]++), M.Water, this.level.feeds[i].temp);
+      this.taken[i]++;
     }
-    if (g.part === 'gate') {
-      if (this.joined || this.pour < 1) {
-        this.reject(g.touch, this.joined ? 'gate-open' : 'tank');
-        return;
-      }
-      this.joinedAt = this.age;
-      this.tried.add(this.active);
-      return;
+    if (this.taken[i] >= 9) this.observedSites.add(i);
+    if (this.amounts[0] === start) return;
+    // Incoming flow stirs only this tank. Equalise the new cells
+    // with its contents before the child opens the sluice.
+    const t = this.water(0);
+    for (let n = 0; n < this.amounts[0]; n++) {
+      const j = this.index(0, n);
+      this.field.heat(j, t - this.field.temperature[j]);
     }
-    if (typeof g.part !== 'number') return;
-    if (this.active >= 0 && !this.finished) {
-      this.reject(g.touch, this.joined ? 'probe' : 'gate');
-      return;
-    }
-    if (this.active >= 0) {
-      this.previous = [this.water(0), this.water(1)];
-      this.drainUntil = this.age + 0.64;
-      this.missed = true;
-      this.observedSites.clear();
-    }
-    this.active = g.part;
-    this.since = Math.max(this.age, this.drainUntil);
-    this.joinedAt = -1;
-    this.started = true;
-    this.field.fill({ x: 0, y: 0, w: 20, h: 6 }, M.Water, this.level.feeds[this.active].temp);
-    this.field.fill({ x: 20, y: 0, w: 20, h: 6 }, M.Water, this.level.cold);
+    this.behind = t;
+  }
+  get incoming() {
+    return this.behind;
   }
   advance() {
-    if (!this.joined || this.opening < 1) return false;
-    // A counterflow swaps a small equal volume in each direction.
-    // These are identical masses of liquid water, both far from a phase change.
-    const f = this.field;
-    f.step();
-    for (let y = 0; y < f.height; y++)
-      for (let x = 0; x < 20; x++) {
-        const i = f.at(x, y),
-          j = f.at(39 - x, y);
-        const q = (f.temperature[i] - f.temperature[j]) * 0.0031;
-        f.heat(i, -q);
-        f.heat(j, q);
+    if (this.clearing) {
+      const left = 1 - smooth((this.age - this.clearing.at) / 0.78);
+      for (let j = 0; j < 2; j++) {
+        const volume = Math.round(this.clearing.volumes[j] * left);
+        while (this.amounts[j] > volume) this.field.put(this.index(j, --this.amounts[j]), M.Vacuum);
       }
+      if (!left) {
+        this.refilling = this.age;
+        this.remainder = 0;
+        this.clearing = undefined;
+        this.taken.fill(0);
+      }
+      return false;
+    }
+    if (this.refilling !== undefined) {
+      this.fillCold(Math.round(this.capacity * clamp((this.age - this.refilling) / 0.74)));
+      if (this.amounts[1] === this.capacity) this.refilling = undefined;
+    }
+    if (this.active >= 0) this.pour(this.active);
+    if (this.joined) {
+      const f = this.field;
+      f.step();
+      // Equal masses pass each other in the open neck. The return
+      // current carries the same mass and the opposite energy change.
+      for (let y = 0; y < f.height; y++)
+        for (let x = 0; x < 20; x++) {
+          const i = f.at(x, y),
+            j = f.at(39 - x, y);
+          const q = (f.temperature[i] - f.temperature[j]) * (0.002 + 0.006 * this.boost);
+          f.heat(i, -q);
+          f.heat(j, q);
+        }
+      if (this.gap < 0.35) {
+        const avg = (this.water(0) + this.water(1)) / 2;
+        for (let i = 0; i < f.size; i++) f.heat(i, avg - f.temperature[i]);
+        this.finished = true;
+      }
+    }
     return this.finished && this.inBand;
   }
 }

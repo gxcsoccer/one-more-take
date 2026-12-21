@@ -1,6 +1,6 @@
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
-import { Cups, Sources } from '../../sim/elements/compare';
+import { Cups, Mixing, Sources } from '../../sim/elements/compare';
 import type { WorldFind } from '../../kit/world-finds';
 import { challenge } from '../../kit/challenge';
 import { worldHud } from '../../kit/world-hud';
@@ -80,7 +80,7 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
         peak = p instanceof Forge && !!p.level.statue;
       const label = peak
         ? value + ' / ≤' + target + '°C'
-        : value + ' / ' + target + (percent ? '%' : p instanceof Cups ? ' ml' : '');
+        : value + ' / ' + target + (percent ? '%' : p instanceof Cups || p instanceof Mixing ? ' ml' : '');
       hud.draw(c, v, {
         finds,
         icon: (ctx, i) => icon(ctx, art, i, p),
@@ -91,7 +91,15 @@ export function controls(art: Art, world: 'heat' | 'matter', count: number, choo
             ? {
                 value,
                 target,
-                max: percent ? 100 : peak ? 60 : p instanceof Cups ? p.supply : undefined,
+                max: percent
+                  ? 100
+                  : peak
+                    ? 60
+                    : p instanceof Cups
+                      ? p.supply
+                      : p instanceof Mixing
+                        ? p.capacity
+                        : undefined,
                 drawItem(ctx) {
                   icon(ctx, art, 1, p);
                   ctx.fillStyle = '#fff4cd';

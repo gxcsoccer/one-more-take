@@ -1,4 +1,4 @@
-import { Cups, Sources } from '../../sim/elements/compare';
+import { Cups, Mixing, Sources } from '../../sim/elements/compare';
 import { Bridge } from '../../sim/elements/bridge';
 import { Forge } from '../../sim/elements/forge';
 import { Air } from '../../sim/elements/air';
@@ -42,7 +42,7 @@ function moves(l: Heat | Matter, p: Lab): Move[] {
     case 'cups':
       return p instanceof Cups ? [inspect(p, 0)] : [];
     case 'mix':
-      return [press(l.feeds[0].valve, 0.25, 1.48)];
+      return [press(l.feeds[0].valve, 1.45, 0.36)];
     case 'expand':
       return [press(l.plate, 2.3, 1)];
     case 'states':
@@ -73,6 +73,7 @@ function preview(p: Lab, i: number): Move[] {
     if (b) p.move(b);
     p.up();
   }
+  if (p instanceof Mixing) return [press(p.level.feeds[i].valve, 1.5, 0.33)];
   if (p instanceof Cups) return [inspect(p, i)];
   if (p instanceof Sources) return [press(p.level.heaters[i], 1.56, 0.29)];
   if (p instanceof Bridge) {
