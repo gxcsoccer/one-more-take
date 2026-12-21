@@ -1,0 +1,206 @@
+html:has(body.parent),
+body.parent {
+  overflow: auto;
+  touch-action: pan-y pinch-zoom;
+  background: #f7f8f4;
+  color: #173b3c;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.parent {
+  font:
+    15px/1.55 system-ui,
+    'PingFang SC',
+    sans-serif;
+}
+.parent main {
+  width: min(100%, 1360px);
+  margin: 0 auto;
+  padding: 0 clamp(16px, 3vw, 42px) 20px;
+}
+.parent header {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 0 12px;
+  border-bottom: 1px solid #cad7d2;
+}
+.parent h1 {
+  margin: 0;
+  font-size: 22px;
+  flex: 1;
+}
+.parent h2 {
+  font-size: 17px;
+  margin: 0 0 8px;
+}
+.parent h3 {
+  font-size: 15px;
+  margin: 5px 0;
+}
+.parent button,
+.parent a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: #126360;
+}
+.parent a {
+  text-underline-offset: 4px;
+}
+.parent button {
+  background: transparent;
+  border: 1px solid #b3c7bf;
+  padding: 6px 16px;
+  border-radius: 12px;
+}
+.parent button:hover {
+  background: #ebf1ea;
+}
+.parent .clear {
+  color: #8c3828;
+  border-color: #cfafa6;
+}
+.parent .records {
+  display: grid;
+  grid-template-columns: 42fr 58fr;
+  gap: clamp(16px, 3vw, 42px);
+  padding-top: 18px;
+}
+.parent .records > section {
+  overflow: auto;
+  max-height: calc(100dvh - 110px);
+  padding: 0 5px 8px 0;
+  scrollbar-width: thin;
+}
+.parent table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.parent thead {
+  color: #456561;
+  background: #e8efeb;
+  position: sticky;
+  top: 0;
+}
+.parent th,
+.parent td {
+  padding: 8px;
+  border-bottom: 1px solid #d5dfdb;
+}
+.parent .scores td,
+.parent .scores th {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.parent .scores th:first-child {
+  text-align: left;
+}
+.parent small {
+  color: #52716d;
+  font-size: 12px;
+  font-weight: 400;
+}
+.parent .scores small,
+.parent .notes small {
+  margin-left: 8px;
+}
+.parent p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  color: #42615e;
+}
+.parent .curriculum small {
+  display: block;
+}
+.parent .curriculum th:first-child {
+  width: 85px;
+}
+.parent .curriculum :is(td, th):last-child {
+  width: 64px;
+  text-align: center;
+}
+.parent .curriculum td[aria-label='已接触'] {
+  font-weight: 800;
+  font-size: 18px;
+  color: #007056;
+}
+.parent :is(.notes, .missed, nav) {
+  margin-top: 20px;
+}
+.parent article {
+  padding: 10px 0;
+  border-bottom: 1px solid #d5dfdb;
+  overflow-wrap: anywhere;
+}
+.parent article b {
+  font-size: 14px;
+  color: #1e7062;
+}
+.parent .notes article p {
+  white-space: pre-wrap;
+  font-size: 16px;
+  color: #173b3c;
+}
+.parent nav {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 16px;
+}
+.parent nav h2 {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.parent dialog {
+  color: inherit;
+  width: min(90vw, 390px);
+  background: #fffef8;
+  border: 0;
+  border-radius: 18px;
+  padding: 24px;
+}
+.parent dialog::backdrop {
+  background: #102b34a8;
+}
+.parent dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+.parent dialog .clear {
+  background: #903f2f;
+  color: white;
+}
+@media (max-width: 840px), (max-height: 530px) {
+  .parent .records {
+    display: block;
+  }
+  .parent .records > section {
+    max-height: none;
+    overflow: visible;
+    margin-bottom: 22px;
+  }
+  .parent header {
+    gap: 10px;
+  }
+  .parent header h1 {
+    font-size: 18px;
+  }
+  .parent header button {
+    padding: 4px 9px;
+    font-size: 14px;
+  }
+  .parent td,
+  .parent th {
+    padding: 6px 4px;
+  }
+  .parent .scores small {
+    display: block;
+    margin: 0;
+  }
+}

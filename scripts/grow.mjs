@@ -205,8 +205,10 @@ async function grow({
   assert.match(await panel.locator('h2').textContent(), /4 \/ 5/);
   await panel.locator('textarea').fill('Why do plants growing in shade lean?');
   await shot('my-question');
-  await press('.challenge .go');
-  await press('.finish button:last-child');
+  await page.locator('.challenge .go').tap();
+  await page.locator('[data-world="grow"] .portal.pulse').waitFor();
+  await page.locator('[data-world="grow"] .cards').tap();
+  await panel.locator('textarea').waitFor();
   assert.equal(await panel.locator('textarea').inputValue(), 'Why do plants growing in shade lean?');
   await press('.challenge .close');
   await grip(true);

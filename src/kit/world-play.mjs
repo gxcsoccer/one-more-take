@@ -120,6 +120,23 @@ export async function worldPlay(world, play, version = 1) {
       await finger('End');
       await wait(60);
     }
+    // Worlds with a fitted board use drawing units for gestures. Read
+    // the current transform after load or a resize. DOM taps stay in CSS pixels.
+    async function board() {
+      const [x, y, sx, sy] = await page.locator('body > canvas').evaluate((canvas) => {
+        const t = canvas.getContext('2d').getTransform();
+        const r = canvas.getBoundingClientRect(),
+          w = r.width / canvas.width,
+          h = r.height / canvas.height;
+        return [r.left + t.e * w, r.top + t.f * h, t.a * w, t.d * h];
+      });
+      const at = ([a, b]) => [x + a * sx, y + b * sy];
+      return {
+        finger: (type, point) => finger(type, point && at(point)),
+        sw: (a, b, ...args) => sw(at(a), at(b), ...args),
+        hold: (a, b, ...args) => hold(...at([a, b]), ...args),
+      };
+    }
     // Resize runs outside the controlled animation clock. Verify the
     // new backing store before reading the frame or starting a touch.
     async function resize(w, h, event = 'resize') {
@@ -215,6 +232,7 @@ export async function worldPlay(world, play, version = 1) {
       sw,
       hold,
       grip,
+      board,
     });
     assert.deepEqual(errors, []);
   } finally {

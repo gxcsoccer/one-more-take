@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { levels as grow } from '../games/grow/levels';
 import { levels as shadow } from '../games/light/levels';
 import { sightLevels } from '../games/light/sight-levels';
-import { worlds, progress } from './worlds';
-import { worldBook } from '../kit/world';
+import { heat, matter } from '../games/elements/world';
+import { levels as body } from '../games/body/levels';
+import { worlds } from './worlds';
+import { worldBook, progress } from '../kit/world';
 
 describe('world trail', () => {
   it('has exactly the playable levels, in order', () => {
     expect(worlds.map((w) => [w.id, w.count])).toEqual([
       ['grow', grow.length],
       ['light', shadow.length + sightLevels.length],
+      ['matter', matter.length],
+      ['heat', heat.length],
+      ['body', body.length],
     ]);
   });
   it.each(worlds)('reads the best run in the current $id book without writing a new record', (w) => {

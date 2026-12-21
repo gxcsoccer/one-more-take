@@ -32,6 +32,11 @@ await worldPlay(
       all.map((id) => assets[id].file).sort()
     );
     const loaded = new Set();
+    const sounds = new Set();
+    page.on('request', (req) => {
+      const clip = new URL(req.url()).pathname.split('/assets/audio/')[1];
+      if (clip) sounds.add(clip);
+    });
     page.on('response', (res) => {
       const file = new URL(res.url()).pathname.split('/assets/light/')[1];
       if (file?.endsWith('.webp')) loaded.add(file);
@@ -198,6 +203,18 @@ await worldPlay(
     assert(Math.abs((await sample()) - live) > 8, 'The unlocked strip did not show a preview');
     await shot('1-ghost');
     await wait(1850);
+    // At 1.5×, the first find is centred at (308, 51). A touch 22px
+    // below and to its right misses the old strip entirely.
+    await resize(2304, 1400);
+    await ready();
+    const wide = await sample();
+    await page.touchscreen.tap(330, 73);
+    await wait(480);
+    assert(Math.abs((await sample()) - wide) > 8, 'The enlarged find did not own its touch target');
+    await shot('1-wide-ghost');
+    await wait(1850);
+    await resize(1024, 768);
+    await ready();
     await drag(lamp(0.712), lamp(1), '1-rays');
     await wait(530);
     await shot('1-opposite');
@@ -213,6 +230,7 @@ await worldPlay(
     await drag(lamp(0.744), lamp(0.256));
     await settle();
     await finish(1);
+    assert.deepEqual([...sounds].sort(), ['grip.wav', 'hop.wav', 'wake.wav', 'wrap.wav']);
     await start(2);
     await predict(1);
     await drag(along(0), along(1), '2-closer');
@@ -404,6 +422,9 @@ await worldPlay(
     await dialog.locator('.close').tap();
     await press('button[aria-label="Challenge"]');
     await dialog.locator('.go').tap();
+    const resume = page.locator('[data-world="light"] .portal.pulse');
+    await resume.waitFor();
+    await resume.tap();
     await ready();
     assert.equal(await page.locator('nav button[aria-current]').textContent(), '1');
     assert.equal(await page.locator('nav img').count(), 24);

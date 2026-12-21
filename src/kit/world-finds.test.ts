@@ -16,7 +16,7 @@ function setup() {
     { id: 3, found: false, drawIcon, ghost },
   ];
   const c = new Proxy(
-    { translate: vi.fn() },
+    { translate: vi.fn(), arc: vi.fn() },
     { get: (obj, key) => Reflect.get(obj, key) ?? (() => {}) }
   ) as unknown as Brush;
   const at = (x = 100) => ({ x, y: 40 });
@@ -99,6 +99,17 @@ describe('World finds', () => {
     expect(snapshot).toHaveBeenCalledTimes(2);
     for (const fn of [game.down, game.move, game.up]) expect(fn).toHaveBeenCalledTimes(1);
   });
+  it('uses plain pictures on the result, retaining earned ticks without button faces or progress rings', () => {
+    const { strip, items, c, drawIcon } = setup();
+    items[0].found = true;
+    items[1].progress = 0.5;
+    strip.update(items, true, 100, 40, 48);
+    strip.draw(c, items, 100, 40, 48, 'result');
+    expect(drawIcon.mock.calls.map((a) => a[1])).toEqual([true, false, false]);
+    expect(c.arc).toHaveBeenCalledTimes(1);
+    expect(c.arc).toHaveBeenCalledWith(13, 13, 7, 0, Math.PI * 2);
+  });
+
   it('marks once at the supplied position and carries finds by id into later stages and the result, until replay', () => {
     const { strip, items, c, drawIcon, game, tap, ghost } = setup();
     strip.update([{ ...items[0], found: true, mark: { x: 701, y: 503 } }, items[1]], false, 100, 40, 48);

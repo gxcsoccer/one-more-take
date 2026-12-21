@@ -1,7 +1,7 @@
 import './challenge.css';
 import type { Question } from './quiz';
 import { settings, storeSettings } from './save';
-import { challengeBook, positions } from './world';
+import { challengeBook, positions, returnHome } from './world';
 
 // Opened explicitly after a world's last level. Language changes, retries and a
 // second visit keep the original answers independent of the shuffled positions.
@@ -9,7 +9,6 @@ export function challenge(
   id: string,
   bank: Question[],
   picture: (q: Question) => HTMLElement | undefined,
-  done?: () => void,
   version = 1
 ) {
   const book = challengeBook(id, bank, undefined, version);
@@ -47,7 +46,7 @@ export function challenge(
       say('English', '中文'),
       () => {
         prefs.lang = lang === 'zh' ? 'en' : 'zh';
-        storeSettings(prefs);
+        storeSettings({ ...settings(), lang: prefs.lang });
         render();
       },
       'language'
@@ -87,7 +86,7 @@ export function challenge(
           say('完成', 'Done'),
           () => {
             panel.close();
-            done?.();
+            returnHome();
           },
           'go'
         )

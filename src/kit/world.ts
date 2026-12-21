@@ -57,6 +57,12 @@ export function worldBook<T = never>(
   };
 }
 
+export function progress(world: { id: string; count: number; version: number }, store?: StoragePort) {
+  const book = worldBook(world.id, world.count, undefined, store, world.version);
+  const stars = Array.from({ length: world.count }, (_, i) => book.get(i + 1)?.best ?? 0);
+  return { stars, unlocked: stars.every((n) => n > 0), next: stars.findIndex((n) => n < 3) + 1 || 1 };
+}
+
 // Balance the four possible key positions across a complete set.
 // Answers remain indexed by the bank, including after a language swap.
 export function positions(bank: Question[]) {
@@ -82,7 +88,8 @@ export function challengeBook(id: string, bank: Question[], store?: StoragePort,
   const key = 'omt.world.' + id + '.challenge.v' + version;
   const first: Record<string, number> = {},
     solved = new Set<string>();
-  let note = '';
+  let note = '',
+    notedAt = 0;
   try {
     store ??= window.localStorage;
     const data = JSON.parse(store.getItem(key) ?? 'null');
@@ -94,17 +101,25 @@ export function challengeBook(id: string, bank: Question[], store?: StoragePort,
       }
     }
     if (typeof data?.note === 'string') note = data.note.slice(0, 280);
+    if (Number.isSafeInteger(data?.notedAt) && data.notedAt > 0 && data.notedAt <= 8640000000000000)
+      notedAt = data.notedAt;
   } catch {
     /* keep in memory */
   }
   function write() {
     try {
-      store?.setItem(key, JSON.stringify({ first, solved: [...solved], note }));
+      store?.setItem(key, JSON.stringify({ first, solved: [...solved], note, notedAt }));
     } catch {
       /* still playable */
     }
   }
   return {
+    firstTry(q: Question): number | undefined {
+      return first[q.id];
+    },
+    get notedAt() {
+      return notedAt;
+    },
     get index() {
       return bank.findIndex((q) => first[q.id] === undefined || !solved.has(q.id));
     },
@@ -115,7 +130,10 @@ export function challengeBook(id: string, bank: Question[], store?: StoragePort,
       return note;
     },
     set note(value: string) {
-      note = value.slice(0, 280);
+      const next = value.slice(0, 280);
+      if (next === note) return;
+      note = next;
+      notedAt = note.trim() ? Date.now() : 0;
       write();
     },
     answer(q: Question, choice: number) {

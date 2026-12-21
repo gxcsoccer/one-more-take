@@ -1,5 +1,4 @@
-import { audioBus } from '../../kit/audio';
-import { settings } from '../../kit/save';
+import { cue } from '../../kit/sound';
 import { worldBook } from '../../kit/world';
 import { worldScene } from '../../kit/world-scene';
 import { worldHud } from '../../kit/world-hud';
@@ -38,20 +37,11 @@ worldScene('light', levels.length, dt, async (initial, choose) => {
   const art = await worldArt('light', initial);
   const backdrop = room(art);
   const book = worldBook('light', levels.length, readResult, undefined, version);
-  const bus = audioBus();
-  bus.mute(!settings().sound);
-  const cue = (name: string, rate = 1) => void bus.play(name, rate);
   const hud = worldHud(art, {
     count: levels.length,
     choose,
     best: (n) => book.get(n)?.best ?? 0,
-    challenge: challenge(
-      'light',
-      questions,
-      () => undefined,
-      () => choose(1),
-      version
-    ),
+    challenge: challenge('light', questions, () => undefined, version),
   });
   const sideTabs = matchMedia('(min-width: 520px) and (max-height: 379px) and (min-aspect-ratio: 8/5)');
   let control: Control | SightControl;

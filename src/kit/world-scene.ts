@@ -129,7 +129,31 @@ export function worldScene(
       if (!v || !canvas.clientWidth || !canvas.clientHeight) resize();
     }).observe(canvas);
     window.addEventListener('resize', resize);
-    window.addEventListener('pageshow', resize);
+    // A restored page still holds its original book and open card dialog.
+    // Don't let it write a cleared record back after leaving the parent page.
+    const prefix = 'omt.world.' + name + '.';
+    function snapshot() {
+      try {
+        return Object.keys(localStorage)
+          .filter((key) => key.startsWith(prefix))
+          .sort()
+          .map((key) => localStorage.getItem(key))
+          .join('\n');
+      } catch {
+        return '';
+      }
+    }
+    let before = '';
+    window.addEventListener('pagehide', (e) => {
+      if (e.persisted) before = snapshot();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && before !== snapshot()) location.reload();
+      else resize();
+    });
+    window.addEventListener('storage', (e) => {
+      if (e.newValue === null && (!e.key || e.key.startsWith(prefix))) location.reload();
+    });
     canvas.addEventListener('contextrestored', resize);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {

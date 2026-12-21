@@ -1,3 +1,4 @@
+import type { Cue } from '../../kit/sound';
 import { arc, dot, type Brush } from '../../kit/sprites';
 import { clamp, ease } from '../../sim/light/optics';
 import type { Run } from '../../sim/light/run';
@@ -6,7 +7,6 @@ import { path, stroke } from './art';
 
 export const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
 type Warning = { point: Point; time: number; edge: boolean; lock?: Point };
-type Cue = (name: string, pitch?: number) => void;
 export function shake(w: Warning | undefined, t: number) {
   if (!w || w.edge || reduced.matches) return 0;
   return 7 * Math.sin((t - w.time) * 37) * (1 - ease((t - w.time) / 0.37));
@@ -28,7 +28,7 @@ export class Guide<T extends Run<unknown>> {
   }
   refuse(point: Point, edge = false, lock?: Point) {
     const now = this.game.age;
-    if (!this.warning || now - this.warning.time > 0.5) this.cue('miss', 1.4);
+    if (!this.warning || now - this.warning.time > 0.5) this.cue('grip', 0.64);
     this.warning = { point, time: now, edge, lock };
   }
   tick() {

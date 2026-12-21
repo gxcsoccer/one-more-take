@@ -2,7 +2,7 @@ import { base, manifest } from './manifest';
 
 /** One stage, one audio bus. A missing clip is silent. Unlock from the
  * gesture itself, including touchend on iPad, never from the render loop. */
-export function audioBus() {
+export function audioBus(names?: readonly string[]) {
   const files = new Map<string, Promise<ArrayBuffer | null>>();
   const clips = new Map<string, Promise<AudioBuffer | null>>();
   const playing = new Set<AudioBufferSourceNode>();
@@ -10,13 +10,13 @@ export function audioBus() {
   let resumed: Promise<void> | undefined;
   const ready = manifest.then(filesByType => {
     for (const [name, path] of Object.entries(filesByType.audio ?? {})) {
-      if (typeof path !== 'string') continue;
+      if (typeof path !== 'string' || (names && !names.includes(name))) continue;
       files.set(name, fetch(`${base}assets/${path}`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
     }
   }).catch(() => {});
 
   function unlock() {
-    if (document.hidden) return;
+    if (off || document.hidden) return;
     try {
       if (!ctx) {
         const ac = ctx = new AudioContext();
