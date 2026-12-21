@@ -1,9 +1,9 @@
 import type { Stage } from '../../kit/stage';
 import { mount, point } from '../../kit/props/rig';
 import { node, prop, shadow, glass, v, readout, hat, stand, bridge, carpet, type Load } from './props';
-import { clamp, lerp, type Pose } from './pose';
+import { clamp, type Pose } from './pose';
 import { bellows, jack, thermalTint } from './bellows';
-import { catchHeight, travel } from '../../sim/hat';
+import { travel } from '../../sim/hat';
 
 // Anchor in centimetres, following the joints on the exported models.
 // Keep the reference positions: repeated trials never accumulate offsets.
@@ -34,10 +34,6 @@ export function apparatus(stage: Stage, load: Load) {
   const red = node(column, 'Red'),
     top = node(column, 'Meniscus'),
     redTop = top.position.y;
-  const linkage = mount(datum, load('fork'), 'Mark'),
-    zero = linkage.position.y;
-  const arm = node(linkage, 'Arm'),
-    fork = node(linkage, 'Fork');
   const lift = prop(scene, load('lift'), 'Top', hat),
     base = lift.position.y;
   const chamber = mount(node(silk, 'Chamber'), load('chamber'), 'Base');
@@ -70,7 +66,6 @@ export function apparatus(stage: Stage, load: Load) {
     ring,
     pin,
     column,
-    linkage,
     chamber,
     span,
     sign,
@@ -98,12 +93,7 @@ export function apparatus(stage: Stage, load: Load) {
       top.position.y = redTop + level - 13.048;
       colourRed(s.liquid);
       colourGlass(s.liquid);
-      // The fork rides the liquid until the actual tongue goes through.
-      // It stays there when the liquid warms and leaves the fork behind.
-      linkage.position.y = zero + lerp(level, catchHeight, p.forkSet);
-      fork.position.x = p.fork;
-      arm.scale.x = 1 - p.fork / 3.998;
-      const height = Math.min(7.74, s.bellows + 0.42 * p.puff);
+      const height = Math.min(7.74, s.bellows * (1 - 0.71 * p.vent) + 0.42 * p.puff);
       expand(height, s.gas);
       piston.position.y = bottom + height - 7;
       lift.position.y = base + p.deck;
@@ -122,7 +112,6 @@ export function apparatus(stage: Stage, load: Load) {
       const at = (model: typeof frame, key: string) => point(node(model, key));
       return {
         pin: at(pin, 'Tongue').y,
-        fork: at(linkage, 'Gap').y,
         brim: at(silk, 'Rail').y,
         lift: at(lift, 'Top').y,
         carpet: at(dais, 'Bow').y,

@@ -1,3 +1,4 @@
+import { leapTime, recoil, returnTime, pointTime } from './rules';
 import { rim, travel, type Direction } from '../../sim/hat';
 import { clamp, ease, initial, lerp } from './pose';
 import type { Trick } from './rules';
@@ -9,17 +10,26 @@ export class Show {
   private tickle = -100;
   private spun = -100;
   private clapped = -100;
+  private rolling = false;
   private backwards = 1;
   private winding = 0;
   private power: Direction = 1;
   private bubbles = [-100, -100];
+  private interrupted?: { x: number; y: number; angle: number };
   toy(which: 'quack' | 'stars' | 'slate', dir: Direction) {
     if (which === 'quack') this.tickle = this.pose.time;
     if (which === 'stars') {
       this.spun = this.pose.time;
       this.backwards = dir;
     }
-    if (which === 'slate') this.clapped = this.pose.time;
+    if (which === 'slate') {
+      this.clapped = this.pose.time;
+      this.rolling = false;
+    }
+  }
+  roll() {
+    this.clapped = this.pose.time;
+    this.rolling = true;
   }
   pick(dir: Direction) {
     this.power = dir;
@@ -37,17 +47,25 @@ export class Show {
     const crossing = mode === 'cross',
       miss = mode === 'miss',
       bow = mode === 'bow',
-      finish = bow || mode === 'wrap';
-    const back = game.resetting,
-      jack = back ? ease((age - 0.24) / 0.32) * (1 - ease((age - 1.49) / 0.41)) : 0;
-    const release = back ? ease(age / 0.32) : 0;
+      back = game.resetting;
+    const jack = back ? ease((age - 0.56) / 0.39) * (1 - ease((age - 2.24) / 0.53)) : 0;
+    const rewind = back ? ease((age - 1.37) / 1.2) : 0;
     p.s = s;
     p.time = time;
-    p.slate = back ? age - 2.02 : time - this.clapped < 1.28 ? time - this.clapped : bow && age < 1.26 ? age : -1;
+    const slateAge = time - this.clapped;
+    p.ready = mode === 'ready';
+    p.slate = p.ready ? -1 : slateAge < 1.26 ? slateAge : -1;
+    p.raised = p.ready
+      ? ease(age / 0.45)
+      : p.slate >= 0
+        ? this.rolling
+          ? 1 - ease((p.slate - 0.16) / 0.49)
+          : 0.29 * beat(p.slate / 0.63)
+        : 0;
     p.flight = miss ? ease((age - 0.23) / 0.67) * (1 - ease((age - 2.52) / 0.59)) : 0;
     p.curtain = miss ? ease((age - 0.69) / 0.43) * (1 - ease((age - 2.37) / 0.5)) : 0;
     p.bow = miss ? pulse((age - 1.37) / 0.73) : bow ? pulse((age - 1.25) / 1.08) : 0;
-    p.applause = finish ? 1 : 0;
+    p.applause = bow || mode === 'wrap' ? 1 : 0;
     p.spin = bow ? Math.PI * 2 * ease((age - 0.24) / 1.04) : 0;
     p.burst = bow ? clamp((age - 0.31) / 2.6) : 0;
     p.heat = held(1) ? 1 : pulse((time - this.bubbles[0]) / 0.36);
@@ -58,66 +76,65 @@ export class Show {
     p.jack = game.dropped === undefined ? 0 : jack;
     p.fall = travel * game.fall;
     p.spray = clamp((time - game.spray) / 1.18);
-    p.blow = clamp((time - game.pop) / 1.61);
     const spill = pulse((time - game.spray - 0.38) / 0.58);
-    p.catch = game.coupled === undefined ? 0 : ease((time - game.coupled) / 0.26) * (1 - release);
-    const trying = game.dropped !== undefined && !back && game.coupled === undefined;
-    p.loose = trying ? pulse((age % 1.9) / 0.91) : 0;
-    const q = trying ? lerp(3.28, 1.32, p.loose) : 3.28;
-    p.forkSet = game.forkSet ? 1 - release : 0;
-    p.fork = lerp(q, 0, p.catch);
-    p.rattle = game.dropped === undefined && !game.toy && !back ? beat((age % 2.35) / 0.52) : 0;
+    const gold = time - (game.unlocked ?? Infinity);
+    const red = time - (game.rang ?? Infinity);
+    p.unlock = ease((gold - 0.47) / 0.39) * (back ? 1 - ease((age - 2.53) / 0.49) : 1);
+    p.open = ease((gold - 0.81) / 0.67) * (1 - rewind);
+    p.chime = Math.sin((time - game.chime) * 22) * beat((time - game.chime) / 1.49);
+    p.gate = ease((red - 0.52) / 0.71) * (1 - rewind);
+    p.fan = back ? ease((age - 0.18) / 0.58) * (1 - ease((age - 2.6) / 0.58)) : 0;
+    const hit = time - game.impact;
+    const asking = game.showingNeed ? time - game.askAt : 100;
+    const lock = game.cue === 'lock',
+      bell = game.cue === 'bell';
+    const rattle = (type: 'lock' | 'bell', need: boolean) =>
+      Math.max(need ? beat((asking - 0.36) / 0.84) : 0, game.obstacle === type ? beat(hit / 0.83) : 0) *
+      Math.sin(time * 41);
+    p.lockShake = rattle('lock', lock);
+    p.barShake = rattle('bell', bell);
+    p.rattle = lock ? beat((asking - 1.96) / 0.87) * Math.abs(Math.sin(time * 21)) : 0;
 
-    const reached = game.lifted !== undefined;
-    const locked = Math.max(6.15, Math.min(s.lift, 11.1) - 2.67);
     p.puff = game.response(2);
-    // A stuck elevator strains against its stop. The duck sinks into
-    // the hat at the actual clap, after the toy, not on first contact.
-    const free = game.toy || mode === 'wind';
-    const floor = free ? s.lift : reached ? rim : lerp(locked, s.lift, p.catch);
-    const returning = lerp(floor, s.lift, ease((age - 1.19) / 0.81));
-    p.deck = back ? lerp(returning, locked, ease((age - 2.52) / 0.32)) : floor;
-    const backProgress = miss ? (age - 0.29) / 0.68 : (age - 0.23) / 1.11;
-    p.returnLift = (back || miss) && game.landed ? beat(backProgress) : 0;
-    const home = back || miss ? ease(backProgress) : 0;
+    const ventAge = time - game.vent;
+    p.vent = ease(ventAge / 0.26) * (1 - ease((ventAge - 0.65) / 0.93));
+    p.deck = lerp(s.lift, 8.99, p.vent);
+    const home = back ? ease((age - 0.14) / 1.24) : 0;
+    p.returnLift = back ? beat((age - 0.14) / 1.24) : 0;
     p.stride = game.landed ? 1 - home : crossing ? clamp((age - 0.34) / (7 * 0.31)) : 0;
     p.turn = game.landed ? 1 - home : crossing ? clamp((age - 2.51) / 0.52) : 0;
-    p.shiver = game.landed && !back && !finish ? s.ice : 0;
-    // The two strings actually retract before the duck walks below the
-    // clock. Only lower it above the empty hat after the walk.
+    p.shiver = game.obstacle === 'lake' ? beat((hit - 0.76) / 0.76) : 0;
     p.lights = game.lamps;
-    p.timer = game.final && !back && !finish ? Math.ceil(game.remaining) : 0;
-    p.hoist = crossing ? ease(age / 0.33) * (1 - ease((age - 2.53) / 0.57)) : 0;
-    p.clock = game.landed ? 1 : crossing ? ease((age - 0.51) / 1.74) : 0;
+    p.timer = p.ready || game.running || (game.final && crossing) ? Math.ceil(game.remaining) : 0;
+    p.hoist = crossing
+      ? ease(age / 0.33)
+      : mode === 'attempt'
+        ? ease(age / 0.32) * (1 - ease((age - leapTime - recoil - 0.29) / 0.57))
+        : 0;
     const laugh = (time - this.tickle) / 0.72,
       peek = pulse(laugh),
       sneeze = beat((time - game.sneeze) / 0.89);
     const knock = beat((time - game.sneeze - 0.33) / 0.33);
-    const needIce = reached && !game.landed && game.active;
-    const peering = needIce || p.shiver > 0 ? pulse((age % 2.37) / 0.62) : 0;
     p.bounce = peek * 1.9 + Math.max(0, p.puff) * 2.57 + knock * 1.17 + spill * 1.9;
-    p.peck = peek + 0.05 * Math.sin(time * 3.25) + 0.65 * peering + spill * 0.71;
+    p.peck = peek + 0.05 * Math.sin(time * 3.25) + spill * 0.71;
     p.moustache =
       beat(laugh) * Math.sin(19 * clamp(laugh)) + 0.16 * Math.sin(time * 3.25) + sneeze * Math.sin(time * 28);
     const snap = beat((time - this.clapped - 0.46) / 0.57);
     const giggle = beat((time - game.paired) / 0.74);
     p.bounce += snap * 2.96 + giggle * 1.31;
-    // When the lever is loose the duck tries to jump the lip. Its
-    // movement, and the pin rattling in sympathy, show the obstruction.
-    if (game.active && !game.toy && !reached && !game.landed) {
-      const effort = (age + 0.03) % 4.7;
-      p.bounce += 1.78 * beat(effort / 0.54) + 0.85 * beat((effort - 0.6) / 0.37);
-      p.peck += 0.67 * pulse((effort - 0.37) / 0.51);
-      p.moustache += beat(effort / 0.97) * 0.52 * Math.sin(time * 24);
+    if (miss) this.interrupted ??= { x: p.excursion, y: p.jump, angle: p.pitch };
+    else this.interrupted = undefined;
+    this.act(game, dt);
+    if (this.interrupted) {
+      const back = 1 - ease(age / 0.62);
+      p.excursion = this.interrupted.x * back;
+      p.jump = this.interrupted.y * back + 2.5 * beat(age / 0.62) * clamp(this.interrupted.x / 13);
+      p.pitch = this.interrupted.angle * back;
     }
     p.moustache += snap * Math.sin(time * 20) * 1.4 + giggle * Math.sin(time * 24) * 0.74;
     if (miss) {
       p.peck += pulse(age / 0.49) + 0.6 * pulse((age - 0.41) / 0.4);
       p.bounce += beat(age / 0.56) * 1.23;
-    }
-    if (back) {
-      p.bounce += 3.8 * beat((age - 1.84) / 0.72);
-      p.peck += 0.72 * pulse((age - 2.44) / 0.64);
     }
     if (bow) {
       p.bounce += 3.26 * beat((age - 0.24) / 1.04) + 1.42 * beat((age - 2.42) / 0.57);
@@ -125,9 +142,45 @@ export class Show {
     }
     const spin = (time - this.spun) / 1.22;
     p.star = beat(spin) * (1 + 0.18 * Math.sin(spin * 17)) + (bow ? beat(age / 2.75) : 0);
+    if (mode === 'want') p.star += 0.8 * beat(age / pointTime);
     p.twirl = this.backwards * Math.PI * 2 * ease(spin) + (bow ? Math.PI * 4 * ease(age / 2.7) : 0);
     this.winding += (back ? 11 : crossing ? 8 : game.toy ? 1.75 : 0.76) * dt;
     p.wind = this.winding + 2.2 * peek + Math.PI * 2 * ease(spin);
     return p;
+  }
+
+  private act(game: Trick, dt: number) {
+    const p = this.pose;
+    const { mode, age, time, cue } = game;
+    const intro = mode === 'want';
+    const ageOfAsk = game.showingNeed ? time - game.askAt : 100;
+    const wave = intro && game.jumpAge < 0 ? age : p.ready ? age % 3.18 : ageOfAsk;
+    const hand = ease((wave - 0.27) / 0.36) * (1 - ease((wave - 1.36) / 0.42));
+    const behind = game.showingNeed && (cue === 'lock' || cue === 'bell');
+    const look = behind ? ease((wave - 0.96) / 0.71) * (1 - ease((wave - 2.98) / 0.77)) : 0;
+    // Gaze follows a spark from the obstruction back to its release.
+    p.look = lerp(p.look, look, 1 - Math.exp(-11 * dt));
+    p.point = Math.max(game.jumping && game.jumpAge >= 0 ? 0 : hand, look * beat((wave - 1.43) / 1.87));
+    p.dip = p.ready || (game.playing && cue === 'air') ? 1 : behind ? -0.28 * look : 0.25;
+    p.peck += (0.32 + p.dip * 0.25) * p.point + 0.28 * pulse((wave - 0.86) / 0.54);
+    p.bounce += p.point * Math.min(3.15, Math.max(0, rim - 1.98 - p.deck));
+    p.moustache += p.point * Math.sin(time * 19) * 0.7;
+    // A failed jump lands at the obstruction and springs back. The
+    // concertina can deflate independently underneath the airborne duck.
+    const t = game.jumpAge;
+    p.excursion = p.pitch = p.jump = 0;
+    if (game.jumping && t >= 0) {
+      const out = clamp(t / leapTime),
+        back = clamp((t - leapTime - recoil) / returnTime);
+      const a = ease(out) * (1 - ease(back));
+      const water = (t < leapTime ? game.blocker : game.obstacle) === 'lake';
+      p.excursion = a * (water ? 18.57 : 21.32);
+      const arc = 4 * out * (1 - out) + 4 * back * (1 - back);
+      p.jump = a * (rim - p.deck) + 4.27 * arc - (water ? 3.58 * a ** 6 : 0);
+      p.pitch = (water ? 0.04 : -0.16) * a + 0.19 * Math.sin(out * Math.PI * 2) - 0.31 * Math.sin(back * Math.PI * 2);
+      if (water) p.look = 0.46 * a;
+      p.moustache += a * Math.sin(time * 41) * 0.95;
+    }
+    if (mode === 'cross' && game.age <= 0.34) p.jump = rim - p.deck + 3.26 * beat(game.age / 0.34);
   }
 }

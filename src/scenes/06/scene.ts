@@ -36,6 +36,7 @@ again.onclick = () => {
 $('hud').append(again);
 
 let game: Trick, show: Show, hands: Hands;
+let shown: Trick['mode'];
 function pause(on: boolean) {
   hands.clear();
   run.paused = on;
@@ -45,13 +46,14 @@ function pause(on: boolean) {
   label();
 }
 function label() {
+  shown = game.mode;
   hud.label();
-  document.body.classList.toggle('hat-take', game.final && !game.resetting && game.mode !== 'wrap');
+  const rolling = game.running || (game.final && game.mode === 'cross');
+  document.body.classList.toggle('hat-take', rolling);
   const completed = game.mode === 'wrap';
   again.hidden = !completed || run.paused;
   again.setAttribute('aria-label', t('again'));
-  const caption =
-    game.toy || completed ? 'hat.name' : game.mode === 'retake' || game.final ? 'hat.take' : 'hat.trick';
+  const caption = game.toy || completed ? 'hat.name' : rolling ? 'hat.take' : 'hat.trick';
   hud.update(true, run.paused, run.waveIx, 0, t(caption));
 }
 function start() {
@@ -90,11 +92,10 @@ function frame(now: number) {
   last = now;
   // A tab hidden during loading must reveal its pause menu on return.
   if (!run.paused || !unveiled) {
-    const before = game.mode;
     hands.tick();
     game.step(dt, hands.held);
-    if (!hands.held) run.tick(dt, game.mode === 'bow' && game.age > 0.75);
-    if (before !== game.mode) label();
+    if (!hands.held) run.tick(dt, game.final && ((game.mode === 'bow' && game.age > 0.75) || game.mode === 'wrap'));
+    if (shown !== game.mode) label();
     const p = show.draw(game, dt, (dir) => hands.has(dir));
     production.draw(p, dt);
     stage.render(dt);
@@ -118,7 +119,7 @@ Object.assign(window, {
       return production.points();
     },
     get measure() {
-      return production.machine.measure();
+      return { ...production.machine.measure(), foot: production.duck.lowestFoot() };
     },
     get pose() {
       return structuredClone(show.pose);
@@ -135,8 +136,11 @@ Object.assign(window, {
         explored: game.discoveries,
         landed: game.landed,
         ballDown: game.fall === 1,
-        coupled: game.coupled !== undefined,
-        lifted: game.lifted !== undefined,
+        unlocked: game.unlocked !== undefined,
+        rang: game.rang !== undefined,
+        obstacle: game.obstacle,
+        impact: game.impact,
+        askAt: game.askAt,
         lamps: game.lamps,
         misses: game.misses,
         held: hands.active.size,

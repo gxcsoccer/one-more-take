@@ -1,13 +1,13 @@
 import type { Stage } from '../../kit/stage';
 import { stockroom } from '../../kit/props/rig';
 import { Clapper } from '../../kit/props/clapper';
+import { theatre } from './theatre';
 import { apparatus } from './machine';
 import { magician } from './magician';
 import { light } from './lighting';
 import { v, prop, node, shadow, project, align, bridge } from './props';
 import { rim } from '../../sim/hat';
-import { ease, lerp, type Pose } from './pose';
-import { clapAt } from './rules';
+import { lerp, type Pose } from './pose';
 
 const parts = [
   'bridge',
@@ -17,7 +17,6 @@ const parts = [
   'collar',
   'column',
   'curtain',
-  'fork',
   'gauge-ring',
   'heat',
   'ice',
@@ -39,6 +38,7 @@ export async function build(stage: Stage) {
   const load = (name: string) => get('hat-' + name);
   const { stars, follow } = light(stage, load, get('soundstage'));
   const machine = apparatus(stage, load);
+  const rig = theatre(stage);
   const duck = magician(stage, load);
   const wings = [load('curtain'), load('curtain')];
   scene.add(...wings);
@@ -59,11 +59,12 @@ export async function build(stage: Stage) {
     snow = node(cold, 'Key');
   const warmHit = node(hot, 'Press'),
     coldHit = node(cold, 'Press');
-  const clap = new Clapper(stage, { x: 0.38, z: 43.62, turn: -0.086, rest: 0.52, ready: 0.739 }, () => '');
+  const clap = new Clapper(stage, { x: 0.38, z: 43.62, turn: -0.086, rest: 0.52, ready: 0.695 }, () => '');
   let slatePoint = clap.grip;
   await clap.dress();
   clap.paint('');
-  let lastSlate = -1;
+  let lastSlate = -1,
+    raised = false;
   const duckPoint = (x: number, y: number) => {
     const pt = duck.body.localToWorld(v(x, y, 0));
     return stage.toClient(pt.x, pt.y, pt.z);
@@ -86,11 +87,13 @@ export async function build(stage: Stage) {
         heat: project(stage, warmHit),
         cold: project(stage, coldHit),
         clap: slatePoint,
+        raised,
+        tip: project(stage, duck.tip),
+        ...rig.points(),
         // Point to the top of the tray. Its mounting socket is lower
         // and would put the glint over the printed temperature.
         parts: [...targets.map((o) => project(stage, o)), stage.toClient(bridge.x, rim, bridge.z), onShaft()],
         pin: project(stage, node(machine.pin, 'Tongue')),
-        fork: project(stage, node(machine.linkage, 'Gap')),
         duck: project(stage, node(duck.hair, 'Catch')),
         head: duckPoint(2.6, 12.3),
         belly: duckPoint(-1.5, 5),
@@ -108,6 +111,7 @@ export async function build(stage: Stage) {
     },
     draw(p: Pose, dt: number) {
       machine.draw(p);
+      rig.draw(p);
       duck.draw(p);
       follow.intensity = Math.max(3.8 * p.curtain, 1.27 * p.turn + 0.62 * p.applause);
       for (const [i, w] of wings.entries()) {
@@ -115,17 +119,15 @@ export async function build(stage: Stage) {
         if (w.visible)
           align(w, 'Rail', v(lerp(i ? 47.586 : -47.586, 27.55 + (i ? 5.948 : -5.948), p.curtain), -20.609, 30.67));
       }
-      const rising = p.slate >= 0;
-      if (rising !== lastSlate >= 0) clap.paint(rising ? '06' : '');
-      if (lastSlate < clapAt - 0.1 && p.slate >= clapAt - 0.1) clap.clap();
-      const up = ease(p.slate / 0.32) * (1 - ease((p.slate - 0.68) / 0.49));
-      const elapsed = rising ? Math.min(dt, p.slate - lastSlate) : dt;
-      clap.update(elapsed, p.time, true, rising && p.slate < clapAt + 0.15);
-      slatePoint = clap.lay(lerp(Math.PI / 2, 0.176, up));
+      if (lastSlate < 0 && p.slate >= 0) clap.clap();
+      raised = p.raised > 0.34;
+      clap.place(lerp(0.38, 6.45, p.raised), 43.62);
+      clap.update(dt, p.time, true, p.ready || (p.slate >= 0 && p.slate < 0.18));
+      slatePoint = clap.lay(lerp(Math.PI / 2, 0.176, p.raised));
       lastSlate = p.slate;
       clock.visible = p.timer > 0;
       clock.position.y = 26.381 - 5.439 + 16 * p.hoist;
-      clock.position.x = lerp(26.211078, 6.372961, p.clock);
+      clock.position.x = 26.211078;
       lamps.forEach((l, i) => (l.visible = i < p.lights));
       flame.position.z = -0.332 * p.heat;
       snow.position.z = -0.332 * p.chill;

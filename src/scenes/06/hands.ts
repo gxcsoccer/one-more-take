@@ -28,17 +28,17 @@ export function aim(at: Point, q: Positions): Hit {
     Math.abs(p.x - at.x) < Math.max(21, w * u) && Math.abs(p.y + dy * u - at.y) < Math.max(21, h * u);
   if (near(q.heat, 92)) return 'heat';
   if (near(q.cold, 92)) return 'cold';
-  if (box(q.clap, 106, 74)) return 'slate';
+  if (box(q.clap, 106, q.raised ? 146 : 64, q.raised ? -30 : 0)) return 'slate';
   // A duck is a toy, including when a powered finger lands on it.
   // No part of its silhouette ever heats the hidden cylinder.
-  if (near(q.duck, 67) || near(q.head, 84) || box(q.belly, 138, 75)) return 'quack';
-  if (near(q.star, 103) || box(q.carpet, 112, 56)) return 'stars';
+  if (near(q.duck, 67) || near(q.head, 84) || near(q.tip, 35) || box(q.belly, 138, 75)) return 'quack';
+  if (near(q.star, 110) || near(q.lock, 49) || box(q.carpet, 122, 101)) return 'stars';
   const [ring, , air, tray, ball] = q.parts;
   const dBall = distance(at, ball),
     dRing = distance(at, ring);
   if ((near(ball, 66) || near(q.globe, 45)) && dBall < dRing) return 4;
   if (box(ring, 96, 72)) return 0;
-  if (near(q.fork, 42) && !near(q.pin, 36)) return 1;
+  if (near(q.bell, 56)) return 1;
   if (box(q.vial, 77, 218)) return 1;
   if (box(tray, 116, 99, 12) || near(q.sign, 88)) return 3;
   if (box(air, 110, 110) || box(q.brim, 238, 152, 100)) return 2;
@@ -81,6 +81,7 @@ export class Hands {
       this.game.contact(key, h.dir);
     } else if (key === 'quack' || key === 'stars' || key === 'slate') {
       this.show.toy(key, h.dir);
+      this.game.ask();
       this.sound.play(key === 'quack' ? 'laugh' : key === 'slate' ? 'clap' : 'trill', h.dir);
     } else return;
     h.on = key;
@@ -94,6 +95,12 @@ export class Hands {
     const h: Finger = { id, at, from: at, dir, hover: hit, since: this.game.time, spent: false };
     this.active.set(id, h);
     this.game.touch();
+    if (hit === 'slate' && this.game.mode === 'ready') {
+      h.spent = true;
+      this.show.roll();
+      this.game.roll();
+      return;
+    }
     if (!this.game.active) {
       h.spent = true;
       this.reject(h, 'moving');
@@ -122,13 +129,13 @@ export class Hands {
   }
   tick() {
     for (const h of this.active.values()) {
-      if (!this.game.active) {
+      if (!this.game.active && !(this.game.holdingAir && h.on === 2 && h.dir === 1)) {
         h.spent = true;
         h.on = undefined;
       }
       if (!h.spent && !h.block) {
         if (typeof h.on === 'number') this.game.contact(h.on, h.dir, true);
-        else if (h.on === undefined && this.game.time - h.since >= 0.115) this.apply(h);
+        else if (h.on === undefined && this.game.time - h.since >= 1 / 3) this.apply(h);
       }
       const badge = this.feedback.find((f) => f.id === h.id);
       if (badge) {
@@ -148,6 +155,7 @@ export class Hands {
     }
     if (cancel && typeof h.on === 'number') this.game.machine.stop(h.on);
     this.active.delete(id);
+    if (!cancel && !this.held) this.game.lift();
   }
   clear() {
     for (const id of this.active.keys()) this.up(id, true);

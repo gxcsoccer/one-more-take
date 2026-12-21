@@ -52,6 +52,19 @@ export function soundtrack(enabled: () => boolean) {
         tone(1180, 227, 0.115, 0.095, 0, 'triangle');
         tone(480, 141, 0.14, 0.075, 0.064);
         break;
+      case 'chime':
+        for (const hz of [784, 1568, 2112, 3140]) tone(hz, hz * 0.997, 1.3, 0.062);
+        [523, 659, 784, 1047, 988, 1175, 1047].forEach((hz, i) =>
+          tone(hz, hz, 0.53, 0.044, 0.28 + i * 0.155, 'triangle')
+        );
+        break;
+      case 'bump':
+        for (let i = 0; i < 4; i++) tone(220 + i * 172, 55 + i * 90, 0.21, 0.14 / (i + 1), i * 0.066, 'triangle');
+        break;
+      case 'splash':
+        for (let i = 0; i < 10; i++) tone(151 + i * 33, 440 + (i % 3) * 131, 0.16, 0.05, i * 0.036);
+        void bus.play('quack', 0.83);
+        break;
       case 'trill':
         [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.025, 0.34, 0.045, i * 0.068));
         break;

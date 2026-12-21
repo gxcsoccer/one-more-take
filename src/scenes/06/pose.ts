@@ -13,14 +13,26 @@ export const initial = () => ({
   slate: -1,
   lights: 0,
   timer: 0,
-  clock: 0,
   hoist: 0,
   heat: 0,
   chill: 0,
   fall: 0,
-  fork: 2,
-  catch: 0,
-  forkSet: 0,
+  open: 0,
+  unlock: 0,
+  gate: 0,
+  chime: 0,
+  lockShake: 0,
+  barShake: 0,
+  vent: 0,
+  fan: 0,
+  raised: 0,
+  ready: false,
+  point: 0,
+  look: 0,
+  dip: 0,
+  excursion: 0,
+  jump: 0,
+  pitch: 0,
   jack: 0,
   deck: 9.57,
   ring: 0,
@@ -28,7 +40,6 @@ export const initial = () => ({
   jam: 0,
   puff: 0,
   spray: 0,
-  blow: 0,
   shiver: 0,
   bounce: 0,
   peck: 0,
@@ -44,8 +55,16 @@ export const initial = () => ({
   applause: 0,
   spin: 0,
   burst: 0,
-  loose: 0,
   rattle: 0,
   returnLift: 0,
 });
 export type Pose = ReturnType<typeof initial>;
+
+// Lower tangent of the kit duck's four ellipsoidal feet after pitching.
+// Yaw does not affect support. Lift just enough to clear the sheet.
+export function footClearance(angle: number) {
+  const sin = Math.sin(angle),
+    cos = Math.cos(angle);
+  const ankle = Math.min(-4.4 * sin, 2.2 * sin) + 0.85 * cos;
+  return 0.035 + 1.054 * (Math.hypot(1.5 * sin, 0.85 * cos) - ankle);
+}

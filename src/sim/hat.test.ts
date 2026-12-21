@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { Machine, bore, sphere, parts, temperatures, catchHeight, rim, type Direction, type Part } from './hat';
+import { Machine, bore, sphere, parts, temperatures, bellHeight, rim, type Direction, type Part } from './hat';
 
-function apply(m: Machine, part: Part, dir: Direction, t: number, holdIce = false) {
+function apply(m: Machine, part: Part, dir: Direction, t: number) {
   m.touch(part, dir);
   for (let j = 0; j < Math.round(60 * t); j++) {
     m.touch(part, dir, true);
-    m.step(1 / 60, holdIce);
+    m.step(1 / 60);
   }
   return m.read();
 }
@@ -23,8 +23,8 @@ describe('The magician’s actual working parts', () => {
     expect(s.gas).toBeLessThan(20);
     expect(s.water).toBeGreaterThan(20);
     expect(s.ball).toBeLessThan(20);
-    m.step(20);
-    expect(temperatures(m.read())).toEqual([20, 20, 20, 20, 20]);
+    m.step(120);
+    for (const t of temperatures(m.read())) expect(t).toBeCloseTo(20, 4);
   });
   it('passes a smaller ball OR a larger ring, at 50 °C and beyond', () => {
     expect(bore(20)).toBeLessThan(sphere(20));
@@ -42,17 +42,18 @@ describe('The magician’s actual working parts', () => {
     const m = new Machine();
     m.touch(0, 1);
     m.touch(4, -1);
-    m.step(0.25);
+    m.step(0.12);
     expect(m.read().fits).toBe(true);
     expect(m.read().ring).toBeLessThan(35);
     expect(m.read().ball).toBeGreaterThan(5);
   });
-  it('compares the column with the measured catch and raises the platform with the gas', () => {
+  it('compares the column with the bell striker and raises the platform with the gas', () => {
     const m = new Machine();
     const initial = m.read();
     expect(initial.air).toBe(7);
-    expect(initial.level).toBeGreaterThan(catchHeight);
-    expect(apply(m, 1, -1, 1).level).toBeCloseTo(catchHeight, 7);
+    expect(initial.level).toBeLessThan(bellHeight);
+    expect(apply(m, 1, -1, 1).level).toBeLessThan(initial.level);
+    expect(apply(m, 1, 1, 1).level).toBeGreaterThan(bellHeight);
     const up = apply(m, 2, 1, 1);
     expect(up.lift).toBeCloseTo(rim, 7);
     expect(up.bellows).toBeGreaterThan(2 * initial.bellows);
@@ -63,22 +64,48 @@ describe('The magician’s actual working parts', () => {
   });
   it('keeps 0 °C on both sides of the phase change, never refreezing hot water', () => {
     const m = new Machine();
-    const half = apply(m, 3, -1, 0.83);
+    const half = apply(m, 3, -1, 0.93);
     expect(half.water).toBe(0);
     expect(half.ice).toBeCloseTo(0.5, 1);
-    const ice = apply(m, 3, -1, 1, true);
+    const ice = apply(m, 3, -1, 1);
     expect(ice.ice).toBe(1);
     expect(ice.water).toBe(0);
-    m.step(11, true);
+    m.step(11);
     expect(m.read().ice).toBe(1);
-    const melt = apply(m, 3, 1, 0.34, true);
+    expect(m.read().thickness).toBeLessThan(1);
+    const melt = apply(m, 3, 1, 0.16);
     expect(melt.water).toBe(0);
-    expect(melt.ice).toBeCloseTo(0.5, 1);
-    expect(apply(m, 3, 1, 2, true).water).toBeGreaterThan(60);
+    expect(melt.ice).toBeLessThan(1);
+    expect(apply(m, 3, 1, 2).water).toBeGreaterThan(60);
     for (let n = 0; n < 100; n++) {
-      m.step(0.2, true);
+      m.step(0.2);
       expect(m.read().ice).toBe(0);
       expect(m.read().water).toBeGreaterThanOrEqual(20);
+    }
+  });
+  it('melts a complete sheet in the room without a hidden heater', () => {
+    const m = new Machine();
+    apply(m, 3, -1, 2);
+    m.step(25);
+    const partial = m.read();
+    expect(partial.water).toBe(0);
+    expect(partial.ice).toBeGreaterThan(0);
+    expect(partial.ice).toBeLessThan(1);
+    m.step(35);
+    expect(m.read().ice).toBe(0);
+    expect(m.read().water).toBeGreaterThan(0);
+    expect(m.read().water).toBeLessThan(20);
+  });
+  it('uses the same two baths, with five thermal responses and no artificial cutoffs', () => {
+    const m = new Machine();
+    for (const i of parts) m.touch(i, 1);
+    m.step(0.5);
+    expect(new Set(temperatures(m.read())).size).toBe(5);
+    for (const i of parts) {
+      const up = apply(m, i, 1, 12);
+      expect(temperatures(up)[i]).toBeCloseTo(100, 1);
+      const down = apply(m, i, -1, 12);
+      expect(temperatures(down)[i]).toBeCloseTo(0, 1);
     }
   });
   it('preserves the same heat input across frame rates', () => {

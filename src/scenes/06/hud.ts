@@ -175,15 +175,15 @@ export function effects(parent: HTMLElement) {
       c.fillText(Math.round(vals[3]) + '°C', 0, 1);
       c.restore();
     }
-    if (!game.active) return;
+    if (!game.active && !game.holdingAir) return;
     const fingers = [...hands.active.values()];
     const touching = (i: Part) => fingers.some((f) => f.on === i);
     const recent = parts
-      .filter((i) => i !== 3 && game.sign[i] && (touching(i) || game.time - game.struck[i] < 3.6))
-      .sort((a, b) => Number(touching(b)) - Number(touching(a)) || game.struck[b] - game.struck[a]);
+      .filter((i) => i !== 3 && game.sign[i] && (touching(i) || game.time - game.lastContact[i] < 3.6))
+      .sort((a, b) => Number(touching(b)) - Number(touching(a)) || game.lastContact[b] - game.lastContact[a]);
     const size = Math.max(0.6, u),
       w = 64 * size,
-      h = 25 * size;
+      h = 31 * size;
     const minY = Math.max(0.072 * innerHeight, 0.5 * innerHeight - 0.321 * innerWidth) + h + 5;
     const maxY = q.heat.y - u * 76 - h;
     const labels: Point[] = [];
@@ -219,6 +219,9 @@ export function effects(parent: HTMLElement) {
         options.find(
           (p) =>
             !blocks(p, q.head, 70 * u) &&
+            !blocks(p, q.bell, 62 * u, 94 * u) &&
+            !blocks(p, q.lock, 53 * u) &&
+            !blocks(p, q.gate, 56 * u) &&
             !blocks(p, q.sign, 65 * u, 36 * u) &&
             !parts.some((item) => blocks(p, q.parts[item], 29 * u)) &&
             !(game.final && blocks(p, q.clock, 100 * u))
@@ -231,7 +234,7 @@ export function effects(parent: HTMLElement) {
         t = vals[i],
         paint = colour(t >= 20 ? 1 : -1);
       c.save();
-      c.globalAlpha = touching(i) ? 1 : 1 - ease((game.time - game.struck[i] - 2.75) / 0.82);
+      c.globalAlpha = touching(i) ? 1 : 1 - ease((game.time - game.lastContact[i] - 2.75) / 0.82);
       const edge = Math.max(0.15, Math.min(0.76, (29 * size) / Math.max(1, distance(at, point))));
       line(2.8 * size, paint, lerp(at.x, x, edge), lerp(at.y, y, edge), x, y);
       c.translate(x, y);
@@ -246,7 +249,16 @@ export function effects(parent: HTMLElement) {
       c.font = '800 ' + size * 32 + 'px ui-rounded,system-ui';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(Math.round(t) + '°C', 0, 1, 2 * w - 6);
+      c.fillText(Math.round(t) + '°C', 0, -5 * size, 2 * w - 6);
+      const r = w * 0.74;
+      const ramp = c.createLinearGradient(-r, 0, r, 0);
+      ramp.addColorStop(0, cold);
+      ramp.addColorStop(0.2, white);
+      ramp.addColorStop(1, hot);
+      c.fillStyle = ramp;
+      c.fillRect(-r, 16 * size, 2 * r, 4 * size);
+      line(2.4 * size, gold, -0.6 * r, 12 * size, -0.6 * r, 24 * size);
+      dot(r * (t / 50 - 1), 18 * size, 5 * size, white);
       c.restore();
     }
   }
@@ -333,6 +345,160 @@ export function effects(parent: HTMLElement) {
     }
     c.restore();
   }
+  function chase(path: Point[], fraction: number, u: number, color: string, reverse = false) {
+    if (fraction < 0 || fraction > 1.36) return;
+    c.save();
+    for (let i = 18; i >= 0; i--) {
+      const f = fraction - i * 0.014;
+      if (f < 0 || f > 1) continue;
+      const n = (reverse ? 1 - f : f) * (path.length - 1);
+      const a = Math.min(path.length - 2, Math.floor(n));
+      const x = lerp(path[a].x, path[a + 1].x, n - a),
+        y = lerp(path[a].y, path[a + 1].y, n - a);
+      c.globalAlpha = 1 - i / 20;
+      if (!i) {
+        glow(x, y, 62 * u, color);
+        glint(x, y, 24 * u, white);
+      } else dot(x, y, (9 - 0.37 * i) * u, color);
+    }
+    c.restore();
+  }
+  function spotlight(at: Point, f: number, u: number, color: string) {
+    if (f <= 0 || f >= 1) return;
+    const amp = Math.sin(Math.PI * f);
+    c.save();
+    c.globalAlpha = amp;
+    glow(at.x, at.y, 102 * u, color);
+    for (let j = 0; j < 6; j++) {
+      const a = (j * full) / 6 + f * 1.46;
+      glint(
+        at.x + Math.cos(a) * 57 * u,
+        at.y + Math.sin(a) * 53 * u,
+        (9 + 4 * Math.cos(a * 2)) * u,
+        j % 2 ? white : color
+      );
+    }
+    c.restore();
+  }
+  function business(game: Trick, q: Positions, h: Hands, u: number) {
+    const t = game.time,
+      p = h.show.pose;
+    const [, liquid, air, tray, ball] = q.parts;
+    const red = '#ff6357';
+    if (game.mode === 'want' && game.jumpAge < 0) {
+      trail(q.tip, q.star, (game.age - 0.42) / 0.81, u * 1.45);
+      spotlight(q.star, (game.age - 0.38) / 1.64, u * 1.43, gold);
+    }
+    if (p.ready) {
+      const w = game.age % 3.18;
+      trail(q.tip, q.clap, (w - 0.55) / 0.78, u * 1.47);
+      spotlight(q.clap, (w - 0.77) / 1.79, u * 1.61, gold);
+    }
+    const hit = t - game.impact;
+    if (game.obstacle === 'lake') {
+      sparks(tray, hit / 0.78, u * 1.81, cold, 26);
+      if (hit > 0 && hit < 0.94) {
+        for (let i = 0; i < 19; i++) {
+          const f = hit * 1.42 - (i % 5) * 0.083;
+          if (f < 0 || f > 1) continue;
+          const x = tray.x + (i % 2 ? 1 : -1) * u * (31 + f * (60 + i * 3));
+          const y = tray.y - 4 * f * (1 - f) * (44 + (i % 7) * 16) * u;
+          dot(x, y, u * (6 + (i % 5)), cold);
+          dot(x - u, y - 2 * u, 3 * u, white);
+        }
+      }
+    } else if (game.obstacle) sparks(game.obstacle === 'lock' ? q.lock : q.gate, hit / 0.51, u * 1.25, gold);
+    if (game.showingNeed) {
+      const age = t - game.askAt;
+      const target = game.cue === 'lock' ? q.lock : game.cue === 'bell' ? q.gate : game.cue === 'lake' ? tray : air;
+      const tint = game.cue === 'bell' ? red : game.cue === 'lake' ? cold : gold;
+      if (game.playing) trail(q.tip, target, (age - 0.36) / 0.53, u * 1.23);
+      spotlight(target, (age - 0.36) / 1.25, 1.17 * u, tint);
+      if (game.cue === 'lock' || game.cue === 'bell') {
+        const lock = game.cue === 'lock';
+        chase(lock ? q.gold : q.red, (age - 0.91) / 1.17, u, tint);
+        if (lock) trail(q.plate, ball, (age - 2.05) / 0.37, u * 1.25);
+        else trail(q.bell, liquid, (age - 2.05) / 0.37, u * 1.25);
+        spotlight(lock ? ball : liquid, (age - 2.12) / 1.48, u * 1.15, tint);
+      }
+    }
+    if (game.dropped !== undefined) sparks(q.plate, (t - game.dropped - 0.39) / 0.68, u, gold);
+    if (game.unlocked !== undefined) {
+      const age = t - game.unlocked;
+      chase(q.gold, age / 0.68, u, gold, true);
+      sparks(q.lock, (age - 0.58) / 0.6, u, gold);
+      sparks(q.star, (age - 1.1) / 0.72, 1.29 * u, gold);
+    }
+    if (game.rang !== undefined) {
+      const age = t - game.chime;
+      chase(q.red, age / 0.69, u, red, true);
+      sparks(q.bell, age / 0.71, u, gold);
+      if (p.open > 0.61 && p.gate < 0.99) sparks(q.gate, (age - 0.56) / 0.72, u, red);
+      if (age < 2.45) {
+        c.save();
+        c.font = 'bold ' + 63 * u + 'px serif';
+        c.fillStyle = gold;
+        c.strokeStyle = '#5e1c16';
+        c.lineWidth = 5 * u;
+        for (let i = 0; i < 5; i++) {
+          const f = (age - i * 0.221) / 1.56;
+          if (f < 0 || f > 1) continue;
+          const x = q.bell.x + u * (41 + 122 * f),
+            y = q.bell.y - u * (14 + 97 * f + 18 * Math.sin(6 * f + i));
+          const note = i % 2 ? '♪' : '♫';
+          c.globalAlpha = Math.sin(f * Math.PI);
+          c.strokeText(note, x, y);
+          c.fillText(note, x, y);
+        }
+        c.restore();
+      }
+    }
+    sparks(tray, (t - game.frozen) / 0.91, 1.77 * u, cold);
+    if (p.vent > 0) {
+      sparks(q.brim, (t - game.vent) / 0.81, 1.82 * u, gold);
+      c.save();
+      for (let j = 0; j < 20; j++) {
+        const d = (t * 1.75 + j * 0.17) % 1;
+        const x = air.x + (j % 2 ? 1 : -1) * u * (56 + 112 * d);
+        const y = air.y - u * (28 + 91 * d + (j % 5) * 7);
+        c.globalAlpha = p.vent * Math.sin(d * Math.PI) * 0.8;
+        glow(x, y, (17 + 27 * d) * u, white);
+        dot(x, y, (4 + d * 10) * u, white);
+      }
+      c.restore();
+    }
+    if (p.fan > 0) {
+      c.save();
+      for (let i = 0; i < 27; i++) {
+        const d = (t * 0.71 + i * 0.434) % 1;
+        const target = [tray, air, liquid, ball, q.plate][i % 5];
+        const x = lerp(q.fan.x, target.x, d),
+          y = lerp(q.fan.y, target.y, d) + u * (16 * Math.sin(8 * d + i) + ((i % 9) - 4) * 12);
+        const slant = (q.fan.y - target.y) / Math.max(1, q.fan.x - target.x);
+        c.globalAlpha = 0.69 * p.fan * Math.sin(Math.PI * d);
+        line(3 * u, white, x, y, x + 37 * u, y + 37 * u * slant - 2 * u, x + 60 * u, y + 60 * u * slant - 10 * u);
+      }
+      c.restore();
+    }
+  }
+  function bath(at: Point, hot: boolean, u: number) {
+    const s = Math.max(0.5, u);
+    c.save();
+    c.translate(at.x, at.y + 96 * u);
+    c.fillStyle = '#301823';
+    c.strokeStyle = hot ? '#ffb068' : '#70edff';
+    c.lineWidth = 3 * s;
+    c.beginPath();
+    c.roundRect(-46 * s, -16 * s, 92 * s, 34 * s, 12 * s);
+    c.fill();
+    c.stroke();
+    c.fillStyle = white;
+    c.font = '800 ' + s * 25 + 'px ui-rounded,system-ui';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(hot ? '100°C' : '0°C', 0, 2 * s);
+    c.restore();
+  }
   function clock(q: Positions, game: Trick, gamePose: Hands['show']['pose'], u: number) {
     const { timer, hoist } = gamePose;
     if (timer <= 0 || hoist > 0.84) return;
@@ -355,7 +521,7 @@ export function effects(parent: HTMLElement) {
     const u = scale(q),
       size = Math.max(0.68, u),
       motion = reduced.matches ? 0 : 1;
-    const [ring, liquid, air, tray] = q.parts;
+    const [ring, , air, tray] = q.parts;
     const vals = temperatures(p.s);
     if (p.curtain < 0.05) {
       for (const i of parts) {
@@ -415,18 +581,9 @@ export function effects(parent: HTMLElement) {
           );
       }
       squirt(q.vent, q.duck, p.spray, u);
-      if (p.blow > 0.29 && p.blow < 0.82) sparks(tray, (p.blow - 0.29) / 0.53, u * 1.76, cold, 25);
-      if (game.dropped !== undefined) sparks(q.pin, (t - game.dropped - 0.37) / 0.57, u, gold);
-      if (game.coupled !== undefined) {
-        const age = t - game.coupled;
-        sparks(q.fork, age / 0.62, u, gold);
-        const elbow = { x: liquid.x, y: air.y + 77 * u };
-        if (age < 0.38) trail(q.fork, elbow, age / 0.32, u);
-        if (age >= 0.32 && age < 1) trail(elbow, air, (age - 0.32) / 0.45, u);
-      }
-      if (game.lifted !== undefined) sparks(q.brim, (t - game.lifted) / 0.81, 1.67 * u, gold);
-
-      if (p.loose > 0.86) sparks(q.fork, (p.loose - 0.86) / 0.14, u * 0.62, '#f99943');
+      business(game, q, h, u);
+      bath(q.heat, true, u);
+      bath(q.cold, false, u);
       if (p.star > 0) sparks(q.star, clamp(h.show.glint), 1.63 * u, gold);
       if (p.applause > 0 && motion) {
         fallingStars(p.burst, q.star, u);
