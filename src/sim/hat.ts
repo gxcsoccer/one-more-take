@@ -31,7 +31,7 @@ export const whistleCharge = 4 / capacity;
 export const pourStart = 1.04,
   pourEnd = 2.54,
   jugDuration = 3.54;
-export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample';
+export type Rig = 'bench' | 'rehearsal' | 'take' | 'return' | 'jacket' | 'sample' | 'opening';
 
 export class Machine {
   private field = new Field(parts.length);
@@ -119,7 +119,16 @@ export class Machine {
         // back to a simmer at boiling. The effective capacity stays
         // fixed as water is lost. The interview uses a gentler flame.
         let flow = 18;
-        if (d < 0) flow = f.temperature[3] > ambient ? 18 : 10.5;
+        if (d < 0 && rig === 'opening' && f.temperature[3] <= 10.5 * dt) {
+          // End the first pulse at the phase boundary, even when a slow
+          // frame spans several ticks. The next pulse removes latent heat.
+          if (f.temperature[3] > 0) {
+            this.tray(-f.temperature[3]);
+            this.stop(3);
+            return;
+          }
+          flow = 6;
+        } else if (d < 0) flow = f.temperature[3] > ambient ? 18 : 10.5;
         else if (rig === 'sample') flow = (boiling * 30) / (capacity * 60);
         else if (rig === 'jacket' || (rig === 'return' && f.solid(3))) flow = 6;
         else if (f.temperature[3] >= 100) flow = (boiling * 2) / capacity;
@@ -127,7 +136,17 @@ export class Machine {
       } else {
         const source = this.pulse[i] > 0 ? warm[i] : 0;
         // Match the initial warming rate, then approach the new equilibrium.
-        f.exchange(i, source, contactRate[i] * (source ? 80 / (source - ambient) : 1));
+        // The close-up uses a gentler cold pack. The same diameter
+        // test still decides the exact tick on which the pin can fall.
+        const coolingPin = rig === 'opening' && i === 4 && !source;
+        const slow = coolingPin && f.temperature[i] <= ambient;
+        f.exchange(i, source, contactRate[i] * (source ? 80 / (source - ambient) : slow ? 0.54 : 1));
+        // End rapid cooling at room temperature so even a reheated pin
+        // starts the close-up at the same reading as a fresh one.
+        if (coolingPin && !slow && f.temperature[i] < ambient) f.heat(i, (ambient - f.temperature[i]) / f.inverse[i]);
+        // On the opening set the falling pin leaves the pack at the
+        // first fitting tick, even if this frame still has ticks to run.
+        if (slow && sphere(f.temperature[4]) <= bore(f.temperature[0])) this.stop(4);
         // The relief valve opens at the same mark on both sets.
         if (i === 2 && f.temperature[i] > launchMark) {
           f.heat(i, (launchMark - f.temperature[i]) / f.inverse[i]);
@@ -138,7 +157,8 @@ export class Machine {
       // Insulate the bridge once a sheet starts. Its edge cannot retreat
       // while the child is working the gate. The flame and reset fan
       // can still supply the heat of fusion.
-      if (rig === 'jacket' || (rig === 'return' && i === 0) || (i === 3 && f.solid(i) > 0)) return;
+      if (rig === 'opening' || rig === 'jacket' || (rig === 'return' && i === 0) || (i === 3 && f.solid(i) > 0))
+        return;
       f.exchange(i, ambient, rate);
     }
   }

@@ -1,7 +1,7 @@
 import type { Album } from '../../kit/album';
 import { lang } from '../../i18n';
 import { capacity, type Direction } from '../../sim/hat';
-import type { Crossing } from './crossing';
+import { sites, unlock, type Crossing } from './crossing';
 import type { Marks } from './focus';
 import type { Point } from './hands';
 import type { effects } from './hud';
@@ -18,8 +18,9 @@ function instrument({ c, line, dot }: Paint, g: Crossing, q: Marks) {
   const { x, y } = q.plate;
   const u = Math.max(q.unit, 7.4);
   const solid = g.liquid === 0;
-  const w = 17.76,
-    h = 3.93;
+  const freezing = g.s.water === 0 && !solid;
+  const w = 18.26,
+    h = 4.13;
   c.save();
   c.translate(x, y);
   c.scale(u, u);
@@ -40,16 +41,23 @@ function instrument({ c, line, dot }: Paint, g: Crossing, q: Marks) {
     dot(-7, -0.4, 1.06, '#037c75');
     line(0.27, 'white', -7.54, -0.44, -7.13, -0.06, -6.48, -0.88);
   }
-  c.fillStyle = solid ? '#014c64' : '#392424';
-  c.font = '800 1.72px system-ui,sans-serif';
+  // The temperature stays put on the left while the water count and
+  // the length of the blue bar fall independently on the right.
+  const degrees = g.s.water > 0 ? Math.max(1, Math.round(g.s.water)) : 0;
+  const left = solid ? -3.76 : -5.59;
+  if (freezing) {
+    c.beginPath();
+    c.roundRect(left - 2.79, -1.56, 5.58, 2.32, 0.53);
+    c.fillStyle = '#006b86';
+    c.fill();
+  }
+  c.font = '850 1.83px system-ui,sans-serif';
   c.textBaseline = 'middle';
   c.textAlign = 'center';
-  c.fillText(
-    Math.round(g.s.water) + ' °C · ' + g.liquid + ' mL ' + (lang === 'zh' ? '水' : 'water'),
-    solid ? 0.93 : 0,
-    -0.29,
-    solid ? 13.38 : 16
-  );
+  c.fillStyle = freezing ? '#f4ffff' : '#173046';
+  c.fillText(degrees + ' °C', left, -0.43, 5.04);
+  c.fillStyle = solid ? '#014c64' : '#392424';
+  c.fillText(g.liquid + ' mL ' + (lang === 'zh' ? '水' : 'water'), solid ? 3.61 : 2.86, -0.43, solid ? 8.92 : 10.7);
   c.restore();
 }
 
@@ -175,7 +183,7 @@ function photographs({ c, dot, glow }: Paint, film: HTMLCanvasElement, album: Al
       c.fillRect(0, 0, innerWidth, innerHeight);
       c.restore();
     }
-    if (g.fault || !negatives.length) return;
+    if (g.fault || g.metalView > 0 || !negatives.length) return;
     const pictures = negatives.filter((pic) => !(pic instanceof HTMLImageElement) || pic.naturalWidth > 0);
     if (!pictures.length) return;
     c.save();
@@ -218,7 +226,7 @@ function photographs({ c, dot, glow }: Paint, film: HTMLCanvasElement, album: Al
 export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
   const { arc, guide, glint, glow, power, coldMotes, heatHaze, fallingStars, sparks, shimmer } = p;
   const snaps = photographs(p, film, album);
-  return (g: Crossing, q: Marks, toe: Point, drag?: { dir: Direction; at: Point }) => {
+  return (g: Crossing, q: Marks, toe: Point, drag?: { dir: Direction; at: Point }, picked?: Direction) => {
     const { phase, age, fault, now: t, failureAge: a } = g;
     const { unit: u, crown, target, source, clap } = q;
     const k = Math.max(0.64, u / 16.3);
@@ -236,43 +244,85 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
     }
     if (g.testing) splash(p, toe, u, ease((g.since - 1.03) / 0.14) * (1 - ease((g.since - 1.41) / 0.51)), t);
     if (fault === 'wet') splash(p, toe, u, ease((a - 0.64) / 0.23) * (1 - ease((a - 4.66) / 0.43)), t);
-    if (fault === 'warm' || (g.pack === 1 && g.flight === 1)) {
+    const heated = g.site !== 'pool' || g.warmWater;
+    if (heated && (fault === 'warm' || (g.pack === 1 && g.flight === 1))) {
       heatHaze(target, k, t, 0.94);
       shimmer(target, k * 1.68, t, 1);
     }
-    if (phase === 'piston' && !fault && age >= 1.33 && age < 3.15 && !g.pack) {
+    if (phase === 'piston' && !g.filming && !fault && age >= 1.33 && age < 3.15 && !g.pack) {
       const f = ((age - 1.33) % 0.88) / 0.88;
       glow(lerp(q.lock.x, target.x, f), lerp(q.lock.y, target.y, f), 2.53 * u, gold);
+    }
+    if (fault === 'order') {
+      if (g.insertPower === -1) coldMotes(target, t, k, 1);
+      else if (heated) heatHaze(target, k, t, 0.9);
     }
     if (fault === 'jam' || fault === 'low') {
       const scale = ease(a / 0.42);
       const y = target.y + (fault === 'jam' ? 1.44 : 0.26) * u;
       for (const d of [-1, 1]) {
         const dir = fault === 'jam' ? d : -d;
-        arrow(p, { x: target.x + u * d * (5.41 + 0.29 * Math.sin(t * 5)), y }, dir, u * scale, '#ff7650');
+        arrow(
+          p,
+          { x: target.x + u * d * (5.41 + 0.29 * Math.sin(t * 5)), y },
+          dir,
+          u * scale,
+          fault === 'jam' ? '#ff7650' : ice
+        );
       }
     }
     if (g.available) {
       const color = g.need > 0 ? hot : ice;
       const pulse = 0.5 - 0.5 * Math.cos(t * 4.6);
-      if (!g.pack) {
-        arc(target.x, target.y, u * (2.88 + 0.34 * pulse), color, 3.64 * k);
-        if (drag) power(drag.at, drag.dir, t, k);
-        else {
+      if (!g.pack || (g.filming && (picked || drag))) {
+        if (g.filming) {
+          // Equal light on all three targets. Colour follows the child's
+          // choice, never the answer key.
+          const held = drag?.dir ?? picked;
+          for (const name of sites) {
+            const at = q[name];
+            arc(
+              at.x,
+              at.y,
+              u * (2.97 + 0.21 * pulse),
+              held ? (held > 0 ? hot : ice) : cream,
+              (held ? 4.3 : 2.76) * k
+            );
+          }
+          for (const dir of [-1, 1] as const) {
+            const key = dir === 1 ? q.heat : q.cold;
+            const chosen = held === dir;
+            arc(
+              key.x,
+              key.y,
+              u * (4.83 + 0.31 * pulse),
+              chosen ? cream : dir > 0 ? hot : ice,
+              (chosen ? 6.2 : 2.62) * k
+            );
+            if (chosen && !drag) {
+              glow(key.x, key.y, 5.34 * u, dir > 0 ? hot : ice);
+              arc(key.x, key.y, u * 5.34, cream, 1.9 * k);
+            }
+          }
+        } else {
+          arc(target.x, target.y, u * (2.88 + 0.34 * pulse), color, 3.64 * k);
           arc(source.x, source.y, u * (4.75 + 0.57 * pulse), color, 3.32 * k);
-          teachingHand(p, g, q, k);
         }
-      } else {
+        if (drag) power(drag.at, drag.dir, t, k);
+        else if (phase !== 'ice' && !picked) teachingHand(p, g, q, k);
+      }
+      if (g.pack) {
         const dir = g.pack;
         const key = dir === 1 ? q.heat : q.cold;
         const flight = ease(g.flight);
         const at = { x: lerp(key.x, q.pack.x, flight), y: lerp(key.y, q.pack.y, flight) };
+        const size = g.site === 'pool' ? k * (1 - 0.39 * flight) : k;
         if (flight < 1) trail(p, key, q.pack, dir, k);
-        else if (dir < 0) coldMotes(at, t, k, 1);
-        power(at, dir, t, k);
-        if (flight === 1 && dir === g.need) {
-          arc(at.x, at.y, 41 * k, ink, 8 * k);
-          arc(at.x, at.y, 41 * k, cream, 6 * k, g.progress);
+        else if (dir < 0) coldMotes(at, t, size, 1);
+        power(at, dir, t, size);
+        if (flight === 1 && !g.insertPower && dir === g.need) {
+          arc(at.x, at.y, 41 * size, ink, 8 * size);
+          arc(at.x, at.y, 41 * size, cream, 6 * size, g.progress);
         }
       }
     }
@@ -285,7 +335,7 @@ export function firstCues(p: Paint, film: HTMLCanvasElement, album: Album) {
       sparks(q.pool, age / 0.69, k * 1.67, ice, 18);
     }
     if (phase === 'walk') sparks(q.pool, age / 0.82, k * 2, ice, 29);
-    if (phase === 'unlock') sparks(q.lock, (age - 0.31) / 0.71, k * 1.37, gold);
+    if (phase === 'unlock') sparks(q.lock, (age - unlock.slide) / 0.71, k * 1.37, gold);
     if (phase === 'leap') sparks(q.air, age / 0.68, k * 1.18, hot);
     if (phase === 'bow') fallingStars(age / 2.5, { x: crown.x, y: crown.y - 10 * u }, k * 0.74);
     if (g.arrow) {

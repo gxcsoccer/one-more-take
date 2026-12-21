@@ -361,9 +361,10 @@ function advance(dt: number) {
     s.stats.time += dt;
     if (first) {
       const g = first.g,
-        was = g.phase;
+        was = g.phase,
+        misses = g.misses;
       g.step(dt);
-      if (was !== g.phase) checkpoint();
+      if (was !== g.phase || misses !== g.misses) checkpoint();
       first.draw(dt);
       return;
     }

@@ -98,7 +98,16 @@ async function shoot({ page, root, shot, phase, omt }, language) {
     assert.equal(await omt('o.stage.held'), 0);
   }
   const cross = async (from) => {
-    await tap(from);
+    if (from === 'cold') {
+      // In the real take the child chooses both a power and a prop.
+      assert.deepEqual(await omt('o.stage.lit'), ['pool', 'piston', 'air']);
+      await tap('pool');
+      assert.equal(await omt('o.stage.applied'), undefined);
+      await tap('cold');
+      assert.equal(await omt('o.stage.selected'), -1);
+      assert.equal(await omt('o.pose.s.water'), 20);
+    }
+    await tap('pool');
     await mode('ice');
     await after(1.1);
     assert.equal(await omt('o.stage.mode'), 'ice');
@@ -109,8 +118,19 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   };
   const lift = async () => {
     await wait(() => window.__omt.stage.available);
-    await tap('piston');
+    if (await omt('o.stage.final')) {
+      assert.deepEqual(await omt('o.stage.lit'), ['pool', 'piston', 'air']);
+      assert.equal(await omt('o.stage.cue'), -1);
+      await tap('piston');
+      assert.equal(await omt('o.stage.applied'), undefined);
+      await drop('cold', 'piston');
+    } else await tap('piston');
+    await wait(() => window.__omt.stage.closeUp > 0.95);
+    assert.equal(await omt('o.pose.open'), 0);
     await mode('unlock');
+    assert.equal(await omt('o.pose.s.fits'), true);
+    await wait(() => window.__omt.pose.fall > 9.9);
+    assert.equal(await omt('o.pose.open'), 0);
     await drop('heat', 'air');
     await mode('leap');
     await wait(() => window.__omt.pose.sink > 0.95);
@@ -140,6 +160,8 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   assert.equal(await omt('o.stage.mode'), 'pool');
   assert.equal(await omt('o.pose.s.ball'), 20);
   await drop('cold', 'pool');
+  await wait(() => window.__omt.pose.s.water === 0);
+  assert.equal(await omt('o.stage.liquid'), 130);
   await wait(() => window.__omt.stage.liquid <= 72);
   assert.equal(await omt('o.stage.applied'), -1);
   assert.equal(await omt('o.stage.fault'), undefined);
@@ -165,6 +187,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   assert.equal(await omt('o.pose.s.ice'), 0);
   assert.equal(await omt('o.pose.timer'), 0);
   await cross('cold');
+  assert.equal(await omt('o.stage.misses'), 0);
   const run = await omt('o.saved.run');
   assert.equal(await omt('o.saved.opening.step'), 'piston');
   await page.reload();
@@ -177,6 +200,7 @@ async function shoot({ page, root, shot, phase, omt }, language) {
   await wait(() => window.__omt.stage.arrow);
   assert.equal(await omt('o.pose.earned'), await omt('o.stage.lamps'));
   await after(0.53);
+  assert.equal(await omt('o.stage.misses'), 0);
   await frame('hat-crown');
   await next('change', 'return', 1);
   assert.equal(await omt("o.log.filter(e=>e.shot==='cross' && e.kind==='take').length"), 1);

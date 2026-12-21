@@ -81,7 +81,7 @@ function strongbox(root: T.Group, load: Load) {
   block(bolt, trim, v(2.56, 0, 0), 4.74, 0.76, 0.88);
   return (a: Action) => {
     const { open, p } = a;
-    bolt.position.y = lip - 0.04 - 5.1 * ease(p.fall / 10.2);
+    bolt.position.y = lip - 0.04 - 5.1 * a.slide;
     bolt.rotation.z = 0.12 * p.lockShake * Math.sin(p.time * 25);
     lid.rotation.x =
       -1.88 * open - 0.21 * Math.sin(open * Math.PI * 2) * open + 0.026 * p.lockShake * Math.cos(p.time * 25);
@@ -188,14 +188,26 @@ export async function wings(stage: Stage, load: Load) {
   const actor = magician(stage, load);
   const toe = actor.body.children.find((o) => o.position.y === 0.85 && o.position.x > 0 && o.position.z > 0)!;
   const move = puppeteer(actor);
+  // The magician's own silk top hat, turned brim down for the pratfall.
+  const topper = attach(actor.body, new T.Group(), 2.24, 15.81, 0);
+  const silk = prop(topper, load('silk'), 'Deck', v());
+  silk.rotation.z = Math.PI;
+  silk.scale.set(0.27, 0.25, 0.3);
+  align(silk, 'Deck', v());
   const reach = stagehand(root);
   const fire = button(root, load, 1),
     snow = button(root, load, -1);
   const clap = new Clapper(stage, { x: 9.6, z: 36.3, turn: -0.035, rest: 0.613, ready: 0.614 }, () => '');
   await clap.dress();
   clap.paint('');
-  const lamp = new T.PointLight(0x77e9ff, 1, 36, 1.54);
-  root.add(lamp);
+  const lamps = [
+    [bank + width / 2, deck + 3],
+    [post - 2, 23],
+    [landing, 7],
+  ].map(([x, y]) => {
+    const bulb = new T.PointLight(0xffe5b7, 0, 30, 1.54);
+    return attach(root, bulb, x, y, z + 9);
+  });
   for (const [x, w] of [
     [bank - 11.56, 25],
     [bank + width / 2, width + 3],
@@ -231,6 +243,12 @@ export async function wings(stage: Stage, load: Load) {
       pin(a);
       lift(a);
       const key = move(a);
+      const tilt = a.tumble;
+      const hatOn = g.fault === 'low' ? ease(g.failureAge / 0.41) * (1 - ease((g.failureAge - 4.55) / 0.46)) : 0;
+      topper.visible = hatOn > 0;
+      topper.position.y = 15.81 + 8.5 * (1 - hatOn);
+      topper.rotation.z = -0.16 + 0.08 * tilt;
+      topper.scale.setScalar(hatOn);
       const right = cloth(metal, 1),
         front = curtain(amount, -1);
       const t = g.age;
@@ -250,7 +268,7 @@ export async function wings(stage: Stage, load: Load) {
           0.17 - 0.34 * a.rescue
         );
       } else {
-        const pull = g.phase === 'piston' || g.phase === 'air';
+        const pull = !g.filming && (g.phase === 'piston' || g.phase === 'air');
         reach(
           g.phase === 'piston' ? right : front,
           pull ? ease(t / 0.28) * ease((1.44 - t) / 0.29) : 0,
@@ -260,17 +278,16 @@ export async function wings(stage: Stage, load: Load) {
       }
       const warm = g.phase === 'air' || g.phase === 'leap';
       const keys = g.phase !== 'bow' && (!back || retreat > 0.72);
-      fire.draw(g.available && warm, keys, g.pack === 1, warm ? 9 : -14);
-      snow.draw(g.available && !warm, keys, g.pack === -1, warm ? -14 : 2);
+      fire.draw(g.available && (g.filming || warm), keys, g.pack === 1, !g.filming && warm ? 9 : -14);
+      snow.draw(g.available && (g.filming || !warm), keys, g.pack === -1, !g.filming && warm ? -14 : 2);
       clap.update(dt, g.time, g.arrow, g.arrow);
       slate = clap.lay(0.27);
-      lamp.intensity = g.available ? 55 + 14 * Math.cos(g.time * 4) : 0;
-      lamp.color.setHex(warm ? 0xff8524 : 0x61d7ff);
-      lamp.position.set(
-        g.phase === 'piston' ? post - 2 : g.phase === 'air' ? landing : bank + width / 2,
-        g.phase === 'piston' ? 23 : g.phase === 'air' ? 7 : deck + 3,
-        z + 9
-      );
+      const part = g.phase === 'piston' ? 1 : g.phase === 'air' ? 2 : 0;
+      lamps.forEach((lamp, index) => {
+        const on = g.available && (g.filming || index === part);
+        lamp.intensity = on ? (49 + 9 * Math.cos(g.time * 4)) * (g.filming && index === 2 ? 0.25 : 1) : 0;
+        lamp.color.setHex(g.filming ? 0xffedc6 : warm ? 0xff8524 : 0x61d7ff);
+      });
       return a;
     },
   };
