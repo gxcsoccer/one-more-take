@@ -107,19 +107,19 @@ export class ShootDays {
     if (!this.change) {
       const sun = c.exposure;
       const elapsed = sun && c.guide ? sun.advanceTo(c.active, held) : dt;
-      // Catch up slow paints in bounded steps while the sun is on its
-      // rail. Menus, poses, held gestures and inserts keep their own time.
+      // The rail and the long exposure both use active seconds. An
+      // expensive paint must not turn the 12-second exposure into 20.
+      const exposing = !!c.night?.staging;
       if (
         sun &&
         c.guide &&
         !held &&
         !c.testing &&
-        !sun.staging &&
         c.photo === undefined &&
-        (c.night ? !c.night.moonUp : c.heat && c.heat.age < daylight)
+        (exposing || (!sun.staging && (c.night ? !c.night.moonUp : c.heat && c.heat.age < daylight)))
       ) {
         let seconds = Math.min(elapsed, daylight + 2);
-        while (seconds > 1e-8 && !c.night?.moonUp) {
+        while (seconds > 1e-8 && (exposing ? c.night?.staging : !c.night?.moonUp)) {
           const step = Math.min(1 / 30, seconds);
           c.update(step, false);
           seconds -= step;

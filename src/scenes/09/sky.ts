@@ -61,8 +61,9 @@ export function moonCap(lens: T.Object3D) {
 // The empty mark is visible in daylight. A solid moon descends into it
 // as the last carriage rolls off the sunset end of the rail.
 export function sunlight(c: CloseUp) {
+  if (c.heat) return new T.Vector3(c.heat.sunX, 35.91, 11.4);
   const progress = Math.min(daylight, c.night?.clock ?? 0) / daylight;
-  return new T.Vector3(-17.8 - 16 * progress, 35.4 - 5.18 * c.dark, 11.91);
+  return new T.Vector3(-17.8 - 16 * progress, 37.86 - 7.64 * c.dark, 11.91);
 }
 export const moonMark = (c: CloseUp) => new T.Vector3(-19.92, centre(c.frame).y, 11.4);
 export function skies(parent: T.Group) {
@@ -71,6 +72,12 @@ export function skies(parent: T.Group) {
   box(rail, 0x5b3729, 0, 0, 0, 17.74, 0.49, 0.47, 0.19);
   box(rail, brass, 0, 0.1, 0.24, 17.74, 0.12, 0.12);
   for (let i = 0; i < 9; i++) oval(rail, brass, i * 2 - 8, 0, 0.27, i % 4 ? 0.13 : 0.41, i % 4 ? 0.13 : 0.41, 0.24);
+  const trail = group(rail, 0, 0, 0.49);
+  const shine = new T.MeshBasicMaterial({ color: 0xffeb8e, toneMapped: false });
+  const track = box(trail, shine, 0, 0, 0, 16, 0.43, 0.15);
+  const sweep = glow(trail, 0xffad34, 0, 0, 0.3, 5.5);
+  const finish = put(trail, cutout(crescentPath(), shine, 0.09), -8.74, 0.22, 0.63);
+  finish.scale.setScalar(0.32);
   const carriage = group(rail);
   hoop(carriage, brass, 0, 0, 0.49, 0.64, 0.19);
   box(carriage, brass, 0, -1.63, 0.37, 0.15, 2.14, 0.16);
@@ -123,6 +130,10 @@ export function skies(parent: T.Group) {
   oval(day, foil, 0, 0, 0.33, 3.74, 3.74, 0.58);
   oval(day, flame, 0, 0, 0.8, 3.52, 3.52, 0.63);
   oval(day, pearl, 0, 0.06, 1.04, 3.34, 3.34, 0.65);
+  // A blind on the hot lamp closes where the child touched it.
+  const blind = group(day, 0, 4.36, 2.4);
+  box(blind, brass, 0, 0, 0, 9.92, 0.46, 0.59, 0.18);
+  const louvers = Array.from({ length: 6 }, () => box(blind, 0x32495a, 0, 0, 0, 9.2, 1.52, 0.62, 0.16));
   const heat = glow(day, 0xff8b18, 0, 0, 0.92, 21);
   const glint = glow(day, 0xfff79b, -0.77, 0.77, 1.77, 9);
   glint.material.opacity = 0.49;
@@ -141,9 +152,24 @@ export function skies(parent: T.Group) {
 
     day.visible = c.day === 3 || !!c.night;
     rail.visible = !!c.night;
+    trail.visible = c.showRail;
+    blind.visible = !!c.heat && !c.testing;
+    if (c.heat && blind.visible) {
+      const f = reduced ? 1 : smooth((c.time - c.heat.switched) / 0.68);
+      const close = c.heat.shaded ? f : 1 - f;
+      louvers.forEach((slat, i) => {
+        slat.position.y = -1.44 * close * (i + 0.5);
+        slat.rotation.x = close * 0.32;
+        slat.scale.y = Math.max(0.1, close);
+      });
+    }
     const sun = sunlight(c);
     brake.visible = !!c.night?.braked && !c.night.afterDark;
     carriage.position.x = sun.x - rail.position.x;
+    const remaining = Math.max(0.12, carriage.position.x + 8);
+    track.scale.x = remaining;
+    track.position.x = -8 + remaining / 2;
+    sweep.position.x = reduced ? -8 : carriage.position.x - remaining * ((c.idle / 1.65) % 1);
     const lunarY = c.night ? centre(c.frame).y : 35.91;
     if (c.night) {
       day.position.set(sun.x + 19.92, sun.y - lunarY, 0.51);
@@ -164,7 +190,12 @@ export function skies(parent: T.Group) {
     little.rotation.z = -t * 0.57;
     moonbeam.intensity = dark * 426;
     corona.rotation.z = reduced ? 0 : (c.night?.clock ?? c.heat?.age ?? 0) * 0.24;
-    heat.material.opacity = 0.65 + 0.09 * Math.cos(3.52 * t);
+    const drink =
+      c.heat && !c.testing && !reduced && c.plant.water.some((w, i) => i !== 2 && w.stock > 0 && (i !== 1 || w.route))
+        ? 0.23 * Math.pow(Math.max(0, Math.cos((c.heat.age * 2 * Math.PI) / 1.56)), 5)
+        : 0;
+    heat.material.opacity = 0.65 + 0.09 * Math.cos(3.52 * t) + drink;
+    corona.scale.setScalar(1 + 0.42 * drink);
     stars.forEach((pin, i) => pin.scale.setScalar(dark * (0.33 + (i % 4) * 0.23 + 0.13 * Math.sin(2 * t + i * 4))));
   };
 }

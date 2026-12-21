@@ -57,7 +57,7 @@ function snap(c: CloseUp) {
   expect(c.photo).toBeUndefined();
   c.up();
 }
-function parasol(target = portrait) {
+function prepared(target = portrait) {
   const c = enter();
   trace(c, deep);
   leaf(c);
@@ -66,14 +66,13 @@ function parasol(target = portrait) {
   c.drag(target, target);
   c.up();
   wait(c, 16);
-  expect(c.flight).toBeGreaterThan(2);
-  expect(c.shade).toBe(1);
+  expect(c.canPose).toBe(true);
   expect(c.photo).toBeUndefined();
   return c;
 }
 
 describe('One take in the greenhouse', () => {
-  it('drinks, demonstrates one gesture in empty soil and keeps living before the first touch', () => {
+  it('keeps the plant alive and the grip still throughout the first drag lesson', () => {
     const c = enter(0.75),
       p = c.plant;
     const origin = root(c);
@@ -81,14 +80,14 @@ describe('One take in the greenhouse', () => {
     expect(p.leaves.every((l) => l.wet && !l.lit)).toBe(true);
     wait(c, 1.75);
     expect(c.demo?.from).toBe(origin);
-    expect(root(c).s).toBeGreaterThan(origin.s + 11);
+    expect(root(c)).toBe(origin);
     expect(p.water.some((w) => inside(root(c), w))).toBe(false);
     wait(c, 10);
     expect(c.demo?.part).toBe('root');
     wait(c, 2.4);
     expect(c.demo?.part).toBe('root');
     wait(c, 1.12);
-    expect(c.demo).toBeUndefined();
+    expect(c.demo?.via).toBeDefined();
     expect(p.drag).toBeUndefined();
     expect(c.limp(0)).toBe(0);
     wait(c, 24);
@@ -162,6 +161,27 @@ describe('One take in the greenhouse', () => {
     expect(c.dust).toBeUndefined();
   });
 
+  it('credits a real stroke into the nursery puddle and preserves an intake at dawn', () => {
+    const c = enter(1);
+    const w = c.plant.water[1];
+    expect(drinking(c.plant)).toBeUndefined();
+    trace(c, [[w.x, w.y]]);
+    expect(c.poolCue).toMatchObject({ index: 1, dry: false });
+    expect(c.sip?.at).toBe(c.time);
+    expect(c.perk).toBe(c.time);
+    expect(drinking(c.plant)).toBe(w);
+    wait(c, 3.2);
+    expect(c.poolCue?.well).toBe(w);
+    leaf(c);
+    wait(c, 9);
+    pull(c);
+    wait(c, 8);
+    snap(c);
+    const morning = new CloseUp(2, cutting(c.plant));
+    expect(drinking(morning.plant)).toBe(morning.plant.water[1]);
+    wait(morning, 62);
+    expect(supplied(morning.plant)).toBe(true);
+  });
   it('acknowledges a new water contact while the starter still supplies the plant', () => {
     const c = enter(3.7),
       p = c.plant;
@@ -353,20 +373,19 @@ describe('One take in the greenhouse', () => {
     expect(c.photo).toBeUndefined();
   });
 
-  it('points at the seeds when the parasol falls just short of the frame', () => {
-    const c = parasol({ ...portrait, y: -151 });
-    wait(c, 1.5);
+  it('points at the frame when a funded pull falls just short', () => {
+    const c = prepared({ ...portrait, y: -151 });
     expect(inFrame(c.plant)).toBe(false);
-    expect(c.demonstrationTarget).toBe('leaf');
-    expect(c.pointAt).toBe('seeds');
-    leaf(c);
+    expect(c.demonstrationTarget).toBe('stem');
+    expect(c.pointAt).toBe('frame');
+    pull(c);
     wait(c, 3);
     expect(c.canPose).toBe(true);
-    expect(c.pointAt).toBe(inFrame(c.plant) ? undefined : 'frame');
+    expect(c.shootable).toBe(true);
   });
 
   it('tests the actual chin against the day-one bracket, including a 149-unit lift', () => {
-    const c = parasol();
+    const c = prepared();
     leaf(c);
     wait(c, 4);
     const tipAt = tip(c.plant.shoots[0].path);
@@ -380,26 +399,30 @@ describe('One take in the greenhouse', () => {
       expect(inFrame(c.plant)).toBe(y <= limit);
     }
   });
-  it('shows the empty sockets, then points at a leaf until the child acts', () => {
-    const c = parasol();
+  it('answers an empty camera press with the seed ring and a full leaf stroke together for over three seconds', () => {
+    const c = enter(0.4);
+    c.plant.store = c.plant.reserve = 0;
     c.down('camera', seed);
     c.up();
-    wait(c, 1);
-    expect(c.hungryPreview).toBe(true);
-    expect(c.preview).toBe(1);
-    wait(c, 4);
-    expect(c.preview).toBe(0);
-    expect(c.pointAt).toBe('leaf');
-    wait(c, 2.75);
-    expect(c.pointAt).toBe('leaf');
+    for (let i = 0; i < 36; i++) {
+      expect(c.hungryPreview).toBe(true);
+      expect(c.preview).toBe(0);
+      expect(c.pointAt).toBe('leaf');
+      expect(c.demo?.part).toBe('leaf');
+      wait(c, 0.1);
+    }
     c.down('leaf', seed);
     expect(c.hungryPreview).toBe(false);
     c.up(true);
   });
   it('makes an unlit head wait even when there is enough in the seed', () => {
-    const c = parasol(),
+    const c = prepared({ ...portrait, y: -150 }),
       p = c.plant;
-    wait(c, 1.4);
+    c.down('leaf', seed, 1, undefined, 0);
+    const a = c.grip!.anchor;
+    c.drag({ x: -85, y: 0 }, { x: a.x - 85, y: a.y });
+    c.up();
+    wait(c, 2.6);
     const height = now(c),
       earned = c.opening,
       before = p.store;
@@ -415,7 +438,7 @@ describe('One take in the greenhouse', () => {
   });
 
   it('leaves the lamp where it landed and accepts another way to light a low blade', () => {
-    const c = parasol();
+    const c = prepared();
     c.down('light', seed);
     c.drag({ x: 0, y: 98 }, seed);
     c.up();
@@ -430,7 +453,7 @@ describe('One take in the greenhouse', () => {
   });
 
   it('earns the portrait via a higher blade, once the last finger lifts', () => {
-    const c = parasol(),
+    const c = prepared(),
       p = c.plant;
     const saved = p.store;
     leaf(c);
@@ -438,7 +461,7 @@ describe('One take in the greenhouse', () => {
     expect(p.store).toBeCloseTo(saved - leafCost);
     expect(p.leaves[2].joint.y).toBeLessThanOrEqual(-131);
     wait(c, 1.78);
-    expect(inSun(p)).toBe(p.leaves[2]);
+    expect(p.leaves[2].lit && p.leaves[2].wet).toBe(true);
     pull(c, true);
     wait(c, 18, true);
     expect(inFrame(p)).toBe(true);
@@ -449,7 +472,7 @@ describe('One take in the greenhouse', () => {
     wait(c, 0.95, true);
     expect(c.photo).toBeUndefined();
     wait(c, 33);
-    expect(c.shade).toBe(1);
+    expect(c.canPose).toBe(true);
     expect(c.shot).toBe(-1);
     snap(c);
     const original = c.photo;
@@ -499,22 +522,23 @@ describe('One take in the greenhouse', () => {
     const stop = root(c);
     wait(c, 105);
     expect(root(c)).toBe(stop);
+    const { via, to } = c.demo!;
     trace(c, [
-      [37, 142],
-      [94, 140],
-      [126, 128],
+      [via!.x, via!.y],
+      [to.x, to.y],
     ]);
-    expect(drinking(p)).toBe(p.water[2]);
+    const well = drinking(p)!;
+    expect(well).toBe(to);
     expect(p.store + p.reserve).toBe(0);
     wait(c, 61);
-    expect(p.water[2].stock).toBe(p.water[2].seconds);
+    expect(well.stock).toBe(well.seconds);
     pull(c);
     expect(now(c)).toBe(76);
     leaf(c);
     wait(c, 34);
     pull(c);
     wait(c, 15);
-    expect(c.shade).toBe(1);
+    expect(c.canPose).toBe(true);
     leaf(c);
     wait(c, 1.5);
     pull(c);
@@ -535,17 +559,14 @@ describe('One take in the greenhouse', () => {
     expect(p.roots.length).toBe(3);
     expect(p.water[2].contact).toBeDefined();
   });
-  it('keeps the umbrella separate from the lamp', () => {
-    const c = parasol();
-    c.down('umbrella', seed);
-    c.drag({ x: 26, y: -21 }, { x: 4, y: 7 });
-    c.up();
-    expect(c.cover).toBe(0);
-    wait(c, 9);
-    expect(c.canopy).toEqual({ x: 4, y: 7 });
+  it('never moves the lamp when calling for a shot', () => {
+    const c = prepared();
+    const x = c.plant.level.wall.x;
+    snap(c);
+    wait(c, 2);
+    expect(c.plant.level.wall.x).toBe(x);
     expect(c.blind).toBe(0);
   });
-
   it('curls a long dry root back up to water instead of refusing a vertical stroke', () => {
     const c = enter(),
       p = c.plant;
@@ -562,33 +583,43 @@ describe('One take in the greenhouse', () => {
     expect(p.water[0].contact).toBeDefined();
     expect(p.store).toBe(0);
   });
-  it('gives a tapped tip a small reach without turning on the wilt timer', () => {
+  it('starts the replay from the second tip when that is where the child tapped', () => {
+    const c = enter(1);
+    const point = root(c, 1);
+    c.down('root', seed, 0, point);
+    c.up();
+    expect(c.demo?.from).toBe(point);
+    expect(c.demo?.via).toBeDefined();
+    expect(c.demo?.age).toBe(0);
+  });
+  it('answers a tapped tip with a complete drag without moving or charging it', () => {
     const c = enter(4);
     const before = root(c);
     c.down('root', seed, 0, before);
     c.up();
-    expect(root(c).s).toBeGreaterThan(before.s + 6);
+    expect(root(c)).toBe(before);
+    expect(c.demo?.from).toBe(before);
+    expect(c.demo?.via).toBeDefined();
+    expect(c.demo?.age).toBe(0);
     wait(c, 90);
     expect(c.firstDrag).toBeUndefined();
     expect(c.plant.water[1].stock).toBe(c.plant.water[1].seconds);
   });
-  it('lands the canopy on a displaced lamp, then requires a fresh lit delivery', () => {
+  it('waits for a real delivery under a displaced lamp before posing', () => {
     const c = enter();
     trace(c, deep);
     c.down('light', seed);
     c.drag({ x: 2, y: 98 }, seed);
     c.up();
+    wait(c, 0.2);
+    expect(c.canPose).toBe(false);
     wait(c, 9);
+    expect(c.canPose).toBe(true);
     pull(c);
     wait(c, 29);
-    expect(c.cover).toBe(1);
-    expect(inSun(c.plant)).toBeUndefined();
     expect(c.photo).toBeUndefined();
-    leaf(c);
-    wait(c, 0.33);
-    expect(c.canPose).toBe(false);
-    wait(c, 2);
-    expect(c.canPose).toBe(true);
+    expect(c.blind).toBeCloseTo(1);
+    expect(c.shootable).toBe(true);
   });
   it('counts coincident strokes only once as an active intake', () => {
     const c = enter();

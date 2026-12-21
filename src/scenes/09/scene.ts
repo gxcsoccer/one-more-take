@@ -212,8 +212,6 @@ async function start() {
       leaves: p.leaves.map((l) => screen(stage, leaves.vein(l, 0.86))),
       duck: toScreen(cast.face),
       sun: screen(stage, new T.Vector3(c.heat?.sunX ?? -20.24, 35.91, 11.4)),
-      parasol: cast.flyer.visible ? toScreen(cast.flyer) : toScreen(cast.canopy),
-      umbrella: cast.flyer.visible ? toScreen(cast.flyer) : null,
       wall: print.hung.filter((x) => x.pin.visible).map((x) => toScreen(x.pin)),
       camera: toScreen(cast.box),
       slate: boardCentre,
@@ -245,15 +243,11 @@ async function start() {
     if (cast.card.visible && c.predictionReady && (near(m.card, 4.32) || stage.hit(q.x, q.y, cast.card)))
       return { role: 'card' };
     if (c.heat && near(m.sun, 5.65)) return { role: 'sun' };
-    if (c.heat && (near(m.parasol, 4.81) || stage.hit(q.x, q.y, cast.flyer.visible ? cast.flyer : cast.canopy)))
-      return { role: 'shade' };
     if (c.heat) {
       const nearest = m.leaves.reduce((n, v, i) => (dist(v, q) < dist(m.leaves[n], q) ? i : n), 0);
       if (near(m.leaves[nearest], 3.32)) return { role: 'leaf', side: p.leaves[nearest].side, blade: nearest };
     }
     if (c.elbow > 0.12 && near(m.kink, 4.13)) return { role: 'kink' };
-    if (m.umbrella && c.flight > 2.39 && (near(m.umbrella, 3.9) || stage.hit(q.x, q.y, cast.flyer)))
-      return { role: 'umbrella' };
     // A fingertip can straddle the glass edge. Measure in CSS pixels,
     // including on a small screen or a day with an unusually tall plant.
     const handles = c.heat ? c.newTips : [...c.newTips, bud(p)];
@@ -303,11 +297,6 @@ async function start() {
   function move(q: Point) {
     const g = c.grip;
     if (!g) return;
-    if (g.role === 'umbrella') {
-      const delta = stage.frontPoint(q.x, q.y, 14).sub(stage.frontPoint(g.start.x, g.start.y, 14));
-      c.drag(q, delta);
-      return;
-    }
     c.drag(
       q,
       ['stem', 'stalk', 'leaf', 'kink'].includes(g.role) ? intoAir(stage, q, g.start, g.anchor) : intoGlass(stage, q)
@@ -403,8 +392,7 @@ async function start() {
     lastBump = -1,
     lastDrink = -1,
     finale = false;
-  let tossed = false,
-    firstSeed = false;
+  let firstSeed = false;
   let replayBoard = '';
   let pair = 0,
     caption = '';
@@ -423,7 +411,8 @@ async function start() {
     const peek = reduced.matches ? Number(c.preview > 0.5) : c.preview;
     const seeds = c.hungryPreview && peek > 0;
     const lens = seeds ? flower.root.position.clone() : focus;
-    const curl = live && !c.testing && !seeds && !c.preview ? (c.heat?.detail ?? 0) : 0;
+    // Hold the whole glass in frame while the new intake answers.
+    const curl = live && !c.testing && !seeds && !c.preview && !c.poolCue ? (c.heat?.detail ?? 0) : 0;
     const close = reduced.matches ? Number(curl > 0.51) : curl;
     const blade = close && c.heat ? stem(p.leaves[c.heat.example].joint) : undefined;
     if (blade && c.heat) {
@@ -461,7 +450,7 @@ async function start() {
     focusOn(c, reduced.matches, inspect);
     ground(c, reduced.matches);
     flow(c, reduced.matches);
-    cast.update(c, reduced.matches, leaves.vein);
+    cast.update(c, reduced.matches, leaves.vein, flower.kernel);
     if (cast.trigger.visible) {
       // Keep the red surface itself at least 64 CSS pixels across.
       const edge = cast.trigger.localToWorld(new T.Vector3(1.11, 0, 0));
@@ -476,7 +465,6 @@ async function start() {
       firstSeed = false;
       lastClap = lastPerk = lastMiss = lastBump = lastDrink = -1;
       finale = false;
-      tossed = false;
       pair = 0;
     }
     if (c.proof && c.proof.results.length === 2 && c.proof.attempts > pair) {
@@ -486,10 +474,6 @@ async function start() {
     if (c.firstKernel >= 0 && !firstSeed) {
       play('wake', 1.65);
       firstSeed = true;
-    }
-    if (c.flight >= 0 && !tossed) {
-      tossed = true;
-      play('quack', 1.42);
     }
     if (c.sip && c.sip.at > lastDrink) {
       lastDrink = c.sip.at;
@@ -653,7 +637,6 @@ async function start() {
           burns: c.exposure?.burns,
           ring: p.store / c.kernel,
           openLeaves: p.leaves.map((l) => l.open),
-          canopy: c.canopy,
           handles: c.plant.roots.map((r) => tip(r.path)),
           budget: c.keep,
           dark: c.dark,
@@ -685,6 +668,9 @@ async function start() {
           failed: c.night?.missed,
           pose: c.exposure?.pose,
           consumed: c.exposure?.spent,
+          delivered: c.exposure?.litSockets,
+          transit: c.exposure?.arriving,
+          eject: c.night?.paper,
           proof: c.proof
             ? {
                 pick: c.proof.choosing,
@@ -704,7 +690,10 @@ async function start() {
           cry: c.tear,
           clip: c.night?.attached,
           dragged: c.firstDrag,
-          beamClear: c.canPose,
+          fed: c.canPose,
+          rail: c.showRail,
+          seedCheck: c.hungryPreview,
+          pool: c.poolCue ? { index: c.poolCue.index, dry: c.poolCue.dry, age: c.poolCue.age } : null,
           photos: reel.takes.filter(Boolean).length,
           first: c.firstTouch,
           rolling: c.onAir,
@@ -724,10 +713,8 @@ async function start() {
           gold: p.gold.length,
           store: p.store,
           reserve: p.reserve,
-          flight: c.flight,
           contact: drinking(p)?.x,
           primed: c.ready,
-          shade: c.shade,
           blind: c.blind,
           bow: c.bow,
           miss: c.miss,

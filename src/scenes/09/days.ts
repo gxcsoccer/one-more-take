@@ -68,7 +68,10 @@ export function plantOnSet(day: Day, saved?: Cutting) {
   morning(p, saved);
   if (day === 3) summer(p);
   else {
-    p.water[1].stock = 0;
+    // A first portrait earned on the small pocket alone must still
+    // have an intake at dawn. The cleared spring lasts through sunset.
+    if (p.water.some((w) => w.spring && w.route)) p.water[1].stock = 0;
+    else if (p.water[1].route) p.water[1].spring = true;
     p.store = p.reserve = 0;
     for (const leaf of p.leaves) {
       leaf.wet = true;

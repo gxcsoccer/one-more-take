@@ -60,8 +60,6 @@ export function coaching(parent: T.Group) {
     const intro = c.day === 1 && c.firstTouch === undefined;
     const frame = intro ? smooth(t / 0.49) : 0;
     const droop = intro ? smooth((t - 1.71) / 0.86) * (1 - smooth((t - 3.2) / 0.67)) : 0;
-    const throwTime = c.flight;
-    const shield = Math.max(c.glare, throwTime < 0 ? 0 : 1 - smooth((throwTime - 1.13) / 0.55));
     const check = c.active - c.checkedAt;
     const shrug = c.hungryPreview ? 0 : smooth((check - 4.09) / 0.47) * (1 - smooth((check - 7.69) / 0.41));
     const heat = c.testing || c.photo !== undefined ? -1 : (c.heat?.fan ?? -1);
@@ -69,13 +67,6 @@ export function coaching(parent: T.Group) {
     if (frame > 0) {
       wings[0](frame, at.set(9.85, 20.8 - 2.5 * droop, 23), 0.11, 0);
       wings[1](frame, at.set(14.2, 28.2 - 2.5 * droop, 22), Math.PI + 0.1, 0);
-    } else if (shield > 0) {
-      // Shade the eyes, reach for the hat and follow the parasol out.
-      const grab = smooth(throwTime / 0.54);
-      const toss = smooth((throwTime - 0.54) / 0.52);
-      at.set(18.6 + 4.39 * grab - 11.4 * toss, 22.9 + 5.34 * grab + 0.63 * toss, 21.73);
-      wings[0](shield, at, 1.36 - 1.53 * grab + 1.26 * toss, 0.61 * grab * (1 - toss));
-      wings[1](0, at, 0, 0);
     } else if (fan > 0 && c.heat) {
       const reach = smooth((heat - 1.11) / 0.94);
       const curl = smooth((heat - 1.98) / 0.58);
@@ -92,6 +83,6 @@ export function coaching(parent: T.Group) {
       wings[0](shrug, at.set(13.92, 18.12, 22.1), 1.12, 0.19);
       wings[1](shrug, at.set(31.3, 17.18, 21.5), -1.24, 0.19);
     }
-    return { busy: Math.max(frame, fan, shrug, shield) > 0.01, frame, droop, shrug };
+    return { busy: Math.max(frame, fan, shrug) > 0.01, frame, droop, shrug };
   };
 }

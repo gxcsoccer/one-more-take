@@ -182,14 +182,12 @@ export function greenhouse(stage: Stage, props: Props) {
     (daylight.material as T.MeshBasicMaterial).color.set(0xfff09f).lerp(dusk, fade).lerp(velvetBlue, blue);
     const t = c.testing ? 0 : c.time,
       flash = Math.exp(-Math.max(0, t - c.light) * 2.1);
-    const rise = c.cover,
-      pull = c.blind;
+    const pull = c.blind;
     slider.position.y = 19.78 - pull * 7.18;
     const origin = (slider.position.y + 3.23) * window.scale.y;
     const end = shade ? -15 : pot.x - scale * c.plant.level.wall.x;
-    const high = rise;
-    const middle = shade ? 38.5 : (c.day === 1 ? 21.96 : 26.05) + high * 7.2;
-    const reach = 4.9 - 1.34 * high;
+    const middle = shade ? 38.5 : c.day === 1 ? 21.96 : 26.05;
+    const reach = 4.9;
     const pos = ray.geometry.getAttribute('position');
     pos.setXYZ(0, -30.2, origin - 3.12, 11);
     pos.setXYZ(1, -30.2, origin + 3.17, 11);
@@ -200,7 +198,7 @@ export function greenhouse(stage: Stage, props: Props) {
     sunHandle.rotation.z = -pull * 1.47 + 0.14 * Math.cos(t + 1) + 0.14 * flash;
     sun.position.y = origin + 2.27;
     sun.target.position.set(end, middle, 23);
-    const lum = (0.86 + 0.08 * Math.cos(t * 1.7) + flash * 0.43 + c.glare * 0.51) * (1 - blue);
+    const lum = (0.86 + 0.08 * Math.cos(t * 1.7) + flash * 0.43) * (1 - blue);
     sun.intensity = (heat ? 4570 : 3200) * lum * (shade ? 0.14 : 1);
     halo.material.opacity = 0.65 * lum;
     ray.material.opacity = (shade ? 0.34 : 0.69) * lum;

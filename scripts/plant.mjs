@@ -47,14 +47,10 @@ export async function plant({ page, root, shot, phase, omt }) {
     const path = via.map(([x, y]) => ({ x: a.x + ((b.x - a.x) * x) / 100, y: a.y + ((b.y - a.y) * y) / 100 }));
     await stroke(budOnly ? bud : tips[0], path, 'root', 4);
   }
-  async function leaf(high = false) {
+  async function leaf() {
     const m = await marks(),
-      a = high ? m.stalk : m.leaves[0];
-    await stroke(
-      a,
-      [{ x: a.x - 0.252 * Math.min(width / 1.3, height), y: a.y - 0.028 * height }],
-      high ? 'stalk' : 'leaf'
-    );
+      a = m.leaves[0];
+    await stroke(a, [{ x: a.x - 0.252 * Math.min(width / 1.3, height), y: a.y - 0.028 * height }], 'leaf');
   }
   async function raise() {
     const { stem, frame } = await marks();
@@ -94,7 +90,13 @@ export async function plant({ page, root, shot, phase, omt }) {
   await ready();
   await wait('s.time>1');
   assert.ok(await omt('o.state.goal'));
+  assert.equal(await page.locator('.plant-stroke:visible').count(), 2);
   await shot('09-plant-goal');
+  await prop('root');
+  await wait('s.hint==="root" && !!s.hand.via');
+  await prop('camera');
+  await wait('s.inspectingSeeds && s.direction==="leaf" && s.hint==="leaf"');
+  await shot('09-plant-camera-leaf');
   await prop('stem');
   assert.ok((await omt('o.state.cry')) > 0);
   await prop('slate');
@@ -127,12 +129,7 @@ export async function plant({ page, root, shot, phase, omt }) {
   await leaf();
   await wait('s.income>0');
   await raise();
-  await wait('s.flight>2.9', 32);
-  assert.ok(!(await omt('o.state.primed')));
-  await leaf(true);
-  await wait('s.lit[2]');
-  await raise();
-  await wait('s.shootable', 34);
+  await wait('s.shootable && s.fed', 34);
   assert.ok(!(await omt('o.state.goal')));
   assert.equal(await omt('o.state.shot'), -1);
   await prop('red');
@@ -157,9 +154,11 @@ export async function plant({ page, root, shot, phase, omt }) {
   }
   // A late release can fund the lift but leave too little for the
   // portrait. The first press meets a wing. A deliberate retake follows.
-  await wait('s.clock>41.5', 53);
+  // With a single collecting blade the first half of the day is
+  // enough lost light to leave only two whole seeds after the lift.
+  await wait('s.clock>29.5', 46);
   await unclip();
-  await wait('s.moon', 30);
+  await wait('s.moon', 44);
   const dusk = await omt('o.state');
   assert.ok(dusk.store >= 4 && dusk.store < 7.9 && !dusk.shootable);
   await raise();
@@ -184,6 +183,9 @@ export async function plant({ page, root, shot, phase, omt }) {
   await wait('s.day===2 && s.clock<3');
   assert.equal(await omt('o.saved.retakes'), 2);
   await wait('s.clip');
+  await prop('camera');
+  await wait('s.rail && s.direction==="sun" && !s.hint');
+  await shot('09-plant-rail');
   await unclip();
   await wait('s.elbow<.05 && s.store>=1 && s.hint==="leaf"');
   await leaf();
@@ -201,8 +203,13 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.ok(await omt('o.state.sockets===4 && !o.state.covered && o.state.store>=4'));
   assert.equal(await omt('o.state.shot'), -1);
   await prop('red');
-  await wait('s.consumed===2');
+  await wait('s.transit?.fraction>.32 && s.delivered===1');
+  await shot('09-plant-flight');
+  await wait('s.delivered===3');
   assert.equal(await omt('o.state.shot'), -1);
+  await shot('09-plant-lit');
+  await wait('s.eject>.35 && s.delivered===4');
+  await shot('09-plant-paper');
   await wait('s.shot>0');
   assert.equal(await omt('o.saved.done'), 2);
   await wait('s.photos===2');
@@ -216,13 +223,15 @@ export async function plant({ page, root, shot, phase, omt }) {
   for (const i of [0, 1]) {
     const m = await marks();
     await stroke(m.prongs[i], [m.routes[i]], 'root');
+    await wait('s.pool?.index===' + (i + 1) + ' && !s.pool.dry');
+    if (i === 1) await shot('09-plant-drink');
   }
   await wait('s.heat.plan && s.heat.detail===1 && s.heat.firstWilt>1.2 && s.heat.folds.includes(s.heat.example)', 32);
   assert.equal(await omt('o.state.heat.loss[o.state.heat.example]'), 0);
   await shot('09-plant-roll');
   await wait('s.hint==="fold" && s.heat.suggest !== s.heat.example');
   await wait('s.heat.plan && s.heat.over && s.stocks[1]===0', 48);
-  await prop('parasol');
+  await prop('sun');
   await wait('s.heat.shade && !s.lit.some(Boolean) && !s.gold && !s.heat.over');
   assert.equal(await omt('o.state.proof'), null);
   const shaded = await omt('o.state');
@@ -287,7 +296,7 @@ export async function plant({ page, root, shot, phase, omt }) {
     await game(() => window.__omt.interview?.state === 'photo');
     const why = page.locator('#interview #why');
     assert.ok((await why.isVisible()) && (await why.innerText()).length > 5);
-    assert.equal(await omt('o.state.flight'), -1);
+    assert.equal(await omt('o.state.grip'), undefined);
     await page.tap('#interview #go');
   }
   await phase('wrap');

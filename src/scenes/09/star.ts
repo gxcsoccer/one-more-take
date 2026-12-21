@@ -204,21 +204,25 @@ function corolla(head: T.Object3D) {
     const blink =
       missing + (Math.floor(Math.max(0, c.active - c.checkedAt - 0.49) / 0.42) % Math.max(1, count - missing));
     for (const [i, { kernel, fluff, outline, line }] of seeds.entries()) {
-      const waiting = c.payments.some((cost) => cost.slot === i && t < cost.leavesAt);
+      const waiting = !c.night?.staging && c.payments.some((cost) => cost.slot === i && t < cost.leavesAt);
       const full = waiting ? 1 : clamp(balance - i);
       kernel.visible = full > 0.015;
       const checking = c.hungryPreview && c.preview > 0.2 && !kernel.visible;
       const owed = !!tally && i < nightPrice;
-      const reason = c.showSeedCost || (checking && (reduced || i === blink));
+      const reason = c.showSeedCost || (c.day === 1 && c.hungryPreview) || (checking && (reduced || i === blink));
       outline.visible = owed || reason;
       const lit = tally ? i < tally.filled : full >= 1;
-      line.color.set(owed ? rimColour(lit, c.active, reduced) : rimColour(false, c.liftAge, reduced));
+      line.color.set(
+        owed
+          ? rimColour(lit, c.active, reduced)
+          : rimColour(false, c.hungryPreview ? c.active - c.checkedAt : c.liftAge, reduced)
+      );
       outline.scale.setScalar(owed && tally?.slot === i && !reduced ? 1.19 : 1);
       if (owed && !lit) kernel.visible = false;
       const size = full >= 0.999 ? 1.06 : 0.34 + 0.62 * full;
       kernel.scale.setScalar(size * (1 - 0.12 * spending + 0.23 * intake));
       const age = t - c.puff;
-      const release = !c.testing && age < 1.48 && i === c.exposure?.lastSlot;
+      const release = !c.testing && !c.night && age < 1.48 && i === c.exposure?.lastSlot;
       for (const { puff, a } of fluff) {
         puff.visible = !!release;
         if (!release) continue;
@@ -311,7 +315,7 @@ export function star(parent: T.Group, flower: T.Group) {
         look.set(0, -1.9 * empty);
         root.rotation.x += 0.52 * empty;
       }
-      if (c.bump?.kind === 'light') {
+      if (c.bump?.kind === 'light' && !c.hungryPreview) {
         // The head follows the eyes down towards the shaded blade.
         const dim = 1 - smooth((t - c.bump.at - 3.32) / 0.55);
         root.rotation.x += 0.51 * dim;

@@ -46,6 +46,45 @@ it.each([1 / 30, 0.25, 0.73])('uses one minute of running time with %s s paints 
   expect(c.tally?.slot).toBe(0);
   expect(c.night!.afterDark).toBe(true);
 });
+it.each([0.04, 0.31, 0.83])('keeps a night exposure at twelve active seconds with %ss renders', (step) => {
+  const { c, shoot, film } = night(294);
+  const move = (role: 'stem' | 'kink', dx: number, dy: number) => {
+    c.down(role, { x: 0, y: 0 });
+    const q = c.grip!.anchor;
+    c.drag({ x: dx, y: dy }, { x: q.x + dx, y: q.y + dy });
+    c.up();
+  };
+  for (let i = 0; i < 240; i++) c.update(1 / 60, false);
+  move('kink', -64, 0);
+  for (let i = 0; i < 3600; i++) c.update(1 / 60, false);
+  move('stem', 0, -234);
+  expect(c.shootable).toBe(true);
+  c.down('camera', { x: 0, y: 0 });
+  c.up();
+  let active = 0;
+  c.guide = {
+    get time() {
+      return active;
+    },
+    idle: 0,
+    progress() {},
+  };
+  const before = c.plant.store;
+  const pass = (until: number) => {
+    while (active < until) {
+      const delta = Math.min(until - active, step);
+      active += delta;
+      shoot.update('live', c, Math.min(delta, 0.12), false);
+    }
+  };
+  pass(11.92);
+  expect(c.photo).toBeUndefined();
+  expect(c.night!.paper).toBeGreaterThan(0.9);
+  expect(c.plant.store).toBeCloseTo(before - 4);
+  pass(12.04);
+  expect(c.photo).toBeDefined();
+  expect(film.done).toBe(2);
+});
 it('saves the shutter result synchronously and records the real print once', () => {
   const { shoot, c, film, add } = night(204);
   shoot.expose(c, 'failed print');
@@ -120,7 +159,7 @@ it('retakes a failed or unreachable night in one tap, keeping the previous print
   }
 });
 
-it('does not advance the plant, quack or cast a parasol shadow in the opening or interview', () => {
+it('does not advance the plant or trigger an unsolicited photo in the opening or interview', () => {
   const { shoot, c } = night(209);
   shoot.update('intro', c, 60, false);
   expect(c.night!.clock).toBe(0);
@@ -131,10 +170,8 @@ it('does not advance the plant, quack or cast a parasol shadow in the opening or
   expect(set.plant.age).toBe(age);
   expect(set.time).toBe(0);
   expect(cutting(set.plant)).toEqual(before);
-  for (let i = 0; i < 600; i++) set.update(1 / 60, false);
-  expect(set.flight).toBe(-1);
-  expect(set.cover).toBe(0);
-  expect(set.parasol).toBeUndefined();
+  expect(set.photo).toBeUndefined();
+  expect(set.grip).toBeUndefined();
 });
 
 it('counts active time from the start through prints, retakes, a resume and the interview once', () => {

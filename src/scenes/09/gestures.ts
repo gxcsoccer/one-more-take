@@ -69,7 +69,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
       frame: Point;
       stalk: Point;
       leaves: Point[];
-      parasol: Point;
+      sun: Point;
       card: Point;
       kink: Point;
       slate: Point;
@@ -104,7 +104,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
                   : part === 'leaf'
                     ? marks.leaves[0]
                     : part === 'shade'
-                      ? marks.parasol
+                      ? marks.sun
                       : marks.stalk;
       const to =
         part === 'root'
@@ -124,9 +124,8 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
         const k = f <= 0.5 ? 2 * f : 2 * f - 1;
         guide.point(from, { x: leg.x + (end.x - leg.x) * k, y: leg.y + (end.y - leg.y) * k }, 1, a);
       } else {
-        const first = c.day === 1 && c.firstTouch === undefined && c.active < 4;
-        if (!press && !first) line(trail, from, to, a);
-        guide.point(from, to, first ? 1 : press ? Math.cos(f * 2 * Math.PI) ** 2 : f, a);
+        if (!press) line(trail, from, to, a);
+        guide.point(from, to, press ? Math.cos(f * 2 * Math.PI) ** 2 : f, a);
       }
     }
     const g = c.grip;

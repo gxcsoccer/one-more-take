@@ -10,7 +10,7 @@ import { cutting } from './continuity';
 import { checkpoint, fresh } from './progress';
 
 const zero = { x: 0, y: 0 };
-function tap(c: CloseUp, role: 'camera' | 'card' | 'shade' | 'kink' | 'leaf', side = 0) {
+function tap(c: CloseUp, role: 'camera' | 'card' | 'sun' | 'kink' | 'leaf', side = 0) {
   c.down(role, zero, side);
   c.up();
 }
@@ -40,22 +40,22 @@ function choose(c: CloseUp, route: number) {
 }
 
 describe('Set and actor', () => {
-  it('uses the whole three-second hint, stops it on touch and repeats after a stall', () => {
+  it('keeps the route visible from the first frame and restarts it on a root tap', () => {
     const c = new CloseUp();
-    wait(c, 1.45);
     expect(c.demo?.part).toBe('root');
+    expect(c.demo?.via).toBeDefined();
+    wait(c, 1.45);
+    expect(c.demo?.age).toBeGreaterThan(1.4);
     wait(c, 2.02);
     expect(c.demo?.part).toBe('root');
-    c.down('stem', zero);
+    c.down('root', zero);
+    expect(c.demo).toBeUndefined();
     c.up();
-    expect(c.tear).toBe(c.time);
-    expect(c.demo).toBeUndefined();
-    wait(c, 11.9);
-    expect(c.demo).toBeUndefined();
-    wait(c, 0.3);
-    expect(c.demo?.part).toBe('root');
-    wait(c, 12);
-    expect(c.demo?.part).toBe('root');
+    expect(c.demo?.age).toBe(0);
+    for (let t = 0; t < 60; t += 0.2) {
+      expect(c.demo?.via).toBeDefined();
+      wait(c, 0.2);
+    }
   });
   it('draws the whole route to a real well by eight seconds, without spending the child’s seeds', () => {
     const c = new CloseUp();
@@ -564,13 +564,13 @@ describe('Two paths, one controlled take', () => {
     prong(c, 1);
     wait(c, 10);
     expect(c.heat!.overdrawn).toBe(true);
-    tap(c, 'shade');
+    tap(c, 'sun');
     wait(c, 6);
     expect(c.plant.gold).toHaveLength(0);
     expect(c.plant.leaves.some((l) => l.lit)).toBe(false);
     expect(c.heat!.overdrawn).toBe(false);
     expect(c.ready).toBe(false);
-    tap(c, 'shade');
+    tap(c, 'sun');
     tap(c, 'leaf', -1);
     wait(c, 12);
     expect(c.ready).toBe(false);
@@ -622,7 +622,7 @@ describe('Two paths, one controlled take', () => {
     expect(heat.plan).toBe(true);
     expect(heat.steady).toBeGreaterThan(2);
     const oldX = heat.sunX;
-    const role = mode === 'fold' ? 'leaf' : 'shade';
+    const role = mode === 'fold' ? 'leaf' : 'sun';
     tap(c, role, 1);
     const balance = c.plant.store;
     wait(c, 6);
@@ -643,6 +643,61 @@ describe('Two paths, one controlled take', () => {
     expect(c.sag).toBe(0);
     expect(heat.steady).toBeGreaterThan(2);
     expect(c.photo).toBeUndefined();
+  });
+  it('lets one winding prong drink twice but waits for the other branch before accepting the fork', () => {
+    const c = new CloseUp(3, previousDay());
+    wait(c, 7);
+    prong(c, 0);
+    c.down('root', zero, 0, c.newTips[0]);
+    for (const [x, y] of [
+      [22, 38],
+      [-29, 84],
+      [-61, 133],
+    ])
+      c.drag({ x, y }, { x, y });
+    c.up();
+    const wells = c.plant.water;
+    expect(wells[1].route).toBeDefined();
+    expect(wells[2].route).toBeDefined();
+    expect(c.poolCue?.index).toBe(2);
+    expect(c.heat?.plan).toBe(false);
+    const before = wells[2].route;
+    prong(c, 1);
+    expect(wells[2].route).not.toBe(before);
+    expect(c.heat?.plan).toBe(true);
+  });
+  it.each([0, 1])('acknowledges a new intake on prong %i during the usual camera move', (head) => {
+    const c = new CloseUp(3, previousDay());
+    wait(c, 19.7);
+    const q = c.plant.water[head + 1];
+    prong(c, head);
+    expect(c.poolCue).toMatchObject({ index: head + 1, dry: false });
+    expect(q.route).toBeDefined();
+    expect(c.sip?.at).toBe(c.time);
+    expect(c.heat?.plan).toBe(false);
+    wait(c, 3.1);
+    expect(c.poolCue?.well).toBe(q);
+    expect(c.demo).toBeUndefined();
+  });
+  it.each([19, 27])('shows a drink or the cracked bed on contact with yesterday’s pool at %ss', (time) => {
+    const c = new CloseUp(3, previousDay());
+    wait(c, time);
+    c.down('root', zero, 0, c.newTips[0]);
+    for (const [x, y] of [
+      [106, 44],
+      [127, 79],
+      [126, 126],
+    ])
+      c.drag({ x, y }, { x, y });
+    c.up();
+    expect(c.poolCue).toMatchObject({ index: 3, dry: time === 27 });
+    if (time === 27) {
+      expect(c.bump?.kind).toBe('dry');
+      expect(c.wiltedTip).toBeUndefined();
+    } else expect(c.sip?.at).toBe(c.time);
+    wait(c, 3.2);
+    expect(c.poolCue?.dry).toBe(true);
+    expect(c.demo).toBeUndefined();
   });
   it('needs actual arrival and food, not the index of a root', () => {
     const c = new CloseUp(3, previousDay());

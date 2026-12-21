@@ -36,7 +36,7 @@ function dawn(start = 4) {
 }
 
 describe('First gestures', () => {
-  it('can follow the first four gestures to a shutter in the first minute without a short lift', () => {
+  it('can follow the first three gestures to a shutter in the first minute without a short lift', () => {
     const c = new CloseUp();
     const moves: string[] = [];
     while (c.active < 60 && !c.shootable) {
@@ -59,7 +59,7 @@ describe('First gestures', () => {
       }
       wait(c, 0.67);
     }
-    expect(moves).toEqual(['root', 'leaf', 'stem', 'leaf']);
+    expect(moves).toEqual(['root', 'leaf', 'stem']);
     expect(c.shootable).toBe(true);
     shutter(c);
     expect(c.photo).toBeLessThan(60);
@@ -94,6 +94,47 @@ describe('First gestures', () => {
 });
 
 describe('Aiming by moonlight', () => {
+  it.each([1, 17, 52])('answers the early shutter at %ss with the moving sun for a full three seconds', (time) => {
+    const c = new CloseUp(2, previousDay());
+    wait(c, time);
+    shutter(c);
+    for (let i = 0; i < 34; i++) {
+      expect(c.showRail).toBe(true);
+      expect(c.pointAt).toBe('sun');
+      expect(c.demo).toBeUndefined();
+      expect(c.preview).toBe(0);
+      expect(c.photo).toBeUndefined();
+      wait(c, 0.1);
+    }
+    wait(c, 1);
+    expect(c.showRail).toBe(false);
+  });
+  it('places a paid seed in each socket only on arrival and starts the print before the flash', () => {
+    const c = dawn();
+    wait(c, 60);
+    pull(c, -234);
+    c.plant.store = nightPrice;
+    shutter(c);
+    const n = c.night!;
+    expect(n.litSockets).toBe(0);
+    for (let i = 0; i < nightPrice; i++) {
+      wait(c, i ? 1.74 : 1.14);
+      expect(n.arriving).toMatchObject({ slot: i, source: nightPrice - i - 1 });
+      expect(n.litSockets).toBe(i);
+      expect(c.plant.store).toBe(nightPrice - i - 1);
+      expect(c.pointAt).toBeUndefined();
+      expect(c.demo).toBeUndefined();
+      expect(n.paper).toBe(0);
+      wait(c, 1.25);
+      expect(n.arriving).toBeUndefined();
+      expect(n.litSockets).toBe(i + 1);
+      expect(c.photo).toBeUndefined();
+      expect(n.paper > 0).toBe(i === nightPrice - 1);
+    }
+    wait(c, 0.8);
+    expect(n.paper).toBe(1);
+    expect(c.photo).toBeDefined();
+  });
   it('points only to the leaf while storing, never up before moonrise', () => {
     const c = dawn();
     const hints = new Set<string>();
@@ -157,6 +198,8 @@ describe('Aiming by moonlight', () => {
     expect(c.night!.staging).toBe(true);
     wait(c, 18);
     expect(c.night!.missed).toBe(short);
+    expect(c.night!.litSockets).toBe(Math.floor(food));
+    expect(c.night!.paper).toBe(short ? 0 : 1);
     expect(c.receipt).toBeUndefined();
     expect(c.demo).toBeUndefined();
     c.night!.meter.developed(c);

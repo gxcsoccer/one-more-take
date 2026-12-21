@@ -1,5 +1,5 @@
 import { daylight, Exposure, interval, larder } from './exposure';
-import { clamp, dist, dt, flowSpeed, smooth, tip, type Plant, type Node, type Pocket } from '../../sim/grow';
+import { clamp, dist, dt, flowSpeed, inside, smooth, tip, type Plant, type Node, type Pocket } from '../../sim/grow';
 
 // Yesterday's two wells stay where the camera saw them. The near seam
 // and the deeper spring start untouched even if an old woody root crosses
@@ -187,32 +187,35 @@ export class Heat extends Exposure {
       this.changed = false;
     }
   }
-  // Grow may move a contact further into its oval. Keep the intake on
-  // its original prong. One winding route cannot count as both branches.
+  // Both pools can feed the plant even when a single prong visits
+  // them in turn. The fork still requires two distinct live branches.
   private connect(p: Plant, n: 1 | 2) {
-    const w = p.water[n],
-      claim = n === 1 ? this.near : this.deep;
-    if (claim) {
-      w.route = claim.route;
-      w.contact = claim.contact;
-      return;
-    }
-    if (!w.contact || !w.route) return;
-    const moving = p.roots.findIndex((r) => r === p.drag?.root);
+    const w = p.water[n];
+    const claim = n === 1 ? this.near : this.deep;
+    const root = p.drag?.root;
+    const moving = root ? p.roots.indexOf(root) : -1;
+    const separate = claim && this.near?.root === this.deep?.root && claim.root !== moving;
     if (
+      root &&
       this.fork &&
       moving >= this.firstBud &&
       moving < this.firstBud + 2 &&
-      moving !== (n === 1 ? this.deep : this.near)?.root
+      (!claim || separate) &&
+      inside(tip(root.path), w)
     ) {
+      // Grow normally keeps the shortest route. The other prong can
+      // take over an intake even when its own route is a little longer.
+      w.route = root.path.slice();
+      w.contact = tip(w.route);
+      w.since = p.age;
       const intake = { root: moving, contact: w.contact, route: w.route };
       if (n === 1) this.near = intake;
       else this.deep = intake;
       this.freshFrom = p.age;
       this.steady = 0;
     } else {
-      w.route = undefined;
-      w.contact = undefined;
+      w.route = claim?.route;
+      w.contact = claim?.contact;
     }
   }
   after(p: Plant, held: boolean) {

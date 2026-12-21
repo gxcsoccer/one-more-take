@@ -1,4 +1,4 @@
-import { smooth, type Plant } from '../../sim/grow';
+import { clamp, smooth, type Plant } from '../../sim/grow';
 
 export const daylight = 60;
 export const exposure = 12;
@@ -6,9 +6,12 @@ export const nightPrice = 4;
 export const interval = exposure / nightPrice;
 export const larder = 8;
 
-// The dial and the puffs follow the same payments in moonlight and in heat.
-// A fraction of a seed can buy a fraction of its three seconds. Empty the
-// corresponding socket before letting the actor sink.
+const firstDebit = 0.58;
+const journey = 1.34;
+const lastArrival = firstDebit + (nightPrice - 1) * interval + journey;
+
+// A fraction of a seed can buy a fraction of its three seconds, but
+// only a whole one can light a socket. A paid seed takes time to land.
 export class Exposure {
   private lastFrame = 0;
   braked = false;
@@ -31,6 +34,20 @@ export class Exposure {
   get staging() {
     return this.pose >= 0;
   }
+  get arriving() {
+    if (!this.staging || !this.spent || this.shortAt !== Infinity) return;
+    const slot = this.spent - 1;
+    const fraction = (this.pose - firstDebit - slot * interval) / journey;
+    if (fraction >= 1) return;
+    return { source: this.lastSlot, slot, fraction: clamp(fraction) };
+  }
+  get litSockets() {
+    return this.spent - (this.arriving ? 1 : 0);
+  }
+  get paper() {
+    if (this.litSockets < nightPrice) return 0;
+    return this.staging ? smooth((this.pose - lastArrival) / (exposure - lastArrival)) : 1;
+  }
   get slump() {
     return this.missed ? 1 : this.failedAt < 0 ? 0 : smooth((this.pose - this.failedAt) / 1.28);
   }
@@ -43,7 +60,9 @@ export class Exposure {
   protected burn(p: Plant) {
     const fuel = Math.min(1, p.store);
     if (fuel > 0) {
-      this.lastSlot = Math.max(0, Math.ceil(p.store - 1e-6) - 1);
+      // Spend a whole kernel before the small remainder. In a 4.04
+      // balance the fourth socket is the first visible donor.
+      this.lastSlot = Math.max(0, Math.floor(p.store + 1e-6) - 1);
       this.burns++;
       p.store = Math.max(0, p.store - 1);
     }
@@ -55,7 +74,7 @@ export class Exposure {
     while (this.spent < nightPrice && this.shortAt === Infinity) {
       // Count the partial interval from the scheduled debit. Using the
       // next rendered frame here could carry a short last seed past 12s.
-      const due = 0.58 + this.spent * interval;
+      const due = firstDebit + this.spent * interval;
       if (this.pose < due) break;
       const paid = this.burn(p);
       if (paid < 1 - 1e-6) this.shortAt = due + paid * Math.min(interval, exposure - due);

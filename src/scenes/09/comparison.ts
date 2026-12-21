@@ -130,7 +130,7 @@ export function directHeat(c: CloseUp, g: NonNullable<CloseUp['grip']>, springRi
     return true;
   }
   if (c.testing) return false;
-  const shade = g.role === 'shade' || g.role === 'sun';
+  const shade = g.role === 'sun';
   if (g.moved && !shade && !(g.role === 'leaf' && dist(g.start, g.at) > 28)) return false;
   if (g.role === 'card' && c.predictionReady) {
     c.proof = new MatchCut(c.plant, springRight);

@@ -4,6 +4,7 @@ import { glow, group, oval, put } from '../../kit/props/workshop';
 import { along, clamp, flowSpeed, smooth, tip, world, type Leaf } from '../../sim/grow';
 import { minerals, exchange, paperTag } from './exchange';
 import { pinch } from './days';
+import { sunlight } from './sky';
 import { arch, soil, stem } from './space';
 import { transit, type CloseUp } from './take';
 
@@ -102,6 +103,27 @@ export function sap(
     tails.setMatrixAt(trailCount, matrix.makeScale(r, r, r * 0.59).setPosition(v));
     tails.setColorAt(trailCount++, isBlue ? ice.color : food.color);
   };
+  // Blue glass drops rise from the shrinking pools to the actual lamp.
+  // A short trail shows the direction even on a single frame.
+  const dew = new T.LatheGeometry(
+    [
+      new T.Vector2(0, -0.77),
+      new T.Vector2(0.41, -0.62),
+      new T.Vector2(0.61, -0.29),
+      new T.Vector2(0.63, 0.04),
+      new T.Vector2(0.51, 0.31),
+      new T.Vector2(0.19, 0.77),
+      new T.Vector2(0, 1.14),
+    ],
+    12
+  );
+  const waterBlue = new T.MeshStandardMaterial({
+    color: 0x13c9fa,
+    emissive: 0x009dd6,
+    emissiveIntensity: 0.92,
+    roughness: 0.19,
+  });
+  const starWhite = new T.MeshBasicMaterial({ color: 0xedffff, toneMapped: false });
   let credit = -1;
   const pockets = Array.from({ length: 4 }, () => {
     const pool = group(parent);
@@ -132,17 +154,11 @@ export function sap(
     }
     const pulse = glow(pool, 0x2bf0ff, 0, 0, 0.11, 2.8);
     const steam = Array.from({ length: 3 }, () => {
-      const dot = oval(
-        parent,
-        new T.MeshBasicMaterial({ color: 0xbcfaff, transparent: true, depthWrite: false }),
-        0,
-        0,
-        0,
-        0.33,
-        0.51,
-        0.26
-      );
-      return dot;
+      const bead = group(parent);
+      put(bead, new T.Mesh(dew, waterBlue), 0, 0, 0);
+      oval(bead, starWhite, -0.21, 0.075, 0.59, 0.13, 0.28, 0.072);
+      glow(bead, 0x3edfff, 0, 0, -0.22, 3.84).material.opacity = 0.49;
+      return bead;
     });
     return { pool, well, drop, pulse, steam };
   });
@@ -155,16 +171,20 @@ export function sap(
   return (c: CloseUp, reduced: boolean) => {
     const p = c.plant;
     grains.reset();
-    const mark = c.firstDrink;
-    const flag = mark ? soil(mark, 1.7) : new T.Vector3();
-    const tagged = !!mark && c.day === 1 && c.time - mark.at < 6.25 && c.photo === undefined;
-    // Put the text outside the root, leaving the paid route visible.
-    flag.y += mark && mark.y > 100 ? 4.72 : 3.86;
-    flag.x += mark && mark.x < 0 ? -5.26 : 4.2;
-    left(flag, tagged && mark.x >= 0);
-    right(flag, tagged && mark.x < 0);
+    const mark = c.poolCue;
+    const flag = mark ? soil(mark.well, 1.7) : new T.Vector3();
+    const tagged = !!mark && !mark.dry;
+    // Outside the route but close enough to see which pocket answered.
+    flag.y += mark && mark.well.y > 100 ? 3.74 : 2.05;
+    if (mark?.index === 0) {
+      flag.x -= 1.72;
+      flag.y += 2.84;
+    }
+    left(flag, tagged && mark.well.x >= 0);
+    right(flag, tagged && mark.well.x < 0);
     pockets.forEach(({ pool }) => (pool.visible = false));
     breathe(c);
+    const sun = sunlight(c);
     const shoot = p.shoots[0].path;
     const end = tip(shoot).s;
     trailCount = 0;
@@ -177,19 +197,24 @@ export function sap(
       // Keep a blue rim around the tip while there is still a drink.
       // The pocket must not vanish behind the root halfway through.
       const fill = Math.sqrt(w.stock / w.seconds);
-      steam.forEach((puff, j) => {
-        puff.visible = drying && w.stock > 0;
-        if (!puff.visible) return;
-        // Droplets escape the soil on the sunny side. The last part
-        // of the arc curves up towards the moving sun.
-        const f = reduced ? 0.09 + j * 0.15 : (c.time * 0.257 + j / 3 + index * 0.2) % 1;
-        puff.position.copy(soil(w, 0.78));
-        puff.position.x += ((c.heat?.sunX ?? -20) - puff.position.x) * smooth(f) + (j - 1) * 0.78;
-        puff.position.y += (35.91 - puff.position.y) * f;
-        puff.position.z += Math.sin(f * Math.PI) * 5.2;
-        puff.scale.set(0.48, 0.73, 0.31).multiplyScalar(1 - 0.58 * f);
-        (puff.material as T.MeshBasicMaterial).color.set(0x8aefff);
-        (puff.material as T.MeshBasicMaterial).opacity = smooth(f * 10) * (1 - smooth((f - 0.73) / 0.27)) * 0.94;
+      steam.forEach((bead, j) => {
+        bead.visible = drying && w.stock > 0 && !c.exposure?.staging && c.photo === undefined;
+        if (!bead.visible) return;
+        const f = reduced ? 0.13 + j * 0.34 : (c.heat!.age / 4.68 + j / 3 + index * 0.19) % 1;
+        const start = soil(w, 1.29);
+        const path = (k: number) => {
+          const arc = Math.sin(k * Math.PI);
+          const v = start.clone().lerp(sun, k);
+          v.x -= arc * (index === 0 ? 13 : 6);
+          v.z += arc * 8.54;
+          return v;
+        };
+        bead.position.copy(path(f));
+        const rise = path(f + 0.01).sub(bead.position);
+        bead.rotation.z = -Math.atan2(rise.x, rise.y);
+        const size = Math.min(1, f * 13, (1 - f) * 14);
+        bead.scale.setScalar(size * (1.06 + 0.22 * f));
+        for (let n = 0; n < 4 && f > 0.04 + 0.023 * n; n++) tail(path(f - 0.04 - 0.023 * n), n, true);
       });
       const size =
         appear *
@@ -202,8 +227,9 @@ export function sap(
       const active = !!w.route && w.stock > 0;
       pulse.material.opacity = active ? 0.16 + 0.21 * wave : 0.14 * wave;
       if (drying && active) pulse.material.opacity = 0.48 + 0.15 * wave;
+      if (mark?.well === w) pulse.material.opacity = 0.68 + 0.27 * wave;
       well.material.opacity = active ? 0.94 : 0.84 + 0.15 * wave;
-      if (!active || !w.route) continue;
+      if (!active || !w.route || c.night?.staging) continue;
       const route = w.route;
       const length = tip(route).s;
       const gap = 173;
@@ -253,7 +279,7 @@ export function sap(
     // At the rollover the very same point on its vein starts the gold
     // return. A dark blade can get water, but cannot make this exchange.
     for (const leaf of p.leaves) {
-      if (!leaf.wet || !leaf.lit || leaf.open < 1 || i >= blue.length) continue;
+      if (c.night?.staging || !leaf.wet || !leaf.lit || leaf.open < 1 || i >= blue.length) continue;
       const dot = blue[i++];
       dot.position.copy(vein(leaf, leaf.made));
       dot.position.z += 0.45;
@@ -293,10 +319,10 @@ export function sap(
     // Trace each kernel from its own socket, down the stem and over the
     // pot rim to the root, or back up to the paid section of new stem.
     spent.forEach((dot, j) => {
-      const cost = c.payments[j];
+      const cost = c.night?.staging ? undefined : c.payments[j];
       const age = cost ? (c.time - cost.leavesAt) / transit : -1;
       dot.visible = age >= 0 && age < 1;
-      if (!dot.visible) return;
+      if (!dot.visible || !cost) return;
       const track = cost.path;
       const from = kernel(cost.slot);
       const start = trunk(end, 2.7);

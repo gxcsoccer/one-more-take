@@ -119,6 +119,11 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
         traces.length = 0;
         sample = -1;
         picked = -1;
+        // The dark negative can leave the slot as soon as the fourth
+        // seed arrives, before the successful frame is safe to publish.
+        paperInk.fillStyle = '#10213b';
+        paperInk.fillRect(0, 0, surface.width, surface.height);
+        texture.needsUpdate = true;
       }
       // Keep the moon fixed on the negative. While a bad take folds,
       // successive real render samples expose the falling petals.
@@ -179,12 +184,17 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
         sound();
       }
       const age = c.time - developed;
-      const reveal = good ? 2.47 : 0.2;
-      const progress = smooth((age - reveal) / (reduced ? 0.28 : 1.07));
+      const reveal = good ? (n ? 0.46 : 2.47) : 0.2;
+      const emerging = (n?.paper ?? 0) * 0.31;
+      const developedHere = developed === shutter && developed >= 0;
+      const progress =
+        emerging +
+        (developedHere ? (1 - emerging) * smooth((age - reveal) / (reduced ? 0.28 : n && good ? 1.89 : 1.07)) : 0);
       const hide = c.shot >= 0 && !good ? 1 - smooth(c.shot / 0.51) : 1;
       const peek = smooth((c.time - c.peek) / 0.39) * (1 - smooth((c.time - c.peek - 1.92) / 0.58));
-      rig.visible = developed === shutter && developed >= 0 && progress > 0 && hide > 0;
-      settled = rig.visible && progress === 1;
+      rig.visible = progress > 0 && hide > 0;
+      // Wait until the close-up has eased back before cutting away.
+      settled = rig.visible && progress === 1 && (!good || c.shot >= 3.45);
       if (settled && !good) n?.meter.developed(c);
       showCost(c, reduced);
       cord.visible = rig.visible && progress > 0.84 && peek < 0.04;
@@ -192,7 +202,8 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
       if (rig.visible) {
         const f = progress;
         const fly = reduced ? 0 : Math.sin(f * Math.PI);
-        const swing = reduced ? 0 : Math.sin(8 * age) * Math.exp(-1.2 * Math.max(0, age - reveal - 0.95));
+        const swing =
+          reduced || !developedHere ? 0 : Math.sin(8 * age) * Math.exp(-1.2 * Math.max(0, age - reveal - 0.95));
         rig.position.set(
           18.7 - 6.88 * f - 2.1 * fly + 3.36 * peek,
           12.93 + 21.72 * f + 4.14 * fly + 0.73 * peek,

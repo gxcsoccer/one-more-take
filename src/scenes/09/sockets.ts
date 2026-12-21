@@ -25,11 +25,11 @@ export function socket(parent: T.Group, x: number, y: number, z: number, radius:
     0.19,
     0.072
   );
-  return (lit: boolean, age: number, reduced: boolean, count = false) => {
+  return (lit: boolean, age: number, reduced: boolean, count = false, loading = false) => {
     white.visible = lit;
     slot.scale.setScalar(radius * (count ? 1.16 : 1));
     pit.color.set(lit ? 0xffb320 : 0x291922);
-    line.color.set(rimColour(lit, age, reduced));
+    line.color.set(loading && !lit ? 0x879fbd : rimColour(lit, age, reduced));
   };
 }
 export function failedStrip(rig: T.Group) {

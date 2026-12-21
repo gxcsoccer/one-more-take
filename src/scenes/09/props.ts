@@ -14,7 +14,6 @@ const names = [
   'plant-stage',
   'plant-hat',
   'plant-scarf',
-  'plant-parasol',
   'cookie-tripod',
   'cookie-camera',
   'heat-photo',

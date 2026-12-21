@@ -122,6 +122,13 @@ export function earth(parent: T.Group) {
       patch.scale.set(q.rx * scale, q.ry * 0.07, 1);
       const pool = p.water[i === 3 ? 3 : i - 1];
       patch.material.opacity = i === 0 ? 0.99 : 0.13 + 0.59 * (1 - pool.stock / pool.seconds);
+      const visit = c.poolCue;
+      if (visit?.dry && q === visit.well) {
+        const f = reduced ? 1 : smooth(visit.age / 0.52);
+        patch.scale.multiplyScalar(0.67 + 0.65 * f);
+        patch.material.opacity = 1;
+        patch.position.z += 0.52;
+      }
     });
     const at = c.dust;
     dust.visible = !!at && p.roots.some((r) => dist(at, r.path.at(-1)!) < 3);

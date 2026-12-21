@@ -8,8 +8,8 @@ import { firstFrame, chin } from './days';
 // The first pull has to clear the chin and leave Grow's protected
 // reserve. Showing the hand as soon as the first leaf lights would
 // teach a short, unfunded lift even on a perfect run.
-function savingForLift(c: CloseUp) {
-  if (c.day !== 1 || !c.belowFrame || c.needsWater || c.needsLight || c.shade > 0.95) return false;
+export function savingForLift(c: CloseUp) {
+  if (c.day !== 1 || !c.belowFrame) return false;
   const gap = tip(c.plant.shoots[0].path).y - c.frame.y - firstFrame.halfHeight + chin;
   return c.plant.store < c.keep + 1.4 + Math.max(0, gap) * c.plant.level.stemCost;
 }
@@ -17,6 +17,7 @@ function savingForLift(c: CloseUp) {
 // Which thing should the duck indicate, and which gesture would help?
 // Hold the reason on screen in active seconds even on a slow device.
 export function nightCue(c: CloseUp) {
+  if (c.showRail) return 'sun';
   if (!c.waitingMoon) return;
   const t = c.idle % 18;
   return t < 3.94 ? 'sun' : t < 8.03 ? 'moon' : 'sit';
@@ -24,19 +25,15 @@ export function nightCue(c: CloseUp) {
 
 export function pointAt(c: CloseUp) {
   if (c.photo !== undefined || c.testing || c.exposure?.staging || c.night?.missed) return;
+  if (c.heat && c.poolCue && c.poolCue.age < 3.45) return;
+  if (c.hungryPreview && !c.night?.afterDark) return 'leaf';
   if (c.showSeedCost) return c.liftAge < 1 ? 'seeds' : 'leaf';
-  if (c.hungryPreview && c.active - c.checkedAt >= 4.09 && !c.night?.afterDark) return 'leaf';
-  if (savingForLift(c)) return 'seeds';
+  if (!c.needsWater && !c.needsLight && savingForLift(c)) return 'seeds';
   const sky = c.nightCue;
   if (sky === 'sun' || sky === 'moon') return sky;
   if (c.night?.moonUp && c.belowFrame)
     return fullSeeds(c.plant.store) >= nightPrice && c.night.canReach(c.plant) ? 'frame' : 'seeds';
-  // Shade can interrupt a paid pull just below the brackets. The
-  // empty sockets explain the next leaf before the stem can rise.
-  if (c.day === 1 && c.flight > 2.85) {
-    if (!c.canPose) return 'seeds';
-    if (c.belowFrame) return 'frame';
-  }
+  if (c.canPose && c.belowFrame) return 'frame';
   if (c.heat) {
     if (c.heat.shaded) return 'shade';
     if (c.heat.demand === 0 || c.plant.store < 1) return 'seeds';
@@ -56,6 +53,7 @@ export function demonstrationTarget(c: CloseUp) {
     return;
   }
   if (c.night) {
+    if (c.showRail) return;
     if (c.night.missed) return c.receipt && c.receipt.age >= 4.55 ? 'leaf' : undefined;
     if (c.stranded) return 'leaf';
     if (!c.night.straight) return c.elbow > 0.15 ? 'kink' : undefined;
@@ -65,9 +63,10 @@ export function demonstrationTarget(c: CloseUp) {
     if (c.night.moonUp && c.belowFrame && fullSeeds(c.plant.store) >= nightPrice) return 'stem';
     return;
   }
-  if (c.showSeedCost) return 'leaf';
+  if (c.tappedRoot) return 'root';
+  if (c.showSeedCost || c.hungryPreview) return 'leaf';
   if (!drinking(c.plant)) return 'root';
-  if ((!c.canPose && c.shade > 0.95) || c.needsLight) return 'leaf';
+  if (c.needsLight) return 'leaf';
   if (!c.belowFrame || savingForLift(c)) return;
   return 'stem';
 }
@@ -85,7 +84,8 @@ function clear(a: Point, b: Point, stone: Oval) {
 export function rootHint(c: CloseUp) {
   const p = c.plant;
   const [left, , right] = p.water;
-  for (const from of [tip(p.roots[0].path), bud(p)]) {
+  const start = c.tappedRoot ?? tip(p.roots[0].path);
+  for (const from of [start, bud(p)]) {
     const wells = dist(from, left) <= dist(from, right) ? [left, right] : [right, left];
     for (const to of wells) {
       const bends =
@@ -110,33 +110,26 @@ export function rootHint(c: CloseUp) {
   return { from: bud(p), via: { x: -57, y: 118 }, to: left };
 }
 
-export function demo(c: CloseUp, start: Point) {
+export function demo(c: CloseUp) {
   if (c.grip || c.photo !== undefined || c.testing || c.shootable || c.exposure?.staging || c.preview) return;
-  if (c.day === 1 && c.firstDrag === undefined) {
-    const age = c.active - 0.58;
-    if (age >= 0 && age <= 3.5 && c.time - c.press > 0.36)
-      return {
-        from: start,
-        to: c.firstTouch === undefined ? tip(c.plant.roots[0].path) : { x: start.x + 6, y: start.y + 23 },
-        age,
-        via: undefined,
-        part: 'root',
-      };
-  }
+  if (c.poolCue && (c.poolCue.dry || c.heat) && c.poolCue.age < 3.45) return;
   const part = c.demonstrationTarget;
   if (!part) return;
-  const root = part === 'root' && !c.heat && (c.firstDrag !== undefined || c.parched !== undefined);
-  const stalled = part === 'kink' && c.night ? c.active : c.idle;
-  const firstRepeat = root || part === 'leaf' || part === 'stem' ? 6 : 12;
-  const period = part === 'kink' ? 4 : c.night ? 5.9 : c.heat ? 7.4 : firstRepeat;
+  // Keep the whole dashed stroke in view between hand passes. The tip
+  // never moves on its own, so reaching for it cannot miss a moving grip.
+  if (c.day === 1) {
+    if (part === 'root') return { ...rootHint(c), age: c.idle % 3.6, part };
+    const elapsed = c.hungryPreview ? c.active - c.checkedAt : c.showSeedCost ? c.liftAge - 1 : c.idle - 1.12;
+    if (elapsed < 0) return;
+    return { from: c.frame, via: undefined, to: c.frame, age: elapsed % 3.6, part };
+  }
+  const stalled = part === 'kink' ? c.active : c.idle;
+  const period = part === 'kink' ? 4 : c.night ? 5.9 : 7.4;
   const invitation = c.heat?.invitation ?? -1;
-  const firstLesson = c.day === 1 && c.firstDrag === undefined && part === 'root' && c.active >= 4.1 && c.active < 7.78;
   const receipt = c.receipt;
   let age = stalled % period;
-  if (c.showSeedCost) age = c.liftAge - 1;
-  else if (c.night?.moonUp && part === 'stem') age = Math.min(c.idle, c.night.rig - daylight - 1.45) % period;
+  if (c.night?.moonUp && part === 'stem') age = Math.min(c.idle, c.night.rig - daylight - 1.45) % period;
   else if (receipt) age = (receipt.age - 4.55) % period;
-  else if (firstLesson) age = c.active - 4.1;
   else if (invitation >= 0) age = invitation;
   else if (stalled < period) return;
   if (age < 0 || age > 3.85) return;

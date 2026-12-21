@@ -9,7 +9,7 @@ function run(c: CloseUp, t: number) {
   for (let i = 0; i < Math.ceil(t / dt); i++) c.update(dt, false);
 }
 const zero = { x: 0, y: 0 };
-function tap(c: CloseUp, role: 'shade' | 'leaf' | 'sun' | 'camera', side = 0) {
+function tap(c: CloseUp, role: 'leaf' | 'sun' | 'camera', side = 0) {
   c.down(role, zero, side);
   c.up();
 }
@@ -105,7 +105,7 @@ describe('The same actor from one scene change to the next', () => {
     tap(single, 'leaf', -1);
     run(single, 1);
     expect(single.plant.leaves[1].open).toBe(1);
-    tap(cool, 'shade');
+    tap(cool, 'sun');
     expect(cool.heat?.shaded).toBe(false);
   });
   it('curls a blade with the first dry pocket and leaves manual folds alone', () => {
@@ -139,11 +139,11 @@ describe('The same actor from one scene change to the next', () => {
     expect(manual.heat!.loss(0)).toBe(0);
     expect(manual.heat!.loss(1)).toBe(1);
   });
-  it('takes a drag on the parasol as well as a tap and lets a cancelled drag go', () => {
+  it('takes a drag on the sun as well as a tap and lets a cancelled drag go', () => {
     const c = new CloseUp(3, previousDay());
     const q = { x: -78, y: -14 };
     for (const cancel of [true, false]) {
-      c.down('shade', zero);
+      c.down('sun', zero);
       c.drag(q, q);
       c.up(cancel);
       run(c, 0.2);
