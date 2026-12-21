@@ -73,20 +73,30 @@ export function confirmRestart(accept: () => void) {
   const panel = document.createElement('dialog');
   panel.className = 'restart-confirm';
   panel.setAttribute('aria-labelledby', 'restart-question');
-  panel.innerHTML = `<button class="restart-lang"></button>
+  panel.innerHTML = `<button class="chip restart-lang"></button>
     <h2 id="restart-question"></h2><section><button id="restart-back" class="big ghost" autofocus></button>
     <button id="restart-accept" class="big"></button></section>`;
   document.body.append(panel);
   const language = panel.querySelector<HTMLButtonElement>('.restart-lang')!;
   const back = $('restart-back'), yes = $('restart-accept');
+  // A modal makes the HUD inert. Keep its working switch in the same spot.
+  const source = $('btn-lang');
+  const place = () => {
+    const { left, top, width, height } = source.getBoundingClientRect();
+    Object.assign(language.style, {
+      left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px',
+    });
+  };
   const label = () => {
-    language.textContent = $('btn-lang').textContent;
+    language.textContent = source.textContent;
     $('restart-question').textContent = t('restart.confirm');
     back.textContent = t('restart.back');
     yes.textContent = t('restart');
+    place();
   };
-  language.onclick = () => { $('btn-lang').click(); label(); };
-  const finish = () => { panel.close(); panel.remove(); };
+  language.onclick = () => { source.click(); label(); };
+  window.addEventListener('resize', place);
+  const finish = () => { window.removeEventListener('resize', place); panel.close(); panel.remove(); };
   const cancel = () => {
     finish();
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();

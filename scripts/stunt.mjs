@@ -21,6 +21,11 @@ export async function stunt({ page, root, shot, phase, omt, drag }) {
     const before = await omt('[o.saved.run, o.stats.shots, o.log.length, o.paused]');
     await page.tap(selector);
     const prompt = await page.locator('#restart-question').innerText();
+    const card = await page.locator('.restart-confirm').boundingBox();
+    const language = await page.locator('.restart-lang').boundingBox();
+    assert(language.y + language.height < card.y, 'keep the switch above the restart question');
+    assert(card.width >= page.viewportSize().width / 2, 'tablet restart card');
+    await shot(selector === '#restart' ? 'stunt-restart-title' : 'stunt-restart-pause');
     await page.tap('#restart-back');
     assert.match(prompt, /从头开始/);
     assert.deepEqual(await omt('[o.saved.run, o.stats.shots, o.log.length, o.paused]'), before);
