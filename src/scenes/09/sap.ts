@@ -303,6 +303,29 @@ export function sap(
       if (!g) return;
       const f = clamp((p.age - g.start) / g.duration);
       const leaf = g.leaf;
+      // Only a real, wet and lit blade can emit a gold drop. Fly it
+      // to its own target on the flower and let Grow post the credit
+      // on arrival, with no extra food for repeated finger movements.
+      const goal = c.flowerGoal;
+      if (c.night && goal && !c.night.afterDark && !goal.ready) {
+        const start = vein(leaf, 0.93);
+        const end = kernel(goal.filled);
+        const arc = (k: number) => {
+          const point = new T.Vector3().lerpVectors(start, end, k);
+          const curve = reduced ? 0 : Math.sin(Math.PI * k);
+          point.x -= 2.35 * curve;
+          point.y += 2.9 * curve;
+          point.z += 7.2 * curve + 0.68;
+          return point;
+        };
+        dot.position.copy(arc(f));
+        dot.scale.setScalar(1.67 + 0.52 * Math.sin(f * Math.PI));
+        for (let n = 0; n < 6; n++) {
+          const k = f - 0.042 * (n + 1);
+          if (k > 0) tail(arc(k), n, false);
+        }
+        return;
+      }
       const left = (1 - f) * (leaf.joint.s + g.reach);
       const back = (k: number) => {
         const q = k <= leaf.joint.s ? trunk(k, 0.91) : vein(leaf, (k - leaf.joint.s) / g.reach);
@@ -364,7 +387,7 @@ export function sap(
     // corolla. The leaf-to-seed leg above follows Grow's travelling sugar.
     if (p.income < credit || p.income - credit >= 0.33) credit = p.income;
     const age = p.age - credit;
-    flush.visible = credit >= 0 && age < 0.33;
+    flush.visible = !c.night && credit >= 0 && age < 0.33;
     if (flush.visible) {
       const f = age / 0.33;
       flush.position.copy(trunk(f * end, 0.82));

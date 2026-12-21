@@ -7,6 +7,7 @@ export function fullSeeds(balance: number) {
   return Math.min(nightPrice, Math.floor(balance + 1e-6));
 }
 export const warningSeconds = 3.32;
+export const printHold = 3;
 
 export class NightMeter {
   private sunset?: number;
@@ -30,7 +31,7 @@ export class NightMeter {
     const age = (c.active - this.sunset) % 15;
     const beat = age / 1.12;
     const slot = beat < nightPrice ? Math.floor(beat) : -1;
-    const filled = fullSeeds(c.plant.store);
+    const filled = c.flowerGoal?.filled ?? fullSeeds(c.plant.store);
     const short = filled < nightPrice;
     const covered = this.covered(c);
     return {
@@ -55,6 +56,6 @@ export class NightMeter {
     if (this.paper === undefined || !c.night?.missed) return;
     const age = c.active - this.paper;
     const filled = fullSeeds(c.night.bank);
-    return { age, filled, shown: Math.min(filled, Math.floor(age / 0.32) + 1) };
+    return { age, filled, shown: filled, retry: age >= printHold };
   }
 }

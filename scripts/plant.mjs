@@ -156,9 +156,13 @@ export async function plant({ page, root, shot, phase, omt }) {
   // portrait. The first press meets a wing. A deliberate retake follows.
   // With a single collecting blade the first half of the day is
   // enough lost light to leave only two whole seeds after the lift.
+  assert.ok(await omt('o.state.target.filled===0 && !o.state.target.ready'));
+  await shot('09-plant-empty-ring');
   await wait('s.clock>29.5', 46);
   await unclip();
-  await wait('s.moon', 44);
+  await wait('s.target?.warning && s.direction==="sun" && !s.hint', 43);
+  await shot('09-plant-sunset');
+  await wait('s.moon', 14);
   const dusk = await omt('o.state');
   assert.ok(dusk.store >= 4 && dusk.store < 7.9 && !dusk.shootable);
   await raise();
@@ -176,12 +180,20 @@ export async function plant({ page, root, shot, phase, omt }) {
   assert.equal(await omt('o.state.done'), 1);
   assert.equal(await omt('o.state.receipt.shown'), cost);
   await shot('09-plant-missed-night');
-  await wait('s.hint==="leaf" && s.receipt.age>5.1');
+  await wait('s.receipt.retry && s.hint==="slate"');
   assert.equal(await omt('o.state.slate'), '↻');
-  await shot('09-plant-next-leaf');
-  await prop('slate');
+  await shot('09-plant-retake');
+  // Use only the cue a player can see. Its centre must work on the
+  // raised board, including with a fresh frame between touch events.
+  const hand = await page.locator('.guide-target:visible').first().boundingBox();
+  assert.ok(hand);
+  const centre = { x: hand.x + hand.width / 2, y: hand.y + hand.height / 2 };
+  const slate = (await marks()).slate;
+  assert.ok(Math.hypot(centre.x - slate.x, centre.y - slate.y) < 4);
+  await tap(centre);
   await wait('s.day===2 && s.clock<3');
   assert.equal(await omt('o.saved.retakes'), 2);
+  assert.ok(await omt('o.state.sockets===0 && !o.state.receipt && o.state.photos===1'));
   await wait('s.clip');
   await prop('camera');
   await wait('s.rail && s.direction==="sun" && !s.hint');
@@ -189,10 +201,14 @@ export async function plant({ page, root, shot, phase, omt }) {
   await unclip();
   await wait('s.elbow<.05 && s.store>=1 && s.hint==="leaf"');
   await leaf();
-  await wait('s.store===8 && s.nightCue', 47);
+  await wait('s.sockets>0 && s.sockets<4 && !s.moon');
+  await shot('09-plant-collect');
+  await wait('s.store===8 && s.nightCue && s.target?.ready', 47);
   assert.ok(await omt('!o.state.moon && o.state.low && o.state.hint!=="stem"'));
   await shot('09-plant-wait-for-moon');
-  await wait('s.moon && s.dark>.99 && s.hint==="stem"', 62);
+  await wait('s.target?.dusk && s.target.moonLit && !s.target.warning', 62);
+  await shot('09-plant-frame-lit');
+  await wait('s.moon && s.dark>.99 && s.hint==="stem"', 15);
   assert.equal(await omt('o.state.shootable'), false);
   await prop('camera');
   await wait('s.preview>.9 && s.corner===0xff8b3c');

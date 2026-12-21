@@ -153,6 +153,8 @@ it('retakes a failed or unreachable night in one tap, keeping the previous print
     if (retake === 'confirm') throw Error('A failed take should retry in one tap');
     expect(retake.day).toBe(2);
     expect(retake.time).toBe(0);
+    expect(retake.flowerGoal).toMatchObject({ filled: 0, balance: 0, ready: false });
+    expect(retake.receipt).toBeUndefined();
     expect(film.done).toBe(1);
     expect(film.retakes).toBe(1);
     expect(add).not.toHaveBeenCalled();

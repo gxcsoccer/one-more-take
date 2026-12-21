@@ -508,7 +508,7 @@ async function start() {
       slate.paint(badge);
       replayBoard = badge;
     }
-    const called = c.time - c.clap < 0.95 || next;
+    const called = c.time - c.clap < 0.95 || next || c.demonstrationTarget === 'slate';
     slate.update(dt, c.time, live, called);
     boardCentre = slate.lay(0.16 + 0.23 * (1 - smooth((c.shot - 3.6) / 0.64)));
     finder.frame.position.copy(focus);
@@ -547,8 +547,9 @@ async function start() {
     // The right lower corner sits under the flower, opposite the moon.
     corner.scale.setScalar(low ? (peek > 0 ? 2.9 : 2.1) : 1.5);
     const waiting = c.night && !c.night.moonUp;
-    rail.color.set(waiting ? 0x9dbfe9 : 0xffeaca);
-    rail.opacity = waiting ? 0.69 : 0.86;
+    const lit = c.flowerGoal?.moonLit;
+    rail.color.set(lit ? 0xffed83 : waiting ? 0x9dbfe9 : 0xffeaca);
+    rail.opacity = lit ? 1 : waiting ? 0.69 : 0.86;
     blink.color.set(low ? 0xff8b3c : rail.color);
     blink.opacity = low && !reduced.matches ? 0.64 + 0.36 * Math.sin(c.time * 6.1) : 0.86;
     const flash = 1 - smooth(Math.abs(c.shot - 1.49) / 0.31);
@@ -625,7 +626,8 @@ async function start() {
           count: c.tally?.slot,
           short: !!c.tally?.shake,
           covered: c.covered,
-          sockets: c.tally?.filled,
+          sockets: c.tally?.filled ?? c.flowerGoal?.filled,
+          target: c.flowerGoal,
           receipt: c.receipt,
           liftAge: c.liftAge,
           seedCue: c.showSeedCost,

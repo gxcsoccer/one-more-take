@@ -39,6 +39,7 @@ describe('First gestures', () => {
   it('can follow the first three gestures to a shutter in the first minute without a short lift', () => {
     const c = new CloseUp();
     const moves: string[] = [];
+    let leafAt = -1;
     while (c.active < 60 && !c.shootable) {
       const h = c.demo;
       if (!h || h.age < 1.1 || (h.part === 'root' && !h.via)) {
@@ -51,9 +52,12 @@ describe('First gestures', () => {
         c.down('leaf', zero, c.plant.leaves[0].side, undefined, 0);
         const a = c.grip!.anchor;
         c.drag({ x: -132, y: -51 }, { x: a.x + 134, y: a.y - 52 });
+        leafAt = c.active;
         c.up();
       } else {
         expect(h.part).toBe('stem');
+        expect(leafAt).toBeGreaterThan(0);
+        expect(c.active - leafAt - h.age).toBeLessThan(6);
         pull(c, -147, 13);
         expect(c.belowFrame).toBe(false);
       }
@@ -135,6 +139,77 @@ describe('Aiming by moonlight', () => {
     expect(n.paper).toBe(1);
     expect(c.photo).toBeDefined();
   });
+  it('shows four sockets at dawn and fills them with real food from the lit blades', () => {
+    const c = new CloseUp(2, previousDay());
+    const p = c.plant;
+    expect(c.flowerGoal).toMatchObject({ filled: 0, ready: false, warning: false });
+    wait(c, 4);
+    pull(c, 0, 5, -64, 'kink');
+    wait(c, 6);
+    const shown = new Set<number>();
+    for (let stroke = 0; stroke < 3; stroke++) {
+      const before = p.store;
+      const filled = c.flowerGoal!.filled;
+      c.down('leaf', zero, p.leaves[0].side, undefined, 0);
+      const anchor = c.grip!.anchor;
+      c.drag({ x: -132, y: -51 }, { x: anchor.x + 132, y: anchor.y - 51 });
+      c.up();
+      expect(p.store).toBeLessThanOrEqual(before);
+      let flights = 0;
+      for (let i = 0; i < 60; i++) {
+        shown.add(c.flowerGoal!.filled);
+        if (p.gold.some((g) => g.leaf.wet && g.leaf.lit)) flights++;
+        wait(c, 0.1);
+      }
+      expect(flights).toBeGreaterThan(0);
+      expect(c.flowerGoal!.filled).toBeGreaterThan(filled);
+    }
+    expect([...shown]).toEqual([0, 1, 2, 3, 4]);
+    expect(p.store).toBe(larder);
+    wait(c, 28);
+    expect(c.flowerGoal).toMatchObject({ filled: 4, ready: true, dusk: true, warning: false });
+    wait(c, 6);
+    pull(c, -236);
+    expect(c.tally!.filled).toBe(nightPrice);
+    expect(c.covered).toBe(false);
+    shutter(c);
+    expect(c.flowerGoal).toBeUndefined();
+  });
+  it('shows the falling sun during a short dusk and never suggests dragging towards a dark lamp', () => {
+    const c = dawn(30);
+    wait(c, 25);
+    expect(c.flowerGoal).toMatchObject({ ready: false, dusk: true, warning: true });
+    expect(c.pointAt).toBe('sun');
+    expect(c.demo).toBeUndefined();
+    wait(c, 6.6);
+    expect(c.flowerGoal?.warning).toBe(false);
+    expect(c.demonstrationTarget).toBe('stem');
+    pull(c, -243);
+    expect(c.covered).toBe(true);
+    expect(c.tally!.filled).toBeLessThan(4);
+    const clipped = new CloseUp(2, previousDay());
+    wait(clipped, 62);
+    expect(clipped.flowerGoal!.filled).toBe(0);
+    for (let i = 0; i < 96; i++) {
+      expect(clipped.demo?.part).toBe('slate');
+      wait(clipped, 1);
+    }
+  });
+  it('only promises a full set when enough food will remain after the last stretch of stem', () => {
+    const c = dawn();
+    wait(c, 62);
+    for (const food of [4, 5.99, 6.5, 7, 7.89]) {
+      c.plant.store = food;
+      expect(c.flowerGoal!.ready).toBe(false);
+    }
+    c.plant.store = 8;
+    expect(c.flowerGoal!.ready).toBe(true);
+    pull(c, -254);
+    expect(c.plant.store).toBeGreaterThanOrEqual(4);
+    expect(c.flowerGoal!.ready).toBe(true);
+    c.plant.store = 3.999;
+    expect(c.flowerGoal!.filled).toBe(3);
+  });
   it('points only to the leaf while storing, never up before moonrise', () => {
     const c = dawn();
     const hints = new Set<string>();
@@ -152,7 +227,7 @@ describe('Aiming by moonlight', () => {
     c.plant.store = nightPrice - 0.001;
     expect(c.pointAt).toBe('seeds');
     expect(c.stranded).toBe(true);
-    expect(c.demonstrationTarget).toBe('leaf');
+    expect(c.demonstrationTarget).toBe('slate');
   });
   it.each([1, 4, 11, 31])('can follow the moonrise hint in one long diagonal stroke with %i samples', (steps) => {
     const c = dawn();
@@ -212,11 +287,23 @@ describe('Aiming by moonlight', () => {
     wait(c, 1.05);
     c.night!.meter.developed(c);
     expect(c.receipt?.shown).toBe(Math.floor(food));
-    wait(c, 3.1);
+    wait(c, 1.87);
     expect(c.demo).toBeUndefined();
-    wait(c, 0.6);
-    expect(c.demo?.part).toBe('leaf');
-    wait(c, 3.24);
-    expect(c.demo?.part).toBe('leaf');
+    expect(c.receipt?.retry).toBe(false);
+    wait(c, 0.12);
+    expect(c.demo?.part).toBe('slate');
+    for (let i = 0; i < 181; i++) {
+      if (i === 1 || i === 65) {
+        c.down('leaf', zero);
+        c.drag({ x: -108, y: -25 }, { x: -140, y: -95 });
+        c.up();
+      }
+      if (i === 79) shutter(c);
+      wait(c, 0.5);
+      expect(c.demo?.part).toBe('slate');
+      expect(c.pointAt).toBeUndefined();
+      expect(c.preview).toBe(0);
+      expect(c.receipt?.filled).toEqual(Math.floor(food));
+    }
   });
 });

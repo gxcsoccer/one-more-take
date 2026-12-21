@@ -139,6 +139,9 @@ function pollen(parent: T.Group) {
 
 // The outside ring belongs to the flower. Each plump, honey-coloured
 // seed is part of the store. A growth spurt winds it down from the right.
+// The four larger wells follow the dial: top, left, bottom, right.
+// Rotate the other four stores between them for the remaining stem.
+const moonPods = [4, 2, 0, 6, 5, 3, 1, 7];
 function corolla(head: T.Object3D) {
   const petals = meshes(head).filter((m) => /^(petalDusk|petalPale|honeyBud)$/.test((m.material as T.Material).name));
   const filled = new T.MeshStandardMaterial({
@@ -157,6 +160,7 @@ function corolla(head: T.Object3D) {
     oval(pod, 0x7c411c, 0, 0, 0, 1.113, 0.984, 0.186);
     const line = new T.MeshBasicMaterial({ color: 0xffde86, toneMapped: false });
     const outline = hoop(pod, line, 0, 0, 0.42, 1.036, 0.127);
+    const halo = glow(pod, 0xffd66c, 0, 0, 0.23, 4.08);
     const kernel = group(pod, 0, 0, 0.148);
     oval(kernel, filled, 0, 0, 0, 0.99, 0.91, 0.37);
     oval(kernel, 0xffface, -0.347, 0.246, 0.331, 0.31, 0.213, 0.074);
@@ -165,7 +169,7 @@ function corolla(head: T.Object3D) {
       const puff = oval(pod, 0xffebc0, 0, 0, 0.55, 0.22, 0.19, 0.15);
       return { puff, a };
     });
-    return { kernel, fluff, outline, line };
+    return { pod, kernel, fluff, outline, line, halo };
   });
   const gleam = glow(head, 0xffb421, 0, 0, -0.36, 16);
   const dry = new T.Color(0xbb7852),
@@ -203,23 +207,33 @@ function corolla(head: T.Object3D) {
     const missing = Math.ceil(balance - 0.015);
     const blink =
       missing + (Math.floor(Math.max(0, c.active - c.checkedAt - 0.49) / 0.42) % Math.max(1, count - missing));
-    for (const [i, { kernel, fluff, outline, line }] of seeds.entries()) {
+    const goal = c.flowerGoal;
+    for (let i = 0; i < count; i++) {
+      const { pod, kernel, fluff, outline, line, halo } = seeds[c.night ? moonPods[i] : i];
+      const target = !!c.night && i < nightPrice;
+      pod.scale.setScalar(!c.night ? 1 : target ? 1.23 : 0.71);
       const waiting = !c.night?.staging && c.payments.some((cost) => cost.slot === i && t < cost.leavesAt);
-      const full = waiting ? 1 : clamp(balance - i);
+      const share = goal ? (target ? goal.balance - i : balance - goal.balance - (i - nightPrice)) : balance - i;
+      const full = waiting ? 1 : clamp(share);
       kernel.visible = full > 0.015;
       const checking = c.hungryPreview && c.preview > 0.2 && !kernel.visible;
-      const owed = !!tally && i < nightPrice;
+      const owed = target && !!goal;
+      const held = owed && i < goal.filled;
+      halo.visible = owed;
+      halo.material.opacity = held ? 0.29 + 0.28 * intake : reduced ? 0.19 : 0.21 + Math.sin(c.active * 4.1) * 0.1;
       const reason = c.showSeedCost || (c.day === 1 && c.hungryPreview) || (checking && (reduced || i === blink));
       outline.visible = owed || reason;
-      const lit = tally ? i < tally.filled : full >= 1;
+      const lit = owed ? held : full >= 1;
       line.color.set(
         owed
-          ? rimColour(lit, c.active, reduced)
+          ? !goal.warning && !c.night?.afterDark && !lit
+            ? 0xfff6ce
+            : rimColour(lit, c.active, reduced)
           : rimColour(false, c.hungryPreview ? c.active - c.checkedAt : c.liftAge, reduced)
       );
       outline.scale.setScalar(owed && tally?.slot === i && !reduced ? 1.19 : 1);
-      if (owed && !lit) kernel.visible = false;
-      const size = full >= 0.999 ? 1.06 : 0.34 + 0.62 * full;
+      if (owed && !lit && c.night?.afterDark) kernel.visible = false;
+      const size = full >= 0.999 ? 1.06 : owed ? 0.23 + 0.47 * full : 0.34 + 0.62 * full;
       kernel.scale.setScalar(size * (1 - 0.12 * spending + 0.23 * intake));
       const age = t - c.puff;
       const release = !c.testing && !c.night && age < 1.48 && i === c.exposure?.lastSlot;
@@ -239,6 +253,7 @@ export function star(parent: T.Group, flower: T.Group) {
   const head = put(root, part(flower, 'Blossom'), 0, 0, 0);
   head.rotation.set(0, 0, 0);
   const bloom = corolla(head);
+  let lunar = false;
   const face = expression(group(head));
   const dust = pollen(root);
   const tear = group(head, 1.27, 0, 3.49);
@@ -252,10 +267,11 @@ export function star(parent: T.Group, flower: T.Group) {
   return {
     root,
     kernel(i: number) {
-      const a = -Math.PI * (0.56 + (2 * i) / 8);
+      const a = -Math.PI * (0.56 + (2 * (lunar ? moonPods[i] : i)) / 8);
       return head.localToWorld(new T.Vector3(Math.cos(a) * 3.35, Math.sin(a) * 3.35, 3.56));
     },
     update(c: CloseUp, gaze: T.Vector2, reduced: boolean) {
+      lunar = !!c.night;
       const p = c.plant,
         t = c.time;
       const droop = c.sag;

@@ -210,12 +210,14 @@ export function rushes(stage: Stage, parent: T.Group, paper: T.Group, save: (act
           33.6 - 13.4 * f + 1.6 * peek
         );
         if (!good) {
-          rig.position.x += 1.6 * f;
-          rig.position.y += 2.7 * f;
-          rig.position.z += 11 * f;
+          // Put the evidence in front of the dark lamp, on the same
+          // side as the retake board. Leave yesterday's print in view.
+          rig.position.x -= 30.2 * f;
+          rig.position.y -= 2.4 * f;
+          rig.position.z += 12 * f;
         }
         rig.rotation.set(-0.14, -0.13 * (1 - peek), -0.124 * (1 - peek) + 0.14 * swing + 0.44 * fly);
-        rig.scale.setScalar((0.596 + 0.25 * peek) * clamp(f * 3) * hide);
+        rig.scale.setScalar((0.596 + (good ? 0 : 0.54 * f) + 0.25 * peek) * clamp(f * 3) * hide);
         if (peg > 0) {
           const target = hung[c.day - 1].pin;
           rig.position.lerp(target.getWorldPosition(new T.Vector3()), peg);

@@ -1,7 +1,7 @@
 import { clamp, dist, tip, type Oval, type Point } from '../../sim/grow';
 import type { CloseUp } from './take';
 import { bud, drinking } from './portrait';
-import { daylight, larder, nightPrice } from './exposure';
+import { daylight, nightPrice } from './exposure';
 import { fullSeeds } from './meter';
 import { firstFrame, chin } from './days';
 
@@ -17,7 +17,7 @@ export function savingForLift(c: CloseUp) {
 // Which thing should the duck indicate, and which gesture would help?
 // Hold the reason on screen in active seconds even on a slow device.
 export function nightCue(c: CloseUp) {
-  if (c.showRail) return 'sun';
+  if (c.showRail || c.flowerGoal?.warning) return 'sun';
   if (!c.waitingMoon) return;
   const t = c.idle % 18;
   return t < 3.94 ? 'sun' : t < 8.03 ? 'moon' : 'sit';
@@ -53,14 +53,15 @@ export function demonstrationTarget(c: CloseUp) {
     return;
   }
   if (c.night) {
-    if (c.showRail) return;
-    if (c.night.missed) return c.receipt && c.receipt.age >= 4.55 ? 'leaf' : undefined;
-    if (c.stranded) return 'leaf';
+    if (c.showRail || c.flowerGoal?.warning) return;
+    if (c.night.missed) return c.receipt?.retry ? 'slate' : undefined;
+    // A dark lamp cannot charge a leaf, even if the clip is still on.
+    if (c.stranded) return 'slate';
+    if (c.night.afterDark) return c.night.moonUp && c.belowFrame ? 'stem' : undefined;
     if (!c.night.straight) return c.elbow > 0.15 ? 'kink' : undefined;
     if (c.elbow > 0.12) return;
     if (c.needsWater && !c.night.afterDark) return 'root';
-    if (!c.night.afterDark && c.plant.store < larder) return 'leaf';
-    if (c.night.moonUp && c.belowFrame && fullSeeds(c.plant.store) >= nightPrice) return 'stem';
+    if (!c.waitingMoon) return 'leaf';
     return;
   }
   if (c.tappedRoot) return 'root';
@@ -115,6 +116,10 @@ export function demo(c: CloseUp) {
   if (c.poolCue && (c.poolCue.dry || c.heat) && c.poolCue.age < 3.45) return;
   const part = c.demonstrationTarget;
   if (!part) return;
+  // No gaps or idle timeout here. The only way out of a failed
+  // exposure is a new morning, even after trying the old controls.
+  if (part === 'slate')
+    return { from: c.frame, via: undefined, to: c.frame, age: (c.receipt?.age ?? c.active) % 3, part };
   // Keep the whole dashed stroke in view between hand passes. The tip
   // never moves on its own, so reaching for it cannot miss a moving grip.
   if (c.day === 1) {
@@ -126,10 +131,8 @@ export function demo(c: CloseUp) {
   const stalled = part === 'kink' ? c.active : c.idle;
   const period = part === 'kink' ? 4 : c.night ? 5.9 : 7.4;
   const invitation = c.heat?.invitation ?? -1;
-  const receipt = c.receipt;
   let age = stalled % period;
   if (c.night?.moonUp && part === 'stem') age = Math.min(c.idle, c.night.rig - daylight - 1.45) % period;
-  else if (receipt) age = (receipt.age - 4.55) % period;
   else if (invitation >= 0) age = invitation;
   else if (stalled < period) return;
   if (age < 0 || age > 3.85) return;

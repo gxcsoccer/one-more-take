@@ -1,6 +1,6 @@
 import { Portrait, bud, drinking, faceTip, inFrame, inSun, supplied } from './portrait';
 import { fullSeeds } from './meter';
-import { larder } from './exposure';
+import { daylight } from './exposure';
 import { demo, demonstrationTarget, nightCue, pointAt, savingForLift } from './direction';
 import type { guidanceClock } from '../../kit/guidance';
 import {
@@ -112,10 +112,19 @@ export class CloseUp {
     this.lastWork = this.time;
     this.guide?.progress();
   }
+  get flowerGoal() {
+    const n = this.night;
+    if (!n || n.staging || n.missed || this.photo !== undefined) return;
+    const balance = n.balance(this.plant);
+    const filled = fullSeeds(balance);
+    const ready = filled === nightPrice;
+    const setting = n.clock >= daylight - 6;
+    const dusk = setting && !n.afterDark;
+    return { balance, filled, ready, dusk, warning: dusk && !ready, moonLit: setting && ready };
+  }
   get waitingMoon() {
-    return (
-      !!this.night && !this.night.moonUp && (!this.belowFrame || this.plant.store >= larder) && this.photo === undefined
-    );
+    if (!this.night || this.night.moonUp) return false;
+    return !!this.flowerGoal?.ready || (!this.belowFrame && !!inSun(this.plant));
   }
   get nightCue() {
     return nightCue(this);
@@ -391,7 +400,7 @@ export class CloseUp {
       if (!busy && compareRoots(this, seconds)) this.activity();
       return;
     }
-    if (this.photo !== undefined && this.day > 1) return;
+    if ((this.photo !== undefined && this.day > 1) || this.night?.missed) return;
     if (!busy) this.cameraReadyAt = this.shootable ? (this.cameraReadyAt ?? this.active) : undefined;
     if (this.heat && busy) return;
     if (this.night) {
@@ -510,6 +519,7 @@ export class CloseUp {
   down(role: Role, at: Point, side = 0, handle?: Point, blade?: number) {
     if (this.grip) return;
     const p = this.plant;
+    if (this.night?.missed && role !== 'slate' && role !== 'print') role = 'table';
     if (role === 'root' && handle && !this.newTips.some((q) => q === handle) && (this.heat || handle !== bud(p)))
       role = 'soil';
     if (

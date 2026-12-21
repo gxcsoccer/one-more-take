@@ -279,7 +279,7 @@ describe('Night shoot', () => {
     wait(c, 2.5);
     expect(c.night?.missed).toBe(false);
     expect(c.night?.staging).toBe(false);
-    expect(c.demonstrationTarget).toBe('leaf');
+    expect(c.demonstrationTarget).toBe('slate');
   });
   it('collects one seed per four lit seconds and never skips to night by tapping the camera', () => {
     const c = dawn();
@@ -365,7 +365,7 @@ describe('Night shoot', () => {
     c.plant.store = 2;
     expect(c.stranded).toBe(true);
     expect(c.pointAt).toBe('seeds');
-    expect(c.demonstrationTarget).toBe('leaf');
+    expect(c.demonstrationTarget).toBe('slate');
     tap(c, 'camera');
     wait(c, 1);
     expect(c.preview).toBe(1);
@@ -394,7 +394,8 @@ describe('Night shoot', () => {
     expect(c.pose.y).toBeGreaterThan(30);
     expect(c.photo).toBeUndefined();
     swipe(c, 'stem', { x: 0, y: -54 });
-    expect(c.bump?.kind).toBe('empty');
+    expect(c.preview).toBe(0);
+    expect(c.demonstrationTarget).toBeUndefined();
     wait(c, 75);
     expect(c.night?.afterDark).toBe(true);
     expect(c.photo).toBeUndefined();

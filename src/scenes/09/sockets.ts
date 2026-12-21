@@ -40,6 +40,11 @@ export function failedStrip(rig: T.Group) {
   return (c: CloseUp, reduced: boolean) => {
     const r = c.receipt;
     strip.visible = !!r;
-    if (r) rows.forEach((paint, i) => paint(i < r.shown, r.age, reduced, !reduced && Math.floor(r.age / 0.32) === i));
+    if (r)
+      rows.forEach((paint, i) => {
+        const empty = i >= r.shown;
+        const blink = empty && !reduced && !r.retry && Math.sin(r.age * 7.1) > 0;
+        paint(!empty, r.age, reduced || r.retry, blink);
+      });
   };
 }

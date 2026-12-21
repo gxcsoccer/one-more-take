@@ -91,21 +91,23 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
       const part = demo.part;
       const blade = c.heat?.suggest(p) ?? 0;
       const from =
-        part === 'root'
-          ? screen(stage, soil(demo.from))
-          : part === 'stem'
-            ? marks.stem
-            : part === 'kink'
-              ? marks.kink
-              : part === 'fold'
-                ? marks.leaves[Math.max(0, blade)]
-                : part === 'card'
-                  ? marks.card
-                  : part === 'leaf'
-                    ? marks.leaves[0]
-                    : part === 'shade'
-                      ? marks.sun
-                      : marks.stalk;
+        part === 'slate'
+          ? marks.slate
+          : part === 'root'
+            ? screen(stage, soil(demo.from))
+            : part === 'stem'
+              ? marks.stem
+              : part === 'kink'
+                ? marks.kink
+                : part === 'fold'
+                  ? marks.leaves[Math.max(0, blade)]
+                  : part === 'card'
+                    ? marks.card
+                    : part === 'leaf'
+                      ? marks.leaves[0]
+                      : part === 'shade'
+                        ? marks.sun
+                        : marks.stalk;
       const to =
         part === 'root'
           ? screen(stage, soil(demo.to))
@@ -114,7 +116,7 @@ export function gestures(stage: Stage, parent: T.Group, drip: T.Group, hud: HTML
             : part === 'leaf' || part === 'kink'
               ? { x: from.x - (part === 'leaf' ? 0.172 : 0.093) * h, y: from.y - (part === 'leaf' ? 0.067 : 0.018) * h }
               : { x: from.x, y: from.y - h * 0.027 };
-      const press = ['shade', 'fold', 'card'].includes(part);
+      const press = ['slate', 'shade', 'fold', 'card'].includes(part);
       if (demo.via) {
         const via = screen(stage, soil(demo.via));
         line(lead, from, via, a);

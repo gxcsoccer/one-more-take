@@ -58,6 +58,30 @@ export function moonCap(lens: T.Object3D) {
   };
 }
 
+// The minute hand and the sun share the same brake. This face is
+// bolted to the left end of the track, clear of the moon and carriage.
+function railClock(rail: T.Group) {
+  const dial = group(rail, -13.88, 0, 0.69);
+  const face = new T.MeshBasicMaterial({ color: 0xffefc3, toneMapped: false });
+  const ink = new T.MeshBasicMaterial({ color: 0x45291f });
+  box(dial, brass, 4, 0, -0.62, 2.37, 0.47, 0.38);
+  oval(dial, 0x54321a, 0, 0, -0.36, 3.2, 3.2, 0.45);
+  hoop(dial, brass, 0, 0, 0, 2.83, 0.28);
+  oval(dial, face, 0, 0, 0.03, 2.71, 2.71, 0.13);
+  for (let i = 0; i < 12; i++) {
+    const tick = group(dial);
+    tick.rotation.z = (Math.PI * i) / 6;
+    box(tick, ink, 0, 2.23, 0.22, i % 3 ? 0.14 : 0.27, i % 3 ? 0.33 : 0.61, 0.08);
+  }
+  const arm = group(dial);
+  box(arm, ink, 0, 0.91, 0.33, 0.26, 2.33, 0.11);
+  oval(dial, 0xaf361f, 0, 0, 0.47, 0.38, 0.38, 0.17);
+  return (clock: number) => {
+    dial.visible = clock < daylight;
+    arm.rotation.z = -Math.PI * 2 * (clock / daylight);
+  };
+}
+
 // The empty mark is visible in daylight. A solid moon descends into it
 // as the last carriage rolls off the sunset end of the rail.
 export function sunlight(c: CloseUp) {
@@ -72,6 +96,7 @@ export function skies(parent: T.Group) {
   box(rail, 0x5b3729, 0, 0, 0, 17.74, 0.49, 0.47, 0.19);
   box(rail, brass, 0, 0.1, 0.24, 17.74, 0.12, 0.12);
   for (let i = 0; i < 9; i++) oval(rail, brass, i * 2 - 8, 0, 0.27, i % 4 ? 0.13 : 0.41, i % 4 ? 0.13 : 0.41, 0.24);
+  const clock = railClock(rail);
   const trail = group(rail, 0, 0, 0.49);
   const shine = new T.MeshBasicMaterial({ color: 0xffeb8e, toneMapped: false });
   const track = box(trail, shine, 0, 0, 0, 16, 0.43, 0.15);
@@ -146,13 +171,16 @@ export function skies(parent: T.Group) {
     night.visible = !!c.night && rising > 0;
     outline.visible = pin.visible = !!c.night && rising < 1;
     outline.rotation.z = 0.18;
-    stitch.opacity = (1 - rising) * (c.nightCue === 'moon' ? 1 : 0.68);
+    const paid = c.flowerGoal?.moonLit;
+    stitch.color.set(paid ? 0xffec87 : 0xb7daed);
+    stitch.opacity = (1 - rising) * (paid || c.nightCue === 'moon' ? 1 : 0.68);
     night.position.y = 12 * (1 - rising);
     night.scale.setScalar(rising);
 
     day.visible = c.day === 3 || !!c.night;
     rail.visible = !!c.night;
-    trail.visible = c.showRail;
+    if (c.night) clock(c.night.clock);
+    trail.visible = c.showRail || !!c.flowerGoal?.warning;
     blind.visible = !!c.heat && !c.testing;
     if (c.heat && blind.visible) {
       const f = reduced ? 1 : smooth((c.time - c.heat.switched) / 0.68);

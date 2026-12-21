@@ -2,7 +2,7 @@ import * as T from 'three';
 import { meshes, canvasTexture } from '../../kit/assets';
 import { windUpDuck } from '../../kit/props/duck';
 import { contactShadow } from '../../kit/props/track';
-import { glow, group, put, box as block, hoop, oval, brass, plaque } from '../../kit/props/workshop';
+import { glow, group, put, box as block, hoop, oval, brass, plaque, spool } from '../../kit/props/workshop';
 import { clamp, smooth, type Leaf } from '../../sim/grow';
 import { node as part } from '../../kit/props/tabletop';
 import type { Props } from './props';
@@ -110,6 +110,22 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
   const elbow = oval(holder, 0xffbb21, 0, 0, 0, 1, 1, 1);
   const bend = new T.Vector3(14, 13.6, 20.7);
   const pointer = oval(holder, 0xffd536, 0, 0, 0, 0.65, 2.33, 0.69);
+  // A telescoping prop lets the photographer point along the rail
+  // without reaching a wing across the flower's face.
+  const wand = group(holder);
+  const stick = group(wand);
+  spool(stick, 0x774123, 0, 0.49, 0, 0.34, 1.08, 0.73);
+  spool(stick, brass, 0, 0.69, 0, 0.25, 0.63);
+  for (const y of [0.02, 0.17, 0.39, 0.99]) spool(stick, brass, 0, y, 0, 0.48, 0.039);
+  const arrow = group(wand);
+  const ivory = new T.MeshBasicMaterial({ color: 0xffe29a });
+  block(arrow, 0x6a2d17, 0, 2.17, 0, 1.43, 5.21, 0.71, 0.22);
+  block(arrow, ivory, 0, 2.17, 0.48, 0.73, 5.21, 0.31);
+  for (const sign of [1, -1]) {
+    block(arrow, ivory, sign * 0.99, 4.07, 0.41, 0.81, 3.28, 0.53).rotation.z = sign * 0.78;
+  }
+  oval(arrow, brass, 0, 0, 0, 1.15, 1.15, 0.83);
+  oval(arrow, 0xa63315, 0, 0, 0.72, 0.63, 0.63, 0.34);
   const joint = new T.Vector3(23.8, 11.5, 20);
   const thumb = new T.Vector3(),
     ray = new T.Vector3(),
@@ -271,12 +287,12 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
       }
       const cueTarget = c.pointAt;
       const sky = cueTarget === 'sun' || cueTarget === 'moon';
-      if (sky) base.localToWorld(joint.set(2.91, 5.72, -4.54));
-      else joint.set(23.8, 11.5, 20);
+      joint.set(23.8, 11.5, 20);
       const indicate =
         !!cueTarget && (sky || cueTarget === 'leaf' || t - c.duck < 3.48 || c.active % 6 < 3.68 || c.dark > 0.7);
-      pointer.visible = indicate || quiet;
-      elbow.visible = indicate;
+      wand.visible = sky && indicate;
+      pointer.visible = (indicate && !sky) || quiet;
+      elbow.visible = indicate && !sky;
       holder.visible = quiet || guard.visible || (!lesson.busy && (indicate || card.visible || tap > 0.01));
       if (holder.visible) {
         if (!quiet) pointer.scale.set(0.65, 2.33, 0.69);
@@ -304,22 +320,34 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
                   : cueTarget === 'leaf'
                     ? vein(c.plant.leaves.find((l) => l.lit && l.wet) ?? c.plant.leaves[0], 0.86)
                     : arch(centre(cueTarget === 'seeds' ? faceTip(c.plant) : c.frame), 1, c.pose);
-          // Raise the pointing wing above the leaves. Sight along the
-          // fingertip to the distant rail and the moon in the same plane.
-          bend.set(sky ? 8.04 : 14, sky ? 39.45 : cueTarget === 'leaf' ? 21.2 : 13.6, 20.7);
+          // Sight above a low flower. Once its head is in the frame,
+          // point below it instead of crossing the lit sockets.
+          const elbowY = c.belowFrame ? 49.2 : 31.8;
+          bend.set(sky ? 10.06 : 14, sky ? elbowY : cueTarget === 'leaf' ? 21.2 : 13.6, sky ? 23.7 : 20.7);
           if (sky) {
-            const k = (eye.z - bend.z - 3) / (eye.z - target.z);
+            const k = (eye.z - bend.z) / (eye.z - target.z);
             ray.lerpVectors(eye, target, k).sub(bend);
           } else ray.subVectors(target, bend);
           ray.z = 0;
           ray.normalize();
           // Raise the pointing finger beyond the prediction card, even
           // while the plant is bent towards the empty sockets.
-          const reach = (card.visible ? 20.3 : sky ? 6.45 : 10.8) + (reduced ? 0 : 1.35 * Math.sin(t * 5.4));
-          thumb.copy(bend).addScaledVector(ray, reach);
-          thumb.z += 3;
-          pointer.position.copy(thumb).addScaledVector(ray, 2.14);
-          pointer.quaternion.setFromUnitVectors(axis, ray);
+          if (sky) {
+            arrow.position.copy(bend);
+            arrow.quaternion.setFromUnitVectors(axis, ray);
+            arrow.scale.setScalar(reduced ? 1.29 : 1.31 + 0.11 * Math.sin(t * 5.4));
+            thumb.set(17.3, 19.46, 23.7);
+            stick.position.copy(thumb);
+            ray.subVectors(bend, thumb);
+            stick.scale.y = ray.length();
+            stick.quaternion.setFromUnitVectors(axis, ray.normalize());
+          } else {
+            const reach = (card.visible ? 20.3 : 10.8) + (reduced ? 0 : 1.35 * Math.sin(t * 5.4));
+            thumb.copy(bend).addScaledVector(ray, reach);
+            thumb.z += 3;
+            pointer.position.copy(thumb).addScaledVector(ray, 2.14);
+            pointer.quaternion.setFromUnitVectors(axis, ray);
+          }
           base.rotation.z += sky ? 0.19 : -0.25;
         } else if (card.visible) card.localToWorld(thumb.set(3.37, -2.44, 0.54));
         else {
@@ -331,13 +359,13 @@ export function crew(parent: T.Group, props: Props, eye: T.Vector3) {
         }
         finger.position.copy(thumb);
         finger.scale.setScalar(indicate ? 1.38 : card.visible ? 1.08 : 1.47);
-        if (indicate) {
+        if (elbow.visible) {
           elbow.position.lerpVectors(joint, bend, 0.5);
           ray.subVectors(bend, joint);
           elbow.scale.set(1.31, 0.55 * ray.length(), 1.26);
           elbow.quaternion.setFromUnitVectors(axis, ray.normalize());
         }
-        const from = indicate ? bend : joint;
+        const from = elbow.visible ? bend : joint;
         arm.position.lerpVectors(from, thumb, 0.5);
         ray.subVectors(thumb, from);
         arm.scale.set(1.33, 0.64 * ray.length(), 1.21);

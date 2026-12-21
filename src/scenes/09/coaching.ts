@@ -67,6 +67,11 @@ export function coaching(parent: T.Group) {
     if (frame > 0) {
       wings[0](frame, at.set(9.85, 20.8 - 2.5 * droop, 23), 0.11, 0);
       wings[1](frame, at.set(14.2, 28.2 - 2.5 * droop, 22), Math.PI + 0.1, 0);
+    } else if (c.flowerGoal?.warning) {
+      // The other wing points at the sinking sun. This open palm
+      // stays to the right of the camera, away from the four seeds.
+      wings[0](0, at, 0, 0);
+      wings[1](1, at.set(32.4, 17.8, 22.8), -0.14, 0.02);
     } else if (fan > 0 && c.heat) {
       const reach = smooth((heat - 1.11) / 0.94);
       const curl = smooth((heat - 1.98) / 0.58);

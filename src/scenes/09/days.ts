@@ -1,6 +1,6 @@
 import { along, dt, flowSpeed, smooth, sprout, tip, type Level, type Plant } from '../../sim/grow';
 
-import { daylight, Exposure, larder } from './exposure';
+import { daylight, Exposure, larder, nightPrice } from './exposure';
 export { daylight, exposure, larder, nightPrice } from './exposure';
 import { summer } from './noon';
 import { NightMeter } from './meter';
@@ -60,6 +60,10 @@ export function plantOnSet(day: Day, saved?: Cutting) {
   const p = sprout(greenhouse(day));
   p.started = true;
   if (day === 1) {
+    // Keep the first light-to-lift lesson within one short hand pass
+    // plus the trip up the leaf. Only a lit, supplied blade can pay
+    // for the lift. The second morning has its own slower clock.
+    p.level.secondsPerSeed = 0.22;
     p.leaves[0].length = 92;
     p.leaves.push({ ...p.leaves[0], side: -1, joint: along(p.shoots[0].path, 42), length: 138, made: 0.17 });
     return p;
@@ -117,6 +121,14 @@ export class NightCall extends Exposure {
   }
   fits(p: Plant) {
     return -tip(p.shoots[0].path).y >= this.lowerEdge + chin;
+  }
+  // A full target must still work after the demonstrated lift. Divide
+  // the available food between the portrait and the *remaining* stem,
+  // without charging either until the real pull or shutter. Once in
+  // frame each whole seed corresponds to exactly one camera socket.
+  balance(p: Plant, store = p.store) {
+    const climb = this.fits(p) ? 0 : Math.max(0, this.nightStop + tip(p.shoots[0].path).y) * p.level.stemCost;
+    return Math.min(nightPrice, (nightPrice * store) / (nightPrice + climb));
   }
   canReach(p: Plant) {
     const gap = this.lowerEdge + chin + tip(p.shoots[0].path).y;
