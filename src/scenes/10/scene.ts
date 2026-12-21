@@ -48,6 +48,7 @@ const room = darkroom(stage, set, () => film, {
     guidance.pause(open || paused);
   },
   change() {
+    if (film.filming && film.wave === 1 && !film.exposures) s.bites++;
     if (film.mode === 'press') ask(s.stats.asked);
     else {
       checkpoint();
@@ -420,6 +421,10 @@ Object.assign(window, {
         waitingPrint: film.waitingPrint,
         printReady: film.printReady,
         slot: film.slot,
+        wanted: film.wanted,
+        shutterLit: film.shutterLit,
+        sampleVisible: film.sampleVisible,
+        directing: film.directing,
         tilted: film.tilted,
         waste: film.waste,
         delivery: film.deliveryAge,

@@ -132,8 +132,8 @@ export function beginPlan(s: Save, pins: Pins) {
   return true;
 }
 
-// Return to a deliberate clap at an interrupted take. A released shutter
-// instead reopens its page, so a reload never grants a third frame.
+// A released shutter reopens its page, so a reload never grants a
+// third frame. A started first take bypasses the rehearsal slate.
 export function save(s: Save, f: Film, prints: Print[]) {
   // Retain just the successful live pair. Future automatic retakes use
   // a new strip and can never replace the child's own photographs.
@@ -162,7 +162,7 @@ export function save(s: Save, f: Film, prints: Print[]) {
   }
   if (s.reel !== 'plan') delete s.pendingPlan;
   s.prints = s.reel === 'page' || s.reel === 'second' ? prints.slice() : [];
-  if (s.wave === 1 && s.reel === 'page' && f.firstPhoto) {
+  if (s.wave === 1 && s.reel === 'page' && f.food.eaten >= 4) {
     s.chews = f.food.eaten;
     delete s.crossed;
   }
@@ -182,7 +182,10 @@ export function restore(s: Save, f: Film) {
     const gold = f.roll.find((p) => p.brief === 'gold' && p.hit)!;
     f.slot = gold.slot === 1 ? 0 : 1;
     f.rewindWater(s.chews);
+  } else if (s.reel === 'page' && f.lastPrint?.part === 'small') {
+    // Keep the spare at the same organ as the missed gold frame.
+    f.rewindGold(s.chews);
   }
   if (s.reel !== 'toy') f.touch();
-  f.enter(s.reel);
+  f.enter(s.reel === 'ready' && s.bites ? 'rolling' : s.reel);
 }

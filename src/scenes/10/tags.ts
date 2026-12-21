@@ -20,26 +20,28 @@ const homes: Record<string, [number, number]> = {
 // Paper luggage tags stay outside the negative. They name a material
 // the first time it can actually be seen in this glass.
 export function tags(ink: CanvasRenderingContext2D) {
-  let run: Film | undefined;
-  const seen = new Map<string, number>();
+  let meal: Film['food'] | undefined;
+  const seen = new Map<string, { time: number; action: number }>();
   return (f: Film, q: Places) => {
-    if (run !== f) {
+    if (meal !== f.food) {
       seen.clear();
-      run = f;
+      meal = f.food;
     }
     if (!f.play || f.borrowed) return;
     const r = q.radius;
     const u = r / 160;
     const label = (name: string) => {
       const [dx, dy] = homes[name];
-      if (!seen.has(name)) seen.set(name, f.time);
-      const age = f.time - seen.get(name)!;
-      if (age > 3.21) return;
+      if (!seen.has(name)) seen.set(name, { time: f.time, action: f.actionId });
+      const first = seen.get(name)!;
+      const age = f.time - first.time;
+      const held = name === 'saliva';
+      if (held ? first.action !== f.actionId : age > 3.21) return;
       const { x: a, y: b } = q.labels[name];
       const s = Math.max(0.77, u);
       const text = t('cookie.' + name);
       ink.save();
-      ink.globalAlpha = ease(age / 0.16) * (1 - ease((age - 2.73) / 0.48));
+      ink.globalAlpha = ease(age / 0.16) * (held ? 1 : 1 - ease((age - 2.73) / 0.48));
       ink.translate(a, b);
       const w = q.glass.x + dx * u - a,
         h = q.glass.y + dy * u - b;

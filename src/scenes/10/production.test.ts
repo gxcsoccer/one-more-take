@@ -111,7 +111,7 @@ describe('The working inserts and the two negatives', () => {
       expect(f.exposures).toBe(2);
       expect(f.expose()).toBeUndefined();
       f.dismiss();
-      expect([f.mode, f.wave, f.need, f.exposures]).toEqual(['second', 2, 'large', 1]);
+      expect([f.mode, f.wave, f.need, f.exposures]).toEqual(['rolling', 2, 'large', 1]);
       f = resume(s, f, [first]);
       expect(f.food.loose).toBe(0);
       expect(f.food.cores).toBe(6 - chews);
@@ -162,6 +162,7 @@ describe('The working inserts and the two negatives', () => {
     s.bites = 1;
     let f = new Film();
     f.enter('rolling');
+    f.rewindGold(6);
     const waste = expose(f);
     f.openPrint();
     for (let i = 0; i < 6 / dt; i++) f.step(dt);
@@ -257,16 +258,16 @@ describe('The working inserts and the two negatives', () => {
     expect(f.action()).toBe(true);
     s.bites++;
     f = resume(s, f);
-    expect(f.mode).toBe('ready');
+    expect(f.mode).toBe('rolling');
     expect(f.exposures).toBe(0);
-    f.action();
-    s.bites++;
+    expect(f.expose()).toBeUndefined();
+    f.rewindGold(5);
     f.slot = 1;
     const miss = expose(f);
     f = resume(s, f, [miss]);
     expect([f.mode, f.burped, f.waste]).toEqual(['page', true, false]);
     f.keepShooting();
-    expect([f.mode, f.slot]).toEqual(['rolling', 0]);
+    expect([f.mode, f.slot, f.need, f.food.eaten]).toEqual(['rolling', 0, 'small', 5]);
     f = resume(s, f, [miss]);
     expect([f.mode, f.exposures]).toEqual(['page', 1]);
     f.keepShooting();
@@ -276,7 +277,7 @@ describe('The working inserts and the two negatives', () => {
     f.keepShooting();
     expect(f.mode).toBe('page');
     f.dismiss();
-    expect(resume(s, f).mode).toBe('ready');
+    expect(resume(s, f).mode).toBe('rolling');
     expect(status()?.done).toBe(0);
   });
 

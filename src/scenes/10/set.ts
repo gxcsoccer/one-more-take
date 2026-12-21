@@ -64,6 +64,9 @@ export async function build(stage: Stage) {
   const at = (target: Parameters<typeof project>[1]) => project(stage, target);
   const points = () => {
     const radius = Math.abs(glass.pixel(9.9, 0).x - glass.pixel().x);
+    const shutter = camera.tap();
+    const film = camera.photos.map(at);
+    const u = radius / 160;
     return {
       organs: p.marks.map(at),
       eye: at(node(p.head, 'Eye')),
@@ -92,8 +95,10 @@ export async function build(stage: Stage) {
       lens: at(box.lens),
       stand: at(box.axis),
       flash: at(box.flash),
-      shutter: camera.tap(),
-      film: camera.photos.map(at),
+      shutter,
+      film,
+      sample: { x: shutter.x + 251 * u, y: film[0].y - 3 * u },
+      wing: at(duck.tip),
       clap: camera.grip(),
       frame: frame.points(),
       centre: frame.centre(),

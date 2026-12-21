@@ -85,6 +85,53 @@ export async function cookie({ page, root, shot, omt, drag }) {
   const u = grips.radius / 160;
   const organ = (i, x = 0, y = 0) => ({ x: grips.organs[i].x + x * u, y: grips.organs[i].y + y * u });
   const glass = (x = 0, y = 0) => ({ x: grips.glass.x + x * u, y: grips.glass.y + y * u });
+  const reachSmall = async () => {
+    await touch(organ(0));
+    assert.equal(await omt('o.pose.chews'), 0);
+    for (let i = 1; i <= 4; i++) {
+      await touch(glass());
+      await wait((n) => window.__omt.pose.chews >= n, i);
+      await after(0.26);
+    }
+    await wait(() => window.__omt.stage.ready);
+    await drag(glass(-36), glass(96), 3);
+    // Start the squeeze immediately, while the tongue is still moving.
+    await drag(glass(0, -99), glass(0, 105), 4);
+    await part('gullet');
+    await wait(() => window.__omt.pose.down > 0.14);
+    await part('stomach');
+    await after(0.84);
+    await touch(glass());
+    assert.equal(await omt('o.pose.mixed'), 0);
+    for (let i = 0; i < 10 && !(await omt('o.stage.smooth')); i++) {
+      const d = i % 2 ? 1 : -1;
+      await drag(glass(d * 76, -15), glass(-d * 76, 15), 3);
+    }
+    await wait(() => window.__omt.stage.smooth);
+    await after(0.88);
+    assert.equal(await omt('o.stage.inTransit'), false);
+    await tap('outlet[1]');
+    await part('small');
+    await after(0.83);
+    assert.equal(await omt('o.stage.proof'), false);
+    assert.equal(await omt('o.stage.shutterLit'), false);
+  };
+  const tooSoon = async () => {
+    const spent = await omt('o.stats.shots');
+    const slot = await omt('o.stage.slot');
+    assert.equal(await omt('o.stage.shutterLit'), false);
+    await tap('shutter');
+    assert(await omt('o.stage.directing && o.stage.sampleVisible'));
+    assert.equal(await omt('o.stage.flash'), 0);
+    assert.equal(await omt('o.stage.photos'), 0);
+    assert.equal(await omt('o.stage.roll.length'), 0);
+    assert.equal(await omt('o.stats.shots'), spent);
+    assert.equal(await omt('o.stage.slot'), slot);
+  };
+  // A press before the first bite gets the same answer as in the real take.
+  await tooSoon();
+  await tap('film[0]');
+  assert.equal(await page.locator('.cookie-note').count(), 0);
   // No automatic end to exploration and no required keyboard.
   await touch(organ(1));
   await touch(organ(2));
@@ -94,10 +141,9 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await page.waitForFunction(() => window.__omt.stage.mode === 'ready', null, { timeout: 45000 });
   await after(2);
   assert.equal(await omt('o.stage.mode'), 'ready');
-  await tap('shutter');
-  await after(0.54);
-  await tap('film[0]');
-  await closeNote();
+  await tooSoon();
+  await tap('sample');
+  assert(await omt('o.stage.directing'));
   await tap('pin');
   await closeNote();
   assert.deepEqual(await omt('o.stage.notes'), []);
@@ -115,6 +161,11 @@ export async function cookie({ page, root, shot, omt, drag }) {
   await clapper();
   await tap('film[1]');
   assert.equal(await omt('o.stage.slot'), 1);
+  assert(await omt('o.stage.sampleVisible'));
+  await tooSoon();
+  await mode('rolling');
+  await picture('cookie-direction');
+  await reachSmall();
   await tap('shutter');
   await mode('flash');
   assert(await omt('o.stage.waste'));
@@ -152,46 +203,23 @@ export async function cookie({ page, root, shot, omt, drag }) {
   assert.equal(await omt('o.stage.photos'), 2);
   assert.equal(await page.locator('.cookie-prints strong').count(), 2);
   await pageTurn();
-  await mode('ready');
+  await mode('rolling');
   assert.equal(await omt('o.stage.photos'), 0);
-  await clapper();
+  assert.equal(await omt('o.stage.part'), 'mouth');
+  assert.equal(await omt('o.stats.bites'), 2);
+  assert.equal(await omt('o.stage.slate'), false);
+  await reachSmall();
   // The spare plate must be a real second chance on this bite.
   await tap('shutter');
   await print();
   await pageTurn(1);
   await mode('rolling');
-  await touch(organ(0));
-  assert.equal(await omt('o.pose.chews'), 0);
-  for (let i = 1; i <= 4; i++) {
-    await touch(glass());
-    await wait((n) => window.__omt.pose.chews >= n, i);
-    await after(0.26);
-  }
-  await wait(() => window.__omt.stage.ready);
-  await drag(glass(-36), glass(96), 3);
-  // Start the squeeze immediately, while the tongue is still moving.
-  await drag(glass(0, -99), glass(0, 105), 4);
-  await part('gullet');
-  await wait(() => window.__omt.pose.down > 0.14);
-  await part('stomach');
-  await after(0.84);
-  await touch(glass());
-  assert.equal(await omt('o.pose.mixed'), 0);
-  for (let i = 0; i < 10 && !(await omt('o.stage.smooth')); i++) {
-    const d = i % 2 ? 1 : -1;
-    await drag(glass(d * 76, -15), glass(-d * 76, 15), 3);
-  }
-  await wait(() => window.__omt.stage.smooth);
-  await after(0.88);
-  assert.equal(await omt('o.stage.inTransit'), false);
-  await tap('outlet[1]');
-  await part('small');
-  await after(0.83);
-  assert.equal(await omt('o.stage.proof'), false);
+  assert.equal(await omt('o.stage.part'), 'small');
   await drag(glass(0, -70), glass(0, 76), 4);
   await wait(() => window.__omt.stage.proof);
   assert.equal(await omt('o.pose.gold'), 1);
   assert.equal(await omt('o.stage.cores'), 2);
+  assert(await omt('o.stage.shutterLit'));
   // The shutter can capture the very first crossing.
   await picture('cookie-gold');
   await tap('shutter');
@@ -229,7 +257,9 @@ export async function cookie({ page, root, shot, omt, drag }) {
   assert.equal(await omt('o.stage.shot.hit'), false);
   assert.equal(await page.locator('.cookie-prints strong').count(), 1);
   await pageTurn();
-  await mode('second');
+  await mode('rolling');
+  assert.equal(await omt('o.stage.part'), 'large');
+  assert.equal(await omt('o.stage.shutterLit'), false);
   await page.reload();
   await ready();
   await mode('second');
@@ -256,6 +286,7 @@ export async function cookie({ page, root, shot, omt, drag }) {
   }
   await wait(() => window.__omt.stage.waterProof);
   assert.equal(await omt('o.pose.water'), 5);
+  assert(await omt('o.stage.shutterLit'));
   await picture('cookie-dry');
   await tap('shutter');
   await wait(() => window.__omt.stage.done);
@@ -411,6 +442,6 @@ export async function cookie({ page, root, shot, omt, drag }) {
   assert.equal(await omt('o.stats.done'), 0);
   assert.deepEqual(await previous(), before);
   console.log(
-    'Cookie passed. Opening, bilingual paper, spare frame, full absorption, five presses, reversal, interrupted plan, interviews, replay and scene list.'
+    'Cookie passed. Opening, free direction, direct retake, bilingual paper, spare frame, full absorption, five presses, reversal, interrupted plan, interviews, replay and scene list.'
   );
 }

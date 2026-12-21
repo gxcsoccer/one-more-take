@@ -74,14 +74,14 @@ describe('Two briefs, two plates and one bite', () => {
     expect(f.exposures).toBe(0);
     expect(f.food.eaten).toBe(0);
   });
-  it('prompts after twelve seconds without progress despite taps and a long hold', () => {
+  it('keeps the cue after six seconds without progress despite taps and a long hold', () => {
     const f = roll();
     for (let i = 0; i < 13; i++) {
       f.touch();
       f.discover('stomach');
       advance(f, 1, true);
     }
-    expect(f.stalled).toBeGreaterThan(12);
+    expect(f.cueAge).toBeGreaterThan(6);
     f.food.chew();
     advance(f, 0.36);
     expect(f.stalled).toBeLessThan(0.36);
@@ -137,6 +137,35 @@ describe('Two briefs, two plates and one bite', () => {
     expect(f.stalled).toBeLessThan(0.34);
     clock.dispose();
   });
+  it.each([6, 60])('counts the swallow towards the next gesture at %i fps', (hz) => {
+    let ms = 0;
+    const clock = guidanceClock(() => ms, Object.assign(new EventTarget(), { hidden: false }));
+    const f = new Film(undefined, clock);
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(hz * seconds); i++) {
+        ms += 1000 / hz;
+        f.step(Math.min(0.075, 1 / hz));
+      }
+    };
+    for (let i = 0; i < 4; i++) {
+      f.food.chew();
+      run(1);
+    }
+    run(2);
+    expect(f.food.ready).toBe(true);
+    f.food.swallow();
+    run(6);
+    expect(f.need).toBe('gullet');
+    expect(f.cueAge).toBeLessThan(0);
+    run(0.5);
+    expect(f.cueAge).toBeGreaterThan(0);
+    run(8);
+    expect(f.cueAge).toBeGreaterThan(8);
+    f.food.squeeze(false);
+    run(0.34);
+    expect(f.cueAge).toBeLessThan(0);
+    clock.dispose();
+  });
   it('does not shorten play for a quick explorer or switch while holding', () => {
     const f = new Film();
     f.touch();
@@ -179,18 +208,19 @@ describe('Two briefs, two plates and one bite', () => {
       f.dismiss();
       expect(f.exposures).toBe(0);
       expect(f.food.part).toBe('mouth');
-      expect(f.mode).toBe('ready');
-      f.action();
+      expect(f.mode).toBe('rolling');
+      expect(f.action()).toBe(false);
     }
   });
   it('accepts gold on the spare plate and gives the water assignment its own frame', () => {
     const f = roll();
-    f.expose();
+    snack(f);
+    expect(f.expose()?.hit).toBe(false);
     f.develop();
     f.openPrint();
     advance(f, 6);
     f.keepShooting();
-    snack(f);
+    expect(f.exposures).toBe(1);
     f.food.brush(6);
     advance(f, 7);
     expect(f.expose()?.hit).toBe(true);
@@ -242,10 +272,12 @@ describe('Two briefs, two plates and one bite', () => {
     f.food.brush(4);
     advance(f, 10);
     expect(f.food.waterProof).toBe(false);
+    expect(f.shutterLit).toBe(false);
     f.food.brush(1);
     advance(f, 112);
     expect(f.need).toBe('large');
     expect(f.food.ended).toBe(false);
+    expect(f.shutterLit).toBe(true);
     expect(f.expose()).toMatchObject({ brief: 'water', hit: true, number: 2 });
     f.develop();
     advance(f, 8);
@@ -258,13 +290,40 @@ describe('Two briefs, two plates and one bite', () => {
     expect(f.mode).toBe('plan');
     expect(f.action()).toBe(false);
   });
-  it('records what was in the selected glass, including a quiet one', () => {
+  it('shows the sample for three active seconds and never spends a frame before the food arrives', () => {
+    let ms = 0;
+    const clock = guidanceClock(() => ms, Object.assign(new EventTarget(), { hidden: false }));
+    const f = new Film(undefined, clock);
+    f.enter('rolling');
+    f.slot = 1;
+    for (const p of organs) {
+      f.choose(p);
+      expect(f.shutterLit).toBe(false);
+      expect(f.expose()).toBeUndefined();
+      expect(f.frozen || f.burped || f.waste).toBe(false);
+      expect([f.slot, f.exposures, f.directing, f.flash]).toEqual([1, 0, true, 0]);
+      ms += 3000;
+      clock.pause(true);
+      ms += 30000;
+      clock.pause(false);
+      expect(f.directing).toBe(true);
+      ms += 300;
+      expect(f.directing).toBe(false);
+      expect(f.sampleVisible).toBe(true);
+    }
+    clock.dispose();
+  });
+  it('lights only for evidence and redirects a misplaced manual lens without taking the photograph', () => {
     const f = roll();
     snack(f);
     f.food.brush(5);
     advance(f, 7);
     f.choose('gullet');
-    expect(f.expose()).toMatchObject({ part: 'gullet', hit: false });
+    expect(f.shutterLit).toBe(false);
+    expect(f.expose()).toBeUndefined();
+    expect([f.exposures, f.lens, f.directing]).toEqual([0, 'small', true]);
+    expect(f.shutterLit).toBe(true);
+    expect(f.expose()).toMatchObject({ part: 'small', hit: true, number: 1 });
   });
   it('photographs all 25 pairs at their actual stations and leaves the very first drawing intact', () => {
     for (const gold of organs)

@@ -16,9 +16,9 @@ export function request(stage: Stage, load: Load) {
   function draw(f: Film) {
     for (const { brief, grains, b, side } of cards) {
       const t = f.time;
-      brief.visible = f.requested && (b === 'gold' || f.wave > 1);
+      brief.visible = f.requested && f.wave === 3;
       if (!brief.visible) continue;
-      const featured = f.mode === 'plan' ? b === f.selected : f.wave < 3 && b === f.direction;
+      const featured = f.mode === 'plan' && b === f.selected;
       brief.position.y = 31.71 + 0.25 * f.wobble('paper') + 0.078 * Math.sin(2.3 * t);
       brief.scale.set(featured ? 1.19 : 1.07, featured ? 1.04 : 0.94, 1);
       brief.rotation.set(-0.08, -0.116 * side, side * (0.036 + 0.044 * f.wobble('paper')));

@@ -73,7 +73,8 @@ function find(f: Film, a: Point, q: Places): Hit {
   if (on(q.shutter, 68, 60)) return 'shutter';
   if (q.film.some((p) => on(p, 71, 53))) return 'film';
   if (on(q.clap, f.slate ? 99 : 68, f.slate ? 112 : 49)) return 'clapper';
-  if (f.requested && q.letters.some((p, i) => (!i || f.wave > 1) && on(p, 158, 66))) return 'paper';
+  if (f.sampleVisible && on(q.sample, 154, 69)) return 'paper';
+  if (f.mode === 'plan' && q.letters.some((p) => on(p, 158, 66))) return 'paper';
   if (onGlass(a, q)) return 'glass';
   if (on(q.pin, 37, 40)) return 'pin';
   if (f.need === 'mouth' && near(a, q.bite, 28 * u)) return 'mouth';
@@ -110,6 +111,7 @@ export class Hands {
       m = f.food;
     if ((!f.play && !f.waitingPrint) || f.frozen) return;
     if (this.hand) return;
+    f.actionId++;
     f.touch();
     let kind = find(f, at, q);
     const scale = unit(q);
@@ -154,8 +156,17 @@ export class Hands {
       f.sound('paper');
       return;
     }
+    if (kind === 'paper' && f.sampleVisible) {
+      f.pointOut();
+      return;
+    }
     if (kind === 'shutter') {
       f.press = true;
+      if (f.mode === 'second' || (f.bench && (!f.onTarget || !m.proof))) {
+        h.did = true;
+        f.pointOut();
+        return;
+      }
       // A real shutter exposes on contact. No matter how long the
       // child rests on the button, the plate belongs to that instant.
       if (f.filming) {

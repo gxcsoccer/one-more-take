@@ -250,7 +250,7 @@ export function darkroom(
       close();
       if (!peek) {
         f.dismiss();
-        if (f.mode === 'second' && roll.length === 2) {
+        if (f.wave === 2 && roll.length === 2) {
           const gold = roll.find((n) => n.hit && n.brief === 'gold')!;
           reset();
           restore([{ ...gold, number: 1 }]);
@@ -350,12 +350,13 @@ export function darkroom(
     if (preview) showNote(item, true);
     else pin(item);
   }
-  // The first ten seconds include a working camera. These contact
-  // prints never take up either of the editor's two film slots.
+  // Don't manufacture a photograph when the child checks an empty
+  // rehearsal strip. A real test print can be reopened until the clap.
   async function practice(open = false) {
     const f = get();
     if (!f.bench) return;
-    if (!open || !testPrint) {
+    if (open && !testPrint) return f.pointOut();
+    if (!open) {
       const sample = await study(f.lens);
       if (!sample) return;
       testPrint = { part: sample.part, image: sample.image };

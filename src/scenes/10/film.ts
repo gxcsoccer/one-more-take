@@ -34,9 +34,48 @@ export class Film {
   time = 0;
   age = 0;
   private touched = false;
+  actionId = 0;
+  private pointedAt = -10;
+  private raisedAt = -10;
+  private raisedOn = -1;
+  get showClap() {
+    return this.mode === 'ready' && this.actionId === this.raisedOn && this.slateAge >= 0.48;
+  }
+  get cueAge() {
+    return this.stalled - 6.1;
+  }
+  get slateAge() {
+    return this.watched - this.raisedAt;
+  }
+  get pointAge() {
+    return this.watched - this.pointedAt;
+  }
+  get directing() {
+    return this.pointAge < 3.25;
+  }
+  get sampleVisible() {
+    return this.filming || this.mode === 'second' || this.directing;
+  }
+  get wanted(): Part {
+    return this.direction === 'gold' ? 'small' : 'large';
+  }
+  get onTarget() {
+    return this.need === this.wanted && this.lens === this.wanted && !this.food.inTransit && !this.food.ended;
+  }
+  get shutterLit() {
+    return this.filming && this.onTarget && (this.wave === 1 ? this.food.proof : this.food.waterProof);
+  }
+  pointOut() {
+    this.pointedAt = this.watched;
+    this.duck = this.time;
+    this.tap('paper');
+    this.sound('quack');
+    if (this.need === this.wanted && this.lens !== this.need) this.choose(this.need, false);
+  }
   // Watching for no forward progress is different from watching for no
   // fingers. A string of wrong taps must not postpone the demonstration.
   private best = -1;
+  private travelling = false;
   private readonly started: number;
   private usefulAt = 0;
   get watched() {
@@ -52,6 +91,10 @@ export class Film {
   }
   private track() {
     const m = this.food;
+    // Start timing at the child's hand-off. Don't add the duration of
+    // the swallowing animation (or slow rendering) to the wait.
+    if (m.inTransit && !this.travelling) this.progress();
+    this.travelling = m.inTransit;
     const progress =
       m.part === 'mouth'
         ? m.eaten
@@ -223,6 +266,11 @@ export class Film {
     return pulse((this.time - (this.tapped[item] ?? -10)) / duration);
   }
   enter(mode: Mode) {
+    if (mode !== 'ready') this.pointedAt = -10;
+    if (mode === 'ready') {
+      this.raisedAt = this.watched;
+      this.raisedOn = this.actionId;
+    }
     this.mode = mode;
     this.age = 0;
     // Offering the slate need not interrupt someone trying the puppet.
@@ -244,6 +292,7 @@ export class Film {
     this.turn = feed ? this.time : -10;
     this.burst = -10;
     this.food = new Meal(this.sound);
+    this.travelling = false;
     this.best = -1;
     this.choose('mouth', false);
   }
@@ -284,6 +333,10 @@ export class Film {
     }
     return true;
   }
+  rewindGold(chews: number) {
+    this.food = closeUp('small', this.sound, chews);
+    this.choose('small', false);
+  }
   rewindWater(chews: number) {
     this.food = closeUp('large', this.sound, chews);
     this.choose('large', false);
@@ -296,12 +349,13 @@ export class Film {
       const gold = this.roll.find((p) => p.brief === 'gold' && p.hit)!;
       this.roll = [{ ...gold, number: 1 }];
       this.slot = gold.slot === 1 ? 0 : 1;
-      if (this.wave === 2) this.rewindWater(this.food.eaten);
+      const retake = this.wave === 2;
+      if (retake) this.rewindWater(this.food.eaten);
       else this.choose('large', false);
       this.wave = 2;
       this.shot = undefined;
       this.waste = false;
-      this.enter('second');
+      this.enter(retake ? 'rolling' : 'second');
       return;
     }
     if (this.won && this.wave === 3) {
@@ -310,10 +364,10 @@ export class Film {
     }
     const next = this.won || this.wave === 3;
     this.clear();
-    this.fresh();
+    this.fresh(!next);
     this.wave = next ? 3 : 1;
     this.selected = next && !this.complete ? 'gold' : undefined;
-    this.enter(next ? 'plan' : 'ready');
+    this.enter(next ? 'plan' : 'rolling');
   }
   keepShooting() {
     if (this.mode !== 'page' || this.exposures !== 1 || this.shot?.hit || this.wave !== 1) return;
@@ -340,6 +394,12 @@ export class Film {
   }
   expose() {
     if ((!this.filming && !this.pending) || this.frozen || this.exposures >= 2) return;
+    // A misplaced manual press asks for directions. A planned camera
+    // must still show the result of the child's actual choice.
+    if (!this.pending && !this.onTarget) {
+      this.pointOut();
+      return;
+    }
     const brief = this.pending ?? this.direction;
     this.frozen = true;
     this.pending = undefined;
@@ -447,7 +507,7 @@ export class Film {
     if (this.food.part !== before) {
       this.choose(this.food.part, false);
       this.lastNeed = this.time;
-      this.best = -1;
+      this.best = 0;
     }
     this.track();
     // Looking through the wrong camera must not strand the working
@@ -455,7 +515,7 @@ export class Film {
     if (
       this.inspected &&
       this.lens !== this.need &&
-      this.stalled >= 8 &&
+      this.cueAge >= 0 &&
       !this.grab &&
       this.stalled - this.lookAt > 1.48
     )

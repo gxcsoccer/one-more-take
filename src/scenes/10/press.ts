@@ -28,6 +28,7 @@ function reporter(stage: Stage, load: Load) {
     }
     return hinge;
   });
+  const tip = joint(wings[1], v(-6.5, -0.64, 0.75));
   const hat = pivot(spring, load('cap'), 'Head');
   const band = document.createElement('canvas');
   band.width = 500;
@@ -60,9 +61,19 @@ function reporter(stage: Stage, load: Load) {
       hinge.rotation.z = -no * 1.13 - 0.17 * shake - 0.61 * lean - 0.63 * feed + (i ? 0.83 : -0.42) * slap;
       hinge.rotation.y = (i ? 1 : -1) * (0.57 * no + 0.72 * slap + 0.28 * feed);
     });
+    // The near wing swings out towards the editor's sample, then
+    // lifts to point out the matching organ on the puppet.
+    const point = ease(f.pointAge / 0.31) * (1 - ease((f.pointAge - 2.89) / 0.36));
+    const aim = ease((f.pointAge - 0.82) / 0.5);
+    const wing = wings[1];
+    wing.rotation.z += point * (2.91 + 0.26 * aim - wing.rotation.z);
+    wing.position.x = 0.67 + 1.04 * point;
+    wing.position.y = 6.04 + 1.71 * point;
+    wing.position.z = 4.67 + 1.28 * point;
+    wing.scale.x = 1 + 0.37 * point;
     spring.position.x = feet.x + 1.93 * feed - 1.04 * hop;
     spring.position.z = feet.z + 18.27 * hop;
-    spring.position.y = feet.y + 0.5 * lift + 0.29 * flinch + 1.17 * no + 0.69 * feed;
+    spring.position.y = feet.y + 0.49 * point + 0.5 * lift + 0.29 * flinch + 1.17 * no + 0.69 * feed;
     spring.position.y += (0.54 - feet.y) * hop + 4.7 * Math.sin(Math.PI * hop);
     spring.rotation.z =
       0.018 * Math.sin(t * 2.23) + 0.086 * lean - 0.045 * f.wobble('cap') - 0.19 * feed + 0.12 * no - 0.28 * slap;
@@ -77,7 +88,7 @@ function reporter(stage: Stage, load: Load) {
     );
     hat.rotation.set(0.073 + lift * 0.116, -0.185 + 0.241 * lift, 0.19 + 0.57 * lift - 0.39 * no + 0.04 * shake);
   }
-  return { pose, hat, beak, middle, label };
+  return { pose, hat, beak, middle, label, tip };
 }
 
 function camera(stage: Stage, load: Load, p: Puppet) {
@@ -108,6 +119,13 @@ export function press(stage: Stage, load: Load, p: Puppet) {
   const shutter = prop(stage.scene, load('shutter'), 'Desk', keyAt);
   shadow(stage, keyAt, 12, 12);
   const button = node(shutter, 'Button');
+  const enamel: T.MeshStandardMaterial[] = [];
+  button.traverse((piece) => {
+    if (piece instanceof T.Mesh && piece.material instanceof T.MeshStandardMaterial) {
+      piece.material = piece.material.clone();
+      enamel.push(piece.material);
+    }
+  });
   const photos = ['Photo1', 'Photo2'].map((name) => node(tape, name) as T.Mesh);
   const old = photos.map((m) => m.material);
   const prints = new Map<number, T.CanvasTexture>();
@@ -167,6 +185,7 @@ export function press(stage: Stage, load: Load, p: Puppet) {
       const lower = ease(f.slateDrop / 0.52) * (1 - ease((f.slateDrop - 0.94) / 0.42));
       slate.lay(0.14 + 1.36 * lower);
     }
+    for (const paint of enamel) paint.color.setScalar(f.shutterLit || f.press || f.flash > 0 ? 1 : 0.44);
     button.position.z = -0.336 * Math.max(Number(f.press), f.flash);
     film.position.y =
       2.888 +
