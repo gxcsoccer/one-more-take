@@ -459,7 +459,6 @@ async function start() {
       const target = clamp(window.innerHeight * 0.055, 31, 39);
       cast.trigger.scale.multiplyScalar(target / Math.max(1, size));
     }
-    if (live) answer(c, reduced.matches, marks());
     if (previous !== c) {
       previous = c;
       firstSeed = false;
@@ -511,6 +510,9 @@ async function start() {
     const called = c.time - c.clap < 0.95 || next || c.demonstrationTarget === 'slate';
     slate.update(dt, c.time, live, called);
     boardCentre = slate.lay(0.16 + 0.23 * (1 - smooth((c.shot - 3.6) / 0.64)));
+    // The board rises when the retry hand appears. Project the grip
+    // after moving it, so even the very first ring follows this frame.
+    if (live) answer(c, reduced.matches, marks());
     finder.frame.position.copy(focus);
     print.wall(reel.takes, live ? c.day : 4, elapsed);
     const peg = shoot.change?.from === c.day ? smooth(shoot.change.age / 1.06) : 0;

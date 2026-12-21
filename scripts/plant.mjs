@@ -182,14 +182,19 @@ export async function plant({ page, root, shot, phase, omt }) {
   await shot('09-plant-missed-night');
   await wait('s.receipt.retry && s.hint==="slate"');
   assert.equal(await omt('o.state.slate'), '↻');
+  const ring = page.locator('.guide-target:visible').first();
+  await ring.waitFor();
   await shot('09-plant-retake');
-  // Use only the cue a player can see. Its centre must work on the
-  // raised board, including with a fresh frame between touch events.
-  const hand = await page.locator('.guide-target:visible').first().boundingBox();
-  assert.ok(hand);
-  const centre = { x: hand.x + hand.width / 2, y: hand.y + hand.height / 2 };
-  const slate = (await marks()).slate;
-  assert.ok(Math.hypot(centre.x - slate.x, centre.y - slate.y) < 4);
+  // Compare the ring and its projected grip in the same animation
+  // frame. Touch the visible cue even if the board has risen since.
+  const { centre, slate } = await ring.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    return {
+      centre: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      slate: window.__omt.state.marks.slate,
+    };
+  });
+  assert.ok(Math.hypot(centre.x - slate.x, centre.y - slate.y) < 4, JSON.stringify({ centre, slate }));
   await tap(centre);
   await wait('s.day===2 && s.clock<3');
   assert.equal(await omt('o.saved.retakes'), 2);
